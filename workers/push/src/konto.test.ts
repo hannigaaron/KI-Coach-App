@@ -305,3 +305,37 @@ test("DELETE /konto ohne Schlüssel löscht nichts", async () => {
   assert.equal(antwort.status, 404);
   assert.equal(env.ABOS.inhalt.size, vorher);
 });
+
+import { VerbrauchZaehler } from "./verbrauch-zaehler.js";
+
+function zaehlerAttrappe(kv: ReturnType<typeof kvAttrappe>) {
+  const speicher = new Map<string, unknown>();
+  const state = { storage: { get: async (k: string) => speicher.get(k), put: async (k: string, v: unknown) => { speicher.set(k, v); }, delete: async (k: string) => speicher.delete(k) } };
+  // Ein Objekt je Name, Anfragen nacheinander, wie bei Cloudflare.
+  const objekte = new Map<string, { zaehler: VerbrauchZaehler; kette: Promise<unknown> }>();
+  return {
+    idFromName: (n: string) => n,
+    get: (id: unknown) => {
+      const o = objekte.get(String(id)) ?? { zaehler: new VerbrauchZaehler(state as never, { ABOS: kv }), kette: Promise.resolve() };
+      objekte.set(String(id), o);
+      return { fetch: (a: Request) => { const r = o.kette.then(() => o.zaehler.fetch(a)); o.kette = r.catch(() => undefined); return r; } };
+    },
+  };
+}
+
+test("der Zähler im Durable Object übernimmt den alten Stand und verliert keine Buchung", async () => {
+  const kv = kvAttrappe();
+  await kv.put("verbrauch.k1.2026-11", JSON.stringify({ nachrichten: 5, mikro: 1000 }));
+  const z = zaehlerAttrappe(kv);
+  await Promise.all(Array.from({ length: 20 }, () => verbrauchBuchen(kv, "k1", { nachrichten: 1, mikro: 10 }, "2026-11", z)));
+  assert.deepEqual(await verbrauchLesen(kv, "k1", "2026-11", z), { nachrichten: 25, mikro: 1200 });
+  // Der Schlüsselspeicher trägt denselben Stand als Rückfall.
+  assert.deepEqual(await verbrauchLesen(kv, "k1", "2026-11"), { nachrichten: 25, mikro: 1200 });
+});
+
+test("ohne erreichbaren Zähler bucht der Worker im Schlüsselspeicher", async () => {
+  const kv = kvAttrappe();
+  const kaputt = { idFromName: (n: string) => n, get: () => ({ fetch: async () => { throw new Error("weg"); } }) };
+  await verbrauchBuchen(kv, "k2", { nachrichten: 1, mikro: 5 }, "2026-11", kaputt);
+  assert.deepEqual(await verbrauchLesen(kv, "k2", "2026-11", kaputt), { nachrichten: 1, mikro: 5 });
+});

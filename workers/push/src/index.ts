@@ -50,6 +50,8 @@ import type { Env, ScheduledEvent } from "./umgebung.js";
  * nativ und liegen weit darunter.
  */
 
+export { VerbrauchZaehler } from "./verbrauch-zaehler.js";
+
 export default {
   async scheduled(_event: ScheduledEvent, env: Env, ctx: { waitUntil(p: Promise<unknown>): void }): Promise<void> {
     ctx.waitUntil(Promise.all([versendeFaellige(env), versendeAuftraege(env)]).then(() => undefined));
@@ -145,7 +147,7 @@ export default {
             quelle: gefunden.konto.quelle ?? null,
             testphaseMitAbo: env.TESTPHASE === "abo",
             monat,
-            verbrauch: await verbrauchLesen(env.ABOS, gefunden.konto.id, monat),
+            verbrauch: await verbrauchLesen(env.ABOS, gefunden.konto.id, monat, env.VERBRAUCH),
             grenze: { nachrichten: s.nachrichten, budgetMikro: s.budgetMikro },
           },
           200,
@@ -157,7 +159,7 @@ export default {
         // Nur mit dem eigenen Schlüssel. Wer ihn hat, hat auch das Gerät.
         const gefunden = await kontoAusAnfrage(env.ABOS, anfrage);
         if (!gefunden) return antwort({ fehler: "Dieses Konto kennt der Server nicht." }, 404, kopf);
-        await kontoLoeschen(env.ABOS, gefunden.h, gefunden.konto);
+        await kontoLoeschen(env.ABOS, gefunden.h, gefunden.konto, new Date(), env.VERBRAUCH);
         return antwort({ ok: true, geloescht: gefunden.konto.id }, 200, kopf);
       }
 
