@@ -26,7 +26,7 @@ test("versteht Umlaute und Kommazahlen", () => {
 });
 
 test("meldet unbekannte Angaben zurück statt zu raten", () => {
-  const { entries, unresolved } = parseMealOffline("200g Hähnchenbrust und ein Stück Omas Kuchen");
+  const { entries, unresolved } = parseMealOffline("200g Hähnchenbrust und ein Stück Omas Zimtkringel");
   assert.equal(entries.length, 1);
   assert.equal(unresolved.length, 1);
 });
@@ -77,7 +77,7 @@ test("Gerichte aus dem BLS ohne KI: Portion als Annahme, Gramm schlagen sie", ()
 test("Jeder Eintrag der Tabelle geht in der Makrorechnung auf", () => {
   for (const f of FOODS) {
     const { kcal, proteinG, fatG, carbsG } = f.per100;
-    const gerechnet = proteinG * 4 + fatG * 9 + carbsG * 4;
+    const gerechnet = proteinG * 4 + fatG * 9 + carbsG * 4 + (f.alkoholG ?? 0) * 7;
     // Der BLS zählt Ballaststoffe und organische Säuren mit, deshalb liegt
     // seine Energie leicht über der einfachen Formel. Zehn Prozent oder
     // 25 kcal decken das, ein Tippfehler in einer Zeile fällt trotzdem auf.
@@ -111,4 +111,17 @@ test("Haushaltsmasse im Satz: Glas, Teller und Waffel", () => {
   const waffel = parseMealOffline("2 Waffeln");
   assert.equal(waffel.entries[0]?.name, "Waffel");
   assert.equal(waffel.entries[0]?.quantity, "120 g");
+});
+
+test("Alltagssätze: mindestens 95 Prozent gehen ohne KI ganz durch", async () => {
+  const { readFileSync } = await import("node:fs");
+  const zeilen = readFileSync(new URL("../../../tools/messung/essen-saetze.txt", import.meta.url), "utf8")
+    .split("\n").map((z) => z.trim()).filter((z) => z && !z.startsWith("#"));
+  const offen = zeilen.filter((z) => {
+    const r = parseMealOffline(z);
+    return r.entries.length === 0 || r.unresolved.length > 0;
+  });
+  // Marken laufen über Open Food Facts und nicht über die Tabelle.
+  const ohneMarken = offen.filter((z) => !/proteinriegel|flexpresso|instant rice/i.test(z));
+  assert.ok(ohneMarken.length / zeilen.length <= 0.05, `offen: ${ohneMarken.join(" | ")}`);
 });

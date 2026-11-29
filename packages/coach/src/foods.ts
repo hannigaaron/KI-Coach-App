@@ -11,6 +11,8 @@
  * Bundeslebensmittelschlüssel des Max Rubner-Instituts.
  * Siehe docs/ARCHITEKTUR.md, Abschnitt Nährwertdaten.
  */
+
+import { MEHR_FOODS, PORTIONEN, ALIAS_ZUSATZ, FLUESSIG_ZUSATZ } from "./foods-mehr.js";
 export interface FoodRef {
   key: string;
   /** Name für die Anzeige. Der Schlüssel ist technisch und gehört nie in die Oberfläche. */
@@ -27,6 +29,10 @@ export interface FoodRef {
   fluessig?: boolean;
   /** Zustand der Angabe, damit roh und gekocht nicht vermischt werden. */
   state?: "roh" | "gekocht" | "zubereitet";
+  /** Alkohol je 100 g. Er liefert 7 kcal je Gramm und steht in keinem Makro. */
+  alkoholG?: number;
+  /** Ein Glas dieses Getränks in Millilitern, wo es von den üblichen 250 abweicht (Wein 150). */
+  glasG?: number;
 }
 
 export const FOODS: FoodRef[] = [
@@ -281,6 +287,20 @@ export const FOODS: FoodRef[] = [
   { key: "kakao", label: "Kakao", aliases: ["kakao", "heiße schokolade", "kakaomilch", "schokomilch"], per100: { kcal: 80, proteinG: 3.5, fatG: 1.8, carbsG: 12 }, pieceG: 250, fluessig: true },
   { key: "cappuccino", label: "Cappuccino", aliases: ["cappuccino", "latte macchiato", "milchkaffee", "latte", "flat white", "café latte"], per100: { kcal: 35, proteinG: 2, fatG: 1.8, carbsG: 2.8 }, pieceG: 200, fluessig: true },
 ];
+
+// Zweite Tabelle, eigene Datei: siehe foods-mehr.ts. Ein Eintrag, den es schon
+// gibt, bleibt wie er ist, nur Standardportionen und Suchwörter kommen dazu.
+{
+  const vorhanden = new Set(FOODS.map((f) => f.key));
+  for (const f of MEHR_FOODS) if (!vorhanden.has(f.key)) FOODS.push(f);
+  for (const f of FOODS) {
+    const portion = PORTIONEN[f.key];
+    if (portion && !f.pieceG) f.pieceG = portion;
+    const mehr = ALIAS_ZUSATZ[f.key];
+    if (mehr) for (const a of mehr) if (!f.aliases.includes(a)) f.aliases.push(a);
+    if (FLUESSIG_ZUSATZ.includes(f.key)) f.fluessig = true;
+  }
+}
 
 const INDEX = new Map<string, FoodRef>();
 for (const food of FOODS) {

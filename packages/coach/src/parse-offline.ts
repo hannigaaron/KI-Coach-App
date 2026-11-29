@@ -77,7 +77,7 @@ export function parseMealOffline(text: string): { entries: FoodEntry[]; unresolv
       if (normalize(chunk).length > 2) unresolved.push(chunk);
       continue;
     }
-    const menge = extractGrams(chunk, food.pieceG, food.handvollG);
+    const menge = extractGrams(chunk, food.pieceG, food.handvollG, food.glasG);
     if (menge === null) {
       unresolved.push(chunk);
       continue;
@@ -144,8 +144,15 @@ function mengenText(chunk: string): string {
 
 const FLUESSIG = new Set(["ml", "milliliter", "l", "liter", "glas", "glaeser", "tasse"]);
 
-export function extractGrams(chunk: string, pieceG?: number, handvollG?: number): { grams: number; explizit: boolean; ml?: boolean } | null {
-  const match = QUANTITY.exec(mengenText(chunk));
+export function extractGrams(chunk: string, pieceG?: number, handvollG?: number, glasG?: number): { grams: number; explizit: boolean; ml?: boolean } | null {
+  // Mehrere Zahlen im Posten: die mit Einheit gilt ("ein Joghurt 200 g",
+  // "ein Bier 0,5 l"), sonst nähme die Suche das "ein" als Menge.
+  const text = mengenText(chunk);
+  let match: RegExpExecArray | null = null;
+  for (const m of text.matchAll(new RegExp(QUANTITY.source, "g"))) {
+    if (!match) match = m as RegExpExecArray;
+    if (m[3]) { match = m as RegExpExecArray; break; }
+  }
   // Eine Handvoll hängt am Lebensmittel: Obst, Gemüse und Beeren rund 80 g,
   // Nüsse und Trockenobst rund 30 g. Beides die Portionsangaben des NHS
   // (5 A Day: eine Portion sind 80 g, "a handful"; eine Handvoll Nüsse 30 g).
@@ -160,8 +167,9 @@ export function extractGrams(chunk: string, pieceG?: number, handvollG?: number)
   const einheit = unit in UNIT_TO_GRAM ? unit : (match[3] ?? "");
   if (einheit && einheit in UNIT_TO_GRAM) {
     const gehaeuft = Boolean(match[2]?.startsWith("gehaeuft")) && LOEFFEL.has(einheit);
+    const proEinheit = glasG && (einheit === "glas" || einheit === "glaeser") ? glasG : (UNIT_TO_GRAM[einheit] as number);
     return {
-      grams: amount * (UNIT_TO_GRAM[einheit] as number) * (gehaeuft ? 2 : 1),
+      grams: amount * proEinheit * (gehaeuft ? 2 : 1),
       explizit: true,
       ml: FLUESSIG.has(einheit),
     };

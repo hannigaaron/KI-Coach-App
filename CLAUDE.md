@@ -190,6 +190,20 @@ für den Nutzer einsehbar und löschbar.
   `document` noch `window` an, ein Ersatz für `localStorage` reicht. Wer dort
   etwas anfasst, das den Browser braucht, nimmt sich diese Tests weg.
 
+## Wie gut der Regelweg Essen erkennt
+
+`tools/messung/essen-saetze.txt` hält 108 Sätze aus dem Alltag, `npx tsx
+tools/messung/essen-messen.ts --offen` zählt, wie viele ganz ohne KI
+durchgehen. Erster Stand 69 Prozent, nach `foods-mehr.ts` 97 Prozent. Der Rest
+sind Marken (Proteinriegel, Flexpresso), die über Open Food Facts laufen.
+`foods-mehr.ts` trägt rund 120 weitere Lebensmittel, `PORTIONEN` die übliche
+Menge für Posten ohne Angabe, `ALIAS_ZUSATZ` weitere Suchwörter. Alkohol steht in
+`alkoholG` und zählt 7 kcal je Gramm im Konsistenztest. `extractGrams` nimmt bei
+mehreren Zahlen die mit Einheit ("ein Bier 0,5 l"). Ein Test hält 95 Prozent
+fest. Offen: ein Eintrag, den es als eigenes Lebensmittel und in der Tabelle
+gibt ("Omas Kuchen" gegen "Kuchen"), gewinnt im Regelweg die Tabelle, und
+Ballaststoffe, Zucker und Salz fehlen noch je Posten.
+
 ## Die Eingabe
 
 Eine Pille mit drei Dingen: links das Plus, in der Mitte das Feld, rechts genau
