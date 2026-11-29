@@ -123,3 +123,29 @@ test("Haushaltsmasse: Stück aus der Angabe der Packung", () => {
   // Ohne Gramm geht keine Einheit, dann bleibt die Zahl allein.
   assert.equal(einheitenFuer({ name: "Ei", quantity: "2 Eier", kcal: 160, proteinG: 13, fatG: 11, carbsG: 1 }), null);
 });
+
+test("Menge löschen und neu tippen rechnet immer von der ersten Menge, nie von 1 g aus", () => {
+  const e = { name: "Skyr", quantity: "250 g", kcal: 160, proteinG: 27.5, fatG: 0.5, carbsG: 10, faserG: 0, zuckerG: 10 };
+  // Die Schritte beim Tippen von 125: 1, 12, 125.
+  let x = mengeSetzen(e, 1);
+  assert.equal(x.proteinG, 0.1);
+  x = mengeSetzen(x, 12);
+  x = mengeSetzen(x, 125);
+  assert.equal(x.quantity, "125 g");
+  assert.equal(x.kcal, 80);
+  assert.equal(x.proteinG, 13.8);
+  assert.equal(x.carbsG, 5);
+  // Auch ein Schritt über 0 g Protein bei 1 g Menge bleibt nicht hängen.
+  const n = mengeSetzen(mengeSetzen({ ...e, proteinG: 4 }, 1), 250);
+  assert.equal(n.proteinG, 4);
+  assert.equal(n.kcal, 160);
+});
+
+test("eine Grundlage, die nicht mehr zum Posten passt, wird verworfen", () => {
+  const e0 = { name: "Reis", quantity: "200 g", kcal: 260, proteinG: 5, fatG: 1, carbsG: 56 };
+  const a = mengeSetzen(e0, 100);
+  // Von aussen auf 300 g gesetzt, mit eigenen Werten.
+  const b = { ...a, quantity: "300 g", kcal: 390, proteinG: 7.5, fatG: 1.5, carbsG: 84 };
+  const c = mengeSetzen(b, 150);
+  assert.equal(c.kcal, 195);
+});

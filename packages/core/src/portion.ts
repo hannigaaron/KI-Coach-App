@@ -57,18 +57,43 @@ export function skalierbar(eintrag: FoodEntry): boolean {
 export function mengeSetzen(eintrag: FoodEntry, neueZahl: number): FoodEntry {
   const alt = mengeLesen(eintrag.quantity);
   if (!alt || !Number.isFinite(neueZahl) || neueZahl <= 0) return eintrag;
-  const faktor = neueZahl / alt.zahl;
+  // Gerechnet wird von der Menge aus, bei der die Bearbeitung begann, und nie
+  // vom letzten Stand. Wer 250 g löscht und 1, 12, 125 tippt, durchläuft
+  // 1 g, und dort rundet Protein auf 0,0. Vom letzten Stand aus blieb es für
+  // immer bei 0, im Betrieb stand dann überall 000. Ein Wechsel der Einheit
+  // setzt die Grundlage zurück, `mengeInEinheitSetzen`.
+  const mb = (eintrag as FoodEntry & { mengeBasis?: MengeBasis }).mengeBasis;
+  // Die Grundlage gilt nur, solange sie zum Posten passt. Hat etwas anderes die
+  // Menge geändert, etwa der Coach, stimmen die Kalorien nicht mehr überein.
+  const passt = mb && mb.einheit === alt.einheit && mb.zahl > 0 && Math.abs(mb.kcal * alt.zahl / mb.zahl - eintrag.kcal) <= 1;
+  const basis: MengeBasis = mb && passt
+    ? mb
+    : { zahl: alt.zahl, einheit: alt.einheit, kcal: eintrag.kcal, proteinG: eintrag.proteinG, fatG: eintrag.fatG, carbsG: eintrag.carbsG, faserG: eintrag.faserG, zuckerG: eintrag.zuckerG, salzG: eintrag.salzG };
+  const faktor = neueZahl / basis.zahl;
   return {
     ...eintrag,
     quantity: mengeSchreiben(neueZahl, alt.einheit),
-    kcal: Math.round(eintrag.kcal * faktor),
-    proteinG: runde1(eintrag.proteinG * faktor),
-    fatG: runde1(eintrag.fatG * faktor),
-    carbsG: runde1(eintrag.carbsG * faktor),
-    ...(eintrag.faserG !== undefined ? { faserG: runde1(eintrag.faserG * faktor) } : {}),
-    ...(eintrag.zuckerG !== undefined ? { zuckerG: runde1(eintrag.zuckerG * faktor) } : {}),
-    ...(eintrag.salzG !== undefined ? { salzG: Math.round(eintrag.salzG * faktor * 100) / 100 } : {}),
-  };
+    kcal: Math.round(basis.kcal * faktor),
+    proteinG: runde1(basis.proteinG * faktor),
+    fatG: runde1(basis.fatG * faktor),
+    carbsG: runde1(basis.carbsG * faktor),
+    ...(basis.faserG !== undefined ? { faserG: runde1(basis.faserG * faktor) } : {}),
+    ...(basis.zuckerG !== undefined ? { zuckerG: runde1(basis.zuckerG * faktor) } : {}),
+    ...(basis.salzG !== undefined ? { salzG: Math.round(basis.salzG * faktor * 100) / 100 } : {}),
+    mengeBasis: basis,
+  } as FoodEntry;
+}
+
+interface MengeBasis {
+  zahl: number;
+  einheit: string;
+  kcal: number;
+  proteinG: number;
+  fatG: number;
+  carbsG: number;
+  faserG?: number;
+  zuckerG?: number;
+  salzG?: number;
 }
 
 /**
@@ -290,8 +315,9 @@ export function mengeInEinheitSetzen(eintrag: PostenMitBasis, anzahl: number, ei
     ? `${zahl} ${einheit.name}`
     : `${zahl} ${einheit.name} (${Math.round(gramm)} g)`;
   const stueck = stueckGramm(eintrag);
+  const { mengeBasis: _alt, ...ohneMengeBasis } = eintrag as PostenMitBasis & { mengeBasis?: unknown };
   return {
-    ...eintrag,
+    ...ohneMengeBasis,
     quantity,
     kcal: Math.round(basis.kcal * f),
     proteinG: runde1(basis.proteinG * f),
