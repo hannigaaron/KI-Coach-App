@@ -121,6 +121,10 @@ export interface FoodEntry {
   carbsG: number;
   /** Foto der Packung von Open Food Facts, wenn der Posten von dort kommt. */
   bild?: string;
+  /** Ballaststoffe, Zucker und Salz in Gramm, nur wo die Tabelle sie kennt, siehe mikro.ts. */
+  faserG?: number;
+  zuckerG?: number;
+  salzG?: number;
 }
 
 export interface DayTotals {

@@ -62,3 +62,4 @@ export * from "./regeneration.js";
 export * from "./schlafwert.js";
 export * from "./koerpersignale.js";
 export * from "./normbereiche.js";
+export * from "./mikro.js";

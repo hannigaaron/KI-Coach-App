@@ -65,6 +65,9 @@ export function mengeSetzen(eintrag: FoodEntry, neueZahl: number): FoodEntry {
     proteinG: runde1(eintrag.proteinG * faktor),
     fatG: runde1(eintrag.fatG * faktor),
     carbsG: runde1(eintrag.carbsG * faktor),
+    ...(eintrag.faserG !== undefined ? { faserG: runde1(eintrag.faserG * faktor) } : {}),
+    ...(eintrag.zuckerG !== undefined ? { zuckerG: runde1(eintrag.zuckerG * faktor) } : {}),
+    ...(eintrag.salzG !== undefined ? { salzG: Math.round(eintrag.salzG * faktor * 100) / 100 } : {}),
   };
 }
 

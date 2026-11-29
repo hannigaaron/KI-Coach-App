@@ -5292,3 +5292,7 @@ button.rz-mini.rz-tausch { color: var(--accent-text); }
 .sw-bedarf { display: flex; align-items: baseline; gap: var(--s-3); margin: var(--s-3) 0 var(--s-1); }
 .sw-bedarf b { font-size: var(--t-xl); font-weight: 700; color: var(--brand-text, var(--text)); }
 .sw-bedarf span { color: var(--muted); font-size: var(--t-sm); }
+
+.mikro-zeile { display: flex; flex-wrap: wrap; gap: var(--s-1) var(--s-4); margin: var(--s-3) 0 0; font-size: var(--t-sm); color: var(--muted); }
+.mikro-zeile b { color: var(--text); font-weight: 600; }
+.mikro-zeile small { flex-basis: 100%; font-size: var(--t-xs, 12px); }
