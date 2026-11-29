@@ -49,3 +49,31 @@ test("Spätes Zubettgehen bekommt den Tipp mit dem Handy", () => {
 test("Wer schläft wie geplant, bekommt keinen Vorwurf", () => {
   assert.match(schlafWoche([nacht(480, 470), nacht(480, 490)]).tipp, /so, wie du es dir vorgenommen hast/);
 });
+
+import { schlafbedarf } from "./schlafplan.js";
+
+const messNacht = (min: number | null, quelle: "health" | "app" | null = "health") => ({ tag: "2026-11-01", geplantMin: 480, tatsaechlichMin: min, quelle, spaeterMin: null });
+
+test("Schlafbedarf: ohne drei gemessene Nächte nur das Ziel", () => {
+  const b = schlafbedarf([messNacht(360), messNacht(360)], 480, "06:30");
+  assert.equal(b.schuldMin, 0);
+  assert.equal(b.bedarfMin, 480);
+  assert.equal(b.schlafenszeit, "22:15");
+});
+
+test("Schlafbedarf: ein Viertel des Defizits, höchstens 60 Minuten", () => {
+  const b = schlafbedarf([messNacht(420), messNacht(420), messNacht(420), messNacht(420)], 480, "06:30");
+  assert.equal(b.schuldMin, 60);
+  const wenig = schlafbedarf([messNacht(450), messNacht(450), messNacht(450)], 480, "06:30");
+  assert.equal(wenig.schuldMin, 25);
+  assert.match(b.satz, /Defizit/);
+});
+
+test("Schlafbedarf: Belastung und Zeit im Bett", () => {
+  assert.equal(schlafbedarf([], 480, "06:30", 1.4).belastungMin, 30);
+  assert.equal(schlafbedarf([], 480, "06:30", 1.15).belastungMin, 15);
+  assert.equal(schlafbedarf([], 480, "06:30", 0.9).belastungMin, 0);
+  // Schlaf aus der App ist Zeit im Bett und zählt nicht als Defizit.
+  assert.equal(schlafbedarf([messNacht(300, "app"), messNacht(300, "app"), messNacht(300, "app")], 480, "06:30").schuldMin, 0);
+  assert.equal(schlafbedarf([], 300, "06:30").basisMin, 420);
+});

@@ -5288,3 +5288,7 @@ button.rz-mini.rz-tausch { color: var(--accent-text); }
 }
 .bs-zurueck[hidden] { display: none; }
 .bs-zurueck .chev { width: 8px; height: 8px; border-left: 2px solid currentColor; border-bottom: 2px solid currentColor; transform: rotate(45deg); margin-left: 4px; }
+
+.sw-bedarf { display: flex; align-items: baseline; gap: var(--s-3); margin: var(--s-3) 0 var(--s-1); }
+.sw-bedarf b { font-size: var(--t-xl); font-weight: 700; color: var(--brand-text, var(--text)); }
+.sw-bedarf span { color: var(--muted); font-size: var(--t-sm); }

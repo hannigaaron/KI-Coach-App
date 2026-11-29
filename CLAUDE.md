@@ -2037,6 +2037,16 @@ keinen Vergleich, nur den Plan.
 Ungeprüft: der Tipp auf die Mitteilung am Gerät. Im Browser geprüft sind
 Blatt und Woche in beiden Modi.
 
+### Schlafbedarf für heute Nacht
+
+`schlafbedarf` in `schlafplan.ts`, angezeigt in `schlafWocheHtml` unter dem
+Morgen Check-in. Ziel aus dem eigenen Plan (nie unter sieben Stunden), dazu
+ein Viertel des Defizits der letzten gemessenen Nächte (höchstens 60 Minuten,
+erst ab drei Nächten aus Apple Health) und 15 oder 30 Minuten nach einer
+Woche mit Belastungsverhältnis ab 1,1 oder 1,3. Die Schlafenszeit ist Wecker
+minus Bedarf minus 15 Minuten zum Einschlafen, auf 5 Minuten gerundet. Die
+Teile sind Regeln der App. Zeit im Bett aus der App zählt nie als Schuld.
+
 ## Der Guten Morgen Check-in
 
 `packages/core/src/morgencheck.ts` rechnet, `apps/pwa/js/morgen.js` zeigt,
