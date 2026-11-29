@@ -413,6 +413,15 @@ Strichfiguren, keine Clip Art, keine Karten mit Rahmen um Text.
   "Isolation Curl" und "Scott Curl" stehen am Preacher Curl, "High Row" und
   "Rudern von oben" an der High Row.
 
+Jede Übung trägt als letzten Punkt "Darauf achten", den häufigsten
+Technikfehler, `ACHTUNG` in `apps/pwa/js/uebungen-hinweise.js`, mit Test.
+Eine Übung, die nicht in der Datenbank steht (`eigen-`, aus Diktat oder
+Import), öffnet jetzt ebenfalls eine Detailseite, `eigeneUebung` in
+`uebungen.js`: ohne Foto, die Schritte schreibt daevo einmal auf Haiku und
+merkt sie in `settings.uebungInfos`, `eigeneUebungAnleitung` in
+`assistant.js`, und das Video ist eine Suche auf YouTube und als Suche
+beschriftet. Ein geratenes Video wäre schlimmer als keins.
+
 ### Trainingspläne
 
 Menüpunkt "Trainingsplan", drei Reiter: Mein Plan, Anpassen, Übungen. Ein
@@ -1064,7 +1073,7 @@ der Präsentation, im Chat und im Morgen Check-in.
 
 ```bash
 npm install
-npm test           # 1596 Tests
+npm test           # 1598 Tests
 npm run serve:pwa  # Web App auf http://localhost:8080
 npm run dev        # API auf http://localhost:8787
 npm run build:pwa  # statische Ausgabe nach dist-pages
@@ -1654,6 +1663,16 @@ vorn, auf der Kalenderseite ganz oben als dunkle Karte mit Story Balken,
 Untergrenze und Schluss, `ABSCHLUSS_KARTEN`. Vorher stand "Als Präsentation
 ansehen" unter der ganzen Liste, und niemand scrollte dorthin. Ausserdem über die Mitteilung am Abend
 und unter einer Antwort mit Briefing im Chat, Vermerk "Briefing erstellt".
+
+### Parken statt schliessen
+
+Führt eine Karte auf eine andere Seite, etwa Essen nachtragen, Dein Tag
+oder eine Antwort ins Gespräch, wird die Präsentation geparkt,
+`parken` und `fortsetzen` an der Steuerung aus `briefingZeigen`. Oben steht
+dann `#bsZurueck`, "Zurück zu deinem Wochenrückblick", und schliesst sich ein
+Blatt, das danach geöffnet wurde, geht es von selbst auf dieselbe Karte
+zurück, ein Beobachter in `app.js`. Einwilligung und Abo zählen dabei nicht.
+Vorher war man nach dem Nachtragen draussen und musste von vorn anfangen.
 
 ### Sieben weitere Präsentationen
 

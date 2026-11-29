@@ -194,3 +194,20 @@ test("ein eigenes Video aus Google Drive öffnet Drive und sagt das", () => {
   assert.equal(videoLink(u), "https://drive.google.com/file/d/1ZfwNRnH91xKjaLNLG3bkdY4F8pp8OTvi/view");
   assert.match(videoHtml(u), /öffnet Google Drive/);
 });
+
+test("jede Übung hat einen Punkt Darauf achten, und er steht in der Anleitung", async () => {
+  const { ACHTUNG } = await import("./uebungen-hinweise.js");
+  for (const u of UEBUNGEN) {
+    assert.ok(ACHTUNG[u.id]?.length > 20, `${u.id} hat keinen Hinweis`);
+    assert.match(schritteHtml(u), /Darauf achten/);
+  }
+  for (const id of Object.keys(ACHTUNG)) assert.ok(UEBUNGEN.some((u) => u.id === id), `${id} gibt es nicht`);
+});
+
+test("eine eigene Übung: Suche auf YouTube statt eines geratenen Videos", async () => {
+  const { eigeneUebung, videoLink, videoHtml } = await import("./uebungen.js");
+  const u = eigeneUebung("eigen-zercher-squat", "Zercher Squat", { steps: ["a b c d", "e f g h", "i j k l"], achtung: "Rücken gerade halten.", muskeln: ["Quadrizeps"] });
+  assert.match(videoLink(u), /youtube\.com\/results\?search_query=Zercher%20Squat/);
+  assert.match(videoHtml(u), /Erklärvideos suchen/);
+  assert.match(schritteHtml(u), /Rücken gerade halten/);
+});

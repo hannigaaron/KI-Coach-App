@@ -9,6 +9,7 @@
  * `uebungenStarten` fasst `document` an und wird deshalb erst beim Aufruf
  * ausgeführt.
  */
+import { ACHTUNG } from "./uebungen-hinweise.js";
 import { foldUmlauts } from "@daevo/core";
 import { UEBUNGEN } from "./uebungen-daten.js";
 import { fortschrittHtml } from "./uebungskurve.js";
@@ -155,7 +156,12 @@ export const alternativPfad = (u) => `./img/uebungen/alternative/${u.id}.jpg`;
  */
 export const videoLink = (u) => (u.video.quelle === "drive"
   ? `https://drive.google.com/file/d/${u.video.id}/view`
-  : `https://www.youtube.com/watch?v=${u.video.id}`);
+  // Eine Übung, die daevo nicht kennt, hat kein geprüftes Video. Dann führt
+  // der Knopf zur Suche auf YouTube mit Name und "Ausführung", ehrlich als
+  // Suche beschriftet statt eines geratenen Videos.
+  : u.video.quelle === "suche"
+    ? `https://www.youtube.com/results?search_query=${encodeURIComponent(`${u.video.id} richtige Ausführung`)}`
+    : `https://www.youtube.com/watch?v=${u.video.id}`);
 
 /** Die Zeile in der Liste: Muskeln und Gerät, mehr nicht. */
 export function untertitel(u) {
@@ -187,13 +193,32 @@ export const hauptmuskelnText = (u) => mitPunkt(u.primaryMuscles);
 export const nebenmuskelnText = (u) => mitPunkt(u.secondaryMuscles);
 export const gruppenName = (u) => GRUPPEN.find((g) => g.id === u.gruppe)?.name ?? "";
 
+/** Die Schritte und als letzter Punkt, worauf man achtet. */
 export function schritteHtml(u) {
-  return u.steps.map((s) => `<li>${esc(s)}</li>`).join("");
+  const achtung = u.achtung ?? ACHTUNG[u.id];
+  return u.steps.map((s) => `<li>${esc(s)}</li>`).join("")
+    + (achtung ? `<li class="ue-achtung"><b>Darauf achten:</b> ${esc(achtung)}</li>` : "");
 }
 
-/** Drei Kennzahlen in einer Zeile: Niveau, Wiederholungen, Gerät. */
+/**
+ * Eine Übung, die nicht in der Datenbank steht, etwa aus einem diktierten
+ * oder importierten Plan. Vorher liess sie sich gar nicht öffnen und hatte
+ * weder Anleitung noch Video. Die Schritte schreibt daevo einmal und merkt
+ * sie, `info`, das Video ist eine Suche auf YouTube.
+ */
+export function eigeneUebung(id, name, info = null) {
+  return {
+    id, name, nameEn: info?.nameEn ?? "", eigen: true,
+    primaryMuscles: info?.muskeln ?? [], secondaryMuscles: [],
+    equipment: info?.geraet ?? "", level: "", repRange: info?.wdh ?? "",
+    steps: info?.steps?.length ? info.steps : [], achtung: info?.achtung ?? "",
+    gruppe: "", video: { quelle: "suche", id: name, kanal: "Suche auf YouTube" },
+  };
+}
+
+/** Drei Kennzahlen in einer Zeile: Niveau, Wiederholungen, Gerät. Leere fallen weg. */
 export function metaHtml(u) {
-  const zelle = (wert, name) => `<div class="ue-stat"><b>${esc(wert)}</b><span>${name}</span></div>`;
+  const zelle = (wert, name) => (wert ? `<div class="ue-stat"><b>${esc(wert)}</b><span>${name}</span></div>` : "");
   return [
     zelle(NIVEAUS[u.level] ?? u.level, "Niveau"),
     zelle(u.repRange, "Wdh."),
@@ -212,6 +237,11 @@ export function alternativeHtml(u) {
 
 /** Der feste Knopf am unteren Rand: öffnet das Erklärvideo auf YouTube. */
 export function videoHtml(u) {
+  if (u.video.quelle === "suche") {
+    return `<a class="ue-cta-knopf" href="${esc(videoLink(u))}" target="_blank" rel="noopener noreferrer">
+    <span class="ue-play" aria-hidden="true"></span><span>Erklärvideos suchen</span></a>
+    <p class="ue-cta-fuss">öffnet die Suche auf YouTube</p>`;
+  }
   const dauer = u.video.dauer ? ` · ${esc(u.video.dauer)} Min.` : "";
   return `<a class="ue-cta-knopf" href="${esc(videoLink(u))}" target="_blank" rel="noopener noreferrer">
     <span class="ue-play" aria-hidden="true"></span><span>Erklärvideo ansehen</span></a>
@@ -223,7 +253,7 @@ const $ = (id) => document.getElementById(id);
 /**
  * Hängt die Ansicht ein. Wird einmal beim Start gerufen.
  */
-export function uebungenStarten({ log = () => [], heute = () => new Date().toISOString().slice(0, 10) } = {}) {
+export function uebungenStarten({ log = () => [], heute = () => new Date().toISOString().slice(0, 10), eigeneQuelle = () => null, infoHolen = async () => null } = {}) {
   const zustand = { text: "", gruppe: "alle", geraet: "alle" };
 
   $("ueGruppen").innerHTML = GRUPPEN.map((g) => `<button type="button" class="ue-tab${g.id === "alle" ? " on" : ""}" data-gruppe="${g.id}" role="tab" aria-selected="${g.id === "alle"}">${g.name}</button>`).join("");
@@ -289,7 +319,10 @@ export function uebungenStarten({ log = () => [], heute = () => new Date().toISO
   const zeigeDetail = (u, ansicht = "info") => {
     offen = u;
     reiter(ansicht);
-    $("ueFoto").src = fotoPfad(u);
+    // Eine eigene Übung hat kein Foto. Ein leerer Rahmen sähe aus wie ein
+    // kaputtes Bild.
+    $("ueFoto").hidden = Boolean(u.eigen);
+    if (!u.eigen) $("ueFoto").src = fotoPfad(u);
     $("ueFoto").alt = `${u.name}: so sieht die Ausführung aus`;
     $("ueGruppe").textContent = gruppenName(u);
     $("ueTitel").textContent = u.name;
@@ -299,7 +332,10 @@ export function uebungenStarten({ log = () => [], heute = () => new Date().toISO
     $("ueNebenZeile").hidden = !neben;
     $("ueNeben").innerHTML = neben;
     $("ueMeta").innerHTML = metaHtml(u);
-    $("ueSchritte").innerHTML = schritteHtml(u);
+    $("ueSchritte").innerHTML = u.eigen && !u.steps.length
+      ? '<li class="ue-achtung">daevo schreibt die Anleitung für diese Übung, einen Moment.</li>'
+      : schritteHtml(u);
+    $("ueMeta").hidden = Boolean(u.eigen && !u.repRange);
     $("ueAlternative").innerHTML = alternativeHtml(u);
     $("ueVideo").innerHTML = videoHtml(u);
     $("ueDetail").hidden = false;
@@ -337,5 +373,21 @@ export function uebungenStarten({ log = () => [], heute = () => new Date().toISO
   }
 
   zeichnen();
-  return { schliessen, modus, oeffne: (id, ansicht) => { const u = uebungNach(id); if (u) zeigeDetail(u, ansicht); } };
+  const oeffne = (id, ansicht) => {
+    const u = uebungNach(id);
+    if (u) return zeigeDetail(u, ansicht);
+    const eigen = eigeneQuelle(id);
+    if (!eigen) return;
+    const e = eigeneUebung(id, eigen.name, eigen.info);
+    zeigeDetail(e, ansicht);
+    if (e.steps.length) return;
+    // Die Anleitung kommt einmal aus dem Modell und wird gemerkt. Ist die
+    // Seite inzwischen eine andere, wird nichts überschrieben.
+    infoHolen(id, eigen.name).then((info) => {
+      if (offen?.id !== id) return;
+      if (info) zeigeDetail(eigeneUebung(id, eigen.name, info), ansicht);
+      else $("ueSchritte").innerHTML = '<li class="ue-achtung">Eine Anleitung braucht die KI. Das Erklärvideo unten zeigt die Ausführung.</li>';
+    }).catch(() => {});
+  };
+  return { schliessen, modus, oeffne };
 }

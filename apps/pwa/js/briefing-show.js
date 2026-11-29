@@ -358,6 +358,8 @@ export function briefingZeigen(briefing, wurzel, { aktion, anpassen, antworten, 
   const antwortGeben = antworten ?? globalThis.daevoStoryAntwort;
   let folien = (briefing?.folien ?? []).filter(Boolean);
   if (!wurzel || !folien.length) return null;
+  // Eine neue Präsentation ersetzt eine geparkte.
+  wurzel.dispatchEvent(new CustomEvent("bs-zu", { detail: { name } }));
   const wenigBewegung = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
   wurzel.innerHTML = `
     <div class="bs-leisten"></div>
@@ -405,7 +407,33 @@ export function briefingZeigen(briefing, wurzel, { aktion, anpassen, antworten, 
     cancelAnimationFrame(bild);
     wurzel.hidden = true;
     wurzel.innerHTML = "";
+    geparkt = false;
     document.removeEventListener("keydown", taste);
+    wurzel.dispatchEvent(new CustomEvent("bs-zu", { detail: { name } }));
+  };
+
+  // Parken statt schliessen: führt eine Karte auf eine andere Seite, etwa
+  // Essen nachtragen, bleibt die Präsentation auf ihrer Karte liegen. Die App
+  // zeigt dann einen Weg zurück und kehrt von selbst zurück, wenn das Blatt
+  // zu ist. Vorher war man nach dem Nachtragen draussen und musste den
+  // Rückblick von vorn ansehen.
+  let geparkt = false;
+  const parken = () => {
+    geparkt = true;
+    aussen = true;
+    pauseSeit = performance.now();
+    wurzel.hidden = true;
+    document.removeEventListener("keydown", taste);
+    wurzel.dispatchEvent(new CustomEvent("bs-geparkt", { detail: { name } }));
+  };
+  const fortsetzen = () => {
+    if (!geparkt) return;
+    geparkt = false;
+    wurzel.hidden = false;
+    document.addEventListener("keydown", taste);
+    aussen = false;
+    zeigen(index, { ohneAnimation: true });
+    wurzel.dispatchEvent(new CustomEvent("bs-weiter", { detail: { name } }));
   };
 
   const taste = (ev) => {
@@ -454,7 +482,8 @@ export function briefingZeigen(briefing, wurzel, { aktion, anpassen, antworten, 
     if (!text) return form.antwort?.focus();
     const f = folien[index];
     form.antwort.blur();
-    schliessen();
+    // Die Antwort läuft im Gespräch, die Präsentation wartet auf ihrer Karte.
+    parken();
     antwortGeben?.(text, { frage: f.frage, titel: f.titel, etikett: f.etikett, satz: f.satz, zahl: f.zahl, einheit: f.einheit, name });
   };
   wurzel.onclick = (ev) => {
@@ -466,13 +495,15 @@ export function briefingZeigen(briefing, wurzel, { aktion, anpassen, antworten, 
       const f = folien[index];
       const zeile = k.dataset.bsEssen !== undefined && f.art === "essen" ? f.mahlzeiten[Number(k.dataset.bsEssen)] : null;
       const weiter = anpassen?.(k.dataset.bsAnpassen || "essen", zeile, steuerung);
-      if (weiter === "schliessen") schliessen();
+      if (weiter === "schliessen") parken();
       return;
     }
     const was = k.dataset.bs;
     if (was === "nochmal") return zeigen(0);
     // Teilen und ähnliches lassen die Präsentation offen, alles andere schliesst sie.
-    if (was && aktion?.(was, steuerung) === "bleiben") return;
+    const antwort = was ? aktion?.(was, steuerung) : undefined;
+    if (antwort === "bleiben") return;
+    if (antwort === "parken") return parken();
     schliessen();
   };
   document.addEventListener("keydown", taste);
@@ -493,6 +524,10 @@ export function briefingZeigen(briefing, wurzel, { aktion, anpassen, antworten, 
       zeigen(i >= 0 ? i : Math.min(index, folien.length - 1), { ohneAnimation: true });
     },
     schliessen,
+    /** Auf eine andere Seite: die Präsentation bleibt auf dieser Karte liegen. */
+    parken,
+    fortsetzen,
+    get geparkt() { return geparkt; },
   };
 
   wurzel.setAttribute("aria-label", name);
