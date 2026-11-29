@@ -1,5 +1,6 @@
 import Foundation
 import Capacitor
+import WidgetKit
 import WatchConnectivity
 import UIKit
 import HealthKit
@@ -148,6 +149,7 @@ public class UhrPlugin: CAPPlugin, CAPBridgedPlugin {
     public let jsName = "Uhr"
     public let pluginMethods: [CAPPluginMethod] = [
         CAPPluginMethod(name: "stand", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "widgetStand", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "senden", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "abholen", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "antworten", returnType: CAPPluginReturnPromise),
@@ -207,6 +209,19 @@ public class UhrPlugin: CAPPlugin, CAPBridgedPlugin {
             "gekoppelt": s?.isPaired ?? false,
             "installiert": s?.isWatchAppInstalled ?? false,
         ])
+    }
+
+    /// Schreibt den Stand des Tages für das iPhone Widget in die App Group und
+    /// lässt es neu laden. Das Widget rechnet nichts selbst.
+    @objc func widgetStand(_ call: CAPPluginCall) {
+        guard let stand = call.getObject("stand"),
+              let daten = try? JSONSerialization.data(withJSONObject: stand),
+              let speicher = UserDefaults(suiteName: "group.de.daevo.app") else {
+            call.resolve(["geschrieben": false]); return
+        }
+        speicher.set(daten, forKey: "daevo.widget.stand")
+        WidgetCenter.shared.reloadTimelines(ofKind: "DaevoHeute")
+        call.resolve(["geschrieben": true])
     }
 
     @objc func senden(_ call: CAPPluginCall) {

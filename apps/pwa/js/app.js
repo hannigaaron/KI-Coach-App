@@ -1137,6 +1137,7 @@ document.addEventListener("click", (event) => {
 
 function refreshAll() {
   uhrSpaeter();
+  widgetSpaeter();
   planSpaeter();
   const visible = document.querySelector(".view:not([hidden])");
   const numbers = dayNumbers(day);
@@ -8922,7 +8923,24 @@ globalThis.daevoUhrFrage = async (id, text) => {
 /** Nach einer Änderung nicht sofort, sondern gebündelt: ein Tag hat viele kleine Änderungen. */
 // eslint-disable-next-line no-var
 var uhrTimer = 0;
+// Das Widget auf dem iPhone bekommt denselben Stand wie die Uhr, auch ohne Uhr.
+var widgetTimer = 0;
+function widgetSpaeter() {
+  if (!istNativ() || !store.getProfile()) return;
+  clearTimeout(widgetTimer);
+  widgetTimer = setTimeout(() => {
+    try {
+      const z = dayNumbers(), r = (x) => Math.round(Number(x) || 0);
+      nativAufruf("Uhr", "widgetStand", { stand: {
+        tag: todayIso(), kcal: r(z.totals.kcal), kcalZiel: r(z.targets.kcal), protein: r(z.totals.proteinG), proteinZiel: r(z.targets.proteinG),
+        wasserMl: r(z.totals.waterMl), wasserZiel: r(z.targets.waterMl),
+      } }).catch(() => {});
+    } catch { /* ohne Stand bleibt das Widget beim letzten */ }
+  }, 1500);
+}
+
 function uhrSpaeter() {
+  widgetSpaeter();
   if (!istNativ() || !uhrDa) return;
   clearTimeout(uhrTimer);
   uhrTimer = setTimeout(() => uhrSenden().catch(() => {}), 1500);

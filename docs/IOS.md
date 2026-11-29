@@ -156,3 +156,22 @@ Was du beim ersten Test prüfst:
 
 Geht etwas nicht, in Xcode unten die Konsole kopieren und schicken. Die
 Meldungen der Plugins stehen dort im Klartext.
+
+## Widget auf dem Homebildschirm und Sperrbildschirm
+
+Quelle: `apps/ios/widget/daevo Widget/DaevoWidget.swift`. Zeigt offene
+Kalorien als Ring, dazu Eiweiss und Wasser, auf dem Sperrbildschirm den Ring
+allein. Die App schreibt den Stand über `UhrPlugin.widgetStand` in die App
+Group `group.de.daevo.app`, das Widget liest ihn und rechnet nichts.
+
+Einmal in Xcode anlegen:
+
+1. File, New, Target, Widget Extension, Name `daevo Widget`, "Include Live
+   Activity" und "Include Configuration App Intent" abwählen.
+2. Die erzeugte Swift Datei löschen und `DaevoWidget.swift` aus
+   `apps/ios/widget/daevo Widget` ins Ziel ziehen.
+3. Bei App und Widget unter Signing & Capabilities App Groups hinzufügen,
+   `group.de.daevo.app`, dieselbe wie bei der Uhr.
+4. Bundle Kennung `de.daevo.app.widget`, iOS Mindestversion wie die App.
+
+Ungeprüft: hier gibt es kein Xcode, die Datei ist nicht kompiliert.

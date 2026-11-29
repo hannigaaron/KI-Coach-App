@@ -19,4 +19,7 @@ Alles, was nur du tun kannst. Wird laufend ergänzt. Die dringendsten Punkte ste
 
 ## Von mir erledigt, bitte prüfen
 
-(wird laufend ergänzt)
+- Essenserkennung ohne KI: 97 Prozent von 108 Alltagssätzen (vorher 69). Stichprobe in der App machen, vor allem Marken.
+- Schlafbedarf und Schlafenszeit unter dem Morgen Check-in: die Zuschläge sind Regeln der App, sag mir, wenn dir die Zahlen zu hoch oder niedrig vorkommen.
+- VO2max, Körperfett, Ruhepuls mit Normbereich auf Heute.
+- iPhone Widget: Quelle fertig, aber das Ziel musst du in Xcode anlegen (docs/IOS.md, Abschnitt Widget).
