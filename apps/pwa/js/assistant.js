@@ -4,7 +4,7 @@ import {
   mahlzeitAusFoto, modellFuerBilder, naehrwerteImNetz, produktPerBarcode, produkteSuchen, summiere, vorratAusFoto,
   todoistAbhaken, todoistAnlegen, todoistAufgaben, todoistIdVon, todoistWiederOeffnen, PERSONA_TEILE,
 } from "@daevo/coach";
-import { essenszeitAus, foldUmlauts, schlafwert, schlafZiel, wochenrueckblick, wochenbeginn, wochenschnitt, wochenschnittText, tagKurz, tagStand, rueckblickArt, periodeBeenden, periodeBeginnen, suchWoerter, symptomUmschalten, trefferWerten, zyklusText, SYMPTOME, uebungErlaubt, vorausblick, vorausblickText, vorausblickUhrzeit, tagesessen, tagesessenText, trainingAusProfil, tagesbriefing, freienPlatzFinden, platzText, tagLang, tagWort, tagAufloesen, tagVerschieben, tagAusText, aufgabeStufe, vernachlaessigteBereiche, bereichDerAufgabe, familienNamenAus, anheben, einzeltrainingBauen, abdeckungsLuecken, FOKUS_NAME, alternativen, planNachrechnen, positionFuer, regeneration, regenText, koerperlage, koerperlageText,
+import { zyklusStand, essenszeitAus, foldUmlauts, schlafwert, schlafZiel, wochenrueckblick, wochenbeginn, wochenschnitt, wochenschnittText, tagKurz, tagStand, rueckblickArt, periodeBeenden, periodeBeginnen, suchWoerter, symptomUmschalten, trefferWerten, zyklusText, SYMPTOME, uebungErlaubt, vorausblick, vorausblickText, vorausblickUhrzeit, tagesessen, tagesessenText, trainingAusProfil, tagesbriefing, freienPlatzFinden, platzText, tagLang, tagWort, tagAufloesen, tagVerschieben, tagAusText, aufgabeStufe, vernachlaessigteBereiche, bereichDerAufgabe, familienNamenAus, anheben, einzeltrainingBauen, abdeckungsLuecken, FOKUS_NAME, alternativen, planNachrechnen, positionFuer, regeneration, regenText, koerperlage, koerperlageText,
 } from "@daevo/core";
 import { REGIONEN } from "./muskelkarte.js";
 import { regenTrainings, regenGefuehlHeute } from "./regeneration-daten.js";
@@ -674,14 +674,24 @@ export function koerperText(heute = todayIso()) {
   if (o2) teile.push(`Sauerstoff im Blut ${Math.round(o2.g.sauerstoff <= 1 ? o2.g.sauerstoff * 100 : o2.g.sauerstoff)} %`);
   const achtsam = tage.slice(0, 7).reduce((s, t) => s + (zahl(t.g.achtsamMinuten) ? Number(t.g.achtsamMinuten) : 0), 0);
   if (achtsam) teile.push(`Achtsamkeit in den letzten sieben Tagen ${Math.round(achtsam)} Minuten`);
-  const lage = koerperlage(signalTage(heute), heute);
+  const lage = koerperlage(signalTage(heute), heute, phaseFuerSignale());
   const lageText = lage.stufe === "offen" ? "" : `\n${koerperlageText(lage)}`;
   return teile.length ? `Apple Health: ${teile.join(". ")}.${lageText}` : "";
 }
 
 /** Die Tage mit Körpersignalen für den Kern, 42 Tage zurück, damit 28 Tage Schnitt vor gestern reichen. */
+/**
+ * Die Zyklusphase je Tag für den Vergleich der Körpersignale, oder
+ * undefined ohne Zyklus. Mit hormoneller Verhütung gibt es keine Phasen.
+ */
+export function phaseFuerSignale() {
+  const daten = store.getSettings().zyklus;
+  if (!daten?.an || daten.verhuetung === "hormonell" || !(daten.perioden || []).length) return undefined;
+  return (tag) => zyklusStand(daten, tag).phase ?? null;
+}
+
 export function signalTage(heute = todayIso()) {
-  return Array.from({ length: 42 }, (_, i) => {
+  return Array.from({ length: 130 }, (_, i) => {
     const tag = new Date(Date.parse(`${heute}T00:00:00Z`) - i * 86400000).toISOString().slice(0, 10);
     const g = store.getDay(tag).gesundheit || {};
     return { tag, hrv: g.hrv ?? null, ruhepuls: g.ruhepuls ?? null, atemfrequenz: g.atemfrequenz ?? null, handgelenkTemp: g.handgelenkTemp ?? null };

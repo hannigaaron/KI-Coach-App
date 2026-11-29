@@ -58,6 +58,7 @@ import {
   offOptionen, uhrKiZugang, tagesplan,
   verlaufTag, wochenschnittFuer, gemessenerVerbrauch,
   signalTage,
+  phaseFuerSignale,
 } from "./assistant.js";
 import { zyklusAnsicht, zyklusSichtbar } from "./zyklus-ui.js";
 import { entwurfMitUhr, uhrAufgaben, uhrEreignisseAnwenden, uhrMeldung, uhrPaket, uhrTermine } from "./uhr.js";
@@ -1710,7 +1711,7 @@ function kommaZahl(x, stellen = 0) {
 /** Die Körpersignale gegen den eigenen Schnitt, als Zeilen mit Linie über 14 Tage. */
 function koerperHtml() {
   const heute = todayIso();
-  const lage = koerperlage(signalTage(heute), heute);
+  const lage = koerperlage(signalTage(heute), heute, phaseFuerSignale());
   const g = store.getDay(heute).gesundheit || {};
   const gestern = store.getDay(tagVor(heute, 1)).gesundheit || {};
   const tag = Number.isFinite(g.pulsSchnitt) ? g : gestern;

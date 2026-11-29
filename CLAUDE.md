@@ -2011,9 +2011,12 @@ ausdrückliches Aus. `HEALTH_FASSUNG` steht auf 4, damit iOS nach dem neuen
 Typ fragt. Die Einwilligung für die KI steht auf Fassung 2, der Zyklus geht
 dort mit. Ungeprüft: der Swift Teil ist hier nicht kompiliert.
 
-Offen: die HRV in der Bereitschaft wird noch nicht gegen dieselbe Phase der
-letzten Zyklen verglichen, wie im Entwurf beschrieben. Die Bereitschaft
-liest die HRV bisher gar nicht.
+Die Körpersignale vergleichen mit Tagen derselben Phase, `phaseVon` an
+`koerperlage` und `signalVon`, `phaseFuerSignale` in `assistant.js`: ab sieben
+Tagen derselben Phase aus den letzten 120, sonst der Schnitt der 28 Tage.
+Ohne Zyklus oder mit hormoneller Verhütung gibt es keine Phasen und damit den
+alten Vergleich. Die Lutealphase hat meist niedrigere HRV und höheren
+Ruhepuls (Schmalenberger und andere, Frontiers in Physiology 2021).
 
 ## Die Nacht meldet sich selbst
 

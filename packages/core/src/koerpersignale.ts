@@ -39,7 +39,15 @@ export interface Signal {
   richtung: "belastet" | "erholt" | "im_rahmen" | "offen";
   /** Die letzten 14 Tage für die Linie, null ohne Wert. */
   verlauf: Array<number | null>;
+  /** Gesetzt, wenn die Basis nur aus Tagen derselben Zyklusphase stammt. */
+  phase?: string;
 }
+
+/** Die Zyklusphase eines Tages, oder null, wenn es keine gibt (kein Zyklus, hormonelle Verhütung). */
+export type PhaseVon = (tag: string) => string | null;
+
+/** Wie weit zurück Tage derselben Phase gesucht werden: gut vier Zyklen. */
+const PHASEN_FENSTER = 120;
 
 export interface Koerperlage {
   stufe: "entspannt" | "im_rahmen" | "angespannt" | "offen";
@@ -67,7 +75,7 @@ function tagMinus(tag: string, n: number): string {
 }
 
 /** Ein Signal gegen die 28 Tage vor seinem jüngsten Wert. */
-export function signalVon(tage: SignalTag[], art: SignalArt, heute: string): Signal | null {
+export function signalVon(tage: SignalTag[], art: SignalArt, heute: string, phaseVon?: PhaseVon): Signal | null {
   const nachTag = new Map(tage.map((t) => [t.tag, t]));
   const jung = [heute, tagMinus(heute, 1)].find((t) => zahl(nachTag.get(t)?.[art]) !== null);
   if (!jung) return null;
@@ -77,7 +85,21 @@ export function signalVon(tage: SignalTag[], art: SignalArt, heute: string): Sig
     const v = zahl(nachTag.get(tagMinus(jung, i))?.[art]);
     if (v !== null) davor.push(v);
   }
-  const basis = davor.length >= MIN_BASIS ? median(davor) : null;
+  // Im Zyklus verschiebt sich die Lage: in der Lutealphase liegt die HRV
+  // meist niedriger und der Ruhepuls höher als davor (Schmalenberger und
+  // andere, Frontiers in Physiology 2021, Review). Wer einen Zyklus führt,
+  // wird mit Tagen derselben Phase verglichen, sobald es sieben gibt.
+  const phase = phaseVon?.(jung) ?? null;
+  let phasenWerte: number[] = [];
+  if (phase && phaseVon) {
+    for (let i = 1; i <= PHASEN_FENSTER; i++) {
+      const t = tagMinus(jung, i);
+      const v = zahl(nachTag.get(t)?.[art]);
+      if (v !== null && phaseVon(t) === phase) phasenWerte.push(v);
+    }
+  }
+  const nachPhase = phasenWerte.length >= MIN_BASIS;
+  const basis = nachPhase ? median(phasenWerte) : davor.length >= MIN_BASIS ? median(davor) : null;
   const abweichung = basis === null ? null : Math.round((wert - basis) * 100) / 100;
   let richtung: Signal["richtung"] = "offen";
   if (basis !== null && abweichung !== null) {
@@ -86,7 +108,7 @@ export function signalVon(tage: SignalTag[], art: SignalArt, heute: string): Sig
     richtung = belastet >= g.leicht ? "belastet" : belastet <= -g.leicht ? "erholt" : "im_rahmen";
   }
   const verlauf = Array.from({ length: 14 }, (_, i) => zahl(nachTag.get(tagMinus(heute, 13 - i))?.[art]));
-  return { art, wert, tag: jung, basis, abweichung, richtung, verlauf };
+  return { art, wert, tag: jung, basis, abweichung, richtung, verlauf, ...(nachPhase && phase ? { phase } : {}) };
 }
 
 /** Ab wann ein Signal leicht und deutlich auf Belastung deutet. HRV in Prozent. */
@@ -103,9 +125,9 @@ const GRENZE: Record<SignalArt, { leicht: number; deutlich: number }> = {
  * werden und öfter aus anderen Gründen schwanken. Ab drei Punkten
  * angespannt, null heisst entspannt.
  */
-export function koerperlage(tage: SignalTag[], heute: string): Koerperlage {
+export function koerperlage(tage: SignalTag[], heute: string, phaseVon?: PhaseVon): Koerperlage {
   const signale = (["hrv", "ruhepuls", "atemfrequenz", "handgelenkTemp"] as SignalArt[])
-    .map((a) => signalVon(tage, a, heute)).filter((s): s is Signal => s !== null);
+    .map((a) => signalVon(tage, a, heute, phaseVon)).filter((s): s is Signal => s !== null);
   const mitBasis = signale.filter((s) => s.basis !== null);
   if (!mitBasis.some((s) => s.art === "hrv" || s.art === "ruhepuls")) {
     return { stufe: "offen", punkte: 0, signale, text: "Für eine Einschätzung braucht daevo HRV oder Ruhepuls an mindestens sieben der letzten 28 Tage." };
@@ -133,7 +155,7 @@ export function koerperlageText(l: Koerperlage): string {
   const name: Record<SignalArt, string> = { hrv: "HRV", ruhepuls: "Ruhepuls", atemfrequenz: "Atemfrequenz", handgelenkTemp: "Hauttemperatur nachts" };
   const einheit: Record<SignalArt, string> = { hrv: "ms", ruhepuls: "bpm", atemfrequenz: "Atemzüge/min", handgelenkTemp: "°C" };
   const zeilen = l.signale.map((s) => {
-    const abw = s.abweichung === null ? "noch kein eigener Schnitt" : `${s.abweichung > 0 ? "+" : ""}${String(s.abweichung).replace(".", ",")} gegen deinen Schnitt von ${String(Math.round(s.basis! * 10) / 10).replace(".", ",")}`;
+    const abw = s.abweichung === null ? "noch kein eigener Schnitt" : `${s.abweichung > 0 ? "+" : ""}${String(s.abweichung).replace(".", ",")} gegen deinen Schnitt${s.phase ? " in dieser Zyklusphase" : ""} von ${String(Math.round(s.basis! * 10) / 10).replace(".", ",")}`;
     return `${name[s.art]} ${String(s.wert).replace(".", ",")} ${einheit[s.art]}, ${abw}`;
   });
   const stufe = { entspannt: "entspannt", im_rahmen: "im Rahmen", angespannt: "angespannt", offen: "offen" }[l.stufe];
