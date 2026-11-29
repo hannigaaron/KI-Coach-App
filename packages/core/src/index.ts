@@ -61,3 +61,4 @@ export * from "./prioritaetsmuster.js";
 export * from "./regeneration.js";
 export * from "./schlafwert.js";
 export * from "./koerpersignale.js";
+export * from "./normbereiche.js";

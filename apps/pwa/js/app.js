@@ -19,6 +19,7 @@ import {
   erinnerungZeile,
   istEinmalig,
   bilanzKurz, bilanzSatz, tageListe, tagStand, zeitraumText, uebungsTrend,
+  vo2maxEinordnung, koerperfettEinordnung, ruhepulsEinordnung,
 } from "@daevo/core";
 import { MODELL_JE_MODUS, MODELL_OPTIONEN, MODELLE, PREISE_STAND, aktuellesModell, produktPerBarcode, produkteSuchen } from "@daevo/coach";
 import { Coach, AnthropicProvider, FOODS } from "@daevo/coach";
@@ -1984,10 +1985,26 @@ function renderBewegung(n, istHeute) {
   }
   if (Number.isFinite(g.aktivKcal)) kacheln.push(["blitz", "fett", "Aktive Kalorien", zahlText(g.aktivKcal), "kcal", "laut Apple Watch", null]);
   if (Number.isFinite(g.schlafMinuten)) kacheln.push(["schlaf", "wellbeing", "Schlaf", `${Math.floor(g.schlafMinuten / 60)}:${String(Math.round(g.schlafMinuten % 60)).padStart(2, "0")}`, "h", "Nacht davor", g.schlafMinuten / 480]);
-  if (Number.isFinite(g.ruhepuls)) kacheln.push(["puls", "beziehung", "Ruhepuls", `${Math.round(g.ruhepuls)}`, "bpm", "Schläge je Minute", null]);
+  const rp = Number.isFinite(g.ruhepuls) ? ruhepulsEinordnung(g.ruhepuls) : null;
+  if (Number.isFinite(g.ruhepuls)) kacheln.push(["puls", "beziehung", "Ruhepuls", `${Math.round(g.ruhepuls)}`, "bpm", rp ? rp.urteil : "Schläge je Minute", null]);
   if (Number.isFinite(g.hrv)) kacheln.push(["herz", "me_time", "HRV", `${Math.round(g.hrv)}`, "ms", "Schnitt des Tages", null]);
   if (Number.isFinite(g.pulsSchnitt)) kacheln.push(["puls", "beziehung", "Puls", `${Math.round(g.pulsSchnitt)}`, "bpm", Number.isFinite(g.pulsMin) && Number.isFinite(g.pulsMax) ? `${Math.round(g.pulsMin)} bis ${Math.round(g.pulsMax)} heute` : "Schnitt des Tages", null]);
   if (Number.isFinite(g.sauerstoff)) kacheln.push(["welle", "wasser", "Sauerstoff", `${Math.round(g.sauerstoff <= 1 ? g.sauerstoff * 100 : g.sauerstoff)}`, "%", "im Blut", null]);
+  // VO2max und Körperfett ändern sich über Wochen, nicht über Tage: der letzte
+  // Wert der letzten 90 Tage zählt, mit seiner Einordnung nach Alter und Geschlecht.
+  const letzter = (feld) => {
+    for (const tag of store.allDays().sort().reverse().slice(0, 90)) {
+      const w = store.getDay(tag).gesundheit?.[feld];
+      if (Number.isFinite(w)) return { wert: w, tag };
+    }
+    return null;
+  };
+  const vo = letzter("vo2max");
+  const voE = vo ? vo2maxEinordnung(vo.wert, Number(n.profile.ageYears), n.profile.sex) : null;
+  if (vo) kacheln.push(["herz", "me_time", "VO2max", `${Math.round(vo.wert * 10) / 10}`.replace(".", ","), "ml/kg/min", voE ? voE.urteil : "Cardio Fitness", voE ? voE.anteil : null]);
+  const kf = letzter("koerperfett");
+  const kfE = kf ? koerperfettEinordnung(kf.wert, n.profile.sex) : null;
+  if (kf) kacheln.push(["waage", "fitness", "Körperfett", `${kf.wert}`.replace(".", ","), "%", kfE ? kfE.urteil : "aus Apple Health", null]);
   if (Number.isFinite(g.trainingsMinuten)) kacheln.push(["stoppuhr", "karriere", "Training", `${Math.round(g.trainingsMinuten)}`, "min", "Apple Ring", g.trainingsMinuten / 30]);
   // Je Wert ein Zeichen in einer Farbe aus der Familie der Bereiche und
   // Makros: der Nutzer wollte Karten, die man am Zeichen erkennt, ohne das
