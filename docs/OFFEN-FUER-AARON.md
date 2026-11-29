@@ -17,6 +17,12 @@ Alles, was nur du tun kannst. Wird laufend ergänzt. Die dringendsten Punkte ste
 - **Konkurrenz Apps ansehen.** Ich habe Whoop, Oura, Hume und Apple Health nicht geöffnet. Mein Vergleich beruht auf meinem Wissen bis Juni 2026.
 - **App Store Texte, Icon Prüfung, Vorschauvideo.** Screenshots erzeuge ich (siehe unten), die Texte und ein Video im Store brauchen deine Entscheidung.
 
+## Bewusst nicht gebaut, deine Entscheidung
+
+- **Ein einziges Kernbild je Tag wie bei Whoop und Oura (Tageswert als Held).** Heute hatte früher eine abgeleitete Punktzahl über die halbe Höhe, und ihr hast du den Kalorienring vorgezogen: eine grosse Zahl verspricht, das Wichtigste zu sein. Ein Tageswert aus Schlaf, HRV und Belastung wäre die Bereitschaft, die es schon gibt (Bereitschaft, Erholung, Schlafindex). Wenn du ihn trotzdem oben auf Heute willst, sag es: dann kommt er als kleine Zeile über dem Ring, nicht als Ersatz.
+- **Swift prüfen.** Hier läuft kein Swift Compiler. Neue Dateien (SchlafWache, Widget, widgetStand) sind nur auf ausgeglichene Klammern geprüft. Der erste Build in Xcode zeigt Fehler, schick sie mir.
+- **Garmin, Oura, Whoop, Waagen direkt anbinden und gemessener Stress:** siehe oben, brauchen Registrierung beim Anbieter.
+
 ## Von mir erledigt, bitte prüfen
 
 - Essenserkennung ohne KI: 97 Prozent von 108 Alltagssätzen (vorher 69). Stichprobe in der App machen, vor allem Marken.
