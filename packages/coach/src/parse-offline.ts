@@ -3,7 +3,7 @@ import { findFood, normalize } from "./foods.js";
 
 // Zahl, dann optional ein Beiwort wie "gehäuft", dann die Einheit. Das
 // Beiwort steht beim Löffel fast immer dazwischen: "1 gehäufter Teelöffel".
-const QUANTITY = /(\d+(?:[.,]\d+)?)\s*(gehaeuft\w*|gestrichen\w*)?\s*(g|gr|gramm|kg|kilo|ml|milliliter|l|liter|stk|stueck|scheiben?|el|essloeffeln?|tl|teeloeffeln?|messloeffeln?|scoops?|portionen?)?\b/;
+const QUANTITY = /(\d+(?:[.,]\d+)?)\s*(gehaeuft\w*|gestrichen\w*)?\s*(g|gr|gramm|kg|kilo|ml|milliliter|l|liter|stk|stueck|scheiben?|el|essloeffeln?|tl|teeloeffeln?|messloeffeln?|scoops?|portionen?|handvoll|haende)?\b/;
 
 // Haushaltsmasse sind Faustwerte und keine Messung. Ein Teelöffel fasst
 // rund 5 Gramm, ein Esslöffel rund 15, gehäuft etwa das Doppelte. Bei
@@ -66,7 +66,7 @@ export function parseMealOffline(text: string): { entries: FoodEntry[]; unresolv
       if (normalize(chunk).length > 2) unresolved.push(chunk);
       continue;
     }
-    const menge = extractGrams(chunk, food.pieceG);
+    const menge = extractGrams(chunk, food.pieceG, food.handvollG);
     if (menge === null) {
       unresolved.push(chunk);
       continue;
@@ -133,8 +133,15 @@ function mengenText(chunk: string): string {
 
 const FLUESSIG = new Set(["ml", "milliliter", "l", "liter"]);
 
-export function extractGrams(chunk: string, pieceG?: number): { grams: number; explizit: boolean; ml?: boolean } | null {
+export function extractGrams(chunk: string, pieceG?: number, handvollG?: number): { grams: number; explizit: boolean; ml?: boolean } | null {
   const match = QUANTITY.exec(mengenText(chunk));
+  // Eine Handvoll hängt am Lebensmittel: Obst, Gemüse und Beeren rund 80 g,
+  // Nüsse und Trockenobst rund 30 g. Beides die Portionsangaben des NHS
+  // (5 A Day: eine Portion sind 80 g, "a handful"; eine Handvoll Nüsse 30 g).
+  if (match && /^(handvoll|haende)$/.test(match[3] ?? "")) {
+    const anzahl = Number((match[1] ?? "").replace(",", "."));
+    if (Number.isFinite(anzahl) && anzahl > 0) return { grams: anzahl * (handvollG ?? 80), explizit: true };
+  }
   if (!match) return pieceG ? { grams: pieceG, explizit: false } : null;
   const amount = Number((match[1] ?? "").replace(",", "."));
   if (!Number.isFinite(amount) || amount <= 0) return pieceG ? { grams: pieceG, explizit: false } : null;

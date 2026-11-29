@@ -951,22 +951,22 @@ try {
 
   <section class="view" data-view="empfehlungen" hidden>
     <header class="bar"><button class="icon-btn back" data-back aria-label="Zurück"><span class="chev"></span></button><h1>Auswertung</h1><div class="bar-spacer"></div></header>
-    <div class="scroll">
+    <div class="scroll" id="empfehlungenInhalt">
       <p class="sub">Aus deinen eigenen Zahlen.</p>
       <button type="button" class="kal-show story-start" id="btnAuswertungShow">
         <span class="kal-show-balken" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>
         <span class="kal-show-text"><b>Auswertung ansehen</b><small id="btnAuswertungShowUnter">Eine Karte je Befund, jede mit einer Frage</small></span>
         <span class="kal-show-play" aria-hidden="true"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.5v13l11-6.5z"/></svg></span>
       </button>
+      <h2 class="abschnitt befund-titel">Heute dran</h2>
       <div id="recoList"></div>
 
-      <h2 class="abschnitt">Woran es bei dir wirklich hängt</h2>
-      <p class="sub">Zusammenhänge der letzten Wochen, keine Ursachen.</p>
-      <pre class="pre" id="musterText">Wird beim Öffnen gerechnet.</pre>
-
       <h2 class="abschnitt">Anspruch gegen Wirklichkeit</h2>
-      <p class="sub">Wo Vorhaben und Daten auseinanderlaufen.</p>
       <div id="widerspruchListe"></div>
+
+      <h2 class="abschnitt">Zusammenhänge</h2>
+      <p class="sub">Aus den letzten Wochen. Ein Zusammenhang ist keine Ursache.</p>
+      <div id="musterText"></div>
       <div id="empfehlungenAngebot"></div>
     </div>
   </section>

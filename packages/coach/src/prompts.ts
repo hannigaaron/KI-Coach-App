@@ -35,7 +35,14 @@ Kaffee und Zero Getränken, und nie einen Platzhalter wie <UNKNOWN> als Menge.
 Fehlt die Menge, nimm die übliche Portion in diesem Gericht, etwa das Fleisch
 und die Sauce in einem Dürüm, schreib sie in quantity und nenne die Schätzung
 in assumption. Ein Gericht aus Teilen, etwa Dürüm oder Döner, wird in seine
-Teile zerlegt: Fladen, Fleisch, Gemüse, Sauce.`;
+Teile zerlegt: Fladen, Fleisch, Gemüse, Sauce.
+
+Obst, Beeren, Gemüse, Milchprodukte, Brot, Fleisch, Fisch und alle anderen
+Grundnahrungsmittel kennst du. Hier ist eine Schätzung mit Referenzwerten
+richtig und keine Erfindung: jeder solche Posten bekommt Werte, keiner
+bleibt offen. Eine Handvoll Obst, Beeren oder Gemüse sind rund 80 g, eine
+Handvoll Nüsse rund 30 g. Ein Markenprodukt, dessen Etikett du nicht
+kennst, schätzt du nach seiner Produktart, die App schlägt es danach nach.`;
 
 export const MEAL_SUGGEST_SYSTEM = `${COACH_PERSONA}
 

@@ -2498,22 +2498,108 @@ function renderStandards() {
   }).join("");
 }
 
-function renderRecommendations() {
-  $("recoList").innerHTML = recommendations()
-    .map((r) => `<div class="reco"><h3>${escapeHtml(r.titel)}</h3><p>${escapeHtml(r.text)}</p><div class="grund">${escapeHtml(r.grund)}</div></div>`)
-    .join("");
+// Wohin ein Befund aus der Auswertung führt, nach seinem Thema.
+const WIDERSPRUCH_ZIEL = {
+  Protein: { zeichen: "flamme", ton: "var(--makro-protein)", ansicht: "heute", text: "Heute ansehen" },
+  Kalorien: { zeichen: "waage", ton: "var(--makro-kohlenhydrate)", ansicht: "essen", text: "Verlauf ansehen" },
+  Erfassung: { zeichen: "loeffel", ton: "var(--brand)", ansicht: "erfassen", text: "Jetzt eintragen" },
+  Training: { zeichen: "hantel", ton: "var(--bereich-fitness)", ansicht: "plaene", text: "Trainingsplan" },
+  Geschobenes: { zeichen: "liste", ton: "var(--warn)", ansicht: "tag", text: "Dein Tag" },
+  Zeitverteilung: { zeichen: "uhr", ton: "var(--bereich-wellbeing)", ansicht: "balance", text: "Balance" },
+  Auslastung: { zeichen: "kalender", ton: "var(--bereich-karriere)", ansicht: "kalender", text: "Kalender" },
+};
 
-  $("musterText").textContent = musterUebersicht(60);
+// Die Befunde der Seite mit ihren Aktionen, für die Klicks darauf.
+let befundListe = [];
 
-  const liste = widerspruchListe();
-  $("widerspruchListe").innerHTML = liste.length === 0
-    ? '<div class="empty">Zwischen Anspruch und Umsetzung sehe ich gerade keinen Widerspruch.</div>'
-    : liste
-      .map((w) => `<div class="reco"><h3>${escapeHtml(w.thema)}</h3>` +
-        `<p>${escapeHtml(w.anspruch)} ${escapeHtml(w.wirklichkeit)}</p>` +
-        `<div class="grund">${escapeHtml(w.frage)}</div></div>`)
-      .join("");
+/**
+ * Ein Befund als Karte: Zeichen in seiner Farbe, Titel, die Zahl dahinter und
+ * darunter Knöpfe, die gleich handeln. Vorher stand jeder Befund als
+ * gerahmter Kasten mit Text da, und wer "dieser Standard trägt nicht" las,
+ * musste selbst herausfinden, wo man ihn ändert.
+ */
+function befundHtml(b, i) {
+  const knoepfe = (b.aktionen || []).map((a, j) =>
+    `<button type="button" class="befund-knopf${j === 0 ? " erst" : ""}" data-befund="${i}" data-aktion="${j}">${escapeHtml(a.text)}</button>`).join("");
+  return `<article class="befund" style="--ton:${b.ton || "var(--brand)"}">
+    <div class="befund-kopf">
+      <span class="befund-zeichen" aria-hidden="true">${symbol(b.zeichen || "idee", { groesse: 20 })}</span>
+      <div><h3>${escapeHtml(b.titel)}</h3>${b.grund ? `<p class="befund-grund">${escapeHtml(b.grund)}</p>` : ""}</div>
+    </div>
+    ${b.text ? `<p class="befund-text">${escapeHtml(b.text)}</p>` : ""}
+    ${knoepfe ? `<div class="befund-aktionen">${knoepfe}</div>` : ""}
+    <form class="befund-antwort" data-befund-form="${i}" hidden>
+      <p class="befund-frage"></p>
+      <div class="befund-feld"><input type="text" name="antwort" autocomplete="off" enterkeyhint="send" aria-label="Antwort an daevo">
+        <button type="submit" aria-label="Antwort senden"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M5 12l7-7 7 7"/></svg></button></div>
+    </form>
+  </article>`;
 }
+
+function renderRecommendations() {
+  const recos = recommendations();
+  const widerspruch = widerspruchListe().map((w) => {
+    const z = WIDERSPRUCH_ZIEL[w.thema] || { zeichen: "idee", ton: "var(--brand)" };
+    return {
+      titel: w.thema, text: `${w.anspruch} ${w.wirklichkeit}`, grund: "", zeichen: z.zeichen, ton: z.ton,
+      aktionen: [{ text: "Antworten", frage: w.frage }, ...(z.ansicht ? [{ text: z.text, ansicht: z.ansicht }] : [])],
+    };
+  });
+  const { befunde } = musterBefunde(60);
+  const muster = befunde.map((m) => ({
+    titel: `${m.treiber} und ${m.ziel}`, text: m.satz, grund: "", zeichen: "verlauf", ton: "var(--bereich-wellbeing)",
+    aktionen: [{ text: "Passt das?", frage: "Passt das zu dem, was du erlebst? Sag mir, was dahinter steckt." }],
+  }));
+  befundListe = [...recos, ...widerspruch, ...muster];
+  let i = 0;
+  $("recoList").innerHTML = recos.map((b) => befundHtml(b, i++)).join("");
+  $("widerspruchListe").innerHTML = widerspruch.length
+    ? widerspruch.map((b) => befundHtml(b, i++)).join("")
+    : '<p class="befund-leer">Zwischen Anspruch und Umsetzung sehe ich gerade keinen Widerspruch.</p>';
+  $("musterText").innerHTML = muster.length
+    ? muster.map((b) => befundHtml(b, i++)).join("")
+    : '<p class="befund-leer">Noch zu wenig gemeinsame Tage für einen Zusammenhang. Ab zehn Tagen mit Einträgen rechne ich.</p>';
+}
+
+$("empfehlungenInhalt").addEventListener("click", async (ev) => {
+  const k = ev.target.closest("[data-befund]");
+  if (!k) return;
+  const b = befundListe[Number(k.dataset.befund)];
+  const a = b?.aktionen?.[Number(k.dataset.aktion)];
+  if (!a) return;
+  if (a.ansicht === "erfassen") { heuteTag = todayIso(); showView("heute"); erfassenOeffnen({ currentTarget: $("btnErfassenHeute") }); return; }
+  if (a.ansicht) { showView(a.ansicht); return; }
+  if (a.frage) {
+    const form = document.querySelector(`[data-befund-form="${k.dataset.befund}"]`);
+    form.hidden = false;
+    form.querySelector(".befund-frage").textContent = a.frage;
+    form.antwort.placeholder = a.platzhalter || "Antworten, daevo passt es an";
+    form.dataset.frage = a.frage;
+    form.antwort.focus();
+    return;
+  }
+  if (a.satz) {
+    // Ein fester Satz, etwa Wasser oder Magerquark: läuft durch den Coach
+    // wie gesagt, die Seite bleibt stehen.
+    k.disabled = true;
+    const vorher = store.getChat().length;
+    await send(a.satz);
+    const antwort = store.getChat().slice(vorher).filter((m) => m.role === "assistant").pop();
+    toast(antwort?.text ? chatSprechbar(antwort.text).split(/(?<=\.)\s/)[0] : "Erledigt.");
+    refreshAll();
+    renderRecommendations();
+  }
+});
+
+$("empfehlungenInhalt").addEventListener("submit", (ev) => {
+  const form = ev.target.closest("[data-befund-form]");
+  if (!form) return;
+  ev.preventDefault();
+  const text = String(form.antwort.value || "").trim();
+  if (!text) return form.antwort.focus();
+  const b = befundListe[Number(form.dataset.befundForm)];
+  window.daevoStoryAntwort(text, { titel: b?.titel, satz: b?.text, frage: form.dataset.frage });
+});
 
 /**
  * Die Zeiten je Wochentag im Profil.
@@ -3574,7 +3660,9 @@ function startApp() {
   // Abfragen von iOS gleichzeitig, und die zweite geht unter der ersten
   // verloren.
   const rechte = rechteFragen();
-  rechte.then(() => healthNativ()).then(() => mitteilungenNativ());
+  // Die Mitteilung zuerst: der Abgleich mit Health dauert beim ersten Mal
+  // Sekunden, und so lange stand nach einem Tipp die Startseite da.
+  rechte.then(() => mitteilungenNativ()).then(() => healthNativ());
   Promise.all([kontoSicherstellen().catch(() => {}), rechte]).then(() => kalenderStill());
   anmeldungStandZeigen();
   // Wer die App schon benutzt, wird einmal gefragt, nicht vor jedem Start.
@@ -5091,6 +5179,26 @@ function storyOeffnen(name, rechnen, { aktion, anpassen } = {}) {
   storySteuerung = briefingZeigen({ folien }, $("briefingShow"), { name, aktion, anpassen });
   return storySteuerung;
 }
+
+/**
+ * Die Antwort auf eine Frage in einer Präsentation. Die Frage steht danach
+ * im Gespräch als Nachricht von daevo, die Antwort als Nachricht des
+ * Nutzers, und der Coach ändert, was sich daraus ergibt: Ziel, Standard,
+ * Plan. Vorher stand unter jeder Karte eine Frage ohne Weg, sie zu
+ * beantworten, und das ist Arbeit für den Nutzer statt für daevo.
+ */
+window.daevoStoryAntwort = async (text, info = {}) => {
+  showView("assistant");
+  $("assistant").classList.add("has-chat");
+  const kopf = [info.etikett, info.titel].filter(Boolean).join(": ");
+  const frage = [kopf && `${kopf}.`.replace(/\.\.$/, "."), info.satz, info.frage].filter(Boolean).join(" ");
+  const chat = store.getChat();
+  chat.push({ role: "assistant", text: `${frage}\n\nSag mir, was gilt, dann passe ich es in der App an.`, at: new Date().toISOString() });
+  store.setChat(chat);
+  renderTranscript();
+  while (busy) await new Promise((weiter) => setTimeout(weiter, 300));
+  await send(text);
+};
 
 /* 1. Der Wochenrückblick. */
 function rueckblickShow() {
@@ -7464,19 +7572,42 @@ async function mitteilungenNativ() {
       if (eintrag?.art === "kalender") continue;
       if (antwortVerarbeiten(eintrag, { store, brain })) toast("Antwort übernommen");
     }
-    // Ein Training von der Uhr: Chat öffnen und Health lesen, dort entsteht
-    // die Nachricht mit Eintrag, Kalender und Frage.
-    if (geoeffnet?.art === "training") { showView("assistant"); healthNativ(); }
-    else if (geoeffnet?.art === "antwort") showView("assistant");
-    else if (geoeffnet?.art === "luecke") lueckeFrageOeffnen();
-    else if (geoeffnet?.art === "satzpause") training.fortsetzen();
-    else if (geoeffnet?.art) impulsOeffnen({ art: geoeffnet.art });
-
+    const auf = geoeffnetOeffnen(geoeffnet);
     await mitteilungenNeuPlanen();
+    return auf;
   } catch {
     // Ohne Erlaubnis plant iOS nichts. Die App läuft trotzdem.
+    return false;
   }
 }
+
+/**
+ * Öffnet die Seite zur angetippten Mitteilung. Gibt zurück, ob eine
+ * geöffnet wurde: dann legt sich danach nichts anderes darüber, weder der
+ * Morgen Check-in noch ein anderes Blatt.
+ */
+function geoeffnetOeffnen(geoeffnet) {
+  const art = geoeffnet?.art;
+  if (!art) return false;
+  // Älter als zehn Minuten ist kein Tipp von eben, sondern ein Rest.
+  if (geoeffnet.at && Date.now() - geoeffnet.at > 10 * 60 * 1000) return false;
+  // Ein Training von der Uhr: Chat öffnen und Health lesen, dort entsteht
+  // die Nachricht mit Eintrag, Kalender und Frage.
+  if (art === "training") { showView("assistant"); healthNativ(); }
+  else if (art === "antwort") showView("assistant");
+  else if (art === "luecke") lueckeFrageOeffnen();
+  else if (art === "satzpause") training.fortsetzen();
+  else impulsOeffnen({ art });
+  mitteilungGeoeffnetUm = Date.now();
+  return true;
+}
+
+// Wann zuletzt eine Mitteilung eine Seite geöffnet hat. Der Morgen
+// Check-in und andere Blätter, die sich von selbst öffnen, warten dann.
+var mitteilungGeoeffnetUm = 0;
+
+/** Das Plugin ruft das auf, sobald iOS den Tipp meldet und daevo schon läuft. */
+window.daevoMitteilungGeoeffnet = () => { mitteilungenNativ(); };
 
 /**
  * Eine Antwort, die direkt in einer Mitteilung getippt oder auf der Uhr
@@ -7507,12 +7638,15 @@ async function mitteilungAntworten(eintrag) {
  */
 window.daevoMitteilungAntworten = async () => {
   if (!istNativ()) return;
-  const { antworten = [] } = await nativAufruf("Mitteilungen", "abholen");
+  const { antworten = [], geoeffnet = null } = await nativAufruf("Mitteilungen", "abholen");
   for (const eintrag of antworten) {
     if (eintrag?.text) await mitteilungAntworten(eintrag);
     else if (await aktionAusMitteilung(eintrag)) continue;
     else if (antwortVerarbeiten(eintrag, { store, brain })) refreshAll();
   }
+  // "abholen" leert auch den Tipp auf eine Mitteilung. Ohne das ging er hier
+  // verloren, und die App blieb beim Start.
+  geoeffnetOeffnen(geoeffnet);
 };
 
 /**
@@ -7563,7 +7697,7 @@ document.addEventListener("visibilitychange", () => {
     kalenderStill();
     // Erst die Mitteilung, dann Health: der Abgleich dauert Sekunden, und
     // so lange stand nach einem Tipp die Startseite da.
-    mitteilungenNativ().then(() => healthNativ()).then(morgenVielleicht);
+    mitteilungenNativ().then((auf) => healthNativ().then(() => { if (!auf) morgenVielleicht(); }));
   }
 });
 
@@ -7624,6 +7758,8 @@ $("morgenBlatt").addEventListener("click", (ev) => { if (ev.target.closest("[dat
 function morgenVielleicht() {
   if ($("app").hidden || !store.getSettings().einfuehrungGesehen) return;
   if (document.querySelector(".blatt:not([hidden])")) return;
+  // Gerade eine Mitteilung angetippt: deren Seite gilt, nicht der Check-in.
+  if (Date.now() - mitteilungGeoeffnetUm < 60000) return;
   const d = new Date();
   const jetzt = { tag: todayIso(d), uhrzeit: `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}` };
   if (!morgen.vielleicht(jetzt)) morgen.nachfrageVielleicht(jetzt);

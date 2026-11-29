@@ -773,7 +773,7 @@ export const AGENT_TOOLS: ToolDefinition[] = [
     name: "profil_aendern",
     description:
       "Ändert dauerhafte Angaben im Profil. Nehmen, wenn sich etwas wirklich geändert hat: " +
-      "neues Ziel, neue Schlafenszeit, andere Schrittzahl im Alltag, anderer Job. " +
+      "neues Ziel, neue Schlafenszeit, andere Schrittzahl im Alltag, anderer Job, ein anderes Protein oder Kalorienziel. " +
       "Nicht nehmen für eine einzelne Wiegung, dafür gibt es gewicht_eintragen. " +
       "Nur die Felder mitgeben, die sich ändern.",
     input_schema: {
@@ -784,6 +784,16 @@ export const AGENT_TOOLS: ToolDefinition[] = [
         schritte: { type: "number", description: "Durchschnittliche Schritte am Tag." },
         aufstehen: { type: "string", description: "Neue Aufstehzeit im Format HH:MM." },
         schlafen: { type: "string", description: "Neue Schlafenszeit im Format HH:MM." },
+        proteinZielG: {
+          type: "number",
+          description:
+            "Gewünschtes Proteinziel in Gramm am Tag, wenn der Nutzer sein Ziel ändern will, etwa weil es zu hoch ist. " +
+            "Die App speichert es als Korrektur zum Vorschlag und hält 1,6 g je kg als Untergrenze.",
+        },
+        kcalZiel: {
+          type: "number",
+          description: "Gewünschtes Kalorienziel am Tag, wenn der Nutzer es ausdrücklich anders will. Höchstens 1000 kcal neben dem Vorschlag.",
+        },
         verbrauch: {
           type: "number",
           description:

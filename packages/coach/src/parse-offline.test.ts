@@ -94,3 +94,11 @@ test("ein diktierter Satz mit Bitte am Ende: Pute erkannt, die Bitte ist kein Po
   // Ohne "Hab grad" vorn und ohne die Bitte als offenen Posten.
   assert.deepEqual(unresolved, ["300g Bio TK Sommergemüsemix von gutbio"]);
 });
+
+test("eine Handvoll: Beeren 80 g, Nüsse 30 g", () => {
+  const b = parseMealOffline("eine Handvoll Blaubeeren");
+  assert.equal(b.entries.length, 1);
+  assert.equal(b.entries[0]?.quantity, "80 g");
+  const n = parseMealOffline("2 Handvoll Mandeln");
+  assert.equal(n.entries[0]?.quantity, "60 g");
+});

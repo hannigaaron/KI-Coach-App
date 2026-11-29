@@ -21,6 +21,8 @@ export interface FoodRef {
   per100: { kcal: number; proteinG: number; fatG: number; carbsG: number };
   /** Typisches Stückgewicht in Gramm, falls zählbar. */
   pieceG?: number;
+  /** Gramm in einer Handvoll, wo es von den üblichen 80 g abweicht. */
+  handvollG?: number;
   /** Ein Getränk. Die Menge steht dann in Milliliter, auch bei "eine Tasse". */
   fluessig?: boolean;
   /** Zustand der Angabe, damit roh und gekocht nicht vermischt werden. */
@@ -78,7 +80,7 @@ export const FOODS: FoodRef[] = [
   { key: "olivenoel", label: "Olivenöl", aliases: ["olivenöl", "olivenöl", "öl", "öl"], per100: { kcal: 884, proteinG: 0, fatG: 100, carbsG: 0 } },
   // BLS 4.0 Q611000. 5 g sind die Butter auf einem Brötchen, eine Annahme der App.
   { key: "butter", label: "Butter", aliases: ["butter"], per100: { kcal: 747, proteinG: 1.2, fatG: 82.2, carbsG: 0.6 }, pieceG: 5 },
-  { key: "mandeln", label: "Mandeln", aliases: ["mandeln", "nüsse", "nüsse"], per100: { kcal: 579, proteinG: 21, fatG: 50, carbsG: 22 } },
+  { key: "mandeln", label: "Mandeln", aliases: ["mandeln", "nüsse", "nüsse"], per100: { kcal: 579, proteinG: 21, fatG: 50, carbsG: 22 }, handvollG: 30 },
   { key: "erdnussbutter", label: "Erdnussbutter", aliases: ["erdnussbutter", "peanutbutter", "erdnussmus"], per100: { kcal: 588, proteinG: 25, fatG: 50, carbsG: 20 } },
   { key: "avocado", label: "Avocado", aliases: ["avocado"], per100: { kcal: 160, proteinG: 2, fatG: 15, carbsG: 9 }, pieceG: 150 },
   { key: "linsen", label: "Linsen", aliases: ["linsen"], per100: { kcal: 116, proteinG: 9, fatG: 0.4, carbsG: 20 }, state: "gekocht" },

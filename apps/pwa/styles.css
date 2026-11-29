@@ -4910,7 +4910,14 @@ button { overflow-wrap: anywhere; text-wrap: balance; }
 .bs-werte li { display: flex; justify-content: space-between; gap: 12px; padding: 10px 0; border-top: 1px solid rgba(255,255,255,.08); font-size: 16px; }
 .bs-werte li span { color: rgba(255,255,255,.7); }
 .bs-werte li b { font-weight: 600; text-align: right; font-variant-numeric: tabular-nums; }
-.bs-frage { display: flex; gap: 10px; align-items: flex-start; margin: 22px 0 0; padding: 14px 16px; border-radius: 18px; background: rgba(255,255,255,.07); font-size: 17px; line-height: 1.42; }
+.bs-frage { margin: 22px 0 0; padding: 14px 14px 12px 16px; border-radius: 18px; background: rgba(255,255,255,.07); font-size: 17px; line-height: 1.42; }
+.bs-frage > p { display: flex; gap: 10px; align-items: flex-start; margin: 0; }
+/* Die Antwort direkt unter der Frage, als Pille wie die Eingabe im Chat. */
+.bs-antwort { display: flex; align-items: center; gap: 8px; margin: 12px 0 0; padding: 4px 4px 4px 16px; border-radius: 999px; background: rgba(255,255,255,.09); }
+#briefingShow .bs-antwort input { flex: 1; min-width: 0; padding: 9px 0; border: 0; outline: 0; background: none; box-shadow: none; color: #fff; font: inherit; font-size: 16px; }
+.bs-antwort input::placeholder { color: rgba(255,255,255,.45); }
+.bs-antwort button { flex: none; display: grid; place-items: center; width: 36px; height: 36px; min-height: 0; padding: 0; border: 0; border-radius: 50%; background: var(--ton, #96d8f0); color: #0b0d10; }
+.bs-antwort button svg { width: 18px; height: 18px; }
 .bs-frage .bs-zeichen { width: 20px; height: 20px; color: var(--ton); margin-top: 1px; }
 .bs-bild { display: flex; justify-content: center; margin: 4px 0 0; }
 .bs-bild svg { width: 100%; max-width: 330px; height: auto; max-height: 52vh; }
@@ -4990,7 +4997,7 @@ button.essen-tauschen {
   min-height: 36px; padding: 6px 14px; margin-top: var(--s-3, 12px);
   border-radius: 999px; border: 0; box-shadow: none;
   background: var(--flaeche, rgba(128,128,128,.16)); color: var(--text);
-  font-family: inherit; font-size: var(--t-sm, 14px); font-weight: 600; letter-spacing: 0;
+  font-family: inherit; font-size: 14px; font-weight: 600; letter-spacing: 0; line-height: 1.2; letter-spacing: 0;
 }
 button.essen-tauschen svg { flex: none; }
 .kb-jetzt button.essen-tauschen { margin-top: var(--s-3, 12px); }
@@ -5216,3 +5223,39 @@ button.rz-mini.rz-tausch { color: var(--accent-text); }
 .info-klapp > summary::before { content: "i"; display: inline-grid; place-items: center; width: 16px; height: 16px; border-radius: 50%; border: 1.5px solid currentColor; font-size: 10px; font-weight: 700; font-style: normal; line-height: 1; }
 .info-klapp[open] > summary { color: var(--text); margin-bottom: 6px; }
 .info-klapp > p { margin-top: 0; }
+
+/* ---------- Auswertung ----------
+   Ein Befund ist eine Fläche ohne Rahmen: Zeichen in seiner Farbe, Titel,
+   die Zahl dahinter, und Knöpfe, die gleich handeln. Vorher gerahmte Kästen
+   mit Text, und kein Weg, aus einem Befund etwas zu machen. */
+.befund {
+  position: relative; margin: 0 0 12px; padding: 16px 16px 14px;
+  border-radius: 22px; background: var(--flaeche, var(--panel));
+  box-shadow: var(--haarlinie, none), var(--glanz, none);
+  overflow: hidden;
+}
+.befund-kopf { display: flex; gap: 12px; align-items: flex-start; }
+.befund-zeichen {
+  flex: none; display: grid; place-items: center; width: 36px; height: 36px; border-radius: 12px;
+  color: var(--ton); background: color-mix(in srgb, var(--ton) 16%, transparent);
+}
+.befund-zeichen svg { width: 20px; height: 20px; }
+.befund h3 { margin: 1px 0 0; font-size: var(--t-md, 17px); font-weight: 650; letter-spacing: -.01em; line-height: 1.3; }
+.befund-grund { margin: 2px 0 0; font-size: var(--t-xs, 13px); color: var(--muted); font-variant-numeric: tabular-nums; }
+.befund-text { margin: 10px 0 0; font-size: var(--t-sm, 15px); line-height: 1.5; color: var(--text); }
+.befund-aktionen { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0 0; }
+#empfehlungenInhalt .befund-aktionen .befund-knopf {
+  min-height: 34px; padding: 7px 14px; border: 0; border-radius: 999px;
+  font-family: inherit; font-size: var(--t-sm, 14px); font-weight: 600;
+  background: color-mix(in srgb, var(--ton) 14%, transparent); color: var(--text);
+  white-space: nowrap;
+}
+#empfehlungenInhalt .befund-aktionen .befund-knopf.erst { background: color-mix(in srgb, var(--ton) 32%, transparent); }
+#empfehlungenInhalt .befund-aktionen .befund-knopf:disabled { opacity: .55; }
+.befund-antwort { margin: 12px 0 0; }
+.befund-frage { margin: 0 0 8px; font-size: var(--t-sm, 14px); color: var(--muted); line-height: 1.45; }
+.befund-feld { display: flex; align-items: center; gap: 8px; padding: 4px 4px 4px 14px; border-radius: 999px; background: var(--panel-2, rgba(127,127,127,.12)); box-shadow: var(--haarlinie, none); }
+#empfehlungenInhalt .befund-feld input { flex: 1; min-width: 0; padding: 8px 0; border: 0; outline: 0; background: none; box-shadow: none; color: var(--text); font: inherit; font-size: 16px; }
+.befund-feld button { flex: none; display: grid; place-items: center; width: 34px; height: 34px; min-height: 0; padding: 0; border: 0; border-radius: 50%; background: var(--text); color: var(--bg); }
+.befund-feld button svg { width: 17px; height: 17px; }
+.befund-leer { margin: 4px 0 12px; font-size: var(--t-sm, 14px); color: var(--muted); }
