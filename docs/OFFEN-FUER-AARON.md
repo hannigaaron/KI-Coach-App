@@ -24,4 +24,6 @@ Alles, was nur du tun kannst. Wird laufend ergänzt. Die dringendsten Punkte ste
 - VO2max, Körperfett, Ruhepuls mit Normbereich auf Heute.
 - App Store Texte, Schlüsselwörter und Datenschutz Angaben als Entwurf in `docs/store/APP-STORE.md`, Screenshots mit `tools/store/ansichten.mjs`. Du entscheidest Wortlaut, Altersfreigabe und ob ein Vorschauvideo kommt.
 - Alle 16 Ansichten bei 320 bis 768 Pixeln ohne seitlichen Überlauf geprüft.
+- Ballaststoffe, Zucker, Salz auf Heute (nur für Posten aus der Tabelle, als Mindestwert).
+- Mitteilung "Deine Nacht ist da" (SchlafWache) und Widget: Swift nicht kompiliert, nur auf ausgeglichene Klammern geprüft, weil hier kein Swift Compiler läuft.
 - iPhone Widget: Quelle fertig, aber das Ziel musst du in Xcode anlegen (docs/IOS.md, Abschnitt Widget).

@@ -201,8 +201,15 @@ Menge für Posten ohne Angabe, `ALIAS_ZUSATZ` weitere Suchwörter. Alkohol steht
 `alkoholG` und zählt 7 kcal je Gramm im Konsistenztest. `extractGrams` nimmt bei
 mehreren Zahlen die mit Einheit ("ein Bier 0,5 l"). Ein Test hält 95 Prozent
 fest. Offen: ein Eintrag, den es als eigenes Lebensmittel und in der Tabelle
-gibt ("Omas Kuchen" gegen "Kuchen"), gewinnt im Regelweg die Tabelle, und
-Ballaststoffe, Zucker und Salz fehlen noch je Posten.
+gibt ("Omas Kuchen" gegen "Kuchen"), gewinnt im Regelweg die Tabelle.
+
+Ballaststoffe, Zucker und Salz: `packages/core/src/mikro.ts`, `MIKRO` mit rund
+100 Lebensmitteln, `FoodEntry.faserG`, `zuckerG`, `salzG` optional, vom
+Regelweg gesetzt und von `mengeSetzen` mitskaliert. Auf Heute unter den
+Makros als "mindestens, aus 5 von 7 Posten": Posten ohne Werte zählen nicht
+mit, und das steht daneben. Richtwerte 30 g Ballaststoffe (DGE) und höchstens
+6 g Salz (WHO, DGE). Offen: Posten aus Open Food Facts, dem Modell und dem
+Foto tragen die Werte noch nicht.
 
 ## Die Eingabe
 

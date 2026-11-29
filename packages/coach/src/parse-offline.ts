@@ -1,4 +1,4 @@
-import type { FoodEntry } from "@daevo/core";
+import { mikroFuer, type FoodEntry } from "@daevo/core";
 import { findFood, normalize } from "./foods.js";
 
 // Zahl, dann optional ein Beiwort wie "gehäuft", dann die Einheit. Das
@@ -94,6 +94,7 @@ export function parseMealOffline(text: string): { entries: FoodEntry[]; unresolv
       proteinG: round1(food.per100.proteinG * factor),
       fatG: round1(food.per100.fatG * factor),
       carbsG: round1(food.per100.carbsG * factor),
+      ...(mikroFuer(food.key, grams) ?? {}),
     } });
   }
   // "Einen Shake mit 30 Gramm Proteinpulver" nennt dasselbe Pulver zweimal:

@@ -19,7 +19,7 @@ import {
   erinnerungZeile,
   istEinmalig,
   bilanzKurz, bilanzSatz, tageListe, tagStand, zeitraumText, uebungsTrend,
-  vo2maxEinordnung, koerperfettEinordnung, ruhepulsEinordnung,
+  vo2maxEinordnung, koerperfettEinordnung, ruhepulsEinordnung, mikroSumme,
 } from "@daevo/core";
 import { MODELL_JE_MODUS, MODELL_OPTIONEN, MODELLE, PREISE_STAND, aktuellesModell, produktPerBarcode, produkteSuchen } from "@daevo/coach";
 import { Coach, AnthropicProvider, FOODS } from "@daevo/coach";
@@ -2114,6 +2114,13 @@ function renderToday() {
   setBar("f", n.totals.fatG, n.targets.fatG, "g");
   setBar("c", n.totals.carbsG, n.targets.carbsG, "g");
   setBar("w", n.totals.waterMl, n.targets.waterMl, "ml", { obergrenze: false });
+  // Ballaststoffe, Zucker, Salz: nur was die Tabelle kennt, also mindestens.
+  const mk = mikroSumme((store.getDay(heuteTag).meals || []).flatMap((m) => m.entries || []));
+  const zk = (x, st = 0) => x.toLocaleString("de-DE", { maximumFractionDigits: st });
+  $("heuteMikro").hidden = !mk.mit;
+  $("heuteMikro").innerHTML = mk.mit
+    ? `<span><b>${zk(mk.faserG)} g</b> Ballaststoffe</span><span><b>${zk(mk.zuckerG)} g</b> Zucker</span><span><b>${zk(mk.salzG, 1)} g</b> Salz</span><small>mindestens, aus ${mk.mit} von ${mk.von} Posten. Ziel Ballaststoffe 30 g, Salz höchstens 6 g.</small>`
+    : "";
 
   const reminders = istHeute ? tagesErinnerungen(day) : [];
   const time = nowTime();
