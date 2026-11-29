@@ -1,8 +1,8 @@
 import {
   Agent, AnthropicProvider, Coach, addiere, buildShoppingList, cacheQuote, denktiefe, dollarText,
-  einstufeAufgabe, einstufungText, ersparnis, extractGrams, NICHT_GESPEICHERT, fehlerErklaerung, hochrechnung, kopfLeeren, kopfText, leereSumme,
+  einstufeAufgabe, einstufungText, ersparnis, extractGrams, parseMealOffline, NICHT_GESPEICHERT, fehlerErklaerung, hochrechnung, kopfLeeren, kopfText, leereSumme,
   mahlzeitAusFoto, modellFuerBilder, naehrwerteImNetz, produktPerBarcode, produkteSuchen, summiere, vorratAusFoto,
-  todoistAbhaken, todoistAufgaben, todoistIdVon, todoistWiederOeffnen, PERSONA_TEILE,
+  todoistAbhaken, todoistAnlegen, todoistAufgaben, todoistIdVon, todoistWiederOeffnen, PERSONA_TEILE,
 } from "@daevo/coach";
 import { essenszeitAus, foldUmlauts, schlafwert, schlafZiel, wochenrueckblick, wochenbeginn, wochenschnitt, wochenschnittText, tagKurz, tagStand, rueckblickArt, periodeBeenden, periodeBeginnen, suchWoerter, symptomUmschalten, trefferWerten, zyklusText, SYMPTOME, uebungErlaubt, vorausblick, vorausblickText, vorausblickUhrzeit, tagesessen, tagesessenText, trainingAusProfil, tagesbriefing, freienPlatzFinden, platzText, tagLang, tagWort, tagAufloesen, tagVerschieben, tagAusText, aufgabeStufe, vernachlaessigteBereiche, bereichDerAufgabe, familienNamenAus, anheben, einzeltrainingBauen, abdeckungsLuecken, FOKUS_NAME, alternativen, planNachrechnen, positionFuer, regeneration, regenText, koerperlage, koerperlageText,
 } from "@daevo/core";
@@ -203,6 +203,86 @@ function produktMerken(suche, produkt) {
   const liste = (settings.produkte || []).filter((e) => e.suche !== schluessel && e.produkt.barcode !== produkt.barcode);
   liste.unshift({ suche: schluessel, produkt, am: todayIso() });
   store.setSettings({ ...settings, produkte: liste.slice(0, PRODUKTE_GRENZE) });
+}
+
+// Wörter, an denen ein Markenprodukt mit Etikett zu erkennen ist. Für sie
+// gilt der Wert von der Packung und nicht die Schätzung des Modells.
+const MARKE_MUSTER = /\b(esn|more nutrition|myprotein|foodspring|bodylab|weider|alpro|oatly|ehrmann|milbona|barebells|grenade|quest|corny|dr\.? oetker|lindt|milka|ritter ?sport|kinder|haribo|seitenbacher|koelln|kölln|heinz|kania|nestle|nestlé|ja!|gut ?& ?günstig|rice pudding|flexpresso|clear whey)\b/i;
+
+/** Menge und Füllwörter aus einem Posten, übrig bleibt der Name zum Suchen. */
+function postenName(roh) {
+  return String(roh)
+    .replace(/\b\d+(?:[.,]\d+)?\s*(g|gr|gramm|kg|ml|l|liter|el|tl|esslöffel|teelöffel|messlöffel|scoops?|portionen?|stück|stk|scheiben?|handvoll|becher|packung|dose)?\b\.?/gi, " ")
+    .replace(/\b(ein|eine|einen|einer|zwei|drei|vier|halbe?n?|handvoll|portion|stück|becher|packung|dose|etwa|ca|circa|ungefähr|mit|und)\b\.?/gi, " ")
+    .replace(/\s+/g, " ").trim();
+}
+
+/**
+ * Ein Posten, den das Modell oder die Tabelle offen gelassen hat, über die
+ * Stufen, die es schon gibt: Tabelle, eigene Lebensmittel, gemerkte
+ * Produkte, Open Food Facts, zuletzt die Websuche. Vorher stand "Instant
+ * Rice Pudding" als "Nährwerte nicht bekannt" da, obwohl produkt_nachschlagen
+ * ihn gefunden hätte. Das Eintragen hat nur nie gefragt.
+ */
+async function postenNachschlagen(roh) {
+  const tabelle = parseMealOffline(String(roh));
+  if (tabelle.entries.length && !tabelle.unresolved.length) return tabelle.entries;
+  const name = postenName(roh);
+  if (name.length < 3) return null;
+  let treffer = eigenesProdukt(name);
+  if (!treffer.length) treffer = gemerktesProdukt(name);
+  if (!treffer.length) treffer = await produkteSuchen(name, { anzahl: 3, ...offOptionen() }).catch(() => []);
+  if (!treffer.length && provider().available) {
+    const p = await naehrwerteImNetz(provider({ ohneZaehlung: true }), name).catch(() => null);
+    if (p) treffer = [{ produkt: p, einwaende: [] }];
+  }
+  const p = treffer[0]?.produkt;
+  if (!p?.per100) return null;
+  produktMerken(name, p);
+  const portion = portionsVorschlag(p)?.gramm ?? p.portionG ?? 100;
+  const menge = extractGrams(String(roh), portion)?.grams ?? portion;
+  const w = naehrwerteFuer(p, menge);
+  return [{ name: `${p.marke || ""} ${p.name}`.trim(), quantity: `${Math.round(menge)} g`, kcal: w.kcal, proteinG: w.proteinG, fatG: w.fatG, carbsG: w.carbsG }];
+}
+
+/**
+ * Schlägt nach, was offen ist, und ersetzt die Schätzung bei Markenprodukten
+ * durch das Etikett. Höchstens fünf Abfragen je Mahlzeit.
+ */
+export async function offeneNachschlagen(parsed) {
+  const offen = (parsed.unresolved || []).slice(0, 5);
+  const neu = [];
+  const bleibt = [];
+  for (const roh of offen) {
+    const gefunden = await postenNachschlagen(roh).catch(() => null);
+    if (gefunden?.length) neu.push(...gefunden); else bleibt.push(roh);
+  }
+  // Markenprodukte, die das Modell geschätzt hat: gilt die Packung, ersetzt
+  // sie die Schätzung, die Menge bleibt.
+  let ersetzt = 0;
+  const entries = [];
+  for (const e of parsed.entries || []) {
+    if (ersetzt < 3 && MARKE_MUSTER.test(e.name) && !tabelleKennt(e.name)) {
+      const gefunden = await postenNachschlagen(`${e.quantity} ${e.name}`).catch(() => null);
+      if (gefunden?.length === 1) { entries.push({ ...gefunden[0], quantity: e.quantity }); ersetzt++; continue; }
+    }
+    entries.push(e);
+  }
+  if (!neu.length && !ersetzt) return parsed;
+  const frage = bleibt.length
+    ? `Nicht eingetragen, weil ich die Nährwerte nirgends finde: ${bleibt.join(", ")}. Scann den Barcode oder nenn mir Kalorien und Protein je 100 Gramm, dann trage ich es nach.`
+    : "";
+  return {
+    ...parsed,
+    entries: [...entries, ...neu],
+    unresolved: bleibt,
+    followUpQuestion: offen.length ? frage : parsed.followUpQuestion,
+  };
+}
+
+function tabelleKennt(name) {
+  const t = parseMealOffline(`100 g ${name}`);
+  return t.entries.length > 0 && !t.unresolved.length;
 }
 
 /**
@@ -1582,8 +1662,34 @@ export async function aufgabeEinstufen(text) {
   });
 }
 
+/**
+ * Schiebt eine in daevo angelegte Aufgabe nach Todoist, wenn es verbunden ist.
+ *
+ * Wer Todoist verbunden hat, führt seine Liste dort. Im Betrieb stand eine
+ * Aufgabe, die er im Chat angelegt hatte, nur in daevo und fehlte in Todoist.
+ * Danach liegt sie nur noch als Todoist Aufgabe vor, nicht zweimal. Klappt
+ * das Anlegen dort nicht, bleibt sie in daevo, und der Satz sagt es.
+ */
+export async function aufgabeNachTodoist(a, { fetchImpl } = {}) {
+  if (!a || !todoistVerbunden() || todoistIdVon(String(a.id))) return { aufgabe: a, todoist: false };
+  try {
+    const neu = await todoistAnlegen(
+      { text: a.text, faellig: a.faellig, wichtigkeit: a.wichtigkeit, minuten: a.minuten },
+      todayIso(),
+      { token: store.getSettings().todoistToken, fetchImpl },
+    );
+    const aufgabe = { ...neu, ...(a.warum ? { warum: a.warum } : {}) };
+    store.setAufgaben(store.getAufgaben().filter((x) => x.id !== a.id));
+    const stand = store.getTodoist();
+    store.setTodoist({ ...stand, aufgaben: [...(stand.aufgaben || []).filter((x) => x.id !== aufgabe.id), aufgabe] });
+    return { aufgabe, todoist: true };
+  } catch (e) {
+    return { aufgabe: a, todoist: false, fehler: `In Todoist konnte ich sie nicht anlegen, sie steht in daevo. ${e?.message || ""}`.trim() };
+  }
+}
+
 /** Legt eine Aufgabe an und lässt den Coach einstufen. Gibt beides zurück. */
-export async function aufgabeAnlegenEingestuft(text, quelle = "nutzer") {
+export async function aufgabeAnlegenEingestuft(text, quelle = "nutzer", { nachTodoist = true } = {}) {
   const sauber = String(text || "").trim();
   if (sauber.length < 3) return null;
   const e = await aufgabeEinstufen(sauber);
@@ -1596,7 +1702,9 @@ export async function aufgabeAnlegenEingestuft(text, quelle = "nutzer") {
     regelbasiert: e.regelbasiert,
     quelle,
   });
-  return a ? { aufgabe: a, einstufung: e, text: einstufungText(e) } : null;
+  if (!a) return null;
+  const t = nachTodoist ? await aufgabeNachTodoist(a) : { aufgabe: a, todoist: false };
+  return { aufgabe: t.aufgabe, einstufung: e, text: [einstufungText(e), t.fehler].filter(Boolean).join(" "), todoist: t.todoist };
 }
 
 export function aufgabeAnlegen({ text, minuten, faellig, wichtigkeit, warum, regelbasiert, quelle = "nutzer" }) {
@@ -1896,7 +2004,7 @@ export async function kopfSortieren(text) {
     const neu = aufgabeAnlegen({
       text: a.text, minuten: a.minuten, wichtigkeit: a.wichtigkeit, quelle: "kopf",
     });
-    if (neu) angelegt.push(neu);
+    if (neu) angelegt.push((await aufgabeNachTodoist(neu)).aufgabe);
   }
 
   for (const s of ergebnis.sorgen) {
@@ -2993,7 +3101,7 @@ export function buildActions({ onChange, anhaenge = [], anbieter = provider() } 
       const zeit = nachtragZeit(tagIso, zeitAngabe ?? (tagIso && tagIso !== heute ? "12:00" : undefined));
       const day = zeit.day;
       const nachtrag = day !== heute || zeit.at !== nowTime();
-      const parsed = mitEigenenLebensmitteln(await coach.parseMeal(beschreibung), store.getSettings());
+      const parsed = await offeneNachschlagen(mitEigenenLebensmitteln(await coach.parseMeal(beschreibung), store.getSettings()));
       // Lief das Modell nicht, steht das in der Antwort, mit Grund. Vorher
       // fiel die App still auf die Tabelle zurück, und ein Satz mit sechs
       // Lebensmitteln kam mit zweien an, ohne dass jemand es merkte.
@@ -3621,7 +3729,7 @@ export function buildActions({ onChange, anhaenge = [], anbieter = provider() } 
       // morgen" stand im Briefing für morgen nicht da.
       let a = Number.isFinite(Number(wichtigkeit)) && Number.isFinite(Number(minuten))
         ? aufgabeAnlegen({ text, minuten, faellig, wichtigkeit, warum: "vom Coach gesetzt", quelle: "coach" })
-        : (await aufgabeAnlegenEingestuft(text, "coach"))?.aufgabe;
+        : (await aufgabeAnlegenEingestuft(text, "coach", { nachTodoist: false }))?.aufgabe;
       if (a) {
         const gesetzt = {
           ...(faellig && /^\d{4}-\d{2}-\d{2}$/.test(String(faellig)) ? { faellig } : {}),
@@ -3634,8 +3742,11 @@ export function buildActions({ onChange, anhaenge = [], anbieter = provider() } 
         }
       }
       if (!a) return "Das war zu kurz für eine Aufgabe.";
+      // Erst mit allen Werten vom Modell nach Todoist, damit die Frist mitgeht.
+      const t = await aufgabeNachTodoist(a);
+      a = t.aufgabe;
       changed();
-      return `Steht auf der Liste: ${a.text}, ${a.minuten} Minuten, ` +
+      return `${t.fehler ? `${t.fehler} ` : ""}Steht ${t.todoist ? "in Todoist" : "auf der Liste"}: ${a.text}, ${a.minuten} Minuten, ` +
         `${["nebensächlich", "normal", "wichtig"][a.wichtigkeit - 1]}` +
         `${a.faellig ? `, fällig ${datumKurz(a.faellig)}` : ""}.`;
     },
@@ -4395,6 +4506,21 @@ export function buildActions({ onChange, anhaenge = [], anbieter = provider() } 
         neu.tdeeOverrideKcal = Math.round(aenderung.verbrauch);
         notiert.push(`gemessener Verbrauch auf ${neu.tdeeOverrideKcal} kcal`);
       }
+      // Ein eigenes Protein oder Kalorienziel geht als Abstand zum Vorschlag
+      // in zielKorrektur, wie die Knöpfe im Fragebogen: ändert sich das
+      // Gewicht, wandert der Vorschlag mit und der Wunsch bleibt.
+      const vorschlag = (feld) => macroTargets({ ...neu, zielKorrektur: { ...(neu.zielKorrektur || {}), [feld]: 0 } });
+      if (aenderung.proteinZielG >= 40 && aenderung.proteinZielG <= 400) {
+        const basis = vorschlag("proteinG").proteinG;
+        neu.zielKorrektur = { ...(neu.zielKorrektur || {}), proteinG: Math.round(aenderung.proteinZielG - basis) };
+        const ist = macroTargets(neu).proteinG;
+        notiert.push(ist > Math.round(aenderung.proteinZielG) ? `Protein auf ${ist} g, tiefer geht es nicht, 1,6 g je kg sind die Untergrenze` : `Protein auf ${ist} g`);
+      }
+      if (aenderung.kcalZiel >= 1200 && aenderung.kcalZiel <= 6000) {
+        const basis = vorschlag("kcal").kcal;
+        neu.zielKorrektur = { ...(neu.zielKorrektur || {}), kcal: Math.max(-1000, Math.min(1000, Math.round(aenderung.kcalZiel - basis))) };
+        notiert.push(`Kalorien auf ${macroTargets(neu).kcal} kcal`);
+      }
       if (notiert.length === 0) return "Da war nichts dabei, was ich ändern könnte.";
       store.setProfile(neu);
       changed();
@@ -4661,6 +4787,8 @@ export function recommendations() {
       titel: "Protein nachlegen",
       text: `Dir fehlen noch ${n.rest.proteinG} g Protein und der Tag ist fast rum. 250 g Magerquark bringen 30 g.`,
       grund: `Ziel ${n.targets.proteinG} g, bisher ${n.totals.proteinG} g.`,
+      zeichen: "flamme", ton: "var(--makro-protein)",
+      aktionen: [{ text: "250 g Magerquark eintragen", satz: "250 g Magerquark gegessen" }, { text: "Ziel anpassen", frage: "Ist dein Proteinziel zu hoch? Sag mir, was gilt." }],
     });
   }
   if (n.targets.waterMl - n.totals.waterMl > 1000 && now.getHours() >= 15) {
@@ -4668,6 +4796,8 @@ export function recommendations() {
       titel: "Trinken nachholen",
       text: `Dir fehlen ${n.targets.waterMl - n.totals.waterMl} ml. Zwei große Gläser jetzt, dann liegst du wieder richtig.`,
       grund: `Ziel ${n.targets.waterMl} ml, bisher ${n.totals.waterMl} ml.`,
+      zeichen: "tropfen", ton: "var(--makro-wasser)",
+      aktionen: [{ text: "+ 500 ml", satz: "500 ml Wasser getrunken" }, { text: "+ 1 Liter", satz: "1 Liter Wasser getrunken" }],
     });
   }
   if (n.data.meals.length === 0 && now.getHours() >= 14) {
@@ -4675,6 +4805,8 @@ export function recommendations() {
       titel: "Noch nichts erfasst",
       text: "Ohne Einträge kann ich nicht rechnen. Sag mir in einem Satz, was du heute hattest.",
       grund: "Null Mahlzeiten bis jetzt.",
+      zeichen: "loeffel", ton: "var(--brand)",
+      aktionen: [{ text: "Jetzt eintragen", ansicht: "erfassen" }],
     });
   }
 
@@ -4687,9 +4819,14 @@ export function recommendations() {
       titel: status.quote < 0.3 ? "Dieser Standard trägt nicht" : "Ein Standard wackelt",
       text:
         status.quote < 0.3
-          ? `${status.standard.text}. Das läuft seit Wochen nicht. Setz ihn niedriger, statt ihn weiter zu reissen.`
-          : `${status.standard.text}. Heute noch offen. Untergrenze, nicht Bestleistung.`,
+          ? `${status.standard.text.replace(/[.\s]+$/, "")}. Das läuft seit Wochen nicht. Setz ihn niedriger, statt ihn weiter zu reissen.`
+          : `${status.standard.text.replace(/[.\s]+$/, "")}. Heute noch offen. Untergrenze, nicht Bestleistung.`,
       grund: status.satz,
+      zeichen: "schild", ton: "var(--warn)",
+      aktionen: [
+        { text: "Standard anpassen", frage: `${status.standard.text.replace(/[.\s]+$/, "")}. Wie soll der Standard künftig lauten, damit er hält?`, platzhalter: "z. B. an 5 von 7 Tagen" },
+        { text: "Alle Standards", ansicht: "standards" },
+      ],
     });
     break;
   }
@@ -4702,6 +4839,8 @@ export function recommendations() {
       text: `${offeneposten.length} Posten sind offen, zuerst ${offeneposten.slice(0, 2).map((i) => i.name).join(" und ")}. ` +
         "Sag mir, was du davon noch zu Hause hast, dann streiche ich es.",
       grund: `Liste vom ${datumKurz((liste.erstelltAm || "").slice(0, 10))} für ${liste.tage} Tage.`,
+      zeichen: "tasche", ton: "var(--bereich-karriere)",
+      aktionen: [{ text: "Einkaufsliste öffnen", ansicht: "einkauf" }, { text: "Hab ich zu Hause", frage: "Was davon hast du noch zu Hause?", platzhalter: "z. B. Eier und Reis" }],
     });
   }
 
@@ -4717,6 +4856,8 @@ export function recommendations() {
             ? `Im Schnitt ${abweichung} kcal über dem Ziel. Bei Gewicht halten wandert das nach oben.`
             : `Im Schnitt ${Math.abs(abweichung)} kcal unter dem Ziel. Dauerhaft kostet das Kraft und Schlaf.`,
         grund: `Schnitt der letzten ${letzteWoche.length} Tage: ${Math.round(schnitt)} kcal.`,
+        zeichen: "waage", ton: "var(--makro-kohlenhydrate)",
+        aktionen: [{ text: "Ziel anpassen", frage: `Im Schnitt ${Math.round(schnitt)} kcal gegen ein Ziel von ${n.targets.kcal}. Passt das Ziel, oder fehlt etwas in der Erfassung?` }, { text: "Verlauf ansehen", ansicht: "essen" }],
       });
     }
   }
@@ -4727,6 +4868,8 @@ export function recommendations() {
       titel: "Deine Energie ist unten",
       text: "Drei oder mehr Check-ins unter fünf. Das ist ein Muster, kein Ausrutscher. Schlaf und Essenszeiten zuerst.",
       grund: `Schnitt der Energie: ${mittelwert(energien).toFixed(1).replace(".", ",")} von 10.`,
+      zeichen: "blitz", ton: "var(--warn)",
+      aktionen: [{ text: "Schlaf ansehen", ansicht: "schlaf" }, { text: "Woran liegt's?", frage: "Was zieht dir gerade am meisten Energie?" }],
     });
   }
 

@@ -53,7 +53,9 @@ final class TrainingWache {
                 let minuten = Int((w.duration / 60).rounded())
                 let inhalt = UNMutableNotificationContent()
                 inhalt.title = "Mega stark"
-                inhalt.body = "Du hast heute schon trainiert: \(minuten) Minuten \(Self.name(GesundheitPlugin.art(w.workoutActivityType))). Tipp hier, dann trägt daevo es ein."
+                // Der Name aus Apple Fitness, etwa Tennis, und nicht die grobe Art:
+                // im Betrieb kam "Mannschaftstraining" für ein Tennistraining.
+                inhalt.body = "Du hast heute schon trainiert: \(minuten) Minuten \(GesundheitPlugin.name(w.workoutActivityType)). Tipp hier, dann trägt daevo es ein."
                 inhalt.sound = .default
                 inhalt.userInfo = ["art": "training"]
                 let anfrage = UNNotificationRequest(identifier: "daevo.training.\(id)", content: inhalt, trigger: nil)

@@ -84,6 +84,11 @@ final class MitteilungenZentrale: NSObject, UNUserNotificationCenterDelegate {
         switch response.actionIdentifier {
         case UNNotificationDefaultActionIdentifier:
             defaults.set(["art": art, "at": Date().timeIntervalSince1970 * 1000], forKey: Self.geoeffnetSchluessel)
+            // Läuft daevo schon, sagt es der App sofort. iOS meldet den Tipp
+            // oft erst, nachdem die App wieder vorn ist und schon nachgesehen
+            // hat, und dann blieb die Startseite stehen statt der Seite der
+            // Mitteilung. Beim Kaltstart holt die App es beim Start ab.
+            DispatchQueue.main.async { self.plugin?.geoeffnetMelden() }
         case UNNotificationDismissActionIdentifier:
             break
         case "kalender_oeffnen":
@@ -189,6 +194,12 @@ public class MitteilungenPlugin: CAPPlugin, CAPBridgedPlugin {
             "if (typeof window.daevoMitteilungAntworten === 'function') { await window.daevoMitteilungAntworten(); } return 1;",
             arguments: [:], in: nil, in: .page
         ) { _ in DispatchQueue.main.async { ende() } }
+    }
+
+    /// Lässt die Web App die angetippte Mitteilung öffnen,
+    /// `daevoMitteilungGeoeffnet` in `app.js`.
+    func geoeffnetMelden() {
+        bridge?.webView?.evaluateJavaScript("window.daevoMitteilungGeoeffnet && window.daevoMitteilungGeoeffnet()")
     }
 
     /// Eine Mitteilung sofort, für die Antwort auf eine Antwort aus einer

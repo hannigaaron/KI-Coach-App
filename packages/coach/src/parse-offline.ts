@@ -3,7 +3,7 @@ import { findFood, normalize } from "./foods.js";
 
 // Zahl, dann optional ein Beiwort wie "gehäuft", dann die Einheit. Das
 // Beiwort steht beim Löffel fast immer dazwischen: "1 gehäufter Teelöffel".
-const QUANTITY = /(\d+(?:[.,]\d+)?)\s*(gehaeuft\w*|gestrichen\w*)?\s*(g|gr|gramm|kg|kilo|ml|milliliter|l|liter|stk|stueck|scheiben?|el|essloeffeln?|tl|teeloeffeln?|messloeffeln?|scoops?|portionen?)?\b/;
+const QUANTITY = /(\d+(?:[.,]\d+)?)\s*(gehaeuft\w*|gestrichen\w*)?\s*(g|gr|gramm|kg|kilo|ml|milliliter|l|liter|stk|stueck|scheiben?|el|essloeffeln?|tl|teeloeffeln?|messloeffeln?|scoops?|portionen?|glas|glaeser|tassen?|teller|kleinen? schuesseln?|schuesseln?|handvoll|haende)?\b/;
 
 // Haushaltsmasse sind Faustwerte und keine Messung. Ein Teelöffel fasst
 // rund 5 Gramm, ein Esslöffel rund 15, gehäuft etwa das Doppelte. Bei
@@ -25,6 +25,17 @@ const UNIT_TO_GRAM: Record<string, number> = {
   // Ein Messlöffel Proteinpulver liegt bei den gängigen Dosen bei 30 Gramm.
   messloeffel: 30,
   scoop: 30,
+  // Dieselben Annahmen wie die Einheiten im Editor, `EINHEITEN` im Kern.
+  glas: 250,
+  glaeser: 250,
+  tasse: 150,
+  teller: 350,
+  schuessel: 400,
+  "kleine schuessel": 250,
+  "kleinen schuessel": 250,
+  // Die Handvoll hängt am Lebensmittel und wird in extractGrams gerechnet,
+  // 80 g Obst und Gemüse, 30 g Nüsse. Der Wert hier gilt nur als Rückfall.
+  handvoll: 30,
 };
 
 const LOEFFEL = new Set(["el", "essloeffel", "tl", "teeloeffel"]);
@@ -66,7 +77,7 @@ export function parseMealOffline(text: string): { entries: FoodEntry[]; unresolv
       if (normalize(chunk).length > 2) unresolved.push(chunk);
       continue;
     }
-    const menge = extractGrams(chunk, food.pieceG);
+    const menge = extractGrams(chunk, food.pieceG, food.handvollG);
     if (menge === null) {
       unresolved.push(chunk);
       continue;
@@ -131,14 +142,21 @@ function mengenText(chunk: string): string {
   return gefaltet.replace(/\b[a-z]+\b/g, (w) => ZAHLWORT[w] ?? w);
 }
 
-const FLUESSIG = new Set(["ml", "milliliter", "l", "liter"]);
+const FLUESSIG = new Set(["ml", "milliliter", "l", "liter", "glas", "glaeser", "tasse"]);
 
-export function extractGrams(chunk: string, pieceG?: number): { grams: number; explizit: boolean; ml?: boolean } | null {
+export function extractGrams(chunk: string, pieceG?: number, handvollG?: number): { grams: number; explizit: boolean; ml?: boolean } | null {
   const match = QUANTITY.exec(mengenText(chunk));
+  // Eine Handvoll hängt am Lebensmittel: Obst, Gemüse und Beeren rund 80 g,
+  // Nüsse und Trockenobst rund 30 g. Beides die Portionsangaben des NHS
+  // (5 A Day: eine Portion sind 80 g, "a handful"; eine Handvoll Nüsse 30 g).
+  if (match && /^(handvoll|haende)$/.test(match[3] ?? "")) {
+    const anzahl = Number((match[1] ?? "").replace(",", "."));
+    if (Number.isFinite(anzahl) && anzahl > 0) return { grams: anzahl * (handvollG ?? 80), explizit: true };
+  }
   if (!match) return pieceG ? { grams: pieceG, explizit: false } : null;
   const amount = Number((match[1] ?? "").replace(",", "."));
   if (!Number.isFinite(amount) || amount <= 0) return pieceG ? { grams: pieceG, explizit: false } : null;
-  const unit = (match[3] ?? "").replace(/n$/, "").replace(/s$/, "");
+  const unit = (match[3] ?? "").replace(/n$/, "").replace(/s$/, "").replace(/(schuessel)e$/, "$1");
   const einheit = unit in UNIT_TO_GRAM ? unit : (match[3] ?? "");
   if (einheit && einheit in UNIT_TO_GRAM) {
     const gehaeuft = Boolean(match[2]?.startsWith("gehaeuft")) && LOEFFEL.has(einheit);

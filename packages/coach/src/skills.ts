@@ -69,7 +69,7 @@ export function naechsteFrage(erkannt: number, offen: string[]): string {
 export function mitTabellenwert(eintrag: FoodEntry): FoodEntry {
   const food = tabellenTreffer(eintrag.name);
   if (!food) return eintrag;
-  const menge = extractGrams(eintrag.quantity, food.pieceG);
+  const menge = extractGrams(eintrag.quantity, food.pieceG, food.handvollG);
   if (!menge || menge.grams <= 0) return eintrag;
   const f = menge.grams / 100;
   const r1 = (x: number) => Math.round(x * 10) / 10;

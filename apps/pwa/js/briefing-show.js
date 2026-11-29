@@ -303,7 +303,13 @@ export function folieHtml(f) {
         ${f.zahl != null ? `<p class="bs-grosszahl" ${rein(1)}><b>${esc(f.zahl)}</b>${f.einheit ? `<span>${esc(f.einheit)}</span>` : ""}</p>` : ""}
         <h2 class="bs-fokus${String(f.titel ?? "").length > 70 || f.zahl != null ? " lang" : ""}" ${rein(2)}>${esc(f.titel)}</h2>
         ${f.satz ? `<p class="bs-satz" ${rein(3)}>${esc(f.satz)}</p>` : ""}
-        ${f.frage ? `<p class="bs-frage" ${rein(4)}>${zeichen("frage")}<span>${esc(f.frage)}</span></p>` : ""}`;
+        ${f.frage ? `<div class="bs-frage" ${rein(4)}>
+          <p>${zeichen("frage")}<span>${esc(f.frage)}</span></p>
+          <form class="bs-antwort" data-bs-antwort>
+            <input type="text" name="antwort" placeholder="Antworten, daevo passt es an" enterkeyhint="send" autocomplete="off" aria-label="Antwort an daevo">
+            <button type="submit" aria-label="Antwort senden"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M5 12l7-7 7 7"/></svg></button>
+          </form>
+        </div>` : ""}`;
       break;
     case "bild":
       // `html` kommt nie vom Nutzer, sondern aus einer Zeichenfunktion der App.
@@ -345,7 +351,11 @@ export function folieHtml(f) {
  * ein Blatt zum Ändern offen ist, und `aktualisieren` mit dem neu
  * gerechneten Briefing, auf derselben Karte.
  */
-export function briefingZeigen(briefing, wurzel, { aktion, anpassen, name = "Briefing" } = {}) {
+export function briefingZeigen(briefing, wurzel, { aktion, anpassen, antworten, name = "Briefing" } = {}) {
+  // Jede Frage auf einer Karte lässt sich direkt beantworten. Was die App
+  // damit tut, entscheidet sie selbst, `daevoStoryAntwort` in app.js: eine
+  // Frage ohne Antwortfeld macht dem Nutzer Arbeit, statt sie ihm abzunehmen.
+  const antwortGeben = antworten ?? globalThis.daevoStoryAntwort;
   let folien = (briefing?.folien ?? []).filter(Boolean);
   if (!wurzel || !folien.length) return null;
   const wenigBewegung = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
@@ -399,7 +409,7 @@ export function briefingZeigen(briefing, wurzel, { aktion, anpassen, name = "Bri
   };
 
   const taste = (ev) => {
-    if (aussen) return;
+    if (aussen || ev.target?.closest?.("input, textarea")) return;
     if (ev.key === "Escape") schliessen();
     else if (ev.key === "ArrowRight" || ev.key === " ") zeigen(index + 1);
     else if (ev.key === "ArrowLeft") zeigen(index - 1);
@@ -408,7 +418,7 @@ export function briefingZeigen(briefing, wurzel, { aktion, anpassen, name = "Bri
   // Halten pausiert, ein kurzer Tipp blättert, wischen blättert oder schliesst.
   let druck = null;
   wurzel.onpointerdown = (ev) => {
-    if (ev.target.closest("button")) return;
+    if (ev.target.closest("button, input, form")) return;
     druck = { x: ev.clientX, y: ev.clientY, t: performance.now() };
     pause = true;
     pauseSeit = performance.now();
@@ -429,9 +439,27 @@ export function briefingZeigen(briefing, wurzel, { aktion, anpassen, name = "Bri
   };
   wurzel.onpointerup = loslassen;
   wurzel.onpointercancel = () => { druck = null; pause = false; };
+  // Wer ins Antwortfeld tippt, liest und schreibt: die Karte bleibt stehen.
+  // Über addEventListener, `onfocusin` kennt Safari nicht. Die Wurzel wird
+  // für jede Präsentation wiederverwendet, deshalb fliegt der alte Hörer raus.
+  if (wurzel._fokus) { wurzel.removeEventListener("focusin", wurzel._fokus); wurzel.removeEventListener("focusout", wurzel._fokus); }
+  wurzel._fokus = (ev) => { if (ev.target.closest("[data-bs-antwort]")) steuerung.anhalten(ev.type === "focusin"); };
+  wurzel.addEventListener("focusin", wurzel._fokus);
+  wurzel.addEventListener("focusout", wurzel._fokus);
+  wurzel.onsubmit = (ev) => {
+    const form = ev.target.closest("[data-bs-antwort]");
+    if (!form) return;
+    ev.preventDefault();
+    const text = String(form.antwort?.value || "").trim();
+    if (!text) return form.antwort?.focus();
+    const f = folien[index];
+    form.antwort.blur();
+    schliessen();
+    antwortGeben?.(text, { frage: f.frage, titel: f.titel, etikett: f.etikett, satz: f.satz, zahl: f.zahl, einheit: f.einheit, name });
+  };
   wurzel.onclick = (ev) => {
     const k = ev.target.closest("button");
-    if (!k) return;
+    if (!k || k.closest("[data-bs-antwort]")) return;
     if (k.classList.contains("bs-x")) return schliessen();
     // Anpassen hält die Karte an, das Blatt darüber gehört der App.
     if (k.dataset.bsAnpassen || k.dataset.bsEssen !== undefined) {

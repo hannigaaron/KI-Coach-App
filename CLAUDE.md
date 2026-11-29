@@ -1064,7 +1064,7 @@ der Präsentation, im Chat und im Morgen Check-in.
 
 ```bash
 npm install
-npm test           # 1589 Tests
+npm test           # 1596 Tests
 npm run serve:pwa  # Web App auf http://localhost:8080
 npm run dev        # API auf http://localhost:8787
 npm run build:pwa  # statische Ausgabe nach dist-pages
@@ -2315,6 +2315,20 @@ Ende, `zumKorrigieren` in `app.js`. Eingetragen wird erst mit Erfassen oder
 und im Betrieb stand "Lufka" statt Yufka da: die Suche fand nichts, und der
 Fehler war eingetragen, bevor man ihn sehen konnte. `diktatKorrektur`
 macht aus Lufka und Jufka jetzt Yufka.
+
+## Was offen bleibt, wird nachgeschlagen
+
+`offeneNachschlagen` in `assistant.js`. Im Betrieb standen Instant Rice
+Pudding und eine Handvoll Blaubeeren als "Nährwerte nicht bekannt" da,
+obwohl `produkt_nachschlagen` den Pudding gefunden hätte: das Eintragen
+hat nie gefragt. Jetzt läuft jeder offene Posten durch Tabelle, eigene
+Lebensmittel, gemerkte Produkte, Open Food Facts und zuletzt die Websuche,
+höchstens fünf je Mahlzeit, und ein geschätztes Markenprodukt
+(`MARKE_MUSTER`) bekommt die Werte der Packung. Der Prompt fürs Auslesen
+sagt dem Modell, dass Grundnahrungsmittel immer Werte bekommen: die
+Persona verlangt sonst "unsicher" statt einer Zahl, und Haiku liess
+Blaubeeren deshalb leer. Eine Handvoll sind 80 g Obst, Beeren oder Gemüse
+und 30 g Nüsse, `handvollG` am Lebensmittel, nach den Portionen des NHS.
 
 ## Kein Posten mit 0 kcal
 
@@ -5106,7 +5120,8 @@ nach dem Schreiben von Trainings, sonst schreibt daevo nichts in Health.
 Ein Training von der Uhr kommt ebenfalls in den Kalender.
 
 Ein Training aus Apple Fitness trägt den Namen, den man dort gewählt hat,
-`name` im Plugin: "Training: Volleyball" im Kalender, "Volleyball" in der
+`name` im Plugin, auch in der Mitteilung "Mega stark" der `TrainingWache`.
+Dort stand vorher die grobe Art, und Tennis kam als Mannschaftstraining: "Training: Volleyball" im Kalender, "Volleyball" in der
 Nachricht und auf Heute. Eingetragen wird, sobald daevo Health liest, also
 beim Öffnen oder nach der Mitteilung der `TrainingWache`. Apple legt ein
 Training erst beim Beenden in Health ab, früher geht es nicht.
@@ -5212,6 +5227,35 @@ Die Pause im Training hiess `pause`, wie die Frage nach den fünf Minuten um
 `satzpause`. Der Wochenbogen kommt jetzt auch in der iPhone App, Mittwoch
 und Sonntag zu seiner Uhrzeit, nicht wenn er schon abgeschickt ist,
 abschaltbar über `mitteilungenAus.wochencheck`.
+
+### Der Tipp kommt manchmal zu spät
+
+Im Betrieb öffnete der Wochenrückblick die Startseite. iOS meldet den Tipp
+auf eine Mitteilung bei laufender App oft erst, nachdem daevo wieder vorn
+ist und schon nachgesehen hat. Jetzt meldet `MitteilungenZentrale` den Tipp
+sofort über `daevoMitteilungGeoeffnet`, `geoeffnetOeffnen` in `app.js`
+öffnet die Seite, und beim Kaltstart kommt die Mitteilung vor dem Abgleich
+mit Health. `daevoMitteilungAntworten` öffnet den Tipp ebenfalls, denn
+"abholen" leert ihn. Eine Minute danach öffnet sich kein Morgen Check-in von
+selbst, `mitteilungGeoeffnetUm`. Ungeprüft auf dem Gerät.
+
+## Jede Frage hat ein Antwortfeld
+
+Wo daevo auf einer Karte fragt, steht darunter eine Pille zum Antworten,
+`bs-antwort` in `briefing-show.js`. Die Frage geht als Nachricht von daevo
+ins Gespräch, die Antwort als Nachricht des Nutzers, `daevoStoryAntwort` in
+`app.js`, und der Coach setzt sie um. Die Persona verlangt das, und
+`profil_aendern` kennt dafür `proteinZielG` und `kcalZiel`, gespeichert als
+Abstand zum Vorschlag in `zielKorrektur`. Eine Frage ohne Weg, sie zu
+beantworten, macht dem Nutzer Arbeit statt sie ihm abzunehmen.
+
+Die Auswertung, `befundHtml` und `renderRecommendations` in `app.js`: jeder
+Befund ist eine Fläche mit Zeichen in seiner Farbe, Titel, Zahl und Knöpfen,
+die gleich handeln. `aktionen` an jedem Befund in `recommendations()`:
+`satz` läuft durch den Coach, ohne die Seite zu verlassen (Wasser,
+Magerquark), `ansicht` öffnet die Seite, `frage` klappt ein Antwortfeld auf
+("Standard anpassen"). Widersprüche und Zusammenhänge sind dieselben Karten,
+die Ziele je Thema in `WIDERSPRUCH_ZIEL`.
 
 ## Eigene Erinnerungen
 
@@ -6100,3 +6144,41 @@ Im Regelweg zählen dazu: "heute Pull, 45 min" und "ich mach heute Beine" als
 Training für heute, nie mit gegessen oder getrunken im Satz. "Was steht
 morgen an" ist das Briefing für morgen. "Was soll ich heute Abend essen"
 zeigt aus dem Essensplan nur das Abendessen.
+
+## Einheiten im Mahlzeit Editor
+
+`EINHEITEN`, `mengeInEinheitSetzen` und `mengeInEinheitLesen` in
+`packages/core/src/portion.ts`. Jeder Posten mit Gramm hinter der Menge
+bekommt neben der Zahl eine Auswahl: g, ml, Stück (wenn das Stückgewicht
+bekannt ist, `stueckG`), EL 15 g, TL 5 g, Tasse 150, Glas 250, Handvoll 30,
+kleine Schüssel 250, Schüssel 400, Teller 350. Die Zahl nimmt Komma, 0,5 EL.
+Gerechnet wird immer von `basis` am Posten, nicht vom letzten Stand, sonst
+rundet jedes Umstellen. Löffel und Glas sind dieselben Faustwerte wie im
+Regelweg, Tasse, Schüssel, Teller und Handvoll Annahmen der App, deshalb
+stehen die Gramm in jeder Menge: "1 Teller (350 g)". Der Regelweg liest
+dieselben Wörter im Satz.
+
+## Alltagsgerichte in der Tabelle
+
+Im November 2026 fand "Waffel" nichts, Pfannkuchen, Maultaschen und
+Spätzle ebenso. `FOODS` in `packages/coach/src/foods.ts` trägt jetzt rund 80
+Alltagsgerichte, Süsses, Obst, Gemüse und Getränke mit gerundeten
+Richtwerten, nicht je Zeile gegen den BLS geprüft. Die Produktsuche trifft
+ein Wort ab fünf Zeichen auch im zusammengesetzten Namen, "waffel" findet
+"Butterwaffeln", `trefferWerten` in `produkt.ts`.
+
+## Was im Chat eingetragen wird, steht sofort da
+
+Essen: sagt der Nutzer "trag ein" und nennt Essen, steht es danach im Tag,
+auch wenn das Modell `mahlzeit_erfassen` nicht gerufen hat,
+`mahlzeitAuftrag` und `sicherEingetragen` in `agent.ts`. Im Betrieb kam
+"trag ein, dass ich zum Mittagessen ... esse" als Plan an, und in Ernährung
+stand fünf Stunden später nichts. Nicht für morgen, Kalender, Aufgaben,
+Pläne und Korrekturen.
+
+Aufgaben: mit verbundenem Todoist geht jede Aufgabe, die über daevo
+entsteht, sofort nach Todoist, `aufgabeNachTodoist` in `assistant.js`,
+`todoistAnlegen` in `todoist.ts`. Aus Chat, Dein Tag, Kopf leeren und
+Wochenrückblick. Danach liegt sie nur als Todoist Aufgabe vor, nicht
+doppelt. Wichtig wird P2, P1 setzt der Nutzer selbst. Scheitert Todoist,
+bleibt sie in daevo und die Antwort sagt es.
