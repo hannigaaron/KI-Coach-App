@@ -4217,6 +4217,16 @@ bereits an, der Kurzbefehl dafür wird am echten Gerät gebaut.
 Der Abschnitt steht auf der Kalenderseite, und dort wurde der Stand bisher
 nie gezeigt: `healthStandZeigen` lief nur beim Öffnen des Profils.
 
+### VO2max, Körperfett und Ruhepuls mit Einordnung
+
+`packages/core/src/normbereiche.ts`, Karten in `renderBewegung`. VO2max nach
+den Tabellen des Cooper Institute je Alter und Geschlecht, Körperfett nach den
+Kategorien des American Council on Exercise, Ruhepuls nach der American Heart
+Association. VO2max und Körperfett zeigen den letzten Wert der letzten 90 Tage,
+sie ändern sich über Wochen. Richtwerte, keine Diagnose, und Apples VO2max
+ist eine Schätzung. Offen: Muskelmasse, Apple Health liefert sie nur von
+Waagen mit eigener App und `GesundheitPlugin` liest sie nicht.
+
 ## Belastung und Bereitschaft
 
 `packages/core/src/belastung.ts` und `packages/core/src/bereitschaft.ts`,
