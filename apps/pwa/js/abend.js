@@ -14,7 +14,7 @@
  *
  * Bis `abendStarten` fasst das Modul weder `document` noch `window` an.
  */
-import { abendplan, schlafDauer, schlafWoche, spaeterAls, stundenText } from "@daevo/core";
+import { abendplan, belastung, schlafbedarf, schlafDauer, schlafWoche, schlafZiel, spaeterAls, stundenText } from "@daevo/core";
 import { randMitKalender } from "./mitteilungen.js";
 import { spueren } from "./haptik.js";
 
@@ -87,7 +87,17 @@ export function schlafWocheFuer(store, heute) {
     else if (stand.zuBett && morgenCheck?.at) { tatsaechlichMin = schlafDauer(stand.zuBett, morgenCheck.at); quelle = "app"; }
     naechte.push({ tag: abend, geplantMin, tatsaechlichMin, quelle, spaeterMin: stand.zuBett ? spaeterAls(randAbend.sleepTime, stand.zuBett) : null });
   }
-  return schlafWoche(naechte);
+  const woche = schlafWoche(naechte);
+  // Der Bedarf für heute Nacht: Ziel, Schuld der Woche, Belastung.
+  try {
+    const rand = randMitKalender(profil, heute, termine);
+    const rand2 = randMitKalender(profil, tagPlus(heute, 1), termine);
+    const tage = {};
+    for (const tag of store.allDays()) tage[tag] = store.getDay(tag);
+    const last = belastung({ tage, heute });
+    woche.bedarf = schlafbedarf(naechte, schlafZiel(rand.sleepTime, rand2.wakeTime), rand2.wakeTime, last ? last.verhaeltnis : null);
+  } catch { woche.bedarf = null; }
+  return woche;
 }
 
 /* ---------- Darstellung ---------- */
@@ -130,6 +140,7 @@ export function schlafWocheHtml(w) {
       ${diff !== null ? `<p class="sw-diff${diff < -15 ? " minus" : ""}">${diff < 0 ? `${esc(stundenText(-diff))} weniger als geplant, je Nacht` : diff > 0 ? `${esc(stundenText(diff))} mehr als geplant, je Nacht` : "Genau wie geplant"}</p>` : ""}
       <div class="sw-balken" aria-hidden="true">${balken}</div>
       <p class="sw-legende"><i class="sw-plan"></i>vorgenommen <i class="sw-ist"></i>${nurApp ? "im Bett" : "geschlafen"}</p>
+      ${w.bedarf ? `<div class="sw-bedarf"><b>${esc(stundenText(w.bedarf.bedarfMin))}</b><span>Schlafbedarf heute Nacht, ins Bett um ${esc(w.bedarf.schlafenszeit)}</span></div><p class="sw-diff">${esc(w.bedarf.satz)}</p>` : ""}
       <p class="sw-tipp"><b>Für heute Abend:</b> ${esc(w.tipp)}</p>
     </section>`;
 }

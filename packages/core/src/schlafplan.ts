@@ -145,3 +145,58 @@ export function spaeterAls(soll: string, ist: string): number {
   if (d < -720) d += 1440;
   return d;
 }
+
+export interface Schlafbedarf {
+  /** Das Ziel aus dem eigenen Plan, nie unter sieben Stunden. */
+  basisMin: number;
+  /** Zuschlag aus dem Defizit der letzten Nächte. */
+  schuldMin: number;
+  /** Zuschlag aus der Trainingsbelastung der Woche. */
+  belastungMin: number;
+  bedarfMin: number;
+  /** Wann du ins Bett gehst, damit der Bedarf bis zum Wecker reicht, mit Zeit zum Einschlafen. */
+  schlafenszeit: string;
+  wecker: string;
+  /** Wie viele gemessene Nächte in die Schuld eingingen. */
+  naechte: number;
+  satz: string;
+}
+
+/** Zeit bis zum Einschlafen, die in der empfohlenen Schlafenszeit steckt. */
+export const EINSCHLAF_MIN = 15;
+
+/**
+ * Wie viel Schlaf heute Nacht gebraucht wird und wann du dafür ins Bett gehst.
+ *
+ * Ein Schlafbedarf aus drei Teilen: dein Ziel, ein Viertel des Defizits der
+ * letzten gemessenen Nächte (höchstens 60 Minuten) und 15 oder 30 Minuten
+ * mehr nach einer Woche, die über deinem Schnitt lag. Die Teile sind Regeln
+ * der App, keine Studie. Gestützt ist nur die Richtung: Schlafschuld lässt
+ * sich über mehrere Nächte teilweise abbauen, und nach hoher Belastung
+ * braucht der Körper eher mehr Schlaf (Watson und andere 2015, Consensus
+ * Statement von AASM und SRS). Ohne drei gemessene Nächte gibt es keine
+ * Schuld, nur das Ziel. Gezählt wird nur Schlaf aus Apple Health: Zeit im Bett
+ * wäre mehr als geschlafen und ergäbe weniger Schuld, als es gibt.
+ */
+export function schlafbedarf(
+  naechte: Nacht[],
+  zielMin: number,
+  wecker: string,
+  belastungVerhaeltnis: number | null = null,
+): Schlafbedarf {
+  const basisMin = Math.max(SCHLAF_MINDESTENS_MIN, Math.min(600, Math.round(zielMin)));
+  const gemessen = naechte.filter((n) => n.quelle === "health" && n.tatsaechlichMin !== null);
+  const defizit = gemessen.reduce((s, n) => s + Math.max(0, basisMin - (n.tatsaechlichMin as number)), 0);
+  const schuldMin = gemessen.length >= 3 ? Math.min(60, Math.round(defizit / 4 / 5) * 5) : 0;
+  const belastungMin = belastungVerhaeltnis === null ? 0 : belastungVerhaeltnis >= 1.3 ? 30 : belastungVerhaeltnis >= 1.1 ? 15 : 0;
+  const bedarfMin = Math.min(600, basisMin + schuldMin + belastungMin);
+  const rund5 = Math.round((minuten(wecker) - bedarfMin - EINSCHLAF_MIN) / 5) * 5;
+  const schlafenszeit = uhrzeit(rund5);
+  const teile: string[] = [];
+  if (schuldMin) teile.push(`${schuldMin} min für das Defizit der letzten Nächte`);
+  if (belastungMin) teile.push(`${belastungMin} min wegen einer Woche über deinem Trainingsschnitt`);
+  const satz = teile.length
+    ? `Heute Nacht brauchst du ${stundenText(bedarfMin)}: dein Ziel ${stundenText(basisMin)} plus ${teile.join(" und ")}. Geh um ${schlafenszeit} ins Bett.`
+    : `Heute Nacht reichen ${stundenText(bedarfMin)}, dein Ziel. Geh um ${schlafenszeit} ins Bett.`;
+  return { basisMin, schuldMin, belastungMin, bedarfMin, schlafenszeit, wecker, naechte: gemessen.length, satz };
+}
