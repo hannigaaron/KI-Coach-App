@@ -101,7 +101,7 @@ daevo wählen.
 Neue Dateien gibt es keine, nur geänderte. Im Terminal, im Hauptordner:
 
 ```bash
-git pull origin claude/ai-coaching-nutrition-fitness-ur9o1d
+git pull origin main
 cp "apps/ios/watch/daevo Watch App/"*.swift "apps/ios/ios/App/daevo Watch App/"
 cp apps/ios/watch/AppIcon.appiconset/* "apps/ios/ios/App/daevo Watch App/Assets.xcassets/AppIcon.appiconset/"
 npm run ios

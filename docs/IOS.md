@@ -10,7 +10,7 @@ laufen ohne Netz.
 Im Ordner `KI-Coach-App` auf dem Mac:
 
 ```bash
-git pull origin claude/ai-coaching-nutrition-fitness-ur9o1d
+git pull origin main
 npm run ios
 ```
 
