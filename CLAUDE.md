@@ -4859,10 +4859,14 @@ wandert es dorthin, und ein anonymes Testkonto dort wird gelöscht. Mehrere
 Schlüssel je Konto hiessen Stufe und Verbrauch an mehreren Stellen gleich
 zu halten, und das kann der Schlüsselspeicher nicht zuverlässig.
 
-Offen: Lesen und Schreiben des Verbrauchs sind zwei Schritte im
-Schlüsselspeicher. Zwei gleichzeitige Nachrichten desselben Kontos können
-sich eine Buchung wegnehmen. Für echtes Geld gehört dort ein Durable Object
-hin.
+Der Verbrauch läuft über ein Durable Object, `VerbrauchZaehler` in
+`workers/push/src/verbrauch-zaehler.ts`, je Konto und Monat eines. Es arbeitet
+Anfragen nacheinander ab, übernimmt beim ersten Zugriff den alten Stand aus dem
+Schlüsselspeicher und schreibt jeden Stand dorthin zurück, als Rückfall. Ohne
+Binding `VERBRAUCH` (braucht den bezahlten Workers Tarif) oder bei einem Fehler
+gilt der alte Weg über den Schlüsselspeicher mit der Lücke zweier gleichzeitiger
+Nachrichten. Konto löschen räumt den Zähler mit weg. Ungeprüft gegen echtes
+Cloudflare, getestet mit einer Attrappe.
 
 ## Was Pro ist, steht gesperrt in der App
 

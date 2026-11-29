@@ -1,5 +1,5 @@
 import { kostenVon } from "@daevo/coach/kosten";
-import type { KVNamespace } from "./umgebung.js";
+import type { DurableObjectNamespace, KVNamespace } from "./umgebung.js";
 
 /**
  * Konten und Abostufen.
@@ -158,7 +158,18 @@ export async function kontoAusAnfrage(kv: KVNamespace, anfrage: Request): Promis
   }
 }
 
-export async function verbrauchLesen(kv: KVNamespace, id: string, monat: string = monatVon()): Promise<Monatsverbrauch> {
+/** Der Zähler des Kontos für diesen Monat, falls das Durable Object eingerichtet ist. */
+async function ueberZaehler(zaehler: DurableObjectNamespace, id: string, monat: string, plus?: Partial<Monatsverbrauch>): Promise<Monatsverbrauch> {
+  const stub = zaehler.get(zaehler.idFromName(`${id}|${monat}`));
+  const antwort = await stub.fetch(new Request(`https://zaehler/?name=${encodeURIComponent(`${id}|${monat}`)}`, plus ? { method: "POST", body: JSON.stringify(plus) } : undefined));
+  const v = (await antwort.json()) as Partial<Monatsverbrauch>;
+  return { nachrichten: Number(v.nachrichten) || 0, mikro: Number(v.mikro) || 0 };
+}
+
+export async function verbrauchLesen(kv: KVNamespace, id: string, monat: string = monatVon(), zaehler?: DurableObjectNamespace): Promise<Monatsverbrauch> {
+  if (zaehler) {
+    try { return await ueberZaehler(zaehler, id, monat); } catch { /* fällt auf den Schlüsselspeicher zurück */ }
+  }
   const roh = await kv.get(`verbrauch.${id}.${monat}`);
   if (!roh) return { nachrichten: 0, mikro: 0 };
   try {
@@ -172,16 +183,20 @@ export async function verbrauchLesen(kv: KVNamespace, id: string, monat: string 
 /**
  * Bucht auf den Monat. Lesen und Schreiben sind zwei Schritte, zwei
  * gleichzeitige Nachrichten desselben Kontos können sich also eine Buchung
- * wegnehmen. Bei einem Nutzer, der nacheinander schreibt, passiert das nicht,
- * und die Abweichung wäre eine Nachricht. Für Geld, das wirklich fliesst,
- * gehört hier ein Speicher mit Transaktionen hin, etwa ein Durable Object.
+ * wegnehmen. Mit `zaehler` läuft die Buchung über ein Durable Object,
+ * `verbrauch-zaehler.ts`, das Anfragen nacheinander abarbeitet. Ohne ihn, oder
+ * wenn er nicht antwortet, gilt der Schlüsselspeicher mit dieser Lücke.
  */
 export async function verbrauchBuchen(
   kv: KVNamespace,
   id: string,
   plus: Partial<Monatsverbrauch>,
   monat: string = monatVon(),
+  zaehler?: DurableObjectNamespace,
 ): Promise<Monatsverbrauch> {
+  if (zaehler) {
+    try { return await ueberZaehler(zaehler, id, monat, plus); } catch { /* fällt auf den Schlüsselspeicher zurück */ }
+  }
   const alt = await verbrauchLesen(kv, id, monat);
   const neu = { nachrichten: alt.nachrichten + (plus.nachrichten || 0), mikro: alt.mikro + Math.round(plus.mikro || 0) };
   // 40 Tage, damit der Monat bis in den nächsten hinein nachzulesen ist und
@@ -197,7 +212,7 @@ export async function verbrauchBuchen(
  * und Art. 17 DSGVO verlangt es ohnehin. Ältere Monate sind nach 40 Tagen
  * von selbst weg.
  */
-export async function kontoLoeschen(kv: KVNamespace, h: string, konto: Konto, jetzt: Date = new Date()): Promise<void> {
+export async function kontoLoeschen(kv: KVNamespace, h: string, konto: Konto, jetzt: Date = new Date(), zaehler?: DurableObjectNamespace): Promise<void> {
   const vormonat = new Date(Date.UTC(jetzt.getUTCFullYear(), jetzt.getUTCMonth() - 1, 1));
   await kv.delete(`konto.${h}`);
   await kv.delete(`kontoid.${konto.id}`);
@@ -208,6 +223,13 @@ export async function kontoLoeschen(kv: KVNamespace, h: string, konto: Konto, je
   await kv.delete(`loginvon.${konto.id}`);
   await kv.delete(`verbrauch.${konto.id}.${monatVon(jetzt)}`);
   await kv.delete(`verbrauch.${konto.id}.${monatVon(vormonat)}`);
+  // Der Zähler im Durable Object trägt denselben Stand und geht mit.
+  if (zaehler) {
+    for (const monat of [monatVon(jetzt), monatVon(vormonat)]) {
+      const name = `${konto.id}|${monat}`;
+      await zaehler.get(zaehler.idFromName(name)).fetch(new Request(`https://zaehler/?name=${encodeURIComponent(name)}`, { method: "DELETE" })).catch(() => undefined);
+    }
+  }
 }
 
 /** Ist noch etwas übrig? Gibt den Grund zurück, wenn nicht. */

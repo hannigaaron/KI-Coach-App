@@ -155,7 +155,7 @@ export async function chatWeiterreichen(
   }
 
   if (gefunden && stufe) {
-    const stand = await verbrauchLesen(env.ABOS, gefunden.konto.id);
+    const stand = await verbrauchLesen(env.ABOS, gefunden.konto.id, undefined, env.VERBRAUCH);
     // Eine Folge prüft nur das Budget. Sonst bräche die letzte erlaubte
     // Nachricht mitten im Werkzeugaufruf ab, und die Mahlzeit stünde halb da.
     const grund = kontingentPruefen(stufe, folge ? { ...stand, nachrichten: 0 } : stand);
@@ -204,7 +204,7 @@ export async function chatWeiterreichen(
     .text()
     .then((text) => {
       const v = verbrauchAusAntwort(text, modell);
-      return verbrauchBuchen(env.ABOS, gefunden.konto.id, { nachrichten: folge ? 0 : 1, mikro: v ? kostenMikro(v) : 0 });
+      return verbrauchBuchen(env.ABOS, gefunden.konto.id, { nachrichten: folge ? 0 : 1, mikro: v ? kostenMikro(v) : 0 }, undefined, env.VERBRAUCH);
     })
     .catch(() => undefined);
   if (warten) warten(buchung);

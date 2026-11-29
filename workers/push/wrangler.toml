@@ -16,6 +16,18 @@ crons = ["*/15 * * * *"]
 binding = "ABOS"
 id = "HIER_DIE_KENNUNG_EINTRAGEN"
 
+# Der Zähler für den Verbrauch je Konto und Monat. Ein Durable Object arbeitet
+# Anfragen nacheinander ab, so geht bei zwei gleichzeitigen Nachrichten keine
+# Buchung verloren. Braucht den bezahlten Workers Tarif. Ohne diese Zeilen
+# bucht der Worker wie bisher im Schlüsselspeicher, siehe docs/LAUNCH.md.
+[[durable_objects.bindings]]
+name = "VERBRAUCH"
+class_name = "VerbrauchZaehler"
+
+[[migrations]]
+tag = "v1"
+new_classes = ["VerbrauchZaehler"]
+
 [vars]
 # Woher die App kommen darf. Ohne Begrenzung kann jede fremde Seite Abos
 # anlegen und löschen.

@@ -14,7 +14,22 @@ export interface KVNamespace {
   list(optionen?: { prefix?: string; limit?: number }): Promise<{ keys: Array<{ name: string }> }>;
 }
 
+export interface DurableObjectState {
+  storage: {
+    get<T>(schluessel: string): Promise<T | undefined>;
+    put(schluessel: string, wert: unknown): Promise<void>;
+    delete(schluessel: string): Promise<unknown>;
+  };
+}
+
+export interface DurableObjectNamespace {
+  idFromName(name: string): unknown;
+  get(id: unknown): { fetch(anfrage: Request): Promise<Response> };
+}
+
 export interface Env {
+  /** Zähler für den Verbrauch je Konto und Monat. Ohne ihn gilt der Schlüsselspeicher, siehe verbrauch-zaehler.ts. */
+  VERBRAUCH?: DurableObjectNamespace;
   /** Die Abos und die Sperre gegen Doppelversand. */
   ABOS: KVNamespace;
   VAPID_PUBLIC: string;
