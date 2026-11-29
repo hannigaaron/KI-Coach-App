@@ -85,6 +85,7 @@ export const MITTEILUNG_ZIEL = {
   stress: { ansicht: "assistant", aktion: "frage" },
   pause: { ansicht: "assistant", aktion: "frage" },
   training: { ansicht: "assistant" },
+  schlaf: { ansicht: "schlaf" },
   antwort: { ansicht: "assistant" },
 };
 
