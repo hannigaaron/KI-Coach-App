@@ -1094,6 +1094,15 @@ npm run build:pwa  # statische Ausgabe nach dist-pages
 npm run build:demo # Fassung für Nutzer nach dist-demo
 ```
 
+## Breiten und Store Bilder
+
+`node tools/store/ansichten.mjs breiten` öffnet jede der 16 Ansichten der
+Fassung für Nutzer bei 320, 360, 375, 390, 414 und 768 Pixeln und meldet
+seitliches Scrollen, ausser in Streifen zum Wischen. Stand: kein Überlauf.
+`ansichten.mjs screenshots <Ordner>` erzeugt die sieben Store Bilder in
+1320 x 2868. Texte, Altersfreigabe und Datenschutz Angaben stehen in
+`docs/store/APP-STORE.md`. Playwright liegt nicht im Projekt.
+
 ## Veröffentlichung
 
 Jeder Push auf `main` baut und veröffentlicht die Web App über GitHub Pages.

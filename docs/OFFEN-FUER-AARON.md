@@ -5,7 +5,7 @@ Alles, was nur du tun kannst. Wird laufend ergänzt. Die dringendsten Punkte ste
 ## Blockiert den Launch
 
 1. **Auf dem iPhone bauen und durchgehen.** Der ganze Swift Teil ist nie kompiliert und nie auf einem Gerät gelaufen: Plugins, Mitteilungen, Uhr, Kalender Wache, Training Wache, Widget. Hier gibt es kein Xcode. Ablauf in `docs/IOS.md`. Beim ersten Bauen melden sich Fehler, die ich nicht sehen kann. Schick sie mir, dann behebe ich sie.
-2. **Rechtstexte ausfüllen.** In `apps/pwa/rechtliches/` stehen gelb markierte offene Stellen (Name, Anschrift, E-Mail des Verantwortlichen). Das kann nur der Betreiber eintragen. Ohne diese Angaben lehnt Apple die App ab.
+2. **Zwei Stellen in den Rechtstexten prüfen.** Das Impressum steht vollständig da. Gelb markiert sind nur noch zwei Dinge, die ich nicht beurteilen kann: in `datenschutz.html` ob der Auftragsverarbeitungsvertrag mit Anthropic in der Console bestätigt ist und ob Anthropic am EU-US Data Privacy Framework teilnimmt, und in `nutzungsbedingungen.html` die Widerrufsbelehrung samt Kündigungsknopf, falls du über Stripe ausserhalb des App Stores verkaufst. Im App Store läuft der Kauf über Apple, dort entfällt der zweite Punkt. Bei Unsicherheit eine kurze Rechtsberatung, ich bin kein Anwalt.
 3. **App Store Connect und Abo einrichten.** Abo Produkte anlegen, Small Business Program beantragen (sonst nimmt Apple im ersten Jahr 30 Prozent), Stripe Payment Links. Schritte in `docs/ABO-EINRICHTEN.md`.
 4. **Worker neu ausrollen, mit Durable Object.** Der Verbrauch läuft jetzt über `VerbrauchZaehler` (wrangler.toml, Migration v1). Das braucht den bezahlten Workers Tarif (5 Dollar im Monat). Ohne ihn die Abschnitte `durable_objects` und `migrations` aus der wrangler.toml löschen, dann gilt der alte Weg. Neue Routen und Änderungen am Verbrauch brauchen ein Deployment mit deinem Cloudflare Konto. Ablauf in `docs/PUSH-EINRICHTEN.md` und `docs/LAUNCH.md`.
 
@@ -22,4 +22,6 @@ Alles, was nur du tun kannst. Wird laufend ergänzt. Die dringendsten Punkte ste
 - Essenserkennung ohne KI: 97 Prozent von 108 Alltagssätzen (vorher 69). Stichprobe in der App machen, vor allem Marken.
 - Schlafbedarf und Schlafenszeit unter dem Morgen Check-in: die Zuschläge sind Regeln der App, sag mir, wenn dir die Zahlen zu hoch oder niedrig vorkommen.
 - VO2max, Körperfett, Ruhepuls mit Normbereich auf Heute.
+- App Store Texte, Schlüsselwörter und Datenschutz Angaben als Entwurf in `docs/store/APP-STORE.md`, Screenshots mit `tools/store/ansichten.mjs`. Du entscheidest Wortlaut, Altersfreigabe und ob ein Vorschauvideo kommt.
+- Alle 16 Ansichten bei 320 bis 768 Pixeln ohne seitlichen Überlauf geprüft.
 - iPhone Widget: Quelle fertig, aber das Ziel musst du in Xcode anlegen (docs/IOS.md, Abschnitt Widget).
