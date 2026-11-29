@@ -2664,6 +2664,15 @@ h1,
   content: counter(schritt, decimal-leading-zero); font-family: var(--schrift-display); font-size: 13px; font-weight: 600;
   letter-spacing: 0.06em; color: var(--accent-text); opacity: 0.9;
 }
+/* Der letzte Punkt: worauf man achtet. Ein Ausrufezeichen statt einer
+   Nummer, damit er sich als Hinweis und nicht als nächster Schritt liest. */
+.ue-schritte li.ue-achtung { counter-increment: none; }
+.ue-schritte li.ue-achtung::before { content: "!"; font-size: 15px; color: var(--warn); opacity: 1; }
+.ue-schritte li.ue-achtung b { font-weight: 650; }
+/* Eine eigene Übung hat kein Foto: der Kopf schrumpft auf den Titel. */
+.ue-hero:has(.ue-foto[hidden]) { aspect-ratio: auto; padding: 72px 0 8px; }
+.ue-hero:has(.ue-foto[hidden])::after { display: none; }
+.ue-hero:has(.ue-foto[hidden]) .ue-hero-text { position: static; padding: 0 20px; }
 .ue-fuss { margin: 14px 0 0; font-size: 12.5px; line-height: 1.55; color: var(--muted); }
 
 /* Der Videoknopf bleibt unten stehen. Darunter läuft die Seite in `--bg` aus,
@@ -5267,3 +5276,15 @@ button.rz-mini.rz-tausch { color: var(--accent-text); }
 .befund-feld button { flex: none; display: grid; place-items: center; width: 34px; height: 34px; min-height: 0; padding: 0; border: 0; border-radius: 50%; background: var(--text); color: var(--bg); }
 .befund-feld button svg { width: 17px; height: 17px; }
 .befund-leer { margin: 4px 0 12px; font-size: var(--t-sm, 14px); color: var(--muted); }
+
+/* Zurück in eine geparkte Präsentation: eine dunkle Pille oben, über jeder
+   Seite und unter Blättern, damit sie ein offenes Blatt nicht verdeckt. */
+.bs-zurueck {
+  position: fixed; z-index: 60; top: calc(env(safe-area-inset-top) + 8px); left: 50%; transform: translateX(-50%);
+  display: inline-flex; align-items: center; gap: 8px; min-height: 36px; max-width: calc(100vw - 32px);
+  padding: 7px 16px 7px 12px; border: 0; border-radius: 999px;
+  background: #0b0d10; color: #fff; box-shadow: 0 8px 24px -8px rgba(0, 0, 0, .55), inset 0 0 0 1px rgba(255, 255, 255, .1);
+  font-family: inherit; font-size: 14px; font-weight: 600; letter-spacing: 0; white-space: nowrap;
+}
+.bs-zurueck[hidden] { display: none; }
+.bs-zurueck .chev { width: 8px; height: 8px; border-left: 2px solid currentColor; border-bottom: 2px solid currentColor; transform: rotate(45deg); margin-left: 4px; }

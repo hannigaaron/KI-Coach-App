@@ -894,7 +894,7 @@ export function plaeneStarten({
       const einheit = heuteAktuell();
       if (einheit) starteEinheit(einheit);
       return;
-    } else if ((x = k("[data-uebung]"))) { if (nachId.has(x.dataset.uebung)) oeffne(x.dataset.uebung); return; }
+    } else if ((x = k("[data-uebung]"))) { oeffne(x.dataset.uebung); return; }
     else return;
     heuteZeichnen();
   });

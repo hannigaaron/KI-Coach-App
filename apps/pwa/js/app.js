@@ -43,7 +43,7 @@ import {
   buildActions, begruessung, dayNumbers, einkaufslisteText, ensureStandards, kalenderNotizAufraeumen, aufgabenAufraeumen, herausforderungSpeichern,
   aktuelleLage, frischesGespraech, gegesseneArten, gespraechBegonnen, gespraecheMitInhalt, gespraechLoeschen, gespraechNachziehen,
   gespraechOeffnen, gespraecheSuchen,
-  aufgabenPlanText, energieCheck, kopfSortieren, kopfLetzter, musterBefunde, mittagscheck, mittagscheckText, musterUebersicht,
+  aufgabenPlanText, eigeneUebungAnleitung, eigeneUebungQuelle, energieCheck, kopfSortieren, kopfLetzter, musterBefunde, mittagscheck, mittagscheckText, musterUebersicht,
   schluesselPruefen, tagesnutzungFuer,
   trainingsplanUebernehmen, trainingsplanVorschlag, widerspruchListe,
   kalenderEntfernen, kalenderImportieren, kalenderStand, tagesbriefingFuer, wochenrueckblickFuer, tagesessenFuer,
@@ -3857,7 +3857,7 @@ $("menu").addEventListener("click", (event) => {
   if (event.target.closest("[data-menu-zurueck]")) menuSeite("start");
 });
 // Das Protokoll wird erst beim Antippen gelesen, `trainingslog` steht weiter unten.
-uebungen = uebungenStarten({ log: () => trainingslog(), heute: () => todayIso() });
+uebungen = uebungenStarten({ log: () => trainingslog(), heute: () => todayIso(), eigeneQuelle: eigeneUebungQuelle, infoHolen: eigeneUebungAnleitung });
 const planSpeicher = {
   lesen: () => store.getSettings().plan ?? null,
   schreiben: (plan) => store.setSettings({ ...store.getSettings(), plan }),
@@ -5163,10 +5163,43 @@ function briefingShowOeffnen(art, { nur = null } = {}) {
   let b;
   try { b = briefingRechnen(); } catch (e) { console.error(e); toast("Das Briefing liess sich nicht rechnen."); return; }
   bsSteuerung = briefingZeigen(b, $("briefingShow"), {
-    aktion: (was) => { if (was === "tag") showView("tag"); else if (was === "abend") abend.oeffnen(); },
+    aktion: (was) => { if (was === "tag") { showView("tag"); return "parken"; } if (was === "abend") { abend.oeffnen(); return "parken"; } },
     anpassen: briefingAnpassen,
   });
 }
+
+/*
+ * Der Weg zurück in eine geparkte Präsentation. Oben eine Pille "Zurück zum
+ * Wochenrückblick", und schliesst sich ein Blatt, das danach geöffnet wurde,
+ * etwa Essen nachtragen, geht es von selbst zurück auf dieselbe Karte.
+ */
+let bsGeparkt = null;
+let bsBlattOffen = false;
+// Ein Blatt ist offen, wenn ein Dialog sichtbar ist. Einwilligung und Abo
+// zählen nicht: sie kommen beim Antworten dazwischen, und danach soll die
+// Antwort im Gespräch stehen bleiben und nicht die Präsentation darüber.
+const offeneBlaetter = () => [...document.querySelectorAll('[role="dialog"][aria-modal="true"]')]
+  .some((d) => !["briefingShow", "kiBlatt", "aboBlatt"].includes(d.id) && !d.closest("#kiBlatt, #aboBlatt") && d.getClientRects().length > 0);
+$("briefingShow").addEventListener("bs-geparkt", (ev) => {
+  bsGeparkt = ev.detail?.name || "Briefing";
+  bsBlattOffen = false;
+  $("bsZurueckText").textContent = `Zurück zu ${bsGeparkt === "Briefing" ? "deinem Briefing" : bsGeparkt === "Wochenrückblick" ? "deinem Wochenrückblick" : bsGeparkt}`;
+  $("bsZurueck").hidden = false;
+});
+for (const art of ["bs-zu", "bs-weiter"]) {
+  $("briefingShow").addEventListener(art, () => { bsGeparkt = null; $("bsZurueck").hidden = true; });
+}
+$("bsZurueck").addEventListener("click", () => { (storySteuerung?.geparkt ? storySteuerung : bsSteuerung)?.fortsetzen(); });
+new MutationObserver(() => {
+  if (!bsGeparkt) return;
+  const offen = offeneBlaetter();
+  if (offen) { bsBlattOffen = true; return; }
+  // Ein Blatt war offen und ist jetzt zu: zurück in die Präsentation.
+  if (bsBlattOffen) {
+    bsBlattOffen = false;
+    setTimeout(() => { if (bsGeparkt && !offeneBlaetter()) (storySteuerung?.geparkt ? storySteuerung : bsSteuerung)?.fortsetzen(); }, 350);
+  }
+}).observe(document.body, { subtree: true, attributes: true, attributeFilter: ["hidden"] });
 
 /**
  * Eine der übrigen Präsentationen auf derselben Bühne wie das Briefing.
@@ -5205,7 +5238,7 @@ window.daevoStoryAntwort = async (text, info = {}) => {
 function rueckblickShow() {
   storyOeffnen("Wochenrückblick", () => rueckblickFolien(wochenrueckblickFuer()), {
     anpassen: (id, _zeile, st) => {
-      if (id === "nachtragen") { st.schliessen(); showView("essen"); return; }
+      if (id === "nachtragen") { st.parken(); heuteTag = todayIso(); showView("heute"); setTimeout(() => erfassenOeffnen({ currentTarget: $("btnErfassenHeute") }), 250); return; }
       if (id === "fokus-aufgabe") {
         const r = wochenrueckblickFuer();
         const neu = aufgabeAnlegenEingestuft(r.fokus.replace(/\.$/, ""));
@@ -5248,7 +5281,7 @@ function berichtShow() {
 function kopfShow(ergebnis = kopfLetzter()) {
   if (!ergebnis) { toast("Das letzte Kopf leeren ist älter als ein Tag."); return; }
   storyOeffnen("Kopf leeren", () => kopfFolien(ergebnis), {
-    anpassen: (id, _z, st) => { if (id === "aufgaben") { st.schliessen(); showView("tag"); } },
+    anpassen: (id, _z, st) => { if (id === "aufgaben") { st.parken(); showView("tag"); } },
   });
 }
 
@@ -7775,7 +7808,7 @@ function morgenShow(r = morgenLetzt) {
   storyOeffnen("Morgen Check-in", () => morgenFolien(r, { datum, gruss: morgens ? "Guten Morgen" : "Mittags nachgefragt", mitBriefing: morgens }), {
     aktion: (was) => { if (was === "briefing") setTimeout(() => briefingShowOeffnen("morgen"), 60); },
     anpassen: (id, _z, st) => {
-      if (id === "plan") { st.schliessen(); $("morgenBlatt").hidden = true; document.body.classList.remove("blatt-offen"); showView("plaene"); }
+      if (id === "plan") { st.parken(); $("morgenBlatt").hidden = true; document.body.classList.remove("blatt-offen"); showView("plaene"); }
     },
   });
 }

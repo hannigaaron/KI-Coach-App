@@ -1,6 +1,6 @@
 import {
   Agent, AnthropicProvider, Coach, addiere, buildShoppingList, cacheQuote, denktiefe, dollarText,
-  einstufeAufgabe, einstufungText, ersparnis, extractGrams, parseMealOffline, NICHT_GESPEICHERT, fehlerErklaerung, hochrechnung, kopfLeeren, kopfText, leereSumme,
+  einstufeAufgabe, einstufungText, ersparnis, extractGrams, parseMealOffline, HAIKU, NICHT_GESPEICHERT, fehlerErklaerung, hochrechnung, kopfLeeren, kopfText, leereSumme,
   mahlzeitAusFoto, modellFuerBilder, naehrwerteImNetz, produktPerBarcode, produkteSuchen, summiere, vorratAusFoto,
   todoistAbhaken, todoistAnlegen, todoistAufgaben, todoistIdVon, todoistWiederOeffnen, PERSONA_TEILE,
 } from "@daevo/coach";
@@ -203,6 +203,64 @@ function produktMerken(suche, produkt) {
   const liste = (settings.produkte || []).filter((e) => e.suche !== schluessel && e.produkt.barcode !== produkt.barcode);
   liste.unshift({ suche: schluessel, produkt, am: todayIso() });
   store.setSettings({ ...settings, produkte: liste.slice(0, PRODUKTE_GRENZE) });
+}
+
+/**
+ * Name und gemerkte Anleitung einer Übung, die nicht in der Datenbank
+ * steht. Der Name steht dort, wo die Übung herkommt: im Plan, im Training
+ * für heute, im laufenden Training oder im Protokoll.
+ */
+export function eigeneUebungQuelle(id) {
+  if (!String(id).startsWith("eigen-")) return null;
+  const s = store.getSettings();
+  let name = "";
+  const suchen = (x) => {
+    if (name || !x || typeof x !== "object") return;
+    if (Array.isArray(x)) { for (const y of x) suchen(y); return; }
+    if ((x.id === id || x.uebung === id) && typeof x.name === "string" && x.name) { name = x.name; return; }
+    for (const v of Object.values(x)) if (v && typeof v === "object") suchen(v);
+  };
+  suchen([s.plan, s.heuteTraining, s.trainingEntwurf, s.heuteVerlauf, s.planKurz, s.trainingslog]);
+  if (!name) name = id.slice(6).replace(/-/g, " ").replace(/^./, (c) => c.toUpperCase());
+  return { name, info: (s.uebungInfos || {})[id] ?? null };
+}
+
+const ANLEITUNG_SCHEMA = {
+  type: "object",
+  properties: {
+    steps: { type: "array", items: { type: "string" }, description: "Drei bis vier kurze Schritte zur Ausführung, je ein Satz, in der Reihenfolge der Bewegung." },
+    achtung: { type: "string", description: "Der häufigste Technikfehler und wie man ihn vermeidet, ein Satz." },
+    muskeln: { type: "array", items: { type: "string" }, description: "Hauptmuskeln auf Deutsch, höchstens drei." },
+    wdh: { type: "string", description: "Üblicher Wiederholungsbereich, etwa 8-12." },
+  },
+  required: ["steps", "achtung", "muskeln"],
+};
+
+/**
+ * Die Anleitung zu einer eigenen Übung, einmal vom Modell geschrieben und in
+ * `settings.uebungInfos` gemerkt. Ohne KI gibt es keine: eine geratene
+ * Anleitung aus einem Wortmuster wäre schlimmer als keine.
+ */
+export async function eigeneUebungAnleitung(id, name) {
+  const p = provider({ ohneZaehlung: true });
+  if (!p.available) return null;
+  const raw = await p.generateJson({
+    system: "Du bist Personal Trainer. Beschreibe die Ausführung einer Kraftübung so, wie sie in einer Trainings App steht: kurz, klar, Deutsch, Aktiv. Erfinde keine Übung: kennst du sie nicht, gib leere Schritte zurück.",
+    user: `Übung: ${name}`,
+    schema: ANLEITUNG_SCHEMA,
+    schemaName: "anleitung",
+    modell: HAIKU,
+  });
+  const steps = (Array.isArray(raw?.steps) ? raw.steps : []).map((x) => String(x).trim()).filter(Boolean).slice(0, 4);
+  if (steps.length < 3) return null;
+  const info = {
+    steps, achtung: String(raw.achtung || "").trim(),
+    muskeln: (Array.isArray(raw.muskeln) ? raw.muskeln : []).map(String).slice(0, 3),
+    wdh: String(raw.wdh || "").trim(),
+  };
+  const s = store.getSettings();
+  store.setSettings({ ...s, uebungInfos: { ...(s.uebungInfos || {}), [id]: info } });
+  return info;
 }
 
 // Wörter, an denen ein Markenprodukt mit Etikett zu erkennen ist. Für sie
