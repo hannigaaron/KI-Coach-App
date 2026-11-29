@@ -3015,6 +3015,16 @@ Tagen" und Wochentage, nur als Frage: "gestern hab ich noch Pizza gegessen"
 ist ein Nachtrag. Wochenschnitt, Defizit und Durchschnitt mit einem Wort
 fürs Essen gehen an den Schnitt, "letzte Woche" an die Woche davor.
 
+## Menge löschen und neu tippen
+
+Im Editor wurde bei jedem Tastendruck vom letzten Stand aus gerechnet. Wer
+250 g löschte und 125 tippte, durchlief 1 g, dort rundete Protein auf 0,0, und
+von 0 aus blieb es für immer 0: im Betrieb stand überall 000. `mengeSetzen`
+rechnet jetzt von `mengeBasis`, der Menge und den Werten bei Beginn der
+Bearbeitung. Sie gilt nur, solange sie zur Einheit und zu den Kalorien des
+Postens passt, und `mengeInEinheitSetzen` setzt sie zurück. Ein Test tippt
+1, 12, 125.
+
 ## Eine Mahlzeit nachträglich ändern
 
 `packages/core/src/portion.ts` rechnet, der Editor steht in `apps/pwa`.
