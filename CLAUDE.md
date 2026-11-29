@@ -2015,6 +2015,16 @@ Offen: die HRV in der Bereitschaft wird noch nicht gegen dieselbe Phase der
 letzten Zyklen verglichen, wie im Entwurf beschrieben. Die Bereitschaft
 liest die HRV bisher gar nicht.
 
+## Die Nacht meldet sich selbst
+
+`apps/ios/ios/App/App/SchlafWache.swift`. Wie die `TrainingWache` über einen
+`HKObserverQuery` mit Hintergrundlieferung auf Schlaf: sobald neuer Schlaf in
+Apple Health steht, von Watch, Oura, Garmin oder Whoop, kommt höchstens eine
+Mitteilung je Tag, zwischen 4 und 13 Uhr, "Deine Nacht ist da", Art `schlaf`.
+Sie trägt keine Zahl, gerechnet wird beim Öffnen. Ein Tipp öffnet die
+Erholung. iOS entscheidet, wann es die App weckt. Ungeprüft: nicht kompiliert,
+Datei im Projekt eingetragen, das Recht für Hintergrundlieferung gilt schon.
+
 ## Die Abendroutine und der Schlaf der Woche
 
 `packages/core/src/schlafplan.ts` rechnet, `apps/pwa/js/abend.js` zeigt,

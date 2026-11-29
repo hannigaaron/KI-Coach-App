@@ -15,6 +15,8 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
         KalenderWache.shared.registrieren()
         // Ein Training von der Uhr meldet sich auch bei geschlossener App.
         TrainingWache.shared.starten()
+        // Neuer Schlaf in Apple Health meldet sich am Morgen.
+        SchlafWache.shared.starten()
         return true
     }
 
