@@ -3670,6 +3670,15 @@ Frühstück, 10 g für Snacks. Eine Regel von Coach Aaron. Ein Rezept darunter
 rückt in den Vorschlägen 15 Punkte nach hinten, und `eiweissHinweis` sagt,
 wie es nachgeholt wird.
 
+## Der Tipp für den Rest steht auf dem ersten Bildschirm
+
+`#btnRestTipp` auf Heute, unter "Essen erfassen": "Was soll ich essen?" mit
+den offenen Kalorien und Gramm Protein. Ein Tipp öffnet Mahlzeiten bei "Rest
+des Tages" und startet `btnRestPlanen`, also dieselbe Rechnung wie dort. Der
+Abstand darunter schiebt "Bewegung und Erholung" unter den ersten
+Bildschirm, der Rest erscheint erst beim Wischen. Nur für heute, an einem
+anderen Tag ist der Knopf weg.
+
 ## Weniger Text auf jeder Seite
 
 Der Nutzer fand die App zu textlastig, sie las sich wie eine KI. Erklärungen,
