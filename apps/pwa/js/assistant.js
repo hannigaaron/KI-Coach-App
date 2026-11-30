@@ -300,7 +300,7 @@ async function postenNachschlagen(roh) {
   const portion = portionsVorschlag(p)?.gramm ?? p.portionG ?? 100;
   const menge = extractGrams(String(roh), portion)?.grams ?? portion;
   const w = naehrwerteFuer(p, menge);
-  return [{ name: `${p.marke || ""} ${p.name}`.trim(), quantity: `${Math.round(menge)} g`, kcal: w.kcal, proteinG: w.proteinG, fatG: w.fatG, carbsG: w.carbsG }];
+  return [{ name: `${p.marke || ""} ${p.name}`.trim(), quantity: `${Math.round(menge)} g`, ...w }];
 }
 
 /**
@@ -3483,10 +3483,7 @@ export function buildActions({ onChange, anhaenge = [], anbieter = provider() } 
           entries: [{
             name: `${p.marke} ${p.name}`.trim(),
             quantity: `${Math.round(menge)} g`,
-            kcal: w.kcal,
-            proteinG: w.proteinG,
-            fatG: w.fatG,
-            carbsG: w.carbsG,
+            ...w,
           }],
           feeling: null,
         });

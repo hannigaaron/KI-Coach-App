@@ -37,6 +37,9 @@ export interface Produkt {
   portionG?: number;
   /** Ballaststoffe je 100 g. Erklaeren die Luecke zwischen Etikett und Makrorechnung. */
   ballaststoffeG?: number;
+  /** Zucker und Salz je 100 g, wie auf dem Etikett. */
+  zuckerG?: number;
+  salzG?: number;
   /** Kleines Foto der Packung, nur von Open Food Facts selbst. */
   bild?: string;
   /**
@@ -93,6 +96,8 @@ export function produktAusOff(roh: unknown): Produkt | null {
     per100,
     portionG: portionInGramm(text(p.serving_size)) ?? undefined,
     ballaststoffeG: zahl(n.fiber_100g) ?? undefined,
+    zuckerG: zahl(n.sugars_100g) ?? undefined,
+    salzG: zahl(n.salt_100g) ?? undefined,
     bild: offBild(text(p.image_front_small_url) || text(p.image_small_url)),
     quelle: "openfoodfacts",
   };
@@ -252,13 +257,17 @@ export function trefferWerten(suche: string, produkte: Produkt[]): Wertung[] {
 }
 
 /** Rechnet die Werte je 100 Gramm auf eine Menge um. */
-export function naehrwerteFuer(p: Produkt, gramm: number): Naehrwerte {
+export function naehrwerteFuer(p: Produkt, gramm: number): Naehrwerte & { faserG?: number; zuckerG?: number; salzG?: number } {
   const f = Math.max(0, gramm) / 100;
   return {
     kcal: Math.round(p.per100.kcal * f),
     proteinG: rund1(p.per100.proteinG * f),
     fatG: rund1(p.per100.fatG * f),
     carbsG: rund1(p.per100.carbsG * f),
+    // Nur was das Etikett nennt: ein fehlender Wert ist unbekannt und keine 0.
+    ...(p.ballaststoffeG !== undefined ? { faserG: rund1(p.ballaststoffeG * f) } : {}),
+    ...(p.zuckerG !== undefined ? { zuckerG: rund1(p.zuckerG * f) } : {}),
+    ...(p.salzG !== undefined ? { salzG: rund1(p.salzG * f) } : {}),
   };
 }
 

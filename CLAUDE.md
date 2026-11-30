@@ -209,7 +209,7 @@ Ballaststoffe, Zucker und Salz: `packages/core/src/mikro.ts`, `MIKRO` mit rund
 Regelweg gesetzt und von `mengeSetzen` mitskaliert. Auf Heute unter den
 Makros als "mindestens, aus 5 von 7 Posten": Posten ohne Werte zählen nicht
 mit, und das steht daneben. Richtwerte 30 g Ballaststoffe (DGE) und höchstens
-6 g Salz (WHO, DGE). Aus der Suche im Mahlzeit Editor kommen sie mit, `tabellenPosten`. Offen: Posten aus Open Food Facts, dem Modell und dem Foto tragen die Werte noch nicht.
+6 g Salz (WHO, DGE). Aus der Suche im Mahlzeit Editor kommen sie mit, `tabellenPosten`. Posten aus Open Food Facts tragen sie jetzt mit (`naehrwerteFuer` rechnet sie auf die Menge, nur wenn das Etikett sie nennt). Offen: Posten aus dem Modell und dem Foto.
 
 ## Die Eingabe
 

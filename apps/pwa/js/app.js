@@ -7051,7 +7051,7 @@ function meTrefferZeichnen(treffer, { titel = "" } = {}) {
     return {
       name: [t.produkt.marke, t.produkt.name].filter(Boolean).join(" ") || "Ohne Namen",
       gramm,
-      kcal: n.kcal, proteinG: n.proteinG, fatG: n.fatG, carbsG: n.carbsG,
+      ...n,
       bild: t.produkt.bild,
       produkt: t.produkt,
     };
@@ -7198,6 +7198,9 @@ $("meTreffer").addEventListener("click", (event) => {
     proteinG: runde1(t.proteinG),
     fatG: runde1(t.fatG),
     carbsG: runde1(t.carbsG),
+    ...(t.faserG !== undefined ? { faserG: t.faserG } : {}),
+    ...(t.zuckerG !== undefined ? { zuckerG: t.zuckerG } : {}),
+    ...(t.salzG !== undefined ? { salzG: t.salzG } : {}),
     ...(t.bild ? { bild: t.bild } : {}),
   });
   // Gemerkt, damit es beim nächsten Mal ab dem ersten Buchstaben ohne Netz vorn steht.
