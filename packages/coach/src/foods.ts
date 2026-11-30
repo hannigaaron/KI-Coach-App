@@ -13,6 +13,7 @@
  */
 
 import { MEHR_FOODS, PORTIONEN, ALIAS_ZUSATZ, FLUESSIG_ZUSATZ } from "./foods-mehr.js";
+import { VIELE_FOODS } from "./foods-viele.js";
 export interface FoodRef {
   key: string;
   /** Name für die Anzeige. Der Schlüssel ist technisch und gehört nie in die Oberfläche. */
@@ -293,6 +294,19 @@ export const FOODS: FoodRef[] = [
 {
   const vorhanden = new Set(FOODS.map((f) => f.key));
   for (const f of MEHR_FOODS) if (!vorhanden.has(f.key)) FOODS.push(f);
+  // Die grosse Liste darf bestehende Suchwörter nicht umlenken: "Reis" soll
+  // weiter den bekannten Eintrag treffen. Was schon vergeben ist, fällt dort weg.
+  const vergeben = new Set(FOODS.flatMap((f) => f.aliases.map((a) => normalize(a))));
+  for (const f of VIELE_FOODS) {
+    // Gleicher Name wie ein vorhandener Eintrag: der bekannte gilt, eine zweite Zeile wäre nur Verwirrung.
+    if (vorhanden.has(f.key) || FOODS.some((x) => x.key === f.key || normalize(x.label) === normalize(f.label))) continue;
+    const frei = f.aliases.filter((a) => !vergeben.has(normalize(a)));
+    for (const a of frei) vergeben.add(normalize(a));
+    // Der eigene Name muss immer treffen, auch wenn ein Suchwort schon vergeben war.
+    const name = normalize(f.label);
+    if (!vergeben.has(name)) { frei.push(f.label.toLowerCase()); vergeben.add(name); }
+    FOODS.push({ ...f, aliases: frei });
+  }
   for (const f of FOODS) {
     const portion = PORTIONEN[f.key];
     if (portion && !f.pieceG) f.pieceG = portion;
