@@ -32,4 +32,5 @@ Alles, was nur du tun kannst. Wird laufend ergänzt. Die dringendsten Punkte ste
 - Alle 16 Ansichten bei 320 bis 768 Pixeln ohne seitlichen Überlauf geprüft.
 - Ballaststoffe, Zucker, Salz auf Heute (nur für Posten aus der Tabelle, als Mindestwert).
 - Mitteilung "Deine Nacht ist da" (SchlafWache) und Widget: Swift nicht kompiliert, nur auf ausgeglichene Klammern geprüft, weil hier kein Swift Compiler läuft.
+- Lebensmitteltabelle jetzt über 500 Einträge. Die Werte sind gerundete Richtwerte, nicht Zeile für Zeile gegen den BLS geprüft. Stichprobe in der App: suche 20 Lebensmittel, die du oft isst, und sag mir, wo Werte oder Namen nicht stimmen.
 - iPhone Widget: Quelle fertig, aber das Ziel musst du in Xcode anlegen (docs/IOS.md, Abschnitt Widget).

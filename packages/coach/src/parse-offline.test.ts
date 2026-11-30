@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { parseMealOffline } from "./parse-offline.js";
-import { FOODS } from "./foods.js";
+import { FOODS, findFood, normalize } from "./foods.js";
 
 test("erkennt Grammangaben", () => {
   const { entries } = parseMealOffline("200g Hähnchenbrust und 150g Reis");
@@ -124,4 +124,11 @@ test("Alltagssätze: mindestens 95 Prozent gehen ohne KI ganz durch", async () =
   // Marken laufen über Open Food Facts und nicht über die Tabelle.
   const ohneMarken = offen.filter((z) => !/proteinriegel|flexpresso|instant rice/i.test(z));
   assert.ok(ohneMarken.length / zeilen.length <= 0.05, `offen: ${ohneMarken.join(" | ")}`);
+});
+
+test("die Tabelle trägt über 500 verschiedene Lebensmittel, jedes über den eigenen Namen auffindbar", () => {
+  const namen = new Set(FOODS.map((f) => normalize(f.label)));
+  assert.ok(namen.size >= 500, `nur ${namen.size}`);
+  const verloren = FOODS.filter((f) => !findFood(f.label)).map((f) => f.label);
+  assert.deepEqual(verloren, []);
 });
