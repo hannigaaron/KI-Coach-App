@@ -1345,6 +1345,22 @@ Was offen ist: die Mitteilung ist so alt wie das letzte Öffnen der App.
 alte Stand. Die `KalenderWache` im Hintergrund prüft nur Überschneidungen
 mit eingetragenen Trainings, nicht den Ausblick.
 
+### Mitteilungen mit Terminen stehen nur drin, wenn sie frisch sind
+
+`FRISCH_MIN` und `minutenBis` in `mitteilungen.js`. Im Betrieb kam um 20 Uhr
+"Morgen: 3 Termine, der erste um 14:00", obwohl der Nutzer einen Termin um
+10:15 eingetragen hatte. Der Text einer lokalen Mitteilung steht beim Planen
+fest, iOS führt zur Zustellung keinen Code aus, und die App war seit dem
+Eintrag nicht offen. Eine Prüfung unmittelbar vor dem Senden ist deshalb
+nicht möglich, nur mit Fernpush (APNs) und einer Notification Service
+Extension. Regel des Nutzers: vor jeder Mitteilung prüfen, ob alles passt.
+Umgesetzt als das, was ohne Server geht: Termine und Fokus stehen nur in
+Mitteilungen, die höchstens 180 Minuten nach dem Planen kommen. Alle
+anderen tragen einen neutralen Satz, und der Tipp darauf rechnet den Blick
+neu aus dem aktuellen Kalender. Neu geplant wird beim Öffnen, nach jedem
+Kalenderabgleich und nach jedem Eintrag. Wer eine Mitteilung baut, die
+Zahlen oder Termine nennt, hält sich an diese Regel.
+
 ### Nur Mitteilungen, die Sinn ergeben
 
 Im Betrieb kam um 20 Uhr "Morgen geht es früh los: Morgen beginnt Zoe
