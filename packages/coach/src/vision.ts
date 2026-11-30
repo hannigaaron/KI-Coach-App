@@ -70,6 +70,10 @@ hoch, wenn du Bezugsgrössen hast und die Lebensmittel eindeutig sind,
 mittel, wenn du die Menge aus der Erfahrung schätzt,
 niedrig, wenn das Bild unscharf ist, Teile verdeckt sind oder du raten müsstest.
 
+Ballaststoffe, Zucker und Salz (faserG, zuckerG, salzG) für die geschätzte Menge nur
+angeben, wenn du sie halbwegs kennst. Lass sie sonst weg, eine geratene Zahl ist schlechter
+als keine.
+
 Jeder Posten trägt Werte. Nie 0 kcal, ausser bei Wasser, Tee, schwarzem
 Kaffee und Zero Getränken, und nie einen Platzhalter wie <UNKNOWN> als Menge:
 schätze die übliche Portion und nenne die Schätzung in annahme.`;
@@ -100,6 +104,9 @@ const FOTO_MAHLZEIT_SCHEMA = {
           proteinG: { type: "number" },
           fatG: { type: "number" },
           carbsG: { type: "number" },
+          faserG: { type: "number", description: "Ballaststoffe in g für diese Menge, nur wenn du sie halbwegs kennst. Sonst weglassen." },
+          zuckerG: { type: "number", description: "Zucker in g für diese Menge, nur wenn du ihn halbwegs kennst. Sonst weglassen." },
+          salzG: { type: "number", description: "Salz in g für diese Menge (Natrium mal 2,5), nur wenn du es halbwegs kennst. Sonst weglassen." },
         },
         required: ["name", "quantity", "kcal", "proteinG", "fatG", "carbsG"],
       },

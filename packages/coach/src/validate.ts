@@ -68,6 +68,13 @@ export function validateEntries(raw: unknown): ValidationResult {
       continue;
     }
 
+    // Ballaststoffe, Zucker und Salz sind Schätzungen des Modells. Fehlt ein
+    // Wert, bleibt er unbekannt und wird nie zu 0. Was nicht stimmen kann,
+    // fällt weg: Zucker steckt in den Kohlenhydraten, und ein einzelner Posten
+    // trägt weder 100 g Ballaststoffe noch 30 g Salz.
+    const faser = optional(rec.faserG, 100);
+    const zucker = optional(rec.zuckerG, 1000);
+    const salz = optional(rec.salzG, 30);
     entries.push({
       name,
       quantity: istPlatzhalter(rec.quantity) ? "geschätzt" : String(rec.quantity).trim(),
@@ -75,6 +82,9 @@ export function validateEntries(raw: unknown): ValidationResult {
       proteinG: round1(proteinG),
       fatG: round1(fatG),
       carbsG: round1(carbsG),
+      ...(faser !== undefined ? { faserG: round1(faser) } : {}),
+      ...(zucker !== undefined && zucker <= carbsG + 0.5 ? { zuckerG: round1(zucker) } : {}),
+      ...(salz !== undefined ? { salzG: Math.round(salz * 100) / 100 } : {}),
     });
   }
   return { entries, warnings, offen };
@@ -83,6 +93,13 @@ export function validateEntries(raw: unknown): ValidationResult {
 function nonNegative(value: unknown): number {
   const n = typeof value === "number" ? value : Number(value);
   return Number.isFinite(n) && n > 0 ? n : 0;
+}
+
+/** Ein freiwilliger Wert: fehlt er oder ist er unmöglich, ist er unbekannt. */
+function optional(value: unknown, max: number): number | undefined {
+  if (value === null || value === undefined || value === "") return undefined;
+  const n = typeof value === "number" ? value : Number(value);
+  return Number.isFinite(n) && n >= 0 && n <= max ? n : undefined;
 }
 
 function round1(value: number): number {

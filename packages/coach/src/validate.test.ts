@@ -48,3 +48,25 @@ test("ein Platzhalter als Menge steht nie im Tag", () => {
   const r = validateEntries([{ name: "Reis", quantity: "<UNKNOWN>", kcal: 200, proteinG: 4, fatG: 1, carbsG: 44 }]);
   assert.equal(r.entries[0]?.quantity, "geschätzt");
 });
+
+test("Ballaststoffe, Zucker und Salz kommen mit, wenn sie möglich sind", () => {
+  const v = validateEntries([
+    { name: "Haferflocken", quantity: "50 g", kcal: 185, proteinG: 7, fatG: 3.5, carbsG: 30, faserG: 5, zuckerG: 0.5, salzG: 0 },
+  ]);
+  assert.equal(v.entries[0]!.faserG, 5);
+  assert.equal(v.entries[0]!.zuckerG, 0.5);
+  assert.equal(v.entries[0]!.salzG, 0);
+});
+
+test("Fehlende oder unmögliche Werte bleiben unbekannt und werden nie 0", () => {
+  const v = validateEntries([
+    // Zucker über den Kohlenhydraten kann nicht stimmen, Salz 80 g auch nicht.
+    { name: "Brot", quantity: "60 g", kcal: 150, proteinG: 5, fatG: 1, carbsG: 28, zuckerG: 40, salzG: 80 },
+    { name: "Reis", quantity: "150 g", kcal: 195, proteinG: 4, fatG: 0.5, carbsG: 42 },
+  ]);
+  for (const e of v.entries) {
+    assert.equal(e.zuckerG, undefined, e.name);
+    assert.equal(e.salzG, undefined, e.name);
+    assert.equal(e.faserG, undefined, e.name);
+  }
+});

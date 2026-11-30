@@ -1,5 +1,5 @@
 import type { FoodEntry, MacroTargets } from "@daevo/core";
-import { remainingBudget, sumEntries, type RemainingBudget } from "@daevo/core";
+import { mikroFuer, remainingBudget, sumEntries, type RemainingBudget } from "@daevo/core";
 import { extractGrams, parseMealOffline } from "./parse-offline.js";
 import { tabellenTreffer } from "./foods.js";
 import { CHECKIN_SYSTEM, MEAL_PARSE_SYSTEM, MEAL_SUGGEST_SYSTEM } from "./prompts.js";
@@ -79,6 +79,9 @@ export function mitTabellenwert(eintrag: FoodEntry): FoodEntry {
     proteinG: r1(food.per100.proteinG * f),
     fatG: r1(food.per100.fatG * f),
     carbsG: r1(food.per100.carbsG * f),
+    // Die Tabelle schlägt die Schätzung auch bei Ballaststoffen, Zucker und
+    // Salz. Kennt sie das Lebensmittel dort nicht, bleibt die Schätzung.
+    ...(mikroFuer(food.key, menge.grams) ?? {}),
   };
 }
 
