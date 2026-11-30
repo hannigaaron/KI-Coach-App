@@ -227,7 +227,10 @@ final class AltMotor: DiktatMotor {
         let a = SFSpeechAudioBufferRecognitionRequest()
         a.shouldReportPartialResults = true
         a.contextualStrings = woerter
-        if #available(iOS 16.0, *) { a.addsPunctuation = true }
+        // Keine Zeichensetzung: bei jeder Denkpause kam ein Punkt, und aus einer
+        // Aufzählung wurden Sätze. Auf dem Gerät erkennen ist schneller.
+        if #available(iOS 16.0, *) { a.addsPunctuation = false }
+        if erkenner.supportsOnDeviceRecognition { a.requiresOnDeviceRecognition = true }
         anfrage = a
         var etwas = false
         aufgabe = erkenner.recognitionTask(with: a) { [weak self] ergebnis, fehler in
@@ -286,7 +289,7 @@ final class NeuMotor: DiktatMotor {
 
     func starten(woerter: [String]) async throws {
         guard let sprache = await Self.deutsch() else { throw DiktatFehler.keinDeutsch }
-        let transcriber = SpeechTranscriber(locale: sprache, transcriptionOptions: [], reportingOptions: [.volatileResults], attributeOptions: [])
+        let transcriber = SpeechTranscriber(locale: sprache, transcriptionOptions: [], reportingOptions: [.volatileResults, .fastResults], attributeOptions: [])
         // Beim ersten Mal lädt iOS das Sprachpaket. Danach liegt es auf dem Gerät.
         if let laden = try await AssetInventory.assetInstallationRequest(supporting: [transcriber]) {
             try await laden.downloadAndInstall()

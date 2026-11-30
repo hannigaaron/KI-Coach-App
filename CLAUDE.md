@@ -2445,6 +2445,14 @@ Die Erklärung "Sprich in Ruhe, Pausen sind in Ordnung" steht nur beim
 allerersten Diktat, `diktatErklaert` in den Einstellungen. Ein Satz, der bei
 jeder Aufnahme dasteht, wird zur Tapete und liest niemand mehr.
 
+## Punkte, Selbstkorrektur und Tempo beim Diktieren
+
+`satzzeichenGlaetten` und `selbstkorrektur` in `diktat.js`, beide in `diktatKorrektur` und damit auf jedem Weg. Die Erkennung setzte bei jeder Denkpause einen Punkt und schrieb das nächste Wort gross: "Skyr mit Whey. Sowie. 50 g Dinkelmehl." Das ist keine Satzgrenze, und die Erfassung las daraus falsche Posten. Jetzt wird ein Punkt vor einem Wort zum Komma, der am Ende fällt weg, Kürzel wie "ca." und Zahlen wie "1.500" bleiben. Nativ ist `addsPunctuation` aus.
+
+Wer sich verbessert, meint die letzte Fassung: "30 Gramm, ah nee, 40 Gramm Magerquark" ist 40 Gramm Magerquark. Die Marke (nee, nein, ah nee, ich meine, warte, doch) zählt nur mit einer Menge davor und einer Zahl dahinter, sonst wäre "ich habe doch Eier gegessen" eine Korrektur. Nennt die Verbesserung nur die Menge, bleibt das Lebensmittel, nennt sie eines, gilt das neue.
+
+Tempo: das Plugin wird alle 70 statt 120 Millisekunden abgefragt, die Erkennung läuft auf dem Gerät, wenn iOS es kann, und `SpeechTranscriber` meldet mit `.fastResults` früher, auf Kosten der Genauigkeit. Ungeprüft auf dem Gerät: `.fastResults` ist nicht kompiliert, hier gibt es kein Swift. Der Text steht beim Diktieren schon live im Feld, `onPartial`.
+
 ## Das Mikrofon, das nur einmal ging
 
 Auf iOS teilen sich Spracherkennung und `getUserMedia` dasselbe Mikrofon, und
