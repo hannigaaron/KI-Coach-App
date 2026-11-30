@@ -1090,6 +1090,8 @@ Mahlzeitenkarten liegen versteckt in `#kalAlt`, weil Briefing und
 Austauschen sie weiter füllen. Die Sortierung nach Stufen steht weiter in
 der Präsentation, im Chat und im Morgen Check-in.
 
+Zeichen in der Profilliste: im hellen Modus mischt `.pf-sym` 45 Prozent Textfarbe in die Farbe des Zeichens, sonst verschwand das Hellblau von Tagesablauf und Anweisungen auf der zarten Fläche.
+
 ## Befehle
 
 ```bash

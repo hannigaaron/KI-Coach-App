@@ -5046,6 +5046,8 @@ button.kal-show {
 .kal-show-play svg { width: 22px; height: 22px; margin-left: 3px; }
 /* Dieselbe Karte vor den übrigen Präsentationen, mit etwas Luft dazwischen. */
 button.story-start { margin-bottom: var(--s-3); }
+/* Die Zeile mit dem Zeitraum klebte an der ersten Karte. */
+#berichtKopf { margin-bottom: var(--s-4); }
 button.story-start + button.story-start { margin-top: 0; }
 button.kal-show-neben {
   display: block; width: 100%; min-height: 48px; margin: var(--s-3) 0 var(--s-5); padding: 12px 18px;
@@ -5129,8 +5131,8 @@ button.pf-zeile { display: flex; align-items: center; gap: 14px; width: 100%; mi
 .pf-sym { display: grid; place-items: center; width: 34px; height: 34px; flex: none; border-radius: 10px; background: var(--ton); color: #0b0d10; }
 /* Im Hellen sind die Farben dunkler, schwarze Zeichen darauf verschwinden.
    Dort eine zarte Fläche mit farbigem Zeichen. */
-:root[data-theme="light"] .pf-sym { background: color-mix(in srgb, var(--ton) 18%, transparent); color: var(--ton); }
-@media (prefers-color-scheme: light) { :root:not([data-theme="dark"]) .pf-sym { background: color-mix(in srgb, var(--ton) 18%, transparent); color: var(--ton); } }
+:root[data-theme="light"] .pf-sym { background: color-mix(in srgb, var(--ton) 18%, transparent); color: color-mix(in srgb, var(--ton) 45%, var(--text)); }
+@media (prefers-color-scheme: light) { :root:not([data-theme="dark"]) .pf-sym { background: color-mix(in srgb, var(--ton) 18%, transparent); color: color-mix(in srgb, var(--ton) 45%, var(--text)); } }
 .pf-sym .sym { width: 19px; height: 19px; }
 .pf-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1; }
 .pf-text b { font-weight: 600; font-size: 16px; }
