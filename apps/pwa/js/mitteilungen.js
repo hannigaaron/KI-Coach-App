@@ -89,6 +89,15 @@ export const MITTEILUNG_ZIEL = {
   antwort: { ansicht: "assistant" },
 };
 
+/** So lange darf ein Text mit Terminen im Voraus feststehen. Regel der App. */
+export const FRISCH_MIN = 180;
+
+/** Minuten von `jetzt` bis zur Zustellung. */
+export function minutenBis(jetzt, ziel) {
+  const zeit = (tag, uhr) => new Date(`${tag}T${uhr || "00:00"}:00`).getTime();
+  return Math.round((zeit(ziel.tag, ziel.uhrzeit) - zeit(jetzt.tag, jetzt.uhrzeit)) / 60000);
+}
+
 export function mitteilungsPlan({ store, jetzt, luecke = null, vorausblicke = [] }) {
   const profil = store.getProfile();
   const aus = store.getSettings().mitteilungenAus || {};
@@ -185,7 +194,18 @@ export function mitteilungsPlan({ store, jetzt, luecke = null, vorausblicke = []
   // gerechnet aus Kalender und Profil.
   if (!aus.vorausblick) {
     for (const v of vorausblicke) {
-      plan.push({ id: `voraus-${v.tag}`, tag: v.tag, uhrzeit: v.uhrzeit, titel: v.titel, text: v.text, art: "vorausblick", kategorie: "frage" });
+      // Der Text ist beim Planen festgelegt, iOS führt zur Zustellung keinen
+      // Code aus. Termine und Fokus stehen deshalb nur drin, wenn die
+      // Mitteilung bald kommt. Sonst steht ein Termin, den der Nutzer
+      // inzwischen eingetragen hat, nicht darin, und die Mitteilung nennt
+      // den falschen ersten Termin. Das Tippen rechnet immer neu.
+      const frisch = minutenBis(jetzt, v) <= FRISCH_MIN;
+      plan.push({
+        id: `voraus-${v.tag}`, tag: v.tag, uhrzeit: v.uhrzeit,
+        titel: frisch ? v.titel : "Dein Blick auf morgen",
+        text: frisch ? v.text : "Termine und Fokus für morgen liegen bereit. Tipp darauf, dann rechne ich sie mit deinem aktuellen Kalender.",
+        art: "vorausblick", kategorie: "frage",
+      });
     }
   }
 

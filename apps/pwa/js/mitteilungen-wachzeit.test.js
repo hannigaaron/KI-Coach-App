@@ -36,3 +36,14 @@ test("nach der Schlafenszeit kommt nichts, eine eigene Erinnerung aber schon", (
   const spaet = plan.filter((m) => m.tag === HEUTE && m.uhrzeit > "20:30");
   assert.deepEqual(spaet.map((m) => m.art), ["eigene"]);
 });
+
+test("Abendblick nennt Termine nur, wenn er bald kommt", () => {
+  localStorage.clear();
+  store.setProfile(profil("06:30", "23:00"));
+  const v = [{ tag: HEUTE, uhrzeit: "20:00", titel: "Morgen: 3 Termine", text: "Der erste um 14:00." }];
+  const bald = mitteilungsPlan({ store, jetzt: { tag: HEUTE, uhrzeit: "18:00" }, vorausblicke: v }).find((m) => m.art === "vorausblick");
+  assert.equal(bald.text, "Der erste um 14:00.");
+  const fern = mitteilungsPlan({ store, jetzt: { tag: HEUTE, uhrzeit: "09:00" }, vorausblicke: v }).find((m) => m.art === "vorausblick");
+  assert.ok(!/14:00/.test(fern.text));
+  assert.equal(fern.titel, "Dein Blick auf morgen");
+});
