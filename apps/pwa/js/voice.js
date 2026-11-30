@@ -84,7 +84,7 @@ const IST_IOS = /iPad|iPhone|iPod/.test(globalThis.navigator?.userAgent || "")
   || (globalThis.navigator?.platform === "MacIntel" && (globalThis.navigator?.maxTouchPoints || 0) > 1);
 
 /** So oft fragt die Web App in der iPhone App den Stand der Erkennung ab. */
-const ABFRAGE_MS = 120;
+const ABFRAGE_MS = 70;
 
 export const voiceSupport = {
   // In der iPhone App erkennt `DiktatPlugin.swift`, auch wenn die Web
