@@ -30,7 +30,8 @@ Alles, was nur du tun kannst. Wird laufend ergänzt. Die dringendsten Punkte ste
 - VO2max, Körperfett, Ruhepuls mit Normbereich auf Heute.
 - App Store Texte, Schlüsselwörter und Datenschutz Angaben als Entwurf in `docs/store/APP-STORE.md`, Screenshots mit `tools/store/ansichten.mjs`. Du entscheidest Wortlaut, Altersfreigabe und ob ein Vorschauvideo kommt.
 - Alle 16 Ansichten bei 320 bis 768 Pixeln ohne seitlichen Überlauf geprüft.
-- Ballaststoffe, Zucker, Salz auf Heute (nur für Posten aus der Tabelle, als Mindestwert).
+- Ballaststoffe, Zucker, Salz auf Heute als Mindestwert: aus der Tabelle, aus Open Food Facts, vom Sprachmodell und vom Foto (PR 110 und 111). Modellwerte sind Schätzungen, unmögliche fallen weg. Prüf in der App, ob sie bei Foto und Diktat plausibel aussehen.
+- Design Schliff im Hellen: Profilzeichen lesbar, Abstand im Bericht (PR 112). Die Schlafanalyse in der Erholung ist unverändert, wie du es wolltest.
 - Mitteilung "Deine Nacht ist da" (SchlafWache) und Widget: Swift nicht kompiliert, nur auf ausgeglichene Klammern geprüft, weil hier kein Swift Compiler läuft.
 - Lebensmitteltabelle jetzt über 500 Einträge. Die Werte sind gerundete Richtwerte, nicht Zeile für Zeile gegen den BLS geprüft. Stichprobe in der App: suche 20 Lebensmittel, die du oft isst, und sag mir, wo Werte oder Namen nicht stimmen.
 - iPhone Widget: Quelle fertig, aber das Ziel musst du in Xcode anlegen (docs/IOS.md, Abschnitt Widget).
