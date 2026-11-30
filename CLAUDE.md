@@ -3679,6 +3679,14 @@ Abstand darunter schiebt "Bewegung und Erholung" unter den ersten
 Bildschirm, der Rest erscheint erst beim Wischen. Nur für heute, an einem
 anderen Tag ist der Knopf weg.
 
+## Abendessen ist nie vorbei, solange nichts eingetragen ist
+
+`offeneMahlzeiten` in `verteilung.ts`. Im Betrieb stand um 22 Uhr in den
+Rezepten "Diese Mahlzeit ist für heute vorbei" und die Vorschläge galten für
+morgen, obwohl kein Abendessen eingetragen war. Frühstück und Mittag verfallen
+nach ihrer Zeit, Abendessen und Snack bleiben offen, bis sie eingetragen sind:
+was nicht eingetragen ist, ist vergessen und nicht ausgefallen.
+
 ## Weniger Text auf jeder Seite
 
 Der Nutzer fand die App zu textlastig, sie las sich wie eine KI. Erklärungen,

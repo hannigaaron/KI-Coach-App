@@ -155,7 +155,11 @@ export function verteileRest(rest: Rest, arten: MahlzeitArt[]): Verteilung {
 export function offeneMahlzeiten(stunde: number, bereitsGegessen: MahlzeitArt[] = []): MahlzeitArt[] {
   return MAHLZEITEN
     .filter((m) => !bereitsGegessen.includes(m.art))
-    .filter((m) => m.stunde + 1 >= stunde)
+    // Abendessen und Snack sind nie "vorbei", solange nichts eingetragen ist:
+    // wer um 22 Uhr noch nicht gegessen hat, will das Abendessen empfohlen
+    // bekommen und nicht eines für morgen. Was nicht eingetragen ist, ist
+    // vergessen und nicht ausgefallen.
+    .filter((m) => m.art === "abendessen" || m.art === "snack" || m.stunde + 1 >= stunde)
     .sort((a, b) => a.stunde - b.stunde)
     .map((m) => m.art);
 }

@@ -64,8 +64,10 @@ test("ohne Mahlzeit gibt es keine Verteilung", () => {
 
 test("offene Mahlzeiten richten sich nach der Uhrzeit", () => {
   assert.deepEqual(offeneMahlzeiten(7), ["fruehstueck", "mittagessen", "snack", "abendessen"]);
-  // Um 21 Uhr ist kein Fruehstueck mehr plausibel.
-  assert.deepEqual(offeneMahlzeiten(21), []);
+  // Um 21 Uhr ist kein Fruehstueck mehr plausibel, das Abendessen aber noch
+  // offen, solange nichts eingetragen ist.
+  assert.deepEqual(offeneMahlzeiten(21), ["snack", "abendessen"]);
+  assert.deepEqual(offeneMahlzeiten(22, ["abendessen"]), ["snack"]);
   assert.ok(offeneMahlzeiten(18).includes("abendessen"));
   assert.ok(!offeneMahlzeiten(18).includes("fruehstueck"));
 });
