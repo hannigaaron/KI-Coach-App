@@ -1089,3 +1089,16 @@ test("der Vorschlag von daevo lässt sich ebenso eintragen", () => {
   assert.ok(r);
   assert.equal(store.getDay(tag).meals.find((m) => m.id === r.id).entries.length, plan.rezept.posten.length);
 });
+
+test("ein eigenes Lebensmittel schlägt den Tabelleneintrag mit demselben Wort", async () => {
+  frischerTag();
+  const aktionen = buildActions({});
+  await aktionen.lebensmittelAnlegen({ name: "Omas Kuchen", kcal: 350, proteinG: 5, fatG: 18, carbsG: 40 });
+  await aktionen.mahlzeitErfassen("200 g Omas Kuchen");
+  const posten = store.getDay(todayIso()).meals.at(-1).entries.find((x) => x.name === "Omas Kuchen");
+  assert.ok(posten, "Omas Kuchen fehlt");
+  assert.equal(posten.kcal, 700);
+  // Ohne den Zusatz bleibt ein Kuchen aus der Tabelle.
+  await aktionen.mahlzeitErfassen("100 g Kuchen");
+  assert.ok(store.getDay(todayIso()).meals.at(-1).entries.some((x) => x.name === "Kuchen"));
+});

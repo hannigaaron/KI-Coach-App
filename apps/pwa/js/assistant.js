@@ -350,12 +350,23 @@ function tabelleKennt(name) {
  * Posten mit demselben Namen werden die Werte aus der eigenen Liste
  * gerechnet, und was der Regelweg nicht zuordnen konnte, wird dort gesucht.
  */
-export function mitEigenenLebensmitteln(parsed, settings) {
+export function mitEigenenLebensmitteln(parsed, settings, satz = "") {
   if (!eigeneLebensmittel(settings).length) return parsed;
   const gramm = (text, l) => extractGrams(String(text || ""), l.portionG ?? 100)?.grams ?? l.portionG ?? 100;
   const ersetzt = [];
+  // Heisst ein eigenes Lebensmittel "Omas Kuchen" und steht das im Satz, hat der
+  // Regelweg daraus den Tabelleneintrag "Kuchen" gemacht. Der Satz weiss es
+  // besser: ein Eintrag, dessen Wörter alle im Namen des eigenen stehen, ist
+  // dieses Lebensmittel und kein Kuchen aus der Tabelle.
+  const imSatz = satz ? eigenesIn(satz, settings) : null;
+  const woerter = (t) => foldUmlauts(String(t)).toLowerCase().replace(/[^a-z0-9 ]+/g, " ").split(" ").filter(Boolean);
   const entries = parsed.entries.map((e) => {
-    const l = eigenesIn(e.name, settings);
+    let l = eigenesIn(e.name, settings);
+    if (!l && imSatz) {
+      const eigenW = new Set(woerter(imSatz.name));
+      const w = woerter(e.name);
+      if (w.length && w.every((x) => eigenW.has(x))) l = imSatz;
+    }
     if (!l) return e;
     ersetzt.push(l.name);
     const p = eigenerPosten(l, gramm(e.quantity, l));
@@ -2181,7 +2192,7 @@ export function geplanteMahlzeitEintragen(art, jetzt = Date.now()) {
 /** Text oder Diktat zu Posten, über denselben Weg wie beim Eintragen, ohne etwas einzutragen. */
 export async function essenWahlAusText(tagIso, art, text) {
   const coach = new Coach(provider({ ohneZaehlung: true }));
-  const parsed = mitEigenenLebensmitteln(await coach.parseMeal(text), store.getSettings());
+  const parsed = mitEigenenLebensmitteln(await coach.parseMeal(text), store.getSettings(), text);
   if (!parsed.entries.length) return { ok: false, text: parsed.followUpQuestion || "Daraus konnte ich kein Essen lesen. Sag es mit Menge, etwa 200 g Reis mit Hähnchen." };
   essenWahlSetzen(tagIso, art, { name: text, posten: parsed.entries });
   return { ok: true, text: parsed.followUpQuestion || "" };
@@ -3169,7 +3180,7 @@ export function buildActions({ onChange, anhaenge = [], anbieter = provider() } 
       const zeit = nachtragZeit(tagIso, zeitAngabe ?? (tagIso && tagIso !== heute ? "12:00" : undefined));
       const day = zeit.day;
       const nachtrag = day !== heute || zeit.at !== nowTime();
-      const parsed = await offeneNachschlagen(mitEigenenLebensmitteln(await coach.parseMeal(beschreibung), store.getSettings()));
+      const parsed = await offeneNachschlagen(mitEigenenLebensmitteln(await coach.parseMeal(beschreibung), store.getSettings(), beschreibung));
       // Lief das Modell nicht, steht das in der Antwort, mit Grund. Vorher
       // fiel die App still auf die Tabelle zurück, und ein Satz mit sechs
       // Lebensmitteln kam mit zweien an, ohne dass jemand es merkte.
