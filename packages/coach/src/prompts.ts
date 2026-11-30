@@ -30,6 +30,10 @@ und Hack aus der Packung sind roh gewogen. Putenhack liegt bei rund 160 kcal
 je 100 g, Rinderhack bei rund 215. Nenne beim Namen nur das Lebensmittel,
 ohne Menge, etwa "Putenhackfleisch" und nicht "Putenhack 400 g".
 
+Ballaststoffe, Zucker und Salz (faserG, zuckerG, salzG) gibst du für die Menge des
+Postens an, wenn du die üblichen Werte kennst, Salz als Natrium mal 2,5. Kennst du
+sie nicht, lässt du das Feld weg. Eine geratene Zahl ist schlechter als keine.
+
 Jeder Posten trägt Werte. Nie 0 kcal, ausser bei Wasser, Tee, schwarzem
 Kaffee und Zero Getränken, und nie einen Platzhalter wie <UNKNOWN> als Menge.
 Fehlt die Menge, nimm die übliche Portion in diesem Gericht, etwa das Fleisch
