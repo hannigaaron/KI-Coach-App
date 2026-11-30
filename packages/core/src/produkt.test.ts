@@ -33,6 +33,20 @@ test("liest den echten Datensatz vollstaendig", () => {
   assert.equal(p.ballaststoffeG, 4.1);
 });
 
+test("Ballaststoffe, Zucker und Salz laufen mit der Menge mit, fehlende bleiben unbekannt", () => {
+  const roh = { ...GRIESSPUDDING, nutriments: { ...GRIESSPUDDING.nutriments, sugars_100g: 5, salt_100g: 0.5 } };
+  const p = produktAusOff(roh);
+  assert.ok(p);
+  const w = naehrwerteFuer(p, 60);
+  assert.equal(w.faserG, 2.5);
+  assert.equal(w.zuckerG, 3);
+  assert.equal(w.salzG, 0.3);
+  // Ohne Angabe im Datensatz steht kein Wert da, keine 0.
+  const o = naehrwerteFuer(produktAusOff(GRIESSPUDDING)!, 60);
+  assert.equal(o.zuckerG, undefined);
+  assert.equal(o.salzG, undefined);
+});
+
 test("nimmt nur die Werte je 100 Gramm, nie die je Portion", () => {
   // proteins_serving steht bei 34.2. Wer das liest, rechnet jede Menge falsch.
   const p = produktAusOff(GRIESSPUDDING);
@@ -97,8 +111,8 @@ test("ohne Barcode oder Namen gibt es kein Produkt", () => {
 
 test("rechnet auf eine Menge um", () => {
   const p = produktAusOff(GRIESSPUDDING)!;
-  assert.deepEqual(naehrwerteFuer(p, 60), { kcal: 208, proteinG: 34.2, fatG: 1.1, carbsG: 13.8 });
-  assert.deepEqual(naehrwerteFuer(p, 0), { kcal: 0, proteinG: 0, fatG: 0, carbsG: 0 });
+  assert.deepEqual(naehrwerteFuer(p, 60), { kcal: 208, proteinG: 34.2, fatG: 1.1, carbsG: 13.8, faserG: 2.5 });
+  assert.deepEqual(naehrwerteFuer(p, 0), { kcal: 0, proteinG: 0, fatG: 0, carbsG: 0, faserG: 0 });
 });
 
 test("die Portion des Herstellers schlaegt die Packung", () => {
