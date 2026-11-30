@@ -5298,3 +5298,20 @@ button.rz-mini.rz-tausch { color: var(--accent-text); }
 .mikro-zeile { display: flex; flex-wrap: wrap; gap: var(--s-1) var(--s-4); margin: var(--s-3) 0 0; font-size: var(--t-sm); color: var(--muted); }
 .mikro-zeile b { color: var(--text); font-weight: 600; }
 .mikro-zeile small { flex-basis: 100%; font-size: var(--t-xs, 12px); }
+
+/* Tipp für die Restkalorien: eine ruhige Fläche unter dem Erfassen Knopf.
+   Der Abstand darunter schiebt "Bewegung und Erholung" unter den ersten
+   Bildschirm, erst beim Wischen kommt der Rest. */
+.rest-tipp {
+  width: 100%; display: flex; align-items: center; gap: var(--s-4);
+  margin: 0 0 var(--s-12); padding: var(--s-4) var(--s-5);
+  background: var(--flaeche); border: 0; border-radius: var(--r-lg);
+  box-shadow: var(--haarlinie); color: var(--text); text-align: left; cursor: pointer;
+  transition: transform var(--schnell) var(--kurve);
+}
+.rest-tipp:active { transform: scale(0.985); }
+.rest-tipp-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.rest-tipp-titel { font-size: var(--t-md, 1rem); font-weight: 600; }
+.rest-tipp-sub { font-size: var(--t-sm); color: var(--muted); }
+
+#heuteBewegung { margin-top: var(--s-10); }

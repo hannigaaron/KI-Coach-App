@@ -2103,6 +2103,10 @@ function renderToday() {
   $("ringKcal").style.strokeDashoffset = String(circumference * (1 - ratio));
   $("ringKcal").style.stroke = n.totals.kcal > n.targets.kcal ? "var(--bad)" : "var(--accent)";
   $("kcalLeft").textContent = String(n.rest.kcal);
+  $("restTippSub").textContent = n.rest.kcal > 0
+    ? `Tipp für deine ${n.rest.kcal} kcal und ${Math.max(0, Math.round(n.rest.proteinG))} g Protein`
+    : "Du bist über deinem Ziel. Was jetzt passt";
+  $("btnRestTipp").hidden = !istHeute;
   $("kcalEaten").textContent = `${n.totals.kcal} kcal`;
   $("kcalTarget").textContent = `${n.targets.kcal} kcal`;
 
@@ -2780,6 +2784,15 @@ $("restMahlzeiten").addEventListener("click", (event) => {
   const aktuell = restWahl ?? offeneMahlzeiten(new Date().getHours(), gegesseneArten(n.data.meals));
   restWahl = aktuell.includes(art) ? aktuell.filter((x) => x !== art) : [...aktuell, art];
   renderRestDesTages();
+});
+
+$("btnRestTipp").addEventListener("click", () => {
+  showView("essen");
+  const ziel = $("restSatz")?.previousElementSibling ?? $("restSatz");
+  setTimeout(() => {
+    ziel?.scrollIntoView({ block: "start" });
+    if (!$("btnRestPlanen").disabled) $("btnRestPlanen").click();
+  }, 250);
 });
 
 $("btnRestPlanen").addEventListener("click", async () => {
