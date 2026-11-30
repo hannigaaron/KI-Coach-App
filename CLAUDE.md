@@ -200,16 +200,16 @@ sind Marken (Proteinriegel, Flexpresso), die über Open Food Facts laufen.
 Menge für Posten ohne Angabe, `ALIAS_ZUSATZ` weitere Suchwörter. Alkohol steht in
 `alkoholG` und zählt 7 kcal je Gramm im Konsistenztest. `extractGrams` nimmt bei
 mehreren Zahlen die mit Einheit ("ein Bier 0,5 l"). Ein Test hält 95 Prozent
-fest. Offen: ein Eintrag, den es als eigenes Lebensmittel und in der Tabelle
-gibt ("Omas Kuchen" gegen "Kuchen"), gewinnt im Regelweg die Tabelle.
+fest. Ein eigenes Lebensmittel schlägt die Tabelle: steht "Omas Kuchen" im Satz,
+ersetzt `mitEigenenLebensmitteln` den Eintrag "Kuchen", dessen Wörter alle im
+eigenen Namen stehen, mit dem eigenen.
 
 Ballaststoffe, Zucker und Salz: `packages/core/src/mikro.ts`, `MIKRO` mit rund
 100 Lebensmitteln, `FoodEntry.faserG`, `zuckerG`, `salzG` optional, vom
 Regelweg gesetzt und von `mengeSetzen` mitskaliert. Auf Heute unter den
 Makros als "mindestens, aus 5 von 7 Posten": Posten ohne Werte zählen nicht
 mit, und das steht daneben. Richtwerte 30 g Ballaststoffe (DGE) und höchstens
-6 g Salz (WHO, DGE). Offen: Posten aus Open Food Facts, dem Modell und dem
-Foto tragen die Werte noch nicht.
+6 g Salz (WHO, DGE). Aus der Suche im Mahlzeit Editor kommen sie mit, `tabellenPosten`. Offen: Posten aus Open Food Facts, dem Modell und dem Foto tragen die Werte noch nicht.
 
 ## Die Eingabe
 

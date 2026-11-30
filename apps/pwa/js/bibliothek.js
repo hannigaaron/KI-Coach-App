@@ -4,7 +4,7 @@
  *
  * Kein `document`, kein `window`: das Modul läuft auch in den Tests.
  */
-import { foldUmlauts, naehrwerteFuer, portionsVorschlag } from "@daevo/core";
+import { foldUmlauts, mikroFuer, naehrwerteFuer, portionsVorschlag } from "@daevo/core";
 import { FOODS } from "@daevo/coach";
 import { BILDER } from "./lebensmittel-bilder.js";
 
@@ -111,6 +111,8 @@ export function tabellenPosten(f, gramm = f.pieceG ?? 100) {
     proteinG: r1(f.per100.proteinG),
     fatG: r1(f.per100.fatG),
     carbsG: r1(f.per100.carbsG),
+    // Ballaststoffe, Zucker, Salz, wo die Tabelle sie kennt.
+    ...(mikroFuer(f.key, gramm) ?? {}),
     // Das Stückgewicht geht mit, damit sich im Editor "Stück" wählen lässt:
     // zwei Waffeln statt 120 g. Getränke zählen in Gläsern, nicht in Stück.
     ...(f.pieceG && !f.fluessig ? { stueckG: f.pieceG } : {}),
