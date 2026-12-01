@@ -179,9 +179,10 @@ Ungeprüft: hier gibt es kein Xcode, die Datei ist nicht kompiliert.
 
 ## Widget mit Knöpfen
 
-`DaevoWidget.swift`. Das mittlere Widget trägt drei Knöpfe: Essen sprechen und
-Coach fragen öffnen daevo über `daevo://essen` und `daevo://frage` direkt im
-Diktat, `+ 250 ml` ist ein App Intent (`WasserIntent`, ab iOS 17) und läuft,
+`DaevoWidget.swift`. Das mittlere Widget trägt vier Wege und Wasser: Coach fragen
+und Essen eintragen öffnen daevo über `daevo://frage` und `daevo://essen` direkt
+im Diktat, Gedanken sortieren (`daevo://gedanken`) startet Kopf leeren, Tagesplan
+sehen (`daevo://plan`) zeigt das Briefing. `+ 250 ml` ist ein App Intent (`WasserIntent`, ab iOS 17) und läuft,
 ohne die App zu öffnen. Ein Widget hat kein Textfeld, Tippen oder Diktieren im
 Widget selbst gibt es auf iOS nicht. Das kleine Widget und der Sperrbildschirm
 öffnen mit einem Tipp das Diktat.
@@ -192,5 +193,5 @@ Tipp. `SceneDelegate` nimmt die Adresse an. Das Ziel braucht `AppIntents`, sonst
 nichts Neues. Ungeprüft: nicht kompiliert, nicht auf einem Gerät gelaufen.
 
 Laptop: die installierte Web App trägt Verknüpfungen (`shortcuts` im Manifest),
-im Dock oder in der Taskleiste per Rechtsklick: Essen sprechen, Coach fragen,
-Was soll ich essen. Sie öffnen `?aktion=`.
+im Dock oder in der Taskleiste per Rechtsklick: Coach fragen, Essen eintragen,
+Gedanken sortieren, Tagesplan sehen. Sie öffnen `?aktion=`.

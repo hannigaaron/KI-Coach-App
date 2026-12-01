@@ -15,7 +15,7 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         widgetAktion(connectionOptions.urlContexts)
     }
 
-    /// Ein Tipp im Widget kommt als daevo://essen, frage oder rest. Die Aktion
+    /// Ein Tipp im Widget kommt als daevo://frage, essen, gedanken oder plan. Die Aktion
     /// liegt in der App Group, bis die Web App sie abholt: bei einem Kaltstart
     /// ist sie noch nicht geladen, und ein Aufruf liefe ins Leere.
     private func widgetAktion(_ kontexte: Set<UIOpenURLContext>) {
