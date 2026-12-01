@@ -3787,15 +3787,20 @@ function startApp() {
 
 /**
  * Was ein Tipp im Widget oder in einer Verknüpfung auslöst, vier Wege ohne
- * Menü: frage und essen öffnen daevo direkt im Diktat (im Widget gibt es kein
- * Textfeld), gedanken startet Kopf leeren, plan zeigt den Tag als Präsentation,
+ * Menü: frage öffnet daevo direkt im Diktat (im Widget gibt es kein
+ * Textfeld), essen das Blatt "Essen erfassen" von Heute, gedanken Kopf leeren, plan zeigt den Tag als Präsentation,
  * ab 17 Uhr den Blick auf morgen. Vorlesen ist bei der Frage an, wer fragt,
  * schaut nicht auf den Schirm.
  */
 function widgetAktion(name) {
-  if (name === "essen" || name === "frage") {
+  if (name === "essen") {
+    // Dasselbe Blatt wie "Essen erfassen" auf Heute: Foto, Sprechen, Barcode, Suchen.
+    heuteTag = todayIso();
+    showView("heute");
+    setTimeout(() => erfassenOeffnen({ currentTarget: $("btnErfassenHeute") }), 250);
+  } else if (name === "frage") {
     showView("assistant");
-    if (name === "frage") options.speak = true;
+    options.speak = true;
     setTimeout(() => { if (!listener?.active) startListening(); }, 350);
   } else if (name === "gedanken") {
     showView("assistant");

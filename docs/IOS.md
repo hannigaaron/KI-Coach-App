@@ -180,8 +180,8 @@ Ungeprüft: hier gibt es kein Xcode, die Datei ist nicht kompiliert.
 ## Widget mit Knöpfen
 
 `DaevoWidget.swift`. Das mittlere Widget trägt vier Wege und Wasser: Coach fragen
-und Essen eintragen öffnen daevo über `daevo://frage` und `daevo://essen` direkt
-im Diktat, Gedanken sortieren (`daevo://gedanken`) startet Kopf leeren, Tagesplan
+öffnet daevo über `daevo://frage` direkt im Diktat, Essen eintragen
+(`daevo://essen`) das Blatt "Essen erfassen", Gedanken sortieren (`daevo://gedanken`) startet Kopf leeren, Tagesplan
 sehen (`daevo://plan`) zeigt das Briefing. `+ 250 ml` ist ein App Intent (`WasserIntent`, ab iOS 17) und läuft,
 ohne die App zu öffnen. Ein Widget hat kein Textfeld, Tippen oder Diktieren im
 Widget selbst gibt es auf iOS nicht. Das kleine Widget und der Sperrbildschirm

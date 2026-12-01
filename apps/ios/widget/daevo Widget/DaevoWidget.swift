@@ -166,11 +166,12 @@ struct WidgetAnsicht: View {
     }
 
     /// Vier Wege ohne Menü, dazu Wasser. Fragen und Essen öffnen daevo direkt
-    /// im Diktat, denn in einem Widget gibt es kein Textfeld.
+    /// im Diktat, denn in einem Widget gibt es kein Textfeld. Essen eintragen
+    /// öffnet das Blatt "Essen erfassen".
     private var knoepfe: some View {
         VStack(spacing: 4) {
             Link(destination: URL(string: "daevo://frage")!) { knopf("Coach fragen", "bubble.left.fill") }
-            Link(destination: URL(string: "daevo://essen")!) { knopf("Essen eintragen", "mic.fill") }
+            Link(destination: URL(string: "daevo://essen")!) { knopf("Essen eintragen", "fork.knife") }
             Link(destination: URL(string: "daevo://gedanken")!) { knopf("Gedanken sortieren", "tray.full.fill") }
             Link(destination: URL(string: "daevo://plan")!) { knopf("Tagesplan sehen", "calendar") }
             Button(intent: WasserIntent()) { knopf("+ 250 ml", "drop.fill") }.buttonStyle(.plain)

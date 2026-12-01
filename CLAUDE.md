@@ -3690,8 +3690,8 @@ was nicht eingetragen ist, ist vergessen und nicht ausgefallen.
 ## Widget mit Knöpfen und Verknüpfungen am Laptop
 
 `apps/ios/widget`, `widgetAktion` und `widgetAbholen` in `app.js`. Ein Widget
-hat auf iOS kein Textfeld, deshalb gibt es vier Wege, alle auf Deutsch: "Coach fragen" und "Essen
-eintragen" öffnen daevo direkt im Diktat, "Gedanken sortieren" startet Kopf
+hat auf iOS kein Textfeld, deshalb gibt es vier Wege, alle auf Deutsch: "Coach fragen" öffnet
+daevo direkt im Diktat, "Essen eintragen" das Blatt "Essen erfassen" von Heute, "Gedanken sortieren" startet Kopf
 leeren, "Tagesplan sehen" zeigt das Briefing, ab 17 Uhr den Blick auf morgen
 (`daevo://frage`, `essen`, `gedanken`, `plan`, `SceneDelegate` legt
 die Aktion in die App Group, die Web App holt sie ab, ein Kaltstart hat noch
