@@ -150,6 +150,7 @@ public class UhrPlugin: CAPPlugin, CAPBridgedPlugin {
     public let pluginMethods: [CAPPluginMethod] = [
         CAPPluginMethod(name: "stand", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "widgetStand", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "widgetAbholen", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "senden", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "abholen", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "antworten", returnType: CAPPluginReturnPromise),
@@ -222,6 +223,20 @@ public class UhrPlugin: CAPPlugin, CAPBridgedPlugin {
         speicher.set(daten, forKey: "daevo.widget.stand")
         WidgetCenter.shared.reloadTimelines(ofKind: "DaevoHeute")
         call.resolve(["geschrieben": true])
+    }
+
+    /// Holt ab, was das Widget hinterlassen hat: die angetippte Aktion und das
+    /// Wasser, das dort eingetragen wurde. Gelesen und geleert in einem
+    /// Durchgang, sonst zählte dieselbe Menge beim nächsten Öffnen nochmal.
+    @objc func widgetAbholen(_ call: CAPPluginCall) {
+        guard let speicher = UserDefaults(suiteName: "group.de.daevo.app") else { call.resolve([:]); return }
+        let aktion = speicher.string(forKey: "daevo.widget.aktion") ?? ""
+        speicher.removeObject(forKey: "daevo.widget.aktion")
+        var wasser: [String: Int] = [:]
+        if let d = speicher.data(forKey: "daevo.widget.wasserOffen"),
+           let w = try? JSONDecoder().decode([String: Int].self, from: d) { wasser = w }
+        speicher.removeObject(forKey: "daevo.widget.wasserOffen")
+        call.resolve(["aktion": aktion, "wasser": wasser])
     }
 
     @objc func senden(_ call: CAPPluginCall) {

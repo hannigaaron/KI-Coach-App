@@ -175,3 +175,22 @@ Einmal in Xcode anlegen:
 4. Bundle Kennung `de.daevo.app.widget`, iOS Mindestversion wie die App.
 
 Ungeprüft: hier gibt es kein Xcode, die Datei ist nicht kompiliert.
+
+
+## Widget mit Knöpfen
+
+`DaevoWidget.swift`. Das mittlere Widget trägt drei Knöpfe: Essen sprechen und
+Coach fragen öffnen daevo über `daevo://essen` und `daevo://frage` direkt im
+Diktat, `+ 250 ml` ist ein App Intent (`WasserIntent`, ab iOS 17) und läuft,
+ohne die App zu öffnen. Ein Widget hat kein Textfeld, Tippen oder Diktieren im
+Widget selbst gibt es auf iOS nicht. Das kleine Widget und der Sperrbildschirm
+öffnen mit einem Tipp das Diktat.
+
+Aktion und Wasser liegen in der App Group `group.de.daevo.app`, die Web App
+holt sie über `Uhr.widgetAbholen` beim Start, beim Sichtbarwerden und nach einem
+Tipp. `SceneDelegate` nimmt die Adresse an. Das Ziel braucht `AppIntents`, sonst
+nichts Neues. Ungeprüft: nicht kompiliert, nicht auf einem Gerät gelaufen.
+
+Laptop: die installierte Web App trägt Verknüpfungen (`shortcuts` im Manifest),
+im Dock oder in der Taskleiste per Rechtsklick: Essen sprechen, Coach fragen,
+Was soll ich essen. Sie öffnen `?aktion=`.

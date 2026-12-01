@@ -3766,6 +3766,14 @@ function startApp() {
     showView("balance");
   }
 
+  // Aus dem Widget auf dem iPhone oder einer Verknüpfung der installierten
+  // Web App am Laptop: direkt in die Aktion, ohne Menü.
+  const aktion = params.get("aktion");
+  if (aktion) {
+    history.replaceState(null, "", location.pathname);
+    widgetAktion(aktion);
+  }
+
   const gesagt = (params.get("sag") || "").trim();
   if (gesagt) {
     history.replaceState(null, "", location.pathname);
@@ -3774,6 +3782,47 @@ function startApp() {
     send(gesagt.slice(0, 2000));
   }
 }
+
+/* ---------- Widget und Verknüpfungen ---------- */
+
+/**
+ * Was ein Tipp im Widget auslöst. Im Widget gibt es kein Textfeld, also öffnet
+ * daevo direkt im Diktat: essen und frage sprechen, rest zeigt den Tipp für die
+ * restlichen Kalorien. Vorlesen ist bei der Frage an, wer fragt, schaut nicht
+ * auf den Schirm.
+ */
+function widgetAktion(name) {
+  if (name === "essen" || name === "frage") {
+    showView("assistant");
+    if (name === "frage") options.speak = true;
+    setTimeout(() => { if (!listener?.active) startListening(); }, 350);
+  } else if (name === "rest") {
+    heuteTag = todayIso();
+    showView("heute");
+    setTimeout(() => $("btnRestTipp")?.click(), 250);
+  }
+}
+
+/**
+ * Holt ab, was das Widget hinterlassen hat. Das Wasser, das dort mit einem Tipp
+ * eingetragen wurde, geht in seinen Tag, die Aktion wird ausgeführt. Der
+ * Eingang wird beim Abholen geleert, eine Menge zählt also nie zweimal.
+ */
+async function widgetAbholen() {
+  if (!istNativ()) return;
+  try {
+    const { aktion = "", wasser = {} } = await nativAufruf("Uhr", "widgetAbholen");
+    let geaendert = false;
+    for (const [tag, ml] of Object.entries(wasser)) {
+      if (ml > 0 && ml <= 5000 && /^\d{4}-\d{2}-\d{2}$/.test(tag)) { store.addWater(tag, ml); geaendert = true; }
+    }
+    if (geaendert) refreshAll();
+    if (aktion) widgetAktion(aktion);
+  } catch { /* ohne Widget gibt es nichts abzuholen */ }
+}
+window.daevoWidgetAktion = () => { widgetAbholen(); };
+// eslint-disable-next-line no-var
+var widgetBeimStart = widgetAbholen();
 
 /* ---------- Ereignisse ---------- */
 
@@ -3847,6 +3896,7 @@ document.addEventListener("visibilitychange", () => {
   if (document.visibilityState !== "visible") return;
   postfachPruefen();
   gesundheitPruefen();
+  widgetAbholen();
 });
 
 $("btnMic").addEventListener("click", startListening);

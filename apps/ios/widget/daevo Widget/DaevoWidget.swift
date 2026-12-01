@@ -1,3 +1,4 @@
+import AppIntents
 import SwiftUI
 import WidgetKit
 
@@ -32,6 +33,33 @@ enum WidgetStand {
     static func lesen() -> Gespeichert? {
         guard let daten = UserDefaults(suiteName: gruppe)?.data(forKey: schluessel) else { return nil }
         return try? JSONDecoder().decode(Gespeichert.self, from: daten)
+    }
+}
+
+
+/// Der Wasser Knopf im Widget. Ein Tipp läuft ohne die App zu öffnen: der Intent
+/// legt die Menge in der App Group ab und zählt sie im Stand des Widgets sofort
+/// mit. Die App trägt sie beim nächsten Öffnen in den Tag ein, `widgetAbholen`
+/// im UhrPlugin. Eine Menge wird nie doppelt gezählt, weil die App den Eingang
+/// beim Abholen leert.
+struct WasserIntent: AppIntent {
+    static var title: LocalizedStringResource = "250 ml Wasser"
+    static var openAppWhenRun = false
+
+    func perform() async throws -> some IntentResult {
+        guard let speicher = UserDefaults(suiteName: WidgetStand.gruppe) else { return .result() }
+        let heute = tagText(Date())
+        var offen = 0
+        if let d = speicher.data(forKey: "daevo.widget.wasserOffen"),
+           let alt = try? JSONDecoder().decode([String: Int].self, from: d), let ml = alt[heute] { offen = ml }
+        let neu = [heute: offen + 250]
+        speicher.set(try? JSONEncoder().encode(neu), forKey: "daevo.widget.wasserOffen")
+        if var stand = WidgetStand.lesen(), stand.tag == heute {
+            stand.wasserMl += 250
+            speicher.set(try? JSONEncoder().encode(stand), forKey: WidgetStand.schluessel)
+        }
+        WidgetCenter.shared.reloadTimelines(ofKind: WidgetStand.art)
+        return .result()
     }
 }
 
@@ -132,8 +160,31 @@ struct WidgetAnsicht: View {
                 } else {
                     Text("Öffne daevo, um den Tag zu laden.").font(.caption).opacity(0.7)
                 }
+                if familie == .systemMedium { knoepfe }
             }
         }
+    }
+
+    /// Drei Wege ohne Menü: sprechen, fragen, Wasser. Die ersten beiden öffnen
+    /// daevo direkt im Diktat, denn in einem Widget gibt es kein Textfeld.
+    private var knoepfe: some View {
+        VStack(spacing: 6) {
+            Link(destination: URL(string: "daevo://essen")!) { knopf("Essen sprechen", "mic.fill") }
+            Link(destination: URL(string: "daevo://frage")!) { knopf("Coach fragen", "bubble.left.fill") }
+            Button(intent: WasserIntent()) { knopf("+ 250 ml", "drop.fill") }.buttonStyle(.plain)
+        }
+        .frame(width: 118)
+    }
+
+    private func knopf(_ text: String, _ symbol: String) -> some View {
+        HStack(spacing: 6) {
+            Image(systemName: symbol).font(.system(size: 11))
+            Text(text).font(.system(size: 12, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.8)
+            Spacer(minLength: 0)
+        }
+        .padding(.horizontal, 10).padding(.vertical, 7)
+        .background(blau.opacity(0.16), in: Capsule())
+        .foregroundStyle(blau)
     }
 
     private func zeile(_ name: String, _ wert: String) -> some View {
@@ -150,9 +201,10 @@ struct DaevoHeuteWidget: Widget {
             WidgetAnsicht(eintrag: eintrag)
                 .containerBackground(Color(red: 0.055, green: 0.067, blue: 0.086), for: .widget)
                 .foregroundStyle(.white)
+                .widgetURL(URL(string: "daevo://essen"))
         }
         .configurationDisplayName("Heute")
-        .description("Offene Kalorien, Eiweiss und Wasser.")
+        .description("Offene Kalorien, Eiweiss und Wasser. Ein Tipp öffnet daevo im Diktat, Wasser trägst du direkt ein.")
         .supportedFamilies([.systemSmall, .systemMedium, .accessoryCircular, .accessoryRectangular])
     }
 }

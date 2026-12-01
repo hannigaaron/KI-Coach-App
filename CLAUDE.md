@@ -3687,6 +3687,17 @@ morgen, obwohl kein Abendessen eingetragen war. Frühstück und Mittag verfallen
 nach ihrer Zeit, Abendessen und Snack bleiben offen, bis sie eingetragen sind:
 was nicht eingetragen ist, ist vergessen und nicht ausgefallen.
 
+## Widget mit Knöpfen und Verknüpfungen am Laptop
+
+`apps/ios/widget`, `widgetAktion` und `widgetAbholen` in `app.js`. Ein Widget
+hat auf iOS kein Textfeld, deshalb öffnen "Essen sprechen" und "Coach fragen"
+daevo direkt im Diktat (`daevo://essen`, `daevo://frage`, `SceneDelegate` legt
+die Aktion in die App Group, die Web App holt sie ab, ein Kaltstart hat noch
+keine Web Ansicht). Nur "+ 250 ml" läuft ohne die App, als App Intent: Menge in
+der App Group, die App trägt sie beim Abholen in ihren Tag ein und leert den
+Eingang, damit nichts doppelt zählt. Am Laptop trägt das Manifest
+`shortcuts` mit `?aktion=`. Ungeprüft: der Swift Teil ist nicht kompiliert.
+
 ## Weniger Text auf jeder Seite
 
 Der Nutzer fand die App zu textlastig, sie las sich wie eine KI. Erklärungen,
