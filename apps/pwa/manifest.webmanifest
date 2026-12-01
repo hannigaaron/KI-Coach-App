@@ -30,18 +30,6 @@
   ],
   "shortcuts": [
     {
-      "name": "Essen sprechen",
-      "short_name": "Essen",
-      "url": "./?aktion=essen",
-      "icons": [
-        {
-          "src": "./icons/icon-192.png",
-          "sizes": "192x192",
-          "type": "image/png"
-        }
-      ]
-    },
-    {
       "name": "Coach fragen",
       "short_name": "Fragen",
       "url": "./?aktion=frage",
@@ -54,9 +42,33 @@
       ]
     },
     {
-      "name": "Was soll ich essen?",
-      "short_name": "Tipp",
-      "url": "./?aktion=rest",
+      "name": "Essen eintragen",
+      "short_name": "Essen",
+      "url": "./?aktion=essen",
+      "icons": [
+        {
+          "src": "./icons/icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "Gedanken sortieren",
+      "short_name": "Gedanken",
+      "url": "./?aktion=gedanken",
+      "icons": [
+        {
+          "src": "./icons/icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "Tagesplan sehen",
+      "short_name": "Tagesplan",
+      "url": "./?aktion=plan",
       "icons": [
         {
           "src": "./icons/icon-192.png",

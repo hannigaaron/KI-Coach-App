@@ -165,15 +165,18 @@ struct WidgetAnsicht: View {
         }
     }
 
-    /// Drei Wege ohne Menü: sprechen, fragen, Wasser. Die ersten beiden öffnen
-    /// daevo direkt im Diktat, denn in einem Widget gibt es kein Textfeld.
+    /// Vier Wege ohne Menü, dazu Wasser. Fragen und Essen öffnen daevo direkt
+    /// im Diktat, denn in einem Widget gibt es kein Textfeld. Essen eintragen
+    /// öffnet das Blatt "Essen erfassen".
     private var knoepfe: some View {
-        VStack(spacing: 6) {
-            Link(destination: URL(string: "daevo://essen")!) { knopf("Essen sprechen", "mic.fill") }
+        VStack(spacing: 4) {
             Link(destination: URL(string: "daevo://frage")!) { knopf("Coach fragen", "bubble.left.fill") }
+            Link(destination: URL(string: "daevo://essen")!) { knopf("Essen eintragen", "fork.knife") }
+            Link(destination: URL(string: "daevo://gedanken")!) { knopf("Gedanken sortieren", "tray.full.fill") }
+            Link(destination: URL(string: "daevo://plan")!) { knopf("Tagesplan sehen", "calendar") }
             Button(intent: WasserIntent()) { knopf("+ 250 ml", "drop.fill") }.buttonStyle(.plain)
         }
-        .frame(width: 118)
+        .frame(width: 140)
     }
 
     private func knopf(_ text: String, _ symbol: String) -> some View {
@@ -182,7 +185,7 @@ struct WidgetAnsicht: View {
             Text(text).font(.system(size: 12, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.8)
             Spacer(minLength: 0)
         }
-        .padding(.horizontal, 10).padding(.vertical, 7)
+        .padding(.horizontal, 10).padding(.vertical, 5)
         .background(blau.opacity(0.16), in: Capsule())
         .foregroundStyle(blau)
     }

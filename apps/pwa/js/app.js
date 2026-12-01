@@ -3786,20 +3786,27 @@ function startApp() {
 /* ---------- Widget und Verknüpfungen ---------- */
 
 /**
- * Was ein Tipp im Widget auslöst. Im Widget gibt es kein Textfeld, also öffnet
- * daevo direkt im Diktat: essen und frage sprechen, rest zeigt den Tipp für die
- * restlichen Kalorien. Vorlesen ist bei der Frage an, wer fragt, schaut nicht
- * auf den Schirm.
+ * Was ein Tipp im Widget oder in einer Verknüpfung auslöst, vier Wege ohne
+ * Menü: frage öffnet daevo direkt im Diktat (im Widget gibt es kein
+ * Textfeld), essen das Blatt "Essen erfassen" von Heute, gedanken Kopf leeren, plan zeigt den Tag als Präsentation,
+ * ab 17 Uhr den Blick auf morgen. Vorlesen ist bei der Frage an, wer fragt,
+ * schaut nicht auf den Schirm.
  */
 function widgetAktion(name) {
-  if (name === "essen" || name === "frage") {
-    showView("assistant");
-    if (name === "frage") options.speak = true;
-    setTimeout(() => { if (!listener?.active) startListening(); }, 350);
-  } else if (name === "rest") {
+  if (name === "essen") {
+    // Dasselbe Blatt wie "Essen erfassen" auf Heute: Foto, Sprechen, Barcode, Suchen.
     heuteTag = todayIso();
     showView("heute");
-    setTimeout(() => $("btnRestTipp")?.click(), 250);
+    setTimeout(() => erfassenOeffnen({ currentTarget: $("btnErfassenHeute") }), 250);
+  } else if (name === "frage") {
+    showView("assistant");
+    options.speak = true;
+    setTimeout(() => { if (!listener?.active) startListening(); }, 350);
+  } else if (name === "gedanken") {
+    showView("assistant");
+    setTimeout(() => { if (!dumpListener?.active) $("btnDump").click(); }, 350);
+  } else if (name === "plan") {
+    setTimeout(() => briefingShowOeffnen(new Date().getHours() >= 17 ? "abend" : "morgen"), 250);
   }
 }
 
