@@ -5,6 +5,7 @@
   "ios": {
     "contentInset": "never",
     "backgroundColor": "#0e1116",
-    "scrollEnabled": false
+    "scrollEnabled": false,
+    "handleApplicationNotifications": false
   }
 }

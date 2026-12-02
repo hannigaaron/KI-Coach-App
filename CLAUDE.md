@@ -5390,6 +5390,20 @@ Die Pause im Training hiess `pause`, wie die Frage nach den fünf Minuten um
 und Sonntag zu seiner Uhrzeit, nicht wenn er schon abgeschickt ist,
 abschaltbar über `mitteilungenAus.wochencheck`.
 
+### Capacitor nimmt den Empfänger weg
+
+Die Hauptursache, warum ein Tipp in neun von zehn Fällen auf der Startseite
+landete: `MitteilungenZentrale` wird im AppDelegate als Empfänger für
+Mitteilungen gesetzt, aber Capacitor setzt beim Start des Bridge seinen
+eigenen Empfänger, `NotificationRouter`, und überschreibt ihn. Der Bridge
+entsteht erst nach `didFinishLaunching`. Danach kam weder der Tipp noch eine
+Antwort aus einer Mitteilung bei daevo an, und die Web Ansicht fand beim
+Abholen nichts. Jetzt steht `ios.handleApplicationNotifications` auf `false`
+in `apps/ios/capacitor.config.json`, und `MitteilungenPlugin.load` setzt den
+Empfänger noch einmal, falls ein anderes Plugin ihn doch nimmt. Wer Capacitors
+Plugins für lokale Mitteilungen oder Push einbaut, muss das bedenken. Ungeprüft
+auf dem Gerät, nur am Quelltext von Capacitor 8 nachgelesen.
+
 ### Der Tipp kommt manchmal zu spät
 
 Im Betrieb öffnete der Wochenrückblick die Startseite. iOS meldet den Tipp
