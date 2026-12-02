@@ -382,7 +382,9 @@ function renderTranscript() {
       // Rückblick und Kopf leeren bekommen denselben Weg, nur unter der
       // letzten Antwort dieser Art: eine ältere wäre mit altem Stand gerechnet.
       const story = idx === letzterRueckblick ? "rueckblick" : idx === letzterKopf ? "kopf" : null;
-      const knopf = startbar
+      const knopf = m.uebungenFrage && idx === Math.min(chat.length, 40) - 1
+        ? `<div class="msg-aktionen"><button type="button" class="primary" data-uebungen-eintragen>Übungen eintragen</button></div>`
+        : startbar
         ? `<div class="msg-aktionen"><button type="button" class="primary" data-heute-starten>Training starten</button>` +
           `<button type="button" class="ghost" data-heute-neu>Neue Übungen</button></div>`
         : briefingArt
@@ -4198,6 +4200,7 @@ $("transcript").addEventListener("click", (ev) => {
   // "Neue Übungen" geht als Satz an den Coach, damit es im Gespräch steht
   // und derselbe Weg rechnet wie beim Tippen.
   if (ev.target.closest("[data-heute-neu]")) { send("Neue Übungen für heute"); return; }
+  if (ev.target.closest("[data-uebungen-eintragen]")) { training.frei(); return; }
   const show = ev.target.closest("[data-briefing-zeigen]");
   if (show) { briefingShowOeffnen(show.dataset.briefingZeigen); return; }
   const story = ev.target.closest("[data-story-zeigen]");
@@ -7703,6 +7706,7 @@ async function trainingVonDerUhr(neue) {
   const gemeldet = s.trainingGemeldet || [];
   const erkannt = trainingErkannt({
     neue, heute: todayIso(), profil: store.getProfile() || {}, termine: store.getKalender().termine || [], gemeldet,
+    uebungenSchonDa: trainingslog().some((e) => e.datum === todayIso()),
   });
   if (!erkannt) return;
   store.setSettings({ ...store.getSettings(), trainingGemeldet: [...gemeldet, ...erkannt.ids].slice(-50) });
@@ -7711,7 +7715,7 @@ async function trainingVonDerUhr(neue) {
     try { await trainingNachtragen(erkannt.training); } catch { /* ohne Kalender bleibt es beim Eintrag im Tag */ }
   }
   const chat = store.getChat();
-  chat.push({ role: "assistant", text: erkannt.text, at: new Date().toISOString() });
+  chat.push({ role: "assistant", text: erkannt.text, at: new Date().toISOString(), uebungenFrage: erkannt.uebungenFrage || undefined });
   store.setChat(chat);
   renderTranscript();
   trainingFrage = erkannt.naechstes;

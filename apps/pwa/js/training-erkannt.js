@@ -53,7 +53,7 @@ export function nochGeplant({ heute, abMinute, profil = {}, termine = [] }) {
  * gestern zu loben, das beim ersten Abgleich nach Wochen auftaucht, wäre
  * Lärm.
  */
-export function trainingErkannt({ neue = [], heute, profil = {}, termine = [], gemeldet = [] }) {
+export function trainingErkannt({ neue = [], heute, profil = {}, termine = [], gemeldet = [], uebungenSchonDa = false }) {
   const frisch = neue.filter((w) => w?.tag === heute && !gemeldet.includes(String(w.id)));
   if (!frisch.length) return null;
   const letztes = frisch.reduce((a, b) => ((minutenVon(b.uhrzeit) ?? 0) >= (minutenVon(a.uhrzeit) ?? 0) ? b : a));
@@ -73,7 +73,13 @@ export function trainingErkannt({ neue = [], heute, profil = {}, termine = [], g
   if (naechstes) {
     teile.push(`Für heute steht noch ${naechstes.titel} um ${hhmm(naechstes.um)} im Plan. Hast du das vorgezogen, oder trainierst du heute zweimal?`);
   }
-  return { text: teile.join(" "), ids: frisch.map((w) => String(w.id)), training: { ...letztes, ende }, naechstes };
+  // Die Uhr kennt Dauer und Puls, aber keine Übungen und kein Gewicht. Nur das
+  // kann der Nutzer nachtragen, und nur bei Kraft: bei Ausdauer oder Volleyball
+  // gäbe es keine Übungen. Steht heute schon ein Satz im Protokoll, ist es
+  // erledigt.
+  const uebungenFrage = letztes.art === "strength" && !uebungenSchonDa;
+  if (uebungenFrage) teile.push("Willst du deine Übungen und Gewichte eintragen?");
+  return { text: teile.join(" "), ids: frisch.map((w) => String(w.id)), training: { ...letztes, ende }, naechstes, uebungenFrage };
 }
 
 /** Wie die Antwort auf die Frage gemeint ist: "vorgezogen", "zweimal" oder null. */
