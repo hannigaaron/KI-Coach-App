@@ -87,6 +87,9 @@ export const MITTEILUNG_ZIEL = {
   training: { ansicht: "assistant" },
   schlaf: { ansicht: "schlaf" },
   antwort: { ansicht: "assistant" },
+  // Das Training liegt im Kalender, ein Tipp auf die Meldung zur
+  // Überschneidung soll dorthin und nicht auf die Startseite.
+  kalender: { ansicht: "kalender" },
 };
 
 /** So lange darf ein Text mit Terminen im Voraus feststehen. Regel der App. */

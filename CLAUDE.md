@@ -5404,6 +5404,18 @@ Empfänger noch einmal, falls ein anderes Plugin ihn doch nimmt. Wer Capacitors
 Plugins für lokale Mitteilungen oder Push einbaut, muss das bedenken. Ungeprüft
 auf dem Gerät, nur am Quelltext von Capacitor 8 nachgelesen.
 
+### Der Tipp geht nie verloren
+
+`mitteilungenNativ` öffnet die Seite der angetippten Mitteilung zuerst und für
+sich, vor den Antworten. Abgeholt ist der Tipp schon aus dem Speicher
+gelöscht, und eine Antwort davor, die wartet (`mitteilungAntworten` wartet,
+solange der Coach antwortet) oder scheitert, nahm ihn mit. Jede Antwort läuft
+jetzt in einem eigenen `try`. Auf der Swift Seite meldet `MitteilungenZentrale`
+den Tipp bis zu fünf Mal, nach 0, 0,6, 1,5, 3 und 6 Sekunden, solange er nicht
+abgeholt ist: war die App beendet, ist die Seite beim ersten Aufruf noch nicht
+geladen. `kalender` in `MITTEILUNG_ZIEL` führt in den Kalender, und ein Test
+prüft, dass jedes Ziel eine Ansicht ist, die es im HTML gibt.
+
 ### Der Tipp kommt manchmal zu spät
 
 Im Betrieb öffnete der Wochenrückblick die Startseite. iOS meldet den Tipp
