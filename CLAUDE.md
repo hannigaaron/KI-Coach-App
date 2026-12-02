@@ -5332,6 +5332,16 @@ vorgezogen war. "Vorgezogen" nimmt einen eigenen Termin aus dem Kalender,
 Kraft am Nachmittag ist ein zweites Training und keine Frage wert. Gefragt
 und nicht gestrichen: zweimal am Tag ist bei diesem Nutzer normal.
 
+Die Mitteilung "Mega stark" verspricht kein Eintragen. Im Betrieb stand
+"Tipp hier, dann trägt daevo es ein", und der Nutzer fragte zu Recht, warum es
+das nicht selbst tut: die Daten liegen in der Web Ansicht, und die läuft nicht,
+wenn iOS nur den nativen Teil weckt. Jetzt fragt sie nach dem, was nur der
+Nutzer weiss: bei Krafttraining "Willst du deine Übungen und Gewichte
+eintragen?", sonst "Tipp hier, dann siehst du es in daevo". Im Chat steht dieselbe
+Frage mit dem Knopf "Übungen eintragen", `uebungenFrage` an der Nachricht, der
+ein freies Training öffnet. Sie entfällt, wenn heute schon ein Satz im Protokoll
+steht und bei Trainings ohne Übungen wie Volleyball.
+
 Ungeprüft: der Swift Teil ist nur auf Syntax geprüft, nicht auf einem Gerät.
 
 ## Zugriffe beim ersten Start

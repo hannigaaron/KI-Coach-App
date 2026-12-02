@@ -55,7 +55,13 @@ final class TrainingWache {
                 inhalt.title = "Mega stark"
                 // Der Name aus Apple Fitness, etwa Tennis, und nicht die grobe Art:
                 // im Betrieb kam "Mannschaftstraining" für ein Tennistraining.
-                inhalt.body = "Du hast heute schon trainiert: \(minuten) Minuten \(GesundheitPlugin.name(w.workoutActivityType)). Tipp hier, dann trägt daevo es ein."
+                // Eintragen kann daevo erst, wenn die App offen ist: die Daten
+                // liegen in der Web Ansicht. Die Mitteilung verspricht es nicht,
+                // sie fragt nach dem, was nur der Nutzer weiss.
+                let name = GesundheitPlugin.name(w.workoutActivityType)
+                inhalt.body = w.workoutActivityType == .traditionalStrengthTraining || w.workoutActivityType == .functionalStrengthTraining
+                    ? "\(minuten) Minuten \(name). Willst du deine Übungen und Gewichte eintragen?"
+                    : "\(minuten) Minuten \(name). Tipp hier, dann siehst du es in daevo."
                 inhalt.sound = .default
                 inhalt.userInfo = ["art": "training"]
                 let anfrage = UNNotificationRequest(identifier: "daevo.training.\(id)", content: inhalt, trigger: nil)

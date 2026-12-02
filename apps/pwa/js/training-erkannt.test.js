@@ -36,3 +36,14 @@ test("die Antwort wird gelesen", () => {
   assert.equal(antwortAufFrage("nein, ich geh heute abend noch"), "zweimal");
   assert.equal(antwortAufFrage("wie viel Protein brauche ich"), null);
 });
+
+test("nach Krafttraining fragt daevo nach Übungen und Gewichten, sonst nicht", () => {
+  const kraft = trainingErkannt({ neue: [{ id: "k", tag: HEUTE, uhrzeit: "10:00", minuten: 31, art: "strength" }], heute: HEUTE, profil: {} });
+  assert.equal(kraft.uebungenFrage, true);
+  assert.match(kraft.text, /Willst du deine Übungen und Gewichte eintragen\?$/);
+  const schonDa = trainingErkannt({ neue: [{ id: "k2", tag: HEUTE, uhrzeit: "10:00", minuten: 31, art: "strength" }], heute: HEUTE, profil: {}, uebungenSchonDa: true });
+  assert.equal(schonDa.uebungenFrage, false);
+  const ball = trainingErkannt({ neue: [{ id: "v", tag: HEUTE, uhrzeit: "20:00", minuten: 90, art: "team_sport", name: "Volleyball" }], heute: HEUTE, profil: {} });
+  assert.equal(ball.uebungenFrage, false);
+  assert.doesNotMatch(ball.text, /Übungen/);
+});
