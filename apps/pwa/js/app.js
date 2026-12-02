@@ -7728,24 +7728,32 @@ async function trainingVonDerUhr(neue) {
  * Lücke.
  */
 async function mitteilungenNativ() {
-  if (!istNativ() || rechteOffen) return;
+  if (!istNativ() || rechteOffen) return false;
+  let auf = false;
   try {
     const { antworten = [], geoeffnet = null } = await nativAufruf("Mitteilungen", "abholen");
+    // Der Tipp zuerst und für sich. Abgeholt ist er schon gelöscht, und eine
+    // Antwort davor, die wartet oder scheitert, hätte ihn mitgenommen: dann
+    // stand die Startseite da, obwohl der Nutzer eine Seite angetippt hatte.
+    try { auf = geoeffnetOeffnen(geoeffnet); } catch (e) { console.error(e); }
     for (const eintrag of antworten) {
-      if (eintrag?.text) { await mitteilungAntworten(eintrag); continue; }
-      // Knöpfe ohne Text: Wasser dazu, Training verschieben. "Lassen" und
-      // "Kalender öffnen" heissen für die App nichts tun.
-      if (await aktionAusMitteilung(eintrag)) continue;
-      if (eintrag?.art === "kalender") continue;
-      if (antwortVerarbeiten(eintrag, { store, brain })) toast("Antwort übernommen");
+      try {
+        if (eintrag?.text) { await mitteilungAntworten(eintrag); continue; }
+        // Knöpfe ohne Text: Wasser dazu, Training verschieben. "Lassen" und
+        // "Kalender öffnen" heissen für die App nichts tun.
+        if (await aktionAusMitteilung(eintrag)) continue;
+        if (eintrag?.art === "kalender") continue;
+        if (antwortVerarbeiten(eintrag, { store, brain })) toast("Antwort übernommen");
+      } catch (e) {
+        // Eine Antwort, die scheitert, darf die übrigen nicht verlieren.
+        console.error(e);
+      }
     }
-    const auf = geoeffnetOeffnen(geoeffnet);
     await mitteilungenNeuPlanen();
-    return auf;
   } catch {
     // Ohne Erlaubnis plant iOS nichts. Die App läuft trotzdem.
-    return false;
   }
+  return auf;
 }
 
 /**

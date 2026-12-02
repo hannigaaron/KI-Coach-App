@@ -88,7 +88,15 @@ final class MitteilungenZentrale: NSObject, UNUserNotificationCenterDelegate {
             // oft erst, nachdem die App wieder vorn ist und schon nachgesehen
             // hat, und dann blieb die Startseite stehen statt der Seite der
             // Mitteilung. Beim Kaltstart holt die App es beim Start ab.
-            DispatchQueue.main.async { self.plugin?.geoeffnetMelden() }
+            // Mehrmals, solange der Tipp nicht abgeholt ist: wurde die App erst
+            // durch den Tipp gestartet, ist die Seite im ersten Moment noch
+            // nicht geladen, und ein einzelner Aufruf liefe ins Leere.
+            for wartezeit in [0.0, 0.6, 1.5, 3.0, 6.0] {
+                DispatchQueue.main.asyncAfter(deadline: .now() + wartezeit) {
+                    guard UserDefaults.standard.dictionary(forKey: Self.geoeffnetSchluessel) != nil else { return }
+                    self.plugin?.geoeffnetMelden()
+                }
+            }
         case UNNotificationDismissActionIdentifier:
             break
         case "kalender_oeffnen":
