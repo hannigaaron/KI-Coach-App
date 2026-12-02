@@ -170,6 +170,11 @@ public class MitteilungenPlugin: CAPPlugin, CAPBridgedPlugin {
 
     override public func load() {
         MitteilungenZentrale.shared.plugin = self
+        // Capacitor setzt beim Start des Bridge seinen eigenen Empfänger für
+        // Mitteilungen und überschreibt den aus dem AppDelegate. Dann kam kein
+        // Tipp bei daevo an, und die Startseite blieb stehen. Die Konfiguration
+        // schaltet das ab, dies hier holt den Empfänger zurück, falls doch.
+        UNUserNotificationCenter.current().delegate = MitteilungenZentrale.shared
     }
 
     /// Lässt die Web App die abgelegten Antworten jetzt verarbeiten,
