@@ -1187,3 +1187,14 @@ test("trag ein: steht im Tag, auch wenn das Modell kein Werkzeug ruft", async ()
   assert.ok(antwort.ausgeführt.includes("Mahlzeit eingetragen"));
   assert.match(antwort.text, /420 kcal/);
 });
+
+test("wer nach einem Wert fragt, bekommt diesen Wert und nicht den ganzen Tag", async () => {
+  const stand = "Kalorien 1301 von 2299, offen 998. Protein 61 von 167 g, offen 106 g. Fett 21 von 67 g, Kohlenhydrate 202 von 257 g. Wasser 2300 von 2950 ml. Mahlzeiten heute: 2.";
+  const a = stubActions([]);
+  a.tagesstandAbrufen = async () => stand;
+  assert.equal((await runOffline("wie viel Protein fehlt noch", a)).text, "Protein 61 von 167 g, offen 106 g.");
+  assert.equal((await runOffline("wie viele Kalorien sind noch offen", a)).text, "Kalorien 1301 von 2299, offen 998.");
+  // Ohne ein bestimmtes Wort, oder mit zweien, bleibt es der ganze Stand.
+  assert.equal((await runOffline("wie weit bin ich heute", a)).text, stand);
+  assert.equal((await runOffline("wie viel Protein und Kalorien fehlen noch", a)).text, stand);
+});

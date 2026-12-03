@@ -2298,7 +2298,18 @@ export async function runOffline(
   if (/\b(wie ?viel\w*|was)\b.{0,40}\b(fehlt|fehlen|offen|uebrig|noch rein|noch drin)\b/.test(text)
     || /\bwie ?viel\w*\b.{0,30}\bnoch\b/.test(text)
     || /\b(mein stand|tagesstand|bilanz|wie stehe ich|wie weit bin ich|noch offen|was (habe|hab) ich heute (schon )?gegessen)\b/.test(text)) {
-    return { text: await actions.tagesstandAbrufen(), ausgeführt, source: "offline" };
+    const stand = await actions.tagesstandAbrufen();
+    // Wer nach einem Wert fragt, bekommt diesen Wert und nicht den ganzen Tag.
+    const eins = [
+      [/\b(protein|eiweiss)/, /Protein \d+ von \d+ g, (?:offen \d+ g|Ziel erreicht)\./],
+      [/\b(kalorien|kcal)/, /Kalorien \d+ von \d+, (?:offen \d+|\d+ drüber)\./],
+      [/\b(wasser|trinken|getrunken)/, /Wasser \d+ von \d+ ml\./],
+    ].filter(([frage]) => (frage as RegExp).test(text));
+    if (eins.length === 1) {
+      const treffer = stand.match(eins[0]![1] as RegExp);
+      if (treffer) return { text: treffer[0], ausgeführt, source: "offline" };
+    }
+    return { text: stand, ausgeführt, source: "offline" };
   }
 
   // "fühl mich" ohne e ist die häufigere Form im Gesprochenen.

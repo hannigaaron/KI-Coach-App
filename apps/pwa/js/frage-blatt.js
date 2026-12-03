@@ -27,7 +27,22 @@ export function stressAntwort(zahl) {
   return `Stress ${zahl} von 10 gespeichert. Das ist niedrig.`;
 }
 
-export function frageStarten({ store, heute, energieCheck, gespeichert = () => {} }) {
+/** Die Analyse als Text für den Chat: Zahl, Ursachen mit Schritt, Muster. */
+export function analyseText(a) {
+  const zeilen = [`Energie ${a.energie} von 10.`];
+  if (a.ursachen.length) {
+    zeilen.push("Das spricht dafür:");
+    for (const u of a.ursachen) zeilen.push(`- ${u.titel}: ${u.zahl} ${u.tipp}`);
+    if (a.weitere) zeilen.push(`Dazu kommen ${a.weitere} weitere Punkte.`);
+  } else {
+    zeilen.push("In deinen Zahlen finde ich keine Ursache. Häufig ist es dann Stress oder zu wenig Pause.");
+  }
+  if (a.muster) zeilen.push(a.muster.satz);
+  zeilen.push("Was war heute sonst los? Dann kann ich genauer werden.");
+  return zeilen.join("\n");
+}
+
+export function frageStarten({ store, heute, energieCheck, gespeichert = () => {}, imChat = () => {} }) {
   const blatt = document.getElementById("frageBlatt");
   const inhalt = document.getElementById("frageInhalt");
   const titel = document.getElementById("frageTitel");
@@ -56,13 +71,17 @@ export function frageStarten({ store, heute, energieCheck, gespeichert = () => {
       rumpf = `<p class="fr-ergebnis">Das passt. Merk dir, was du heute anders gemacht hast.</p>`;
     } else if (a.ursachen.length) {
       rumpf = `<h3 class="fr-kopf">Das spricht dafür</h3><ul class="fr-liste">${ursachen}</ul>${
-        a.weitere ? `<p class="fr-klein">Dazu kommen ${a.weitere} weitere. Frag daevo im Chat.</p>` : ""}`;
+        a.weitere ? `<p class="fr-klein">Dazu kommen ${a.weitere} weitere. Besprich sie mit daevo.</p>` : ""}`;
     } else {
-      rumpf = `<p class="fr-ergebnis">In deinen Zahlen finde ich keine Ursache. Häufig ist es dann Stress oder zu wenig Pause. Sag daevo im Chat, was heute los war.</p>`;
+      rumpf = `<p class="fr-ergebnis">In deinen Zahlen finde ich keine Ursache. Häufig ist es dann Stress oder zu wenig Pause.</p>`;
     }
     const muster = a.muster ? `<div class="fr-muster"><b>Muster der letzten Wochen</b><span>${esc(a.muster.satz)}</span></div>` : "";
-    inhalt.innerHTML = `${kopf}${rumpf}${muster}<p class="fr-klein">Die Grenzen sind Regeln der App und keine Messung.</p><button type="button" class="tr-weiter" id="frageFertig">Fertig</button>`;
+    inhalt.innerHTML = `${kopf}${rumpf}${muster}<p class="fr-klein">Die Grenzen sind Regeln der App und keine Messung.</p><div class="fr-knoepfe">${a.niedrig ? `<button type="button" class="ghost" id="frageChat">Mit daevo besprechen</button>` : ""}<button type="button" class="tr-weiter" id="frageFertig">Fertig</button></div>`;
     document.getElementById("frageFertig").addEventListener("click", schliessen);
+    document.getElementById("frageChat")?.addEventListener("click", () => {
+      schliessen();
+      imChat(analyseText(a));
+    });
   };
 
   const antwort = (text) => {

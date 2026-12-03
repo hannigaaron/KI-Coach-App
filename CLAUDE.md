@@ -5451,7 +5451,12 @@ App. Fehlt eine Zahl, fällt die Ursache weg, sie wird nie geraten. Das Muster
 vergleicht die letzten 28 Tage mit einer Energieangabe: ab drei schwachen
 (unter 5) und drei guten Tagen, die Ursache stand an mindestens zwei
 Dritteln der schwachen und höchstens einem Drittel der guten Tage da. Der
-Satz sagt, dass es ein Zusammenhang und keine Ursache ist. Im Chat bleibt
+Satz sagt, dass es ein Zusammenhang und keine Ursache ist. "Mit daevo besprechen" legt `analyseText` als Nachricht von daevo in den
+Chat, statt einen freien Satz an den Regelweg zu schicken: der antwortete mit
+einem fremden Musterhinweis. Das Blatt öffnet über dem Assistenten, damit nach
+"Fertig" nicht eine zufällige Ansicht dasteht. Im Regelweg beantwortet eine
+Frage nach einem einzelnen Wert (Protein, Kalorien, Wasser) nur diesen Wert,
+nicht den ganzen Tag. Im Chat bleibt
 der alte Text aus `energieBefund`.
 
 ## Jede Frage hat ein Antwortfeld

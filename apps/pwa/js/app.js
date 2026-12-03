@@ -31,7 +31,7 @@ import {
   morgenFolien, rekorde, rueckblickFolien, trainingFolien,
 } from "./storys.js";
 import { trainingStarten } from "./training.js";
-import { frageStarten } from "./frage-blatt.js";
+import { frageStarten, FRAGE_ARTEN } from "./frage-blatt.js";
 import { morgenStarten, morgenVonHeute, trainingGestrichen } from "./morgen.js";
 import { abendplanFuer, abendStarten, schlafWocheFuer, schlafWocheHtml } from "./abend.js";
 import {
@@ -7887,7 +7887,18 @@ $("btnAbendroutine").addEventListener("click", () => abend.oeffnen());
 
 // Energie, Stress und die fünf Minuten: ein Tipp auf die Mitteilung öffnet
 // dieses Blatt und nicht den Chat.
-var frageBlatt = frageStarten({ store, heute: todayIso, energieCheck, gespeichert: () => refreshAll() });
+var frageBlatt = frageStarten({ store, heute: todayIso, energieCheck, gespeichert: () => refreshAll(),
+  // Die Analyse steht danach als Nachricht von daevo im Gespräch: der Coach
+  // kennt sie bei der nächsten Antwort, und ohne KI bleibt sie lesbar.
+  imChat: (text) => {
+    showView("assistant");
+    const chat = store.getChat();
+    chat.push({ role: "assistant", text, at: new Date().toISOString() });
+    store.setChat(chat);
+    $("assistant").classList.add("has-chat");
+    renderTranscript();
+    $("chatInput").focus();
+  } });
 
 /* ---------- Guten Morgen Check-in ---------- */
 
@@ -8331,7 +8342,9 @@ function impulsOeffnen(daten, { still = false } = {}) {
   if (art === "satzpause") { training.fortsetzen(); return; }
   // Eine Frage mit einer Zahl oder Ja und Nein als Antwort bekommt ein eigenes
   // Blatt. Still, also aus einer Antwort mit Text, bleibt es der Chat.
-  if (!still && frageBlatt.oeffnen(art)) return;
+  // Das Blatt liegt über dem Start: nach "Fertig" steht dort der Assistent und
+  // nicht die Seite, auf der die App zuletzt stand.
+  if (!still && Object.hasOwn(FRAGE_ARTEN, art)) { showView("assistant"); frageBlatt.oeffnen(art); return; }
   // Seiten statt Chat, wo es eine Seite gibt, siehe MITTEILUNG_ZIEL.
   const ziel = MITTEILUNG_ZIEL[art];
   if (ziel && ziel.ansicht !== "assistant") {

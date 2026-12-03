@@ -5335,3 +5335,5 @@ button.rz-mini.rz-tausch { color: var(--accent-text); }
 .fr-muster { display: flex; flex-direction: column; gap: var(--s-1); margin: 0 0 var(--s-4); padding: var(--s-3) var(--s-4); border-radius: var(--r-karte); background: var(--flaeche); }
 .fr-muster span { font-size: var(--t-sm); line-height: 1.4; color: var(--muted); }
 .fr-klein { margin: 0 0 var(--s-4); font-size: var(--t-xs); color: var(--muted); line-height: 1.4; }
+.fr-knoepfe { display: flex; gap: var(--s-2); flex-wrap: wrap; }
+.fr-knoepfe .tr-weiter { flex: 1; min-width: 120px; }
