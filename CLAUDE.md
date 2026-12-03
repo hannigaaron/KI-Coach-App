@@ -5427,6 +5427,16 @@ mit Health. `daevoMitteilungAntworten` öffnet den Tipp ebenfalls, denn
 "abholen" leert ihn. Eine Minute danach öffnet sich kein Morgen Check-in von
 selbst, `mitteilungGeoeffnetUm`. Ungeprüft auf dem Gerät.
 
+### Energie, Stress und die fünf Minuten haben ein eigenes Blatt
+
+`apps/pwa/js/frage-blatt.js`, das Blatt `#frageBlatt`, `frageBlatt.oeffnen` in
+`impulsOeffnen`. Ein Tipp auf "Energielevel von 1 bis 10" öffnete den Chat,
+und dort musste man erst eine Nachricht tippen. Jetzt steht die Frage allein
+da: zehn Zahlen zum Antippen, bei den fünf Minuten Ja und Nein, danach der
+Satz von daevo und "Fertig". Energie rechnet `energieCheck`, Stress und Pause
+werden als Check-in gespeichert, `settings.impulsBeantwortet` merkt es. Aus
+einer Antwort mit Text (`still`) bleibt es der Chat. Ungeprüft auf dem Gerät.
+
 ## Jede Frage hat ein Antwortfeld
 
 Wo daevo auf einer Karte fragt, steht darunter eine Pille zum Antworten,

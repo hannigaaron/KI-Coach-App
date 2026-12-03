@@ -31,6 +31,7 @@ import {
   morgenFolien, rekorde, rueckblickFolien, trainingFolien,
 } from "./storys.js";
 import { trainingStarten } from "./training.js";
+import { frageStarten } from "./frage-blatt.js";
 import { morgenStarten, morgenVonHeute, trainingGestrichen } from "./morgen.js";
 import { abendplanFuer, abendStarten, schlafWocheFuer, schlafWocheHtml } from "./abend.js";
 import {
@@ -7884,6 +7885,10 @@ const abend = abendStarten({
 });
 $("btnAbendroutine").addEventListener("click", () => abend.oeffnen());
 
+// Energie, Stress und die fünf Minuten: ein Tipp auf die Mitteilung öffnet
+// dieses Blatt und nicht den Chat.
+var frageBlatt = frageStarten({ store, heute: todayIso, energieCheck, gespeichert: () => refreshAll() });
+
 /* ---------- Guten Morgen Check-in ---------- */
 
 const morgen = morgenStarten({
@@ -8324,6 +8329,9 @@ function impulsOeffnen(daten, { still = false } = {}) {
   if (art === "nachfrage") { morgen.nachfrage(); return; }
   if (art === "luecke") { lueckeFrageOeffnen(); return; }
   if (art === "satzpause") { training.fortsetzen(); return; }
+  // Eine Frage mit einer Zahl oder Ja und Nein als Antwort bekommt ein eigenes
+  // Blatt. Still, also aus einer Antwort mit Text, bleibt es der Chat.
+  if (!still && frageBlatt.oeffnen(art)) return;
   // Seiten statt Chat, wo es eine Seite gibt, siehe MITTEILUNG_ZIEL.
   const ziel = MITTEILUNG_ZIEL[art];
   if (ziel && ziel.ansicht !== "assistant") {
