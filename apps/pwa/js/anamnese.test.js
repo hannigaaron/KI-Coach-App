@@ -96,7 +96,7 @@ test("jede Angabe landet als Notiz im Gedaechtnis", () => {
 test("Bereiche der Auswahl und der Auswertung passen zusammen", () => {
   const ids = new Set(BEREICHE.map((b) => b.id));
   const feld = SCHRITTE.find((s) => s.id === "bereiche").felder[0];
-  assert.equal(feld.max, 3);
+  assert.equal(feld.max, 5);
   for (const option of feld.optionen) assert.ok(ids.has(option.id));
 });
 

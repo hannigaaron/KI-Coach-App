@@ -133,8 +133,8 @@ export const SCHRITTE = [
     id: "bereiche",
     abschnitt: "Dein Ziel",
     titel: "Wobei soll ich dich unterstützen?",
-    text: "Wähle bis zu drei Bereiche. Danach richte ich meine Erinnerungen aus.",
-    felder: [{ art: "mehrfach", id: "bereiche", optionen: BEREICHE, max: 3 }],
+    text: "Wähle bis zu fünf Bereiche. Erinnerungen schicke ich nur dazu. Das änderst du jederzeit im Profil.",
+    felder: [{ art: "mehrfach", id: "bereiche", optionen: BEREICHE, max: 5 }],
   },
   {
     id: "ziel",

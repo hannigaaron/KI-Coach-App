@@ -5337,3 +5337,9 @@ button.rz-mini.rz-tausch { color: var(--accent-text); }
 .fr-klein { margin: 0 0 var(--s-4); font-size: var(--t-xs); color: var(--muted); line-height: 1.4; }
 .fr-knoepfe { display: flex; gap: var(--s-2); flex-wrap: wrap; }
 .fr-knoepfe .tr-weiter { flex: 1; min-width: 120px; }
+
+/* Bereiche für Erinnerungen im Profil */
+.mb-liste { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0 12px; }
+.mb-chip { padding: 9px 14px; font-size: var(--t-sm, 14px); background: var(--flaeche, var(--panel)); color: var(--text); }
+.mb-chip.on { background: var(--text); color: var(--bg); }
+.mb-alle { display: flex; align-items: center; gap: 10px; margin: 4px 0 8px; font-size: var(--t-sm, 14px); }

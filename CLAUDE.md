@@ -1965,6 +1965,21 @@ Die Frage nach dem Tonfall ist eine Anweisung, keine Vorliebe. Wer sagt, dass er
 sich selbst genug Druck macht, bekommt keine Ansage, auch wenn eine Ansage
 wirksamer wäre.
 
+## Erinnerungen nur zu den gewählten Bereichen
+
+`apps/pwa/js/mitteilungs-bereiche.js`. Der Bogen lässt bis zu fünf Bereiche
+wählen (Ernährung, Krafttraining, Ausdauer, Schlaf, Stress, Trinken,
+Routinen, Gewicht). `anamneseFertig` speichert sie in
+`settings.mitteilungsBereiche`, und `mitteilungsPlan` plant nur Mitteilungen,
+deren Art zu einem gewählten Bereich gehört, `BEREICH_ARTEN`. Eigene
+Erinnerungen, die Nachfrage nach einem schwachen Morgen sowie Kalender und
+Antworten kommen immer, `IMMER`. Wer mehr will, ändert die Wahl im Profil
+unter Benachrichtigungen oder wählt "Alle Erinnerungen", `mitteilungenAlle`.
+Ohne gespeicherte Wahl, etwa bei älteren Installationen, kommt alles wie
+bisher. Die Zuordnung ist eine Regel der App. Offen: Web Push über den Worker
+kennt die Wahl nicht und schickt die Impulse weiter blind. Nur in der iPhone
+App geprüft im Quelltext, nicht auf dem Gerät.
+
 ## Die Einführung
 
 `apps/pwa/js/einfuehrung.js`. Nach dem Fragebogen dunkelt die App ab, ein

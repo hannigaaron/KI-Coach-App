@@ -89,6 +89,8 @@ import { abosAbgleichen, kaufenNativ, startAnlass } from "./kauf.js";
 import { anmeldeWege, anmeldenApple, anmeldenGoogleNativ, anmeldungSenden, anmeldungText } from "./anmeldung.js";
 import { aboEntfernen, aboHinzufuegen, APPLE_QUELLE, appleKalenderTrennen, appleKalenderVerbinden, kalenderAbgleichen, kalenderAbos } from "./kalender-sync.js";
 import { MITTEILUNG_ZIEL, mitteilungenPlanen } from "./mitteilungen.js";
+import { MAX_BEREICHE, bereicheWaehlen } from "./mitteilungs-bereiche.js";
+import { BEREICHE as FOKUS_BEREICHE } from "./anamnese.js";
 import { berechtigungenFragen, berechtigungenOffen, berechtigungenText, kontenText } from "./berechtigungen.js";
 import { nativAufruf } from "./nativ.js";
 import { spueren } from "./haptik.js";
@@ -1112,7 +1114,7 @@ function showView(name) {
   if (name === "gespraeche") renderGespraeche();
   if (name === "wochencheck") wcStart();
   if (name === "empfehlungen") { renderRecommendations(); zeigeAngebot("empfehlungenAngebot"); }
-  if (name === "profil") { const pv = document.querySelector('[data-view="profil"]'); if (pv.dataset.pfOffen) { delete pv.dataset.pfOffen; pv.querySelector(".bar h1").textContent = "Profil"; } renderProfile(); healthStandZeigen(); eigeneErinnerungenZeigen(); }
+  if (name === "profil") { const pv = document.querySelector('[data-view="profil"]'); if (pv.dataset.pfOffen) { delete pv.dataset.pfOffen; pv.querySelector(".bar h1").textContent = "Profil"; } renderProfile(); healthStandZeigen(); eigeneErinnerungenZeigen(); mitteilungsBereicheZeigen(); }
   if (name === "assistant") renderTranscript();
   // Werte, die beim Öffnen gesetzt werden, etwa der Vorrat, lösen kein input
   // aus. Ohne das hier stand die zweite Zeile halb abgeschnitten im Feld.
@@ -3597,6 +3599,8 @@ function anamneseFertig(ergebnis) {
     store.setSettings({ ...store.getSettings(), plan: { ...uebungsplanFuer(ergebnis.planWunsch), gespeichertAm: new Date().toISOString() } });
     plaene.laden();
   }
+  // Die gewählten Bereiche bestimmen, wozu daevo Erinnerungen schickt.
+  if (ergebnis.bereiche?.length) store.setSettings(bereicheWaehlen(store.getSettings(), ergebnis.bereiche));
   // Was im Bogen als Vorrat angetippt wurde, ist ab sofort der Vorrat. Ohne
   // das müsste der Nutzer dieselbe Liste in der App ein zweites Mal tippen.
   if (ergebnis.vorrat?.length) {
@@ -7977,6 +7981,33 @@ function eigeneErinnerungenZeigen() {
     : "";
   $("btnErinnerungNeu").disabled = liste.filter((e) => !istEinmalig(e)).length >= MAX_EIGENE;
 }
+
+function mitteilungsBereicheZeigen() {
+  const s = store.getSettings();
+  const wahl = s.mitteilungsBereiche || [];
+  $("mbListe").innerHTML = FOKUS_BEREICHE.map((b) =>
+    `<button type="button" class="mb-chip${wahl.includes(b.id) ? " on" : ""}" data-mb="${b.id}" aria-pressed="${wahl.includes(b.id)}">${escapeHtml(b.titel)}</button>`).join("");
+  $("mbAlle").checked = !!s.mitteilungenAlle;
+  $("mbZaehler").textContent = s.mitteilungenAlle || !wahl.length
+    ? "Du bekommst alle Erinnerungen."
+    : `${wahl.length} von ${MAX_BEREICHE} Bereichen gewählt. Nur dazu schickt daevo Erinnerungen.`;
+}
+$("mbListe").addEventListener("click", (event) => {
+  const b = event.target.closest("[data-mb]");
+  if (!b) return;
+  const s = store.getSettings();
+  const wahl = s.mitteilungsBereiche || [];
+  const neu = wahl.includes(b.dataset.mb) ? wahl.filter((x) => x !== b.dataset.mb) : [...wahl, b.dataset.mb];
+  if (neu.length > MAX_BEREICHE) { toast(`Mehr als ${MAX_BEREICHE} geht nicht. Nimm zuerst einen weg.`); return; }
+  store.setSettings(bereicheWaehlen(s, neu));
+  mitteilungsBereicheZeigen();
+  mitteilungenNativ();
+});
+$("mbAlle").addEventListener("change", () => {
+  store.setSettings({ ...store.getSettings(), mitteilungenAlle: $("mbAlle").checked });
+  mitteilungsBereicheZeigen();
+  mitteilungenNativ();
+});
 
 $("erWann").addEventListener("change", () => {
   const fest = $("erWann").value === "uhrzeit";
