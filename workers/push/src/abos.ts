@@ -1,3 +1,4 @@
+import { bereicheBereinigen } from "@daevo/core";
 import type { KVNamespace } from "./umgebung.js";
 
 /**
@@ -12,6 +13,8 @@ import type { KVNamespace } from "./umgebung.js";
 export interface Abo {
   endpoint: string;
   keys: { p256dh: string; auth: string };
+  /** Bereiche aus dem Fragebogen. Leer oder fehlend heisst: alle Impulse. */
+  bereiche?: string[];
 }
 
 const PRAEFIX = "abo:";
@@ -65,7 +68,9 @@ export async function aboSpeichern(kv: KVNamespace, abo: Abo): Promise<{ neu: bo
     const { keys } = await kv.list({ prefix: PRAEFIX, limit: MAX_ABOS + 1 });
     if (keys.length >= MAX_ABOS) throw new Error(`Mehr als ${MAX_ABOS} Geräte gehen nicht.`);
   }
-  await kv.put(PRAEFIX + id, JSON.stringify({ endpoint: abo.endpoint, keys: abo.keys }));
+  // Die Wahl kommt vom Gerät und wird bereinigt: nur bekannte Bereiche, höchstens fünf.
+  const bereiche = bereicheBereinigen(abo.bereiche);
+  await kv.put(PRAEFIX + id, JSON.stringify({ endpoint: abo.endpoint, keys: abo.keys, ...(bereiche.length ? { bereiche } : {}) }));
   return { neu: !vorhanden, id };
 }
 

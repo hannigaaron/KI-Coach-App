@@ -1976,9 +1976,13 @@ Erinnerungen, die Nachfrage nach einem schwachen Morgen sowie Kalender und
 Antworten kommen immer, `IMMER`. Wer mehr will, ändert die Wahl im Profil
 unter Benachrichtigungen oder wählt "Alle Erinnerungen", `mitteilungenAlle`.
 Ohne gespeicherte Wahl, etwa bei älteren Installationen, kommt alles wie
-bisher. Die Zuordnung ist eine Regel der App. Offen: Web Push über den Worker
-kennt die Wahl nicht und schickt die Impulse weiter blind. Nur in der iPhone
-App geprüft im Quelltext, nicht auf dem Gerät.
+bisher. Die Zuordnung steht im Kern, `packages/core/src/mitteilungsbereiche.ts`,
+und ist eine Regel der App. Auch der Worker filtert danach: das Abo trägt
+`bereiche`, `pushAnmelden` schickt sie mit, und ändert jemand die Wahl im
+Profil, meldet `pushBereicheSenden` das Abo neu an. `verschicke` überspringt
+Geräte, deren Wahl die Art nicht enthält. Die Wahl im Profil steht in beiden
+Fassungen, nur die eigenen Erinnerungen darunter gibt es in der iPhone App.
+Auf dem Gerät und gegen einen echten Worker ungeprüft.
 
 ## Die Einführung
 

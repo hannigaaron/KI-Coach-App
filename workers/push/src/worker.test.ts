@@ -510,3 +510,13 @@ test("Ein Auftrag trägt keinen Text vom Gerät in den Speicher", async () => {
   assert.equal(gespeichert[0]?.[1].includes("angreifer"), false);
   assert.equal(gespeichert[0]?.[1].includes("Klick hier"), false);
 });
+
+test("das Abo trägt die gewählten Bereiche, bereinigt", async () => {
+  const kv = kvAttrappe();
+  await aboSpeichern(kv, { ...ABO, bereiche: ["trinken", "quatsch", "schlaf"] });
+  const [eins] = await alleAbos(kv);
+  assert.deepEqual(eins?.abo.bereiche, ["trinken", "schlaf"]);
+  await aboSpeichern(kv, { ...ABO, bereiche: [] });
+  const [zwei] = await alleAbos(kv);
+  assert.equal(zwei?.abo.bereiche, undefined);
+});

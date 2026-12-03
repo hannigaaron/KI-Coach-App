@@ -89,7 +89,7 @@ import { abosAbgleichen, kaufenNativ, startAnlass } from "./kauf.js";
 import { anmeldeWege, anmeldenApple, anmeldenGoogleNativ, anmeldungSenden, anmeldungText } from "./anmeldung.js";
 import { aboEntfernen, aboHinzufuegen, APPLE_QUELLE, appleKalenderTrennen, appleKalenderVerbinden, kalenderAbgleichen, kalenderAbos } from "./kalender-sync.js";
 import { MITTEILUNG_ZIEL, mitteilungenPlanen } from "./mitteilungen.js";
-import { MAX_BEREICHE, bereicheWaehlen } from "./mitteilungs-bereiche.js";
+import { MAX_BEREICHE, bereicheWaehlen, wirksameBereiche } from "./mitteilungs-bereiche.js";
 import { BEREICHE as FOKUS_BEREICHE } from "./anamnese.js";
 import { berechtigungenFragen, berechtigungenOffen, berechtigungenText, kontenText } from "./berechtigungen.js";
 import { nativAufruf } from "./nativ.js";
@@ -7982,6 +7982,16 @@ function eigeneErinnerungenZeigen() {
   $("btnErinnerungNeu").disabled = liste.filter((e) => !istEinmalig(e)).length >= MAX_EIGENE;
 }
 
+// Hat dieses Gerät Web Push, kennt der Worker die Wahl nur, wenn sie ihm
+// jemand sagt. Ohne Abo oder ohne Worker gibt es nichts zu melden.
+async function pushBereicheSenden() {
+  const e = pushEinstellungen();
+  if (!e.worker || istNativ()) return;
+  try {
+    if (await pushAbo()) await pushAnmelden(e);
+  } catch { /* das nächste Ändern oder Anmelden versucht es erneut */ }
+}
+
 function mitteilungsBereicheZeigen() {
   const s = store.getSettings();
   const wahl = s.mitteilungsBereiche || [];
@@ -8002,11 +8012,13 @@ $("mbListe").addEventListener("click", (event) => {
   store.setSettings(bereicheWaehlen(s, neu));
   mitteilungsBereicheZeigen();
   mitteilungenNativ();
+  pushBereicheSenden();
 });
 $("mbAlle").addEventListener("change", () => {
   store.setSettings({ ...store.getSettings(), mitteilungenAlle: $("mbAlle").checked });
   mitteilungsBereicheZeigen();
   mitteilungenNativ();
+  pushBereicheSenden();
 });
 
 $("erWann").addEventListener("change", () => {
@@ -8309,7 +8321,7 @@ async function renderPush() {
 
 function pushEinstellungen() {
   const settings = store.getSettings();
-  return { worker: settings.pushWorker || "", wort: settings.pushWort || "" };
+  return { worker: settings.pushWorker || "", wort: settings.pushWort || "", bereiche: wirksameBereiche(settings) };
 }
 
 function pushFelderSichern() {

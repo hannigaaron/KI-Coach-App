@@ -50,7 +50,7 @@ export function pushLage() {
  * einer falschen Adresse scheitert, hat den Nutzer um eine Zusage gebeten,
  * die zu nichts fuehrt, und iOS fragt kein zweites Mal.
  */
-export async function pushAnmelden({ worker, wort = "" }) {
+export async function pushAnmelden({ worker, wort = "", bereiche = [] }) {
   const lage = pushLage();
   if (lage.nativ) throw new Error(NATIV_PUSH);
   if (!lage.unterstuetzt) throw new Error("Dieser Browser kann kein Web Push.");
@@ -89,7 +89,7 @@ export async function pushAnmelden({ worker, wort = "" }) {
     });
   }
 
-  const antwort = await hole(`${basis}/abo`, { wort, methode: "POST", koerper: abo.toJSON() });
+  const antwort = await hole(`${basis}/abo`, { wort, methode: "POST", koerper: { ...abo.toJSON(), bereiche } });
   return { abo: abo.toJSON(), neu: Boolean(antwort.neu) };
 }
 
