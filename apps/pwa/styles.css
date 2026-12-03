@@ -5322,3 +5322,16 @@ button.rz-mini.rz-tausch { color: var(--accent-text); }
 .fr-skala { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: var(--s-2); }
 .fr-janein { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s-2); }
 .fr-ergebnis { margin: 0 0 var(--s-4); font-size: var(--t-md); line-height: 1.5; white-space: pre-line; }
+.fr-wert { display: flex; align-items: baseline; gap: var(--s-2); margin: 0 0 var(--s-4); }
+.fr-wert b { font-family: var(--schrift-display); font-size: 56px; line-height: 1; font-weight: 600; letter-spacing: -0.02em; }
+.fr-wert span { color: var(--muted); font-size: var(--t-md); }
+.fr-kopf { margin: 0 0 var(--s-2); font-size: var(--t-sm); font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
+.fr-liste { list-style: none; margin: 0 0 var(--s-4); padding: 0; }
+.fr-ursache { display: flex; flex-direction: column; gap: var(--s-1); padding: var(--s-3) 0; border-top: 1px solid var(--linie); }
+.fr-ursache:first-child { border-top: 0; }
+.fr-ursache b { font-size: var(--t-md); }
+.fr-zahl { color: var(--muted); font-size: var(--t-sm); line-height: 1.4; }
+.fr-tipp { font-size: var(--t-sm); line-height: 1.4; color: var(--brand-text, var(--text)); }
+.fr-muster { display: flex; flex-direction: column; gap: var(--s-1); margin: 0 0 var(--s-4); padding: var(--s-3) var(--s-4); border-radius: var(--r-karte); background: var(--flaeche); }
+.fr-muster span { font-size: var(--t-sm); line-height: 1.4; color: var(--muted); }
+.fr-klein { margin: 0 0 var(--s-4); font-size: var(--t-xs); color: var(--muted); line-height: 1.4; }

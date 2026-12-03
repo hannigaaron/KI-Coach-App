@@ -40,6 +40,31 @@ export function frageStarten({ store, heute, energieCheck, gespeichert = () => {
     store.setSettings({ ...s, impulsBeantwortet: { ...(s.impulsBeantwortet || {}), [art]: heute() } });
   };
 
+  /** Energie als Ergebnis: die Zahl, bis zu drei Ursachen mit je einem Schritt, das Muster. */
+  const energieErgebnis = (ergebnis) => {
+    const a = ergebnis.analyse;
+    if (!a) { antwort(ergebnis.text); return; }
+    const ursachen = a.ursachen.map((u) => `
+      <li class="fr-ursache">
+        <b>${esc(u.titel)}</b>
+        <span class="fr-zahl">${esc(u.zahl)}</span>
+        <span class="fr-tipp">${esc(u.tipp)}</span>
+      </li>`).join("");
+    const kopf = `<div class="fr-wert"><b>${a.energie}</b><span>von 10</span></div>`;
+    let rumpf;
+    if (!a.niedrig) {
+      rumpf = `<p class="fr-ergebnis">Das passt. Merk dir, was du heute anders gemacht hast.</p>`;
+    } else if (a.ursachen.length) {
+      rumpf = `<h3 class="fr-kopf">Das spricht dafür</h3><ul class="fr-liste">${ursachen}</ul>${
+        a.weitere ? `<p class="fr-klein">Dazu kommen ${a.weitere} weitere. Frag daevo im Chat.</p>` : ""}`;
+    } else {
+      rumpf = `<p class="fr-ergebnis">In deinen Zahlen finde ich keine Ursache. Häufig ist es dann Stress oder zu wenig Pause. Sag daevo im Chat, was heute los war.</p>`;
+    }
+    const muster = a.muster ? `<div class="fr-muster"><b>Muster der letzten Wochen</b><span>${esc(a.muster.satz)}</span></div>` : "";
+    inhalt.innerHTML = `${kopf}${rumpf}${muster}<p class="fr-klein">Die Grenzen sind Regeln der App und keine Messung.</p><button type="button" class="tr-weiter" id="frageFertig">Fertig</button>`;
+    document.getElementById("frageFertig").addEventListener("click", schliessen);
+  };
+
   const antwort = (text) => {
     inhalt.innerHTML = `<p class="fr-ergebnis">${esc(text)}</p><button type="button" class="tr-weiter" id="frageFertig">Fertig</button>`;
     document.getElementById("frageFertig").addEventListener("click", schliessen);
@@ -65,7 +90,7 @@ export function frageStarten({ store, heute, energieCheck, gespeichert = () => {
     const wert = knopf.dataset.fr;
     merken();
     if (art === "energie") {
-      antwort(energieCheck(Number(wert)).text);
+      energieErgebnis(energieCheck(Number(wert)));
     } else if (art === "stress") {
       const zahl = Number(wert);
       store.addCheckin(heute(), { kind: "stress", at: new Date().toTimeString().slice(0, 5), note: "", energy: null, concentration: null, satiety: null, sleepQuality: null, mood: null, stress: zahl });

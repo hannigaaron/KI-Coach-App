@@ -46,6 +46,7 @@ import {
   widersprueche,
   widerspruchText,
   energieBefund,
+  energieAnalyse, ursachenFinden,
   restText,
   energieBefundText,
   mittagsBefund,
@@ -2023,7 +2024,84 @@ export function energieCheck(energie) {
     mood: null,
   });
 
-  return { befund, text: energieBefundText(befund) };
+  // Die Ursachen und das Muster über die letzten Wochen, für das Blatt.
+  let analyse = null;
+  try {
+    const verlauf = energieVerlauf(day);
+    analyse = energieAnalyse(energie, energieLage(day, nowTime()), verlauf);
+  } catch (e) {
+    // Die Analyse ist eine Zugabe: scheitert sie, bleibt der Satz.
+    console.error(e);
+  }
+  return { befund, text: energieBefundText(befund), analyse };
+}
+
+const hhmm = (uhr) => {
+  const t = /^(\d{1,2}):(\d{2})$/.exec(uhr || "");
+  return t ? Number(t[1]) * 60 + Number(t[2]) : null;
+};
+
+/**
+ * Alles, was für die Ursachen eines Tages zählt, bis zu einer Uhrzeit.
+ * Derselbe Aufbau für heute und für frühere Tage, damit das Muster dieselbe
+ * Rechnung benutzt wie die Antwort.
+ */
+function energieLage(day, uhr) {
+  const n = dayNumbers(day);
+  const jetztMin = hhmm(uhr) ?? 0;
+  const mahlzeiten = (n.data.meals || [])
+    .filter((m) => (m.entries || []).length && (hhmm(m.at) ?? 0) <= jetztMin)
+    .map((m) => ({
+      uhr: m.at,
+      kcal: m.entries.reduce((a, e) => a + e.kcal, 0),
+      proteinG: m.entries.reduce((a, e) => a + e.proteinG, 0),
+      carbsG: m.entries.reduce((a, e) => a + e.carbsG, 0),
+    }));
+
+  const gestern = (() => { const d = new Date(`${day}T12:00:00`); d.setDate(d.getDate() - 1); return todayIso(d); })();
+  const gMahlzeiten = (store.getDay(gestern).meals || []).filter((m) => (m.entries || []).length);
+  const gesternLetzteMin = gMahlzeiten.length ? hhmm(gMahlzeiten[gMahlzeiten.length - 1].at) : null;
+
+  const g = n.data.gesundheit || {};
+  const nacht = g.nacht;
+  const phasen = nacht ? (nacht.tiefMin || 0) + (nacht.remMin || 0) + (nacht.kernMin || 0) : 0;
+  const tiefProzent = nacht && phasen > 0 ? Math.round((nacht.tiefMin / phasen) * 100)
+    : (g.tiefschlafMinuten > 0 && g.schlafMinuten > 0 ? Math.round((g.tiefschlafMinuten / g.schlafMinuten) * 100) : null);
+  const morgens = (n.data.checkins || []).find((c) => c.kind === "morning");
+  const profil = n.profile ?? {};
+  return {
+    jetztMin,
+    mahlzeiten,
+    gesternLetzteMin,
+    zielKcal: n.targets.kcal,
+    zielWasserMl: n.targets.waterMl,
+    wasserMl: n.totals.waterMl,
+    schlaf: {
+      min: Number(g.schlafMinuten) > 0 ? Number(g.schlafMinuten) : null,
+      zielMin: schlafZiel(tagesrandFuer(profil, gestern).sleepTime, tagesrandFuer(profil, day).wakeTime),
+      tiefProzent,
+      qualitaet: typeof morgens?.sleepQuality === "number" ? morgens.sleepQuality : null,
+    },
+  };
+}
+
+/**
+ * Frühere Tage mit einer Energieangabe, mit den Ursachen, die damals
+ * dastanden. Die Lage wird zur Uhrzeit der Angabe gerechnet. Die letzten 28
+ * Tage, ohne heute.
+ */
+function energieVerlauf(day) {
+  const tage = [];
+  for (let i = 1; i <= 28; i++) {
+    const d = new Date(`${day}T12:00:00`);
+    d.setDate(d.getDate() - i);
+    const t = todayIso(d);
+    const angaben = (store.getDay(t).checkins || []).filter((c) => (c.kind === "energie" || c.kind === "midday") && typeof c.energy === "number");
+    if (!angaben.length) continue;
+    const a = angaben[angaben.length - 1];
+    tage.push({ energie: a.energy, ursachen: ursachenFinden(energieLage(t, a.at || "14:00")).map((u) => u.id) });
+  }
+  return tage;
 }
 
 /** Stunden zwischen einer Uhrzeit HH:MM von heute und jetzt. Null ohne Zeit. */

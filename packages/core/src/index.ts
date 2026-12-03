@@ -23,6 +23,7 @@ export * from "./gespraeche.js";
 export * from "./verteilung.js";
 export * from "./angebot.js";
 export * from "./tagesimpulse.js";
+export * from "./energieanalyse.js";
 export * from "./zeitzone.js";
 export * from "./weckwort.js";
 export * from "./trainingsluecke.js";

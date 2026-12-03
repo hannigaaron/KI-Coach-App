@@ -5437,6 +5437,23 @@ Satz von daevo und "Fertig". Energie rechnet `energieCheck`, Stress und Pause
 werden als Check-in gespeichert, `settings.impulsBeantwortet` merkt es. Aus
 einer Antwort mit Text (`still`) bleibt es der Chat. Ungeprüft auf dem Gerät.
 
+Die Energie antwortet nicht mit einem Satz, sondern mit Ursachen:
+`packages/core/src/energieanalyse.ts`, `energieLage` und `energieVerlauf` in
+`assistant.js`. Das Blatt zeigt die Zahl, bis zu drei Ursachen mit Zahl und
+einem Schritt und, wenn es eines gibt, ein Muster. Geprüft werden Schlafdauer
+gegen das eigene Ziel (unter 6 Stunden oder eine Stunde darunter),
+Tiefschlaf unter 13 Prozent (Ohayon 2004, Uhren messen Phasen ungenau), der
+Abstand von 5 Stunden zur letzten Mahlzeit, eine Mahlzeit ab 40 Prozent des
+Tagesziels, mittags (11 bis 15 Uhr) über 55 Prozent Kohlenhydrate bei unter 30
+g Protein, die letzte Mahlzeit von gestern ab 21:30, zu wenig Wasser und, ohne
+Uhr, die Schlafqualität aus dem Morgen Check-in. Die Schwellen sind Regeln der
+App. Fehlt eine Zahl, fällt die Ursache weg, sie wird nie geraten. Das Muster
+vergleicht die letzten 28 Tage mit einer Energieangabe: ab drei schwachen
+(unter 5) und drei guten Tagen, die Ursache stand an mindestens zwei
+Dritteln der schwachen und höchstens einem Drittel der guten Tage da. Der
+Satz sagt, dass es ein Zusammenhang und keine Ursache ist. Im Chat bleibt
+der alte Text aus `energieBefund`.
+
 ## Jede Frage hat ein Antwortfeld
 
 Wo daevo auf einer Karte fragt, steht darunter eine Pille zum Antworten,

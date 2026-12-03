@@ -35,7 +35,7 @@ class SpeicherAttrappe {
 globalThis.localStorage = new SpeicherAttrappe();
 
 const { store, todayIso } = await import("./storage.js");
-const { buildActions, uebungZuName, einheitAusDiktat, heuteGetauscht, heuteVerschoben, aufgabenAufraeumen, kalenderNotizAufraeumen, erinnerungenAufgeraeumt, dayNumbers, kalenderStandText, koerperText, plausibelHinweis, trifftPosten, nachtragZeit } = await import("./assistant.js");
+const { buildActions, uebungZuName, einheitAusDiktat, heuteGetauscht, heuteVerschoben, aufgabenAufraeumen, kalenderNotizAufraeumen, erinnerungenAufgeraeumt, dayNumbers, kalenderStandText, koerperText, plausibelHinweis, trifftPosten, nachtragZeit, energieCheck } = await import("./assistant.js");
 
 const PROFIL = {
   name: "Aaron", sex: "male", ageYears: 23, heightCm: 184, weightKg: 87,
@@ -1101,4 +1101,34 @@ test("ein eigenes Lebensmittel schlägt den Tabelleneintrag mit demselben Wort",
   // Ohne den Zusatz bleibt ein Kuchen aus der Tabelle.
   await aktionen.mahlzeitErfassen("100 g Kuchen");
   assert.ok(store.getDay(todayIso()).meals.at(-1).entries.some((x) => x.name === "Kuchen"));
+});
+
+/* ---------- Energie: Ursachen und Muster ---------- */
+
+function tagMit(tag, mahlzeiten) {
+  const d = store.getDay(tag);
+  d.meals = mahlzeiten.map(({ at, kcal, proteinG, carbsG }) => ({
+    at, text: "Test", entries: [{ name: "Test", quantity: "1 Portion", kcal, proteinG, fatG: 10, carbsG }],
+  }));
+  store.setDay(tag, d);
+}
+
+test("niedrige Energie nennt die Ursachen aus den Zahlen des Tages", () => {
+  const tag = frischerTag();
+  const gestern = (() => { const x = new Date(`${tag}T12:00:00`); x.setDate(x.getDate() - 1); return todayIso(x); })();
+  tagMit(gestern, [{ at: "23:10", kcal: 700, proteinG: 30, carbsG: 60 }]);
+  tagMit(tag, [{ at: "00:00", kcal: 2000, proteinG: 80, carbsG: 150 }]);
+  const { analyse } = energieCheck(3);
+  assert.equal(analyse.niedrig, true);
+  const ids = analyse.ursachen.map((u) => u.id);
+  assert.ok(ids.includes("menge"), ids.join());
+  assert.ok(ids.includes("spaetEssen") || analyse.weitere > 0, ids.join());
+  assert.ok(analyse.ursachen.length <= 3);
+});
+
+test("gute Energie nennt keine Ursachen", () => {
+  frischerTag();
+  const { analyse } = energieCheck(8);
+  assert.equal(analyse.niedrig, false);
+  assert.equal(analyse.ursachen.length, 0);
 });
