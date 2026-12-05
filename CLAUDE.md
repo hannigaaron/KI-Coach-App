@@ -1573,6 +1573,20 @@ Alle Flächen der Phasen sind scharfkantig und schmal, 10 Pixel je Phase und 6
 im Streifen darüber, ohne Rundung: abgerundet und dick sah es
 billig aus, Wunsch des Nutzers.
 
+Die Nachtansicht ist nach dem Vorbild der Oura App im daevo Stil gebaut:
+unter dem Schlafindex die Dauer als Kopfzahl, `7 h 35 min` in Satoshi Light mit
+kleinen Einheiten, `.sl-dauer`, darunter der Abstand zum Ziel und vier Pillen
+(Eingeschlafen, Aufgewacht, Effizienz, Wach geworden). Der Verlauf steht auf
+einer Fläche mit Verlauf, die Übergänge zwischen den Phasen laufen als Farbverlauf
+von der einen in die nächste Farbe, `userSpaceOnUse`, weil eine senkrechte
+Linie keine Breite hat und ein Verlauf nach Umriss dort nichts zeichnet. Die
+Flächen der Phasen bleiben scharfkantig. Die Phasen darunter sind Spuren auf
+einer gemeinsamen Skala (65 Prozent der Schlafzeit sind die volle Spur), der
+übliche Rahmen nach Ohayon liegt als helles Band dahinter und die Zeile sagt
+"im üblichen Rahmen", darunter oder darüber. Der dünne Farbstreifen über dem
+Verlauf ist weg, er sagte dasselbe wie die Spuren. Keine Serife: die Kopfzahl
+trägt Satoshi 300. Im Browser mit sieben Testnächten in beiden Modi geprüft.
+
 Gestaltung: kein Nachbau von Thalos. Der Nutzer will den Stil von daevo,
 also `wertungsRing` für den Schlafwert, kleine Ringe in der Markenfarbe für
 die Woche, Balkenzeilen `messwert` für die Phasen, die Linie aus dem Bericht
