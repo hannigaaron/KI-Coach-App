@@ -1984,6 +1984,16 @@ Geräte, deren Wahl die Art nicht enthält. Die Wahl im Profil steht in beiden
 Fassungen, nur die eigenen Erinnerungen darunter gibt es in der iPhone App.
 Auf dem Gerät und gegen einen echten Worker ungeprüft.
 
+## Bereit für TestFlight
+
+`docs/TESTFLIGHT.md` führt von den Konten bis zum ersten Tester. Im Code
+stehen dafür `apps/ios/ios/App/App/PrivacyInfo.xcprivacy` (UserDefaults der
+App Group, keine Verfolgung, dieselben Datentypen wie im Datenschutz Label)
+und `ITSAppUsesNonEncryptionExports` im `Info.plist`. Das Manifest ist im
+Xcode Projekt als Ressource eingetragen. Ohne es lehnt App Store Connect den
+Upload ab. Wer eine API nutzt, für die Apple einen Grund verlangt
+(Dateizeitstempel, Speicherplatz, Systemstart), ergänzt sie dort.
+
 ## Die Einführung
 
 `apps/pwa/js/einfuehrung.js`. Nach dem Fragebogen dunkelt die App ab, ein

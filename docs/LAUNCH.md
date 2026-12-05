@@ -119,6 +119,8 @@ Teil 2, nicht erst zum Start im App Store.
 
 ## Teil 5: Geschlossener Test über TestFlight
 
+Den Weg von Xcode bis zum ersten Tester beschreibt `docs/TESTFLIGHT.md`.
+
 TestFlight erlaubt bis zu 10.000 externe Tester. Vor dem ersten externen
 Test prüft Apple den Build kurz.
 
