@@ -24,8 +24,8 @@ Konto oder deinem Mac.
 
 ## Teil 2: Konten, einmalig
 
-1. **Apple Developer Program** buchen, 99 US Dollar im Jahr, unter
-   developer.apple.com. Die Freigabe dauert oft Stunden, manchmal zwei Tage.
+1. **Apple Developer Program**: bei dir schon gebucht und freigegeben,
+   dieser Schritt entfällt.
 2. In **App Store Connect** (appstoreconnect.apple.com) unter Apps das Plus,
    Neue App: Plattform iOS, Name `daevo`, Sprache Deutsch, Bundle ID
    `de.daevo.app`, SKU `daevo`. Fehlt die Bundle ID in der Liste, erst
