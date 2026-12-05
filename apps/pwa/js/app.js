@@ -1667,29 +1667,40 @@ const uhrAus = (ms) => new Date(ms).toLocaleTimeString("de-DE", { hour: "2-digit
  * Uhrzeit und Dauer darüber. Gewählt vom Nutzer aus drei Entwürfen.
  */
 function hypnogramm(nacht) {
-  const B = 326, L = 38, R = 4, oben = 6, h = 30;
+  const B = 326, L = 34, R = 4, oben = 6, h = 30;
   const H = oben + 4 * h + 20;
   const ebene = { w: 0, r: 1, c: 2, d: 3 };
   const gesamt = Math.max(1, (nacht.ende - nacht.beginn) / 60000);
   const x = (m) => L + (m / gesamt) * (B - L - R);
   const y = (p) => oben + ebene[p] * h + h / 2;
-  const linien = PHASEN.map(([k, n]) => `<text x="0" y="${y(k) + 4}" font-size="11" fill="currentColor" fill-opacity="0.55">${n}</text>`
-    + `<line x1="${L}" x2="${B - R}" y1="${y(k)}" y2="${y(k)}" stroke="currentColor" stroke-opacity="0.06"/>`).join("");
-  let d = "";
-  nacht.phasen.forEach(([von, dauer, p], i) => { d += `${i ? "L" : "M"}${x(von).toFixed(1)},${y(p)}L${x(von + dauer).toFixed(1)},${y(p)}`; });
-  const treppe = `<path d="${d}" fill="none" stroke="currentColor" stroke-opacity="0.18" stroke-width="1.5"/>`;
+  const linien = PHASEN.map(([k, n]) => `<text x="0" y="${y(k) + 4}" font-size="10.5" fill="currentColor" fill-opacity="0.5">${n}</text>`
+    + `<line x1="${L}" x2="${B - R}" y1="${y(k)}" y2="${y(k)}" stroke="currentColor" stroke-opacity="0.07" stroke-dasharray="1 4" stroke-linecap="round"/>`).join("");
+  // Die Übergänge laufen als Verlauf von der Farbe der einen in die der nächsten
+  // Phase: so liest sich die Nacht als ein Zug und nicht als Einzelstücke.
+  // userSpaceOnUse, weil eine senkrechte Linie keine Breite hat und ein
+  // Verlauf nach Umriss dort nichts zeichnet.
+  let defs = "", uebergaenge = "";
+  nacht.phasen.forEach(([von, , p], i) => {
+    const vor = nacht.phasen[i - 1];
+    if (!vor || vor[2] === p) return;
+    const xs = x(von).toFixed(1);
+    defs += `<linearGradient id="slg${i}" gradientUnits="userSpaceOnUse" x1="0" x2="0" y1="${y(vor[2])}" y2="${y(p)}">`
+      + `<stop offset="0" style="stop-color:${PHASE_FARBE[vor[2]]}"/><stop offset="1" style="stop-color:${PHASE_FARBE[p]}"/></linearGradient>`;
+    uebergaenge += `<line x1="${xs}" x2="${xs}" y1="${y(vor[2])}" y2="${y(p)}" stroke="url(#slg${i})" stroke-width="2" stroke-opacity="0.85"/>`;
+  });
   const flaechen = nacht.phasen.map(([von, dauer, p], i) =>
     `<rect data-ph="${i}" x="${x(von).toFixed(1)}" y="${y(p) - 5}" width="${Math.max(3, x(von + dauer) - x(von)).toFixed(1)}" height="10" fill="${PHASE_FARBE[p]}"/>`).join("");
   const erste = new Date(nacht.beginn); erste.setMinutes(60, 0, 0);
   let achse = "";
   for (let t = erste.getTime(); t < nacht.ende; t += 3600000) {
     const m = (t - nacht.beginn) / 60000;
-    achse += `<text x="${x(m)}" y="${H - 4}" font-size="11" text-anchor="middle" fill="currentColor" fill-opacity="0.45">${String(new Date(t).getHours()).padStart(2, "0")}</text>`;
+    achse += `<text x="${x(m)}" y="${H - 4}" font-size="10.5" text-anchor="middle" fill="currentColor" fill-opacity="0.42">${String(new Date(t).getHours()).padStart(2, "0")}</text>`;
   }
   const legende = PHASEN.map(([k, n]) => `<span><i style="background:${PHASE_FARBE[k]}"></i>${n}</span>`).join("");
-  return `<div class="schlaf-tipp"><span>${uhrAus(nacht.beginn)} bis ${uhrAus(nacht.ende)}</span><b>Tippe auf eine Phase</b></div>`
-    + `<svg class="schlaf-verlauf" viewBox="0 0 ${B} ${H}" role="img" aria-label="Schlafphasen im Verlauf der Nacht">${linien}${treppe}${flaechen}${achse}</svg>`
-    + `<div class="schlaf-legende" aria-hidden="true">${legende}</div>`;
+  return `<div class="sl-verlauf">`
+    + `<div class="schlaf-tipp"><span>${uhrAus(nacht.beginn)} bis ${uhrAus(nacht.ende)}</span><b>Tippe auf eine Phase</b></div>`
+    + `<svg class="schlaf-verlauf" viewBox="0 0 ${B} ${H}" role="img" aria-label="Schlafphasen im Verlauf der Nacht"><defs>${defs}</defs>${linien}${uebergaenge}${flaechen}${achse}</svg>`
+    + `<div class="schlaf-legende" aria-hidden="true">${legende}</div></div>`;
 }
 
 /** Zeigt die angetippte Phase über der Kurve. */
@@ -1820,37 +1831,50 @@ function renderSchlaf() {
   const uhr = (ms) => { const d = new Date(ms); return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`; };
   const sp = PHASEN_SPANNE;
   const phase = { w: [n.wachMin, null], r: [n.remMin, sp.rem], c: [n.kernMin, sp.kern], d: [n.tiefMin, sp.tief] };
+  const diff = Math.round(w.schlafMin - w.zielMin);
+  const zielSatz = Math.abs(diff) < 5 ? `Ziel ${kurzDauer(w.zielMin)} erreicht`
+    : `Ziel ${kurzDauer(w.zielMin)}, ${kurzDauer(Math.abs(diff))} ${diff < 0 ? "darunter" : "darüber"}`;
+  const stunden = Math.floor(w.schlafMin / 60), minuten = Math.round(w.schlafMin % 60);
+  const wachMal = n.wachPhasen ?? (n.phasen ?? []).filter((p) => p[2] === "w").length;
+  // Die Phasen gegen eine gemeinsame Skala: 65 Prozent der Schlafzeit sind die
+  // volle Spur, damit ein Balken für Kern nicht kürzer aussieht als einer für
+  // Tief, obwohl er mehr Minuten trägt.
+  const SKALA = 65;
+  const zeilen = PHASEN.map(([k, name, ton]) => {
+    const [m, spanne] = phase[k];
+    const anteil = Math.round((m / w.schlafMin) * 100);
+    if (!spanne) {
+      return `<div class="sl-zeile" style="--ton:${ton}"><div class="sl-kopf"><span class="sl-name">${name}</span><b>${kurzDauer(m)}</b></div>
+        <div class="sl-spur"><i class="sl-fuell" style="width:${Math.min(100, (m / 60) * 100)}%"></i></div>
+        <p class="sl-unter">kurzes Aufwachen ist normal</p></div>`;
+    }
+    const urteil = anteil < spanne[0] ? "unter dem üblichen Rahmen" : anteil > spanne[1] ? "über dem üblichen Rahmen" : "im üblichen Rahmen";
+    return `<div class="sl-zeile" style="--ton:${ton}"><div class="sl-kopf"><span class="sl-name">${name}</span><b>${kurzDauer(m)}</b></div>
+      <div class="sl-spur"><i class="sl-band" style="left:${(spanne[0] / SKALA) * 100}%;width:${((spanne[1] - spanne[0]) / SKALA) * 100}%"></i>
+        <i class="sl-fuell" style="width:${Math.min(100, (anteil / SKALA) * 100)}%"></i></div>
+      <p class="sl-unter">${anteil} % der Schlafzeit, üblich ${spanne[0]} bis ${spanne[1]}, ${urteil}</p></div>`;
+  }).join("");
   rest.innerHTML = `
-    <p class="schlaf-satz"><b>${kurzDauer(w.schlafMin)}</b> geschlafen, Ziel ${kurzDauer(w.zielMin)}</p>
-    <div class="ks-zahlen">
-      <div><small>Eingeschlafen</small><b>${uhr(n.beginn)}</b></div>
-      <div><small>Aufgewacht</small><b>${uhr(n.ende)}</b></div>
-      <div><small>Effizienz</small><b>${w.effizienz} %</b></div>
-      <div><small>Wach geworden</small><b>${n.wachPhasen ?? (n.phasen ?? []).filter((p) => p[2] === "w").length}×</b></div>
+    <div class="sl-hero">
+      <p class="sl-dauer" aria-label="${kurzDauer(w.schlafMin)} geschlafen"><span class="sl-gross">${stunden}</span><span class="sl-klein">h</span><span class="sl-gross">${String(minuten).padStart(2, "0")}</span><span class="sl-klein">min</span></p>
+      <p class="sl-ziel">geschlafen. ${escapeHtml(zielSatz)}</p>
+      <div class="sl-chips">
+        <span>Eingeschlafen <b>${uhr(n.beginn)}</b></span>
+        <span>Aufgewacht <b>${uhr(n.ende)}</b></span>
+        <span>Effizienz <b>${w.effizienz} %</b></span>
+        <span>Wach geworden <b>${wachMal}×</b></span>
+      </div>
     </div>
-    <h2 class="abschnitt">Phasen</h2>
-    <div class="schlaf-balken">${PHASEN.map(([k]) => (phase[k][0] ? `<span style="flex:${phase[k][0]};background:${PHASE_FARBE[k]}"></span>` : "")).join("")}</div>
     ${n.phasen?.length ? hypnogramm(n) : ""}
-    <div class="messwerte" id="schlafPhasen"></div>
+    <h2 class="abschnitt">Phasen</h2>
+    <div class="sl-zeilen">${zeilen}</div>
     ${koerperHtml()}
     <p class="fineprint">Gemessen von ${escapeHtml(n.quelle || "deiner Uhr")}, gelesen aus Apple Health. Uhren und Ringe erkennen Schlaf und
       Wachsein recht gut, die Phasen deutlich ungenauer (de Zambotti und andere 2019). Der Schlafindex ist eine Regel
       von daevo: Dauer gegen dein Ziel 50, Ruhe 20 (wie viel der Zeit im Bett du schläfst), Tief 15 und REM 15 Punkte. Das Ziel ist dein Plan aus
-      Schlafens und Aufstehzeit, nie unter sieben Stunden (Watson und andere 2015). Die üblichen Spannen sind
+      Schlafens und Aufstehzeit, nie unter sieben Stunden (Watson und andere 2015). Die üblichen Spannen, auf den Spuren als helles Band, sind
       Richtwerte für junge Erwachsene nach Ohayon und andere 2004, keine Diagnose.</p>`;
   inhalt.appendChild(rest);
-  // Dieselben Balkenzeilen wie bei Makros und Balance. Der Balken misst den
-  // Anteil gegen das obere Ende der üblichen Spanne.
-  const ziel = rest.querySelector("#schlafPhasen");
-  for (const [k, name, ton] of PHASEN) {
-    const [m, spanne] = phase[k];
-    const anteil = Math.round((m / w.schlafMin) * 100);
-    ziel.appendChild(messwert({
-      name, wert: kurzDauer(m),
-      zusatz: spanne ? `${anteil} %, üblich ${spanne[0]} bis ${spanne[1]}` : "kurzes Aufwachen ist normal",
-      anteil: spanne ? anteil / spanne[1] : Math.min(1, m / 60), ton,
-    }));
-  }
 }
 
 $("schlafInhalt").addEventListener("click", (e) => {

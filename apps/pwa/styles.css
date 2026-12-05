@@ -5359,3 +5359,29 @@ button.rz-mini.rz-tausch { color: var(--accent-text); }
 .me-eigen-weg { background: transparent; color: var(--muted); padding: 4px 8px; }
 .me-eigen-hinweis { margin-top: var(--s-1); color: var(--muted); }
 .me-eigen-hinweis:empty { display: none; }
+
+/* Schlaf: Dauer als Kopfzahl, der Verlauf als eine Fläche, Phasen als Spuren mit üblichem Band. */
+.sl-hero { text-align: center; margin: var(--s-2) 0 var(--s-5); }
+.sl-dauer { display: flex; justify-content: center; align-items: baseline; gap: 4px; margin: 0; line-height: 1; }
+.sl-gross { font-size: 52px; font-weight: 300; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; color: var(--text); }
+.sl-klein { font-size: var(--t-md); font-weight: 500; color: var(--muted); margin-right: 8px; }
+.sl-klein:last-child { margin-right: 0; }
+.sl-ziel { margin: var(--s-2) 0 var(--s-4); color: var(--muted); font-size: var(--t-sm); }
+.sl-chips { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--s-2); }
+.sl-chips span { display: inline-flex; align-items: baseline; gap: 6px; padding: 7px 12px; border-radius: var(--r-pill, 999px); background: var(--flaeche, var(--panel-2)); box-shadow: var(--haarlinie, none); color: var(--muted); font-size: var(--t-xs); white-space: nowrap; }
+.sl-chips b { color: var(--text); font-size: var(--t-sm); font-weight: 600; font-variant-numeric: tabular-nums; }
+
+.sl-verlauf { margin: 0 0 var(--s-5); padding: var(--s-3) var(--s-3) var(--s-2); border-radius: 22px; background: linear-gradient(180deg, var(--flaeche, var(--panel-2)), transparent 140%); box-shadow: var(--haarlinie, none); }
+.sl-verlauf .schlaf-tipp { margin-top: 0; background: transparent; padding: 4px 4px 8px; }
+.sl-verlauf .schlaf-legende { margin: 0; padding: 0 4px var(--s-1); }
+
+.sl-zeilen { display: flex; flex-direction: column; gap: var(--s-4); margin: 0 0 var(--s-5); }
+.sl-kopf { display: flex; justify-content: space-between; align-items: baseline; gap: var(--s-2); }
+.sl-name { display: inline-flex; align-items: center; gap: 8px; font-size: var(--t-sm); color: var(--muted); }
+.sl-name::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--ton); }
+.sl-kopf b { font-size: var(--t-lg, 20px); font-weight: 600; letter-spacing: -0.01em; font-variant-numeric: tabular-nums; }
+.sl-spur { position: relative; height: 8px; margin: 8px 0 6px; border-radius: 4px; background: color-mix(in srgb, var(--text) 8%, transparent); overflow: hidden; }
+.sl-band { position: absolute; top: 0; bottom: 0; background: color-mix(in srgb, var(--ton) 26%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ton) 40%, transparent); }
+.sl-fuell { position: absolute; left: 0; top: 2px; bottom: 2px; border-radius: 4px; background: var(--ton); }
+.sl-unter { margin: 0; color: var(--muted); font-size: var(--t-xs); }
+@media (prefers-reduced-motion: no-preference) { .sl-fuell { transition: width 420ms var(--kurve, ease); } }
