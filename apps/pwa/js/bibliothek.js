@@ -5,7 +5,7 @@
  * Kein `document`, kein `window`: das Modul läuft auch in den Tests.
  */
 import { foldUmlauts, mikroFuer, naehrwerteFuer, portionsVorschlag } from "@daevo/core";
-import { FOODS } from "@daevo/coach";
+import { FOODS, PACKUNG_G } from "@daevo/coach";
 import { BILDER } from "./lebensmittel-bilder.js";
 
 const norm = (t) => foldUmlauts(String(t ?? "").toLowerCase()).replace(/\s+/g, " ").trim();
@@ -116,6 +116,8 @@ export function tabellenPosten(f, gramm = f.pieceG ?? 100) {
     // Das Stückgewicht geht mit, damit sich im Editor "Stück" wählen lässt:
     // zwei Waffeln statt 120 g. Getränke zählen in Gläsern, nicht in Stück.
     ...(f.pieceG && !f.fluessig ? { stueckG: f.pieceG } : {}),
+    // Übliche Packung, im Editor überschreibbar.
+    ...(PACKUNG_G[f.key] ? { packungG: PACKUNG_G[f.key] } : {}),
     ...((bildFuerKey(f.key) || tabellenBild(f.label)) ? { bild: bildFuerKey(f.key) || tabellenBild(f.label) } : {}),
   };
 }
@@ -356,6 +358,49 @@ export function produktPosten(p) {
     quantity: `${Math.round(gramm)} g`,
     ...n,
     ...(p.bild ? { bild: p.bild } : {}),
+    // Die Packung steht auf dem Etikett: "500 g", "6 x 125 g".
+    ...(p.packungG ? { packungG: p.packungG } : {}),
+    ...(p.stueckG ? { stueckG: p.stueckG } : {}),
+  };
+}
+
+/**
+ * Was jemand an Einheiten eines Lebensmittels geändert hat, gilt beim
+ * nächsten Mal wieder: ein Ei mit 55 g, ein Riegel mit 45 g. Gemerkt wird
+ * unter dem gefalteten Namen in `settings.einheitenMerk`, höchstens 200.
+ */
+export function einheitenMerken(settings, posten) {
+  const schluessel = foldUmlauts(String(posten.name ?? "")).toLowerCase().trim();
+  if (!schluessel) return settings;
+  const eintrag = {
+    ...(posten.stueckG ? { stueckG: posten.stueckG } : {}),
+    ...(posten.packungG ? { packungG: posten.packungG } : {}),
+    ...(posten.eigeneEinheiten?.length ? { eigeneEinheiten: posten.eigeneEinheiten } : {}),
+  };
+  const alt = settings.einheitenMerk ?? {};
+  const rest = Object.fromEntries(Object.entries(alt).filter(([k]) => k !== schluessel));
+  const neu = { ...rest, [schluessel]: eintrag };
+  const schluessel2 = Object.keys(neu);
+  const zuViel = schluessel2.length - 200;
+  for (const k of schluessel2.slice(0, Math.max(0, zuViel))) delete neu[k];
+  return { ...settings, einheitenMerk: neu };
+}
+
+/** Legt gemerkte Einheiten auf einen Posten, ohne etwas zu überschreiben, was er schon trägt. */
+export function einheitenAnwenden(settings, posten) {
+  const schluessel = foldUmlauts(String(posten.name ?? "")).toLowerCase().trim();
+  const m = settings.einheitenMerk?.[schluessel];
+  if (m) return { ...posten, ...m };
+  // Nichts gemerkt: Stückgewicht und übliche Packung aus der Tabelle, wenn der
+  // Name genau ein Lebensmittel trifft. Einträge aus Chat und Verlauf tragen
+  // beides nicht mit.
+  const n = norm(posten.name);
+  const f = n ? FOODS.find((x) => norm(x.label) === n || x.aliases?.some((a) => norm(a) === n)) : null;
+  if (!f) return posten;
+  return {
+    ...posten,
+    ...(!posten.stueckG && f.pieceG && !f.fluessig ? { stueckG: f.pieceG } : {}),
+    ...(!posten.packungG && PACKUNG_G[f.key] ? { packungG: PACKUNG_G[f.key] } : {}),
   };
 }
 

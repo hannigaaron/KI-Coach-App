@@ -164,3 +164,21 @@ test("Pro Funktionen sind bei Plus und ohne Abo gesperrt, in Testphase und Pro o
   // Ohne eigenen Server gibt es keine Stufen, die Entwicklerfassung bleibt offen.
   assert.equal(proFrei({ kontoStufe: "plus" }, {}), true);
 });
+
+test("geänderte Einheiten eines Lebensmittels gelten beim nächsten Mal wieder", async () => {
+  const { einheitenMerken, einheitenAnwenden } = await import("./bibliothek.js");
+  const ei = { name: "Ei", quantity: "2 Stück (110 g)", kcal: 150, proteinG: 13, fatG: 10, carbsG: 1, stueckG: 55 };
+  const s = einheitenMerken({}, ei);
+  const neu = einheitenAnwenden(s, { name: "ei", quantity: "58 g", kcal: 83, proteinG: 7, fatG: 5, carbsG: 0.4, stueckG: 58 });
+  assert.equal(neu.stueckG, 55);
+  // Ohne Merkzettel bleibt ein Posten, wie er ist.
+  const unbekannt = { ...ei, name: "Omas Kuchen" };
+  assert.deepEqual(einheitenAnwenden({}, unbekannt), unbekannt);
+  // Ein Lebensmittel der Tabelle bekommt Stück und Packung, wenn sie fehlen.
+  const tabelle = einheitenAnwenden({}, { name: "Skyr", quantity: "150 g", kcal: 99, proteinG: 16, fatG: 0.3, carbsG: 6 });
+  assert.equal(tabelle.packungG, 450);
+  // Die Liste ist begrenzt.
+  let viele = {};
+  for (let i = 0; i < 230; i++) viele = einheitenMerken(viele, { ...ei, name: `Ding ${i}` });
+  assert.equal(Object.keys(viele.einheitenMerk).length, 200);
+});

@@ -1096,7 +1096,7 @@ Zeichen in der Profilliste: im hellen Modus mischt `.pf-sym` 45 Prozent Textfarb
 
 ```bash
 npm install
-npm test           # 1598 Tests
+npm test           # 1658 Tests
 npm run serve:pwa  # Web App auf http://localhost:8080
 npm run dev        # API auf http://localhost:8787
 npm run build:pwa  # statische Ausgabe nach dist-pages
@@ -6406,6 +6406,27 @@ rundet jedes Umstellen. Löffel und Glas sind dieselben Faustwerte wie im
 Regelweg, Tasse, Schüssel, Teller und Handvoll Annahmen der App, deshalb
 stehen die Gramm in jeder Menge: "1 Teller (350 g)". Der Regelweg liest
 dieselben Wörter im Satz.
+
+### Liter, Packung und eigene Einheiten
+
+`EINHEITEN` kennt jetzt auch L (1000 g). Dazu je Posten, nur wenn die Größe bekannt ist:
+Stück (`stueckG`), Packung mit halber, Drittel und Viertel Packung
+(`packungG`, `PACKUNG_TEILE`) und eigene Einheiten (`eigeneEinheiten`, etwa
+"Riegel = 45 g"). `packungG` kommt aus der Packungsangabe von Open Food Facts
+(`packungAusAngabe`: "500 g", "1,5 l", "6 x 125 g" ergibt Packung 750 und Stück
+125) oder aus `PACKUNG_G` in `foods.ts`, einer Annahme der App je Lebensmittel
+der Tabelle. Beides ist nie geraten: ohne bekannte Größe gibt es keine Packung.
+
+Unter der Einheit steht "1 Ei = 55 g" zum Ändern, `einheitGrammSetzen`. Bei
+einer halben Packung meint das Feld die ganze Packung. "Eigene Einheit"
+legt eine neue an, heisst sie Stück oder Packung, setzt sie deren Gramm,
+`eigeneEinheitAnlegen`. Was jemand ändert, gilt für dieses Lebensmittel beim
+nächsten Mal wieder, `settings.einheitenMerk` (höchstens 200) über
+`einheitenMerken` und `einheitenAnwenden` in `bibliothek.js`. Fehlt der
+Merkzettel, kommen Stückgewicht und Packung aus der Tabelle, auch für Einträge
+aus Chat und Verlauf. Der Regelweg liest "halbe Packung Skyr" und "drei Viertel
+Packung" über `packungsMenge` in `parse-offline.ts`, nur mit bekannter Packung.
+Im Browser geprüft, auf dem Gerät nicht.
 
 ## Alltagsgerichte in der Tabelle
 
