@@ -1080,6 +1080,19 @@ mit fünf Stufen statt zehn, gespeichert als Stufe mal zwei wie beim Morgen
 Check-in, `data-stufen-fuenf`. Kopf leeren und Herausforderung sind zwei
 Kacheln, die ihren Bereich aufklappen.
 
+Ruhigere Listen, Dezember 2026: An Aufgaben steht nur die Marke "Zuerst" an der
+ersten Zeile, kein "Heute" an jeder. Die Zeile nennt Frist (überfällig seit,
+heute fällig, fällig am) und Dauer nur, wenn sie nicht geraten ist, nie die
+Quelle Todoist. Der Titel hat höchstens zwei Zeilen, nach fünf Aufgaben
+folgt "n weitere anzeigen", `AUFGABEN_SICHTBAR` in `app.js`. Der Mittags
+Check-in steht nicht mehr auf Dein Tag, sondern als eigenes Blatt
+`#mittagBlatt` unter Check-ins, Kachel `#btnMittagCheckin` mit Stand. Dieselben
+Kennungen, nur anderer Ort. Einkaufen ist eine Zeile je Posten mit Haken,
+Menge darunter und "Hab ich" als leisem Text, die Kategorie als Überschrift.
+Auswertung zeigt drei Zeilen je Befund, ein Tipp klappt auf. Mahlzeiten
+klappt "Wie ging es dir danach" und die Wahl von Mahlzeiten und Vorrat zu.
+Browser geprüft, nicht auf dem Gerät.
+
 Kalender, `apps/pwa/js/kalender-zeitleiste.js`: sieben Tage zum Antippen,
 darunter "5 h verplant · frei 15:45 bis 22:45" und eine Zeitleiste mit
 Terminen, Essen (Foto, Kalorien, Austauschen als Zeichen), Aufgaben zum
