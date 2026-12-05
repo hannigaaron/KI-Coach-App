@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { eintragAus100g, einheitenFuer, grammVonMenge, je100gAus, mengeInEinheitLesen, mengeInEinheitSetzen, mengeLesen, mengeSchreiben, mengeSetzen, skalierbar, stueckGramm } from "./portion.js";
+import { eigeneEinheitAnlegen, eigeneEinheitEntfernen, einheitGrammSetzen, packungAusAngabe, eintragAus100g, einheitenFuer, grammVonMenge, je100gAus, mengeInEinheitLesen, mengeInEinheitSetzen, mengeLesen, mengeSchreiben, mengeSetzen, skalierbar, stueckGramm } from "./portion.js";
 import type { FoodEntry } from "./types.js";
 
 function e(name: string, quantity: string, kcal: number, p: number, f: number, k: number): FoodEntry {
@@ -148,4 +148,71 @@ test("eine Grundlage, die nicht mehr zum Posten passt, wird verworfen", () => {
   const b = { ...a, quantity: "300 g", kcal: 390, proteinG: 7.5, fatG: 1.5, carbsG: 84 };
   const c = mengeSetzen(b, 150);
   assert.equal(c.kcal, 195);
+});
+
+test("Liter ist eine Einheit und rechnet 1000 Gramm je L", () => {
+  const eintrag = { ...e("Milch", "250 ml", 120, 8, 4.5, 12) };
+  const l = einheitenFuer(eintrag)!.find((x) => x.id === "l")!;
+  assert.equal(l.gramm, 1000);
+  const halb = mengeInEinheitSetzen(eintrag, 0.5, "l");
+  assert.equal(halb.quantity, "0,5 L");
+  assert.equal(halb.kcal, 240);
+  assert.equal(mengeInEinheitLesen(halb)?.einheit.id, "l");
+});
+
+test("Packung und Bruchteile gibt es nur mit bekannter Größe", () => {
+  const ohne = e("Skyr", "150 g", 99, 16, 0.3, 6);
+  assert.equal(einheitenFuer(ohne)!.some((x) => x.id.startsWith("packung")), false);
+  const mit = { ...ohne, packungG: 450 };
+  const liste = einheitenFuer(mit)!;
+  assert.deepEqual(liste.filter((x) => x.id.startsWith("packung")).map((x) => [x.name, x.gramm]),
+    [["Packung", 450], ["halbe Packung", 225], ["Drittel Packung", 150], ["Viertel Packung", 112.5]]);
+  const drittel = mengeInEinheitSetzen(mit, 1, "packung_3");
+  assert.equal(drittel.quantity, "1 Drittel Packung (150 g)");
+  assert.equal(drittel.kcal, 99);
+  assert.equal(mengeInEinheitLesen(drittel)?.einheit.id, "packung_3");
+});
+
+test("Packungsgröße aus der Angabe von Open Food Facts", () => {
+  assert.deepEqual(packungAusAngabe("500 g"), { packungG: 500 });
+  assert.deepEqual(packungAusAngabe("1,5 l"), { packungG: 1500 });
+  assert.deepEqual(packungAusAngabe("6 x 125 g"), { packungG: 750, stueckG: 125 });
+  assert.equal(packungAusAngabe("Beutel"), null);
+  assert.equal(packungAusAngabe(""), null);
+});
+
+test("Gramm einer Einheit ändern: 1 Ei = 55 g, die Anzahl bleibt", () => {
+  const ei = { ...e("Ei", "2 Stück (116 g)", 166, 14.6, 11, 0.8), stueckG: 58 };
+  const neu = einheitGrammSetzen(ei, "stueck", 55, 2);
+  assert.equal(neu.stueckG, 55);
+  assert.equal(neu.quantity, "2 Stück (110 g)");
+  assert.equal(neu.kcal, Math.round((166 / 116) * 110));
+  // Zurück auf die ursprüngliche Größe ergibt wieder die alten Werte.
+  assert.equal(einheitGrammSetzen(neu, "stueck", 58, 2).kcal, 166);
+});
+
+test("Packungsgröße ändern meint die ganze Packung, auch bei einer halben", () => {
+  const skyr = { ...e("Skyr", "1 Packung (450 g)", 297, 48, 1, 18), packungG: 450 };
+  const neu = einheitGrammSetzen(skyr, "packung_2", 500, 1);
+  assert.equal(neu.packungG, 500);
+  assert.equal(neu.quantity, "1 halbe Packung (250 g)");
+});
+
+test("eigene Einheit anlegen, wählen und entfernen", () => {
+  const riegel = e("Proteinriegel", "60 g", 220, 20, 8, 18);
+  const a = eigeneEinheitAnlegen(riegel, "Riegel", 45)!;
+  const gesetzt = mengeInEinheitSetzen(a.posten, 2, a.einheitId);
+  assert.equal(gesetzt.quantity, "2 Riegel (90 g)");
+  assert.equal(gesetzt.kcal, 330);
+  assert.equal(mengeInEinheitLesen(gesetzt)?.einheit.name, "Riegel");
+  assert.equal(einheitGrammSetzen(gesetzt, a.einheitId, 50, 2).quantity, "2 Riegel (100 g)");
+  const weg = eigeneEinheitEntfernen(gesetzt, a.einheitId);
+  assert.equal(einheitenFuer(weg)!.some((x) => x.id === a.einheitId), false);
+  // Namen, die es schon gibt, und Unsinn werden abgelehnt.
+  assert.equal(eigeneEinheitAnlegen(riegel, "EL", 10), null);
+  assert.equal(eigeneEinheitAnlegen(riegel, "", 10), null);
+  assert.equal(eigeneEinheitAnlegen(riegel, "Dose", 0), null);
+  // "Stück" und "Packung" setzen deren Gramm, statt eine zweite Einheit zu bilden.
+  assert.equal(eigeneEinheitAnlegen(riegel, "Stück", 30)!.posten.stueckG, 30);
+  assert.equal(eigeneEinheitAnlegen(riegel, "Packung", 300)!.posten.packungG, 300);
 });

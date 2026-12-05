@@ -1,4 +1,4 @@
-import { berlinZeit, faelligerImpuls, impulseFuerTag, type Impuls } from "@daevo/core";
+import { artErlaubt, berlinZeit, faelligerImpuls, impulseFuerTag, type Impuls } from "@daevo/core";
 import { sendeWebPush, vapidPruefen } from "@daevo/push";
 import {
   aboId,
@@ -313,6 +313,8 @@ async function verschicke(env: Env, impuls: Impuls): Promise<{ zugestellt: numbe
 
   let zugestellt = 0;
   for (const { id, abo } of abos) {
+    // Wer im Fragebogen Bereiche gewählt hat, bekommt nur Impulse dazu.
+    if (!artErlaubt(abo.bereiche, impuls.art)) continue;
     const ergebnis = await sendeWebPush({ abo, inhalt, schluessel, kontakt: env.PUSH_KONTAKT });
     if (ergebnis.ok) zugestellt++;
     // 404 und 410 heissen, dass der Browser das Abo aufgegeben hat. Es weiter

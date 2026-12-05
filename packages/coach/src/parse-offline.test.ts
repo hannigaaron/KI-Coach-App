@@ -132,3 +132,11 @@ test("die Tabelle trägt über 500 verschiedene Lebensmittel, jedes über den ei
   const verloren = FOODS.filter((f) => !findFood(f.label)).map((f) => f.label);
   assert.deepEqual(verloren, []);
 });
+
+test("eine halbe Packung Skyr kommt mit der üblichen Packung ohne KI", () => {
+  const r = parseMealOffline("halbe Packung Skyr");
+  assert.equal(r.entries.length, 1);
+  assert.equal(r.entries[0]?.quantity, "225 g");
+  assert.equal(parseMealOffline("eine Packung Magerquark").entries[0]?.quantity, "500 g");
+  assert.equal(parseMealOffline("drei Viertel Packung Skyr").entries[0]?.quantity, "338 g");
+});

@@ -392,3 +392,20 @@ function containsSequence(words: string[], sequence: string[]): boolean {
   }
   return false;
 }
+
+/**
+ * Übliche Packungsgrößen in Gramm oder Milliliter, je Lebensmittel der Tabelle.
+ * Eine Annahme der App aus gängigen Händlerpackungen, keine Messung: im Editor
+ * lässt sich jede Größe überschreiben, und was fehlt, bietet keine Packung an.
+ */
+export const PACKUNG_G: Record<string, number> = {
+  ei: 580, magerquark: 500, skyr: 450, huettenkaese: 200, griechischer_joghurt: 500, naturjoghurt: 500,
+  fruchtjoghurt: 150, kefir: 500, buttermilch: 500, milch: 1000, haferdrink: 1000, sojadrink: 1000,
+  mandeldrink: 1000, butter: 250, frischkaese: 200, mozzarella: 125, feta: 200, sahne: 200,
+  haferflocken: 500, express_reis: 250, tofu: 200, hummus: 200, erdnussbutter: 350, honig: 500,
+  chiasamen: 250, leinsamen: 250, muesli: 500, cornflakes: 375, granola: 350, vollmilchschokolade: 100,
+  zartbitterschokolade: 100, nussnougatcreme: 400, marmelade: 450, tomatensauce: 400, whey: 1000,
+  olivenoel: 500, orangensaft: 1000, apfelsaft: 1000, milchreis: 200, reiswaffel: 100, linsen: 500,
+  kichererbsen: 400, mandeln: 200, cashews: 200, walnuesse: 200, haselnuesse: 200, erdnuesse: 200,
+  rosinen: 250, datteln: 200, quinoa: 500, couscous: 500,
+};

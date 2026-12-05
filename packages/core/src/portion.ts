@@ -179,6 +179,7 @@ export interface Einheit {
 export const EINHEITEN: Einheit[] = [
   { id: "g", name: "g", gramm: 1 },
   { id: "ml", name: "ml", gramm: 1 },
+  { id: "l", name: "L", gramm: 1000 },
   { id: "el", name: "EL", gramm: 15 },
   { id: "tl", name: "TL", gramm: 5 },
   { id: "tasse", name: "Tasse", gramm: 150 },
@@ -206,14 +207,21 @@ export interface PostenBasis {
 }
 
 /** Ein Posten, der seine Grundlage mitträgt, damit wiederholtes Umstellen nicht wegrundet. */
-export type PostenMitBasis = FoodEntry & { basis?: PostenBasis; stueckG?: number };
+export type PostenMitBasis = FoodEntry & {
+  basis?: PostenBasis;
+  stueckG?: number;
+  /** Gramm einer ganzen Packung, aus Open Food Facts oder von Hand. */
+  packungG?: number;
+  /** Einheiten, die der Nutzer für diesen Posten selbst angelegt hat. */
+  eigeneEinheiten?: { name: string; gramm: number }[];
+};
 
 function falten(text: string): string {
   return text.toLowerCase().replace(/ä/g, "ae").replace(/ö/g, "oe").replace(/ü/g, "ue").replace(/ß/g, "ss");
 }
 
 /** Welche Einheit am Anfang einer Menge steht, "1,5 EL (23 g)" ist EL. */
-function einheitVorn(quantity: string): { anzahl: number; einheit: Einheit } | null {
+function einheitVorn(quantity: string, liste: Einheit[] = EINHEITEN): { anzahl: number; einheit: Einheit } | null {
   const t = falten(String(quantity ?? "")).replace(",", ".").trim();
   const m = t.match(/^(\d+(?:\.\d+)?)\s*(.*)$/);
   if (!m) return null;
@@ -221,7 +229,7 @@ function einheitVorn(quantity: string): { anzahl: number; einheit: Einheit } | n
   if (!Number.isFinite(anzahl) || anzahl <= 0) return null;
   const rest = m[2]!.replace(/\(.*$/, "").trim();
   // Die längste Bezeichnung zuerst: "kleine Schüssel" vor "Schüssel".
-  const sortiert = [...EINHEITEN].sort((a, b) => b.name.length - a.name.length);
+  const sortiert = [...liste].sort((a, b) => b.name.length - a.name.length);
   const einheit = sortiert.find((e) => {
     const n = falten(e.name);
     return rest === n || rest.startsWith(`${n} `) || (n.length > 2 && rest.startsWith(n));
@@ -259,9 +267,101 @@ export function postenBasis(eintrag: PostenMitBasis): PostenBasis | null {
 export function einheitenFuer(eintrag: PostenMitBasis): Einheit[] | null {
   if (!postenBasis(eintrag)) return null;
   const liste = [...EINHEITEN];
+  let stelle = 2;
   const stueck = stueckGramm(eintrag);
-  if (stueck) liste.splice(2, 0, { id: "stueck", name: "Stück", gramm: stueck });
+  if (stueck) liste.splice(stelle++, 0, { id: "stueck", name: "Stück", gramm: stueck });
+  const packung = packungGramm(eintrag);
+  if (packung) {
+    for (const [id, name, teil] of PACKUNG_TEILE) {
+      liste.splice(stelle++, 0, { id, name, gramm: Math.round((packung / teil) * 10) / 10 });
+    }
+  }
+  const belegt = new Set(liste.map((e) => falten(e.name)));
+  for (const eigen of eintrag.eigeneEinheiten ?? []) {
+    const n = falten(eigen.name);
+    if (!n || belegt.has(n) || !(eigen.gramm > 0)) continue;
+    belegt.add(n);
+    liste.push({ id: eigenId(eigen.name), name: eigen.name, gramm: eigen.gramm });
+  }
   return liste;
+}
+
+/** Die Packung und ihre Bruchteile, wie sie in der Auswahl stehen. */
+const PACKUNG_TEILE: [string, string, number][] = [
+  ["packung", "Packung", 1],
+  ["packung_2", "halbe Packung", 2],
+  ["packung_3", "Drittel Packung", 3],
+  ["packung_4", "Viertel Packung", 4],
+];
+
+/** Kennung einer eigenen Einheit, aus dem Namen, damit sie über das Neuladen stabil bleibt. */
+export function eigenId(name: string): string {
+  return `eigen_${falten(name).replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "")}`;
+}
+
+/** Gramm einer ganzen Packung, aus dem Posten. Null, wenn keine bekannt ist. */
+export function packungGramm(eintrag: PostenMitBasis): number | null {
+  return Number(eintrag.packungG) > 0 ? Number(eintrag.packungG) : null;
+}
+
+/**
+ * Liest eine Packungsangabe wie "500 g", "1 l", "6 x 125 g" oder "2 x 0,33 l".
+ * Bei mehreren gleichen Stücken ist die Packung die Summe und das Stück der
+ * einzelne Becher oder die einzelne Dose. Alles andere bleibt unbekannt:
+ * eine geratene Packung wäre falsch, sobald jemand eine halbe isst.
+ */
+export function packungAusAngabe(angabe: string): { packungG: number; stueckG?: number } | null {
+  const t = falten(String(angabe ?? "")).replace(",", ".");
+  const mehrfach = t.match(/(\d+)\s*x\s*(\d+(?:\.\d+)?)\s*(kg|g|ml|cl|l)\b/);
+  if (mehrfach) {
+    const anzahl = Number(mehrfach[1]);
+    const einzel = portionInGramm(`${mehrfach[2]} ${mehrfach[3]}`);
+    if (anzahl >= 2 && anzahl <= 48 && einzel) return { packungG: Math.round(anzahl * einzel * 10) / 10, stueckG: einzel };
+  }
+  const gramm = portionInGramm(t);
+  return gramm && gramm > 0 && gramm <= 5000 ? { packungG: gramm } : null;
+}
+
+/**
+ * Ändert, wie viel Gramm eine Einheit dieses Postens hat, und rechnet die
+ * Menge mit. Gilt für Stück, Packung (ganze Packung, auch bei "halbe Packung")
+ * und eigene Einheiten: "1 Ei = 55 g".
+ * Die Zahl der Einheiten bleibt, die Gramm und damit die Nährwerte ändern sich.
+ */
+export function einheitGrammSetzen(eintrag: PostenMitBasis, einheitId: string, gramm: number, anzahl: number): PostenMitBasis {
+  if (!(gramm > 0) || gramm > 5000) return eintrag;
+  let neu: PostenMitBasis = eintrag;
+  if (einheitId === "stueck") neu = { ...eintrag, stueckG: gramm };
+  else if (einheitId.startsWith("packung")) {
+    // Die Gramm sind die der ganzen Packung, auch wenn eine halbe gewählt ist.
+    neu = { ...eintrag, packungG: gramm };
+  } else if (einheitId.startsWith("eigen_")) {
+    neu = { ...eintrag, eigeneEinheiten: (eintrag.eigeneEinheiten ?? []).map((e) => (eigenId(e.name) === einheitId ? { ...e, gramm } : e)) };
+  } else return eintrag;
+  return mengeInEinheitSetzen(neu, anzahl, einheitId);
+}
+
+/**
+ * Legt eine eigene Einheit an, etwa "Riegel" mit 45 g. Heisst sie Stück oder
+ * Packung, setzt sie stattdessen deren Gramm: so gibt es nie zwei Stück.
+ * Null, wenn Name oder Gramm nicht taugen.
+ */
+export function eigeneEinheitAnlegen(eintrag: PostenMitBasis, name: string, gramm: number): { posten: PostenMitBasis; einheitId: string } | null {
+  const sauber = String(name ?? "").trim().replace(/\s+/g, " ");
+  if (!sauber || sauber.length > 24 || !(gramm > 0) || gramm > 5000) return null;
+  const n = falten(sauber);
+  if (n === "stueck" || n === "stk") return { posten: { ...eintrag, stueckG: gramm }, einheitId: "stueck" };
+  if (n === "packung") return { posten: { ...eintrag, packungG: gramm }, einheitId: "packung" };
+  if (EINHEITEN.some((e) => falten(e.name) === n)) return null;
+  const rest = (eintrag.eigeneEinheiten ?? []).filter((e) => falten(e.name) !== n);
+  return { posten: { ...eintrag, eigeneEinheiten: [...rest, { name: sauber, gramm }] }, einheitId: eigenId(sauber) };
+}
+
+/** Nimmt eine eigene Einheit wieder weg. */
+export function eigeneEinheitEntfernen(eintrag: PostenMitBasis, einheitId: string): PostenMitBasis {
+  const rest = (eintrag.eigeneEinheiten ?? []).filter((e) => eigenId(e.name) !== einheitId);
+  const { eigeneEinheiten: _alt, ...ohne } = eintrag;
+  return rest.length ? { ...ohne, eigeneEinheiten: rest } : ohne;
 }
 
 /** Gramm je Stück, aus dem Posten oder aus "4 Stück (ca. 36 g)". */
@@ -280,7 +380,7 @@ export function mengeInEinheitLesen(eintrag: PostenMitBasis): MengeInEinheit | n
   const einheiten = einheitenFuer(eintrag);
   if (!einheiten) return null;
   const basis = postenBasis(eintrag)!;
-  const vorn = einheitVorn(eintrag.quantity);
+  const vorn = einheitVorn(eintrag.quantity, einheiten);
   if (vorn) {
     const e = einheiten.find((x) => x.id === vorn.einheit.id) ?? vorn.einheit;
     return { anzahl: vorn.anzahl, einheit: e, gramm: vorn.anzahl * e.gramm };
@@ -311,7 +411,7 @@ export function mengeInEinheitSetzen(eintrag: PostenMitBasis, anzahl: number, ei
   const gramm = anzahl * einheit.gramm;
   const f = gramm / basis.gramm;
   const zahl = String(Number.isInteger(anzahl) ? anzahl : runde2(anzahl)).replace(".", ",");
-  const quantity = einheit.id === "g" || einheit.id === "ml"
+  const quantity = einheit.id === "g" || einheit.id === "ml" || einheit.id === "l"
     ? `${zahl} ${einheit.name}`
     : `${zahl} ${einheit.name} (${Math.round(gramm)} g)`;
   const stueck = stueckGramm(eintrag);

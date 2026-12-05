@@ -4,7 +4,7 @@ import { briefingZeigen } from "./briefing-show.js";
 import {
   BEREICHE, BEREICH_NAME, CHECKIN_BOEGEN, CHECKIN_MITTE, STANDARD_ZIELE, WOCHENTAGE,
   MAHLZEITEN, bogenAmTag, bogenFuer, eintragAus100g, energyBreakdown, hatAngebot, mengeLesen,
-  ORDNER, einheitenFuer, mengeInEinheitLesen, mengeInEinheitSetzen, mengeSetzen, nachOrdnern, naehrwerteFuer, offeneMahlzeiten, portionsVorschlag, skalierbar,
+  ORDNER, eigeneEinheitAnlegen, eigeneEinheitEntfernen, einheitGrammSetzen, einheitenFuer, packungGramm, mengeInEinheitLesen, mengeInEinheitSetzen, mengeSetzen, nachOrdnern, naehrwerteFuer, offeneMahlzeiten, portionsVorschlag, skalierbar,
   impulseFuerTag, naechsterPunkt, planFuer, saubereUrl, uhrzeit, undListe, weckwortGehoert, weightTrend,
   belastung,
   belastungKurz,
@@ -31,6 +31,7 @@ import {
   morgenFolien, rekorde, rueckblickFolien, trainingFolien,
 } from "./storys.js";
 import { trainingStarten } from "./training.js";
+import { frageStarten, FRAGE_ARTEN } from "./frage-blatt.js";
 import { morgenStarten, morgenVonHeute, trainingGestrichen } from "./morgen.js";
 import { abendplanFuer, abendStarten, schlafWocheFuer, schlafWocheHtml } from "./abend.js";
 import {
@@ -88,11 +89,13 @@ import { abosAbgleichen, kaufenNativ, startAnlass } from "./kauf.js";
 import { anmeldeWege, anmeldenApple, anmeldenGoogleNativ, anmeldungSenden, anmeldungText } from "./anmeldung.js";
 import { aboEntfernen, aboHinzufuegen, APPLE_QUELLE, appleKalenderTrennen, appleKalenderVerbinden, kalenderAbgleichen, kalenderAbos } from "./kalender-sync.js";
 import { MITTEILUNG_ZIEL, mitteilungenPlanen } from "./mitteilungen.js";
+import { MAX_BEREICHE, bereicheWaehlen, wirksameBereiche } from "./mitteilungs-bereiche.js";
+import { BEREICHE as FOKUS_BEREICHE } from "./anamnese.js";
 import { berechtigungenFragen, berechtigungenOffen, berechtigungenText, kontenText } from "./berechtigungen.js";
 import { nativAufruf } from "./nativ.js";
 import { spueren } from "./haptik.js";
 import { eanAusBild } from "./ean.js";
-import { anteilAmZiel, eigeneLebensmittel, eigeneSuche, eigenerPosten, lebensmittelLoeschen, lebensmittelSpeichern, eigeneRezepte, essensplanFrei, proFrei, hauptMakro, rezeptGrenze, rezeptLoeschen, rezeptSpeichern, summe as postenSumme, tabellenBild, tabellenPosten, tabellenSuche, zuletztGegessen, vorschlaege, produktGemerkt, produktPosten } from "./bibliothek.js";
+import { einheitenAnwenden, einheitenMerken, anteilAmZiel, eigeneLebensmittel, eigeneSuche, eigenerPosten, lebensmittelLoeschen, lebensmittelSpeichern, eigeneRezepte, essensplanFrei, proFrei, hauptMakro, rezeptGrenze, rezeptLoeschen, rezeptSpeichern, summe as postenSumme, tabellenBild, tabellenPosten, tabellenSuche, zuletztGegessen, vorschlaege, produktGemerkt, produktPosten } from "./bibliothek.js";
 import { abschlussDaten, abschlussHtml, storyTeilen } from "./abschluss.js";
 import { UEBUNGEN } from "./uebungen-daten.js";
 import { sortiertHtml, sortiertGezeigt } from "./sortierung.js";
@@ -1111,7 +1114,7 @@ function showView(name) {
   if (name === "gespraeche") renderGespraeche();
   if (name === "wochencheck") wcStart();
   if (name === "empfehlungen") { renderRecommendations(); zeigeAngebot("empfehlungenAngebot"); }
-  if (name === "profil") { const pv = document.querySelector('[data-view="profil"]'); if (pv.dataset.pfOffen) { delete pv.dataset.pfOffen; pv.querySelector(".bar h1").textContent = "Profil"; } renderProfile(); healthStandZeigen(); eigeneErinnerungenZeigen(); }
+  if (name === "profil") { const pv = document.querySelector('[data-view="profil"]'); if (pv.dataset.pfOffen) { delete pv.dataset.pfOffen; pv.querySelector(".bar h1").textContent = "Profil"; } renderProfile(); healthStandZeigen(); eigeneErinnerungenZeigen(); mitteilungsBereicheZeigen(); }
   if (name === "assistant") renderTranscript();
   // Werte, die beim Öffnen gesetzt werden, etwa der Vorrat, lösen kein input
   // aus. Ohne das hier stand die zweite Zeile halb abgeschnitten im Feld.
@@ -3596,6 +3599,8 @@ function anamneseFertig(ergebnis) {
     store.setSettings({ ...store.getSettings(), plan: { ...uebungsplanFuer(ergebnis.planWunsch), gespeichertAm: new Date().toISOString() } });
     plaene.laden();
   }
+  // Die gewählten Bereiche bestimmen, wozu daevo Erinnerungen schickt.
+  if (ergebnis.bereiche?.length) store.setSettings(bereicheWaehlen(store.getSettings(), ergebnis.bereiche));
   // Was im Bogen als Vorrat angetippt wurde, ist ab sofort der Vorrat. Ohne
   // das müsste der Nutzer dieselbe Liste in der App ein zweites Mal tippen.
   if (ergebnis.vorrat?.length) {
@@ -6506,7 +6511,7 @@ function mahlzeitOeffnen(id, tag = day) {
   meMahlzeit = mahlzeit;
   meNeu = false;
   // Tiefe Kopie, damit Abbrechen wirklich abbricht.
-  mePosten = (mahlzeit.entries || []).map((e) => ({ ...e }));
+  mePosten = (mahlzeit.entries || []).map((e) => einheitenAnwenden(store.getSettings(), { ...e }));
   meArt = mahlzeit.art || "";
   $("meZeit").value = mahlzeit.at || nowTime();
   $("meSuche").value = "";
@@ -6584,7 +6589,7 @@ function wahlEditorOeffnen({ tag, art, um, posten = [], titel, fokus, fertig }) 
   meTag = tag;
   meMahlzeit = { id: "wahl", at: um || "12:00", entries: [] };
   meNeu = false;
-  mePosten = posten.map((e) => ({ ...e }));
+  mePosten = posten.map((e) => einheitenAnwenden(store.getSettings(), { ...e }));
   meArt = art;
   $("meZeit").value = um || "12:00";
   $("meSuche").value = "";
@@ -6743,7 +6748,8 @@ function mePostenZeichnen() {
                   value="${komma(jetzt.anzahl)}" data-i="${i}" data-einheiten="1" aria-label="Menge von ${escapeHtml(e.name)}">
            <select class="me-einheit-wahl" data-i="${i}" aria-label="Einheit von ${escapeHtml(e.name)}">
              ${einheiten.map((x) => `<option value="${x.id}"${x.id === jetzt.einheit.id ? " selected" : ""}>${escapeHtml(x.name)}${x.id === "g" || x.id === "ml" ? "" : ` · ${komma(Math.round(x.gramm * 10) / 10)} g`}</option>`).join("")}
-           </select>`
+           </select>
+           ${einheitZeileHtml(e, i, jetzt)}`
         : kann
         ? `<input class="me-menge" type="number" inputmode="decimal" min="0" step="1"
                   value="${menge.zahl}" data-i="${i}" aria-label="Menge von ${escapeHtml(e.name)}">
@@ -6763,6 +6769,34 @@ function mePostenZeichnen() {
     }).join("");
   }
   meSummeZeichnen();
+}
+
+/**
+ * Unter der Einheit: wie viel Gramm sie hat, zum Ändern ("1 Ei = 55 g"), und
+ * eine eigene Einheit anzulegen. Die Gramm zählen nur für diesen Posten und
+ * werden fürs nächste Mal gemerkt.
+ */
+function einheitZeileHtml(e, i, jetzt) {
+  const id = jetzt.einheit.id;
+  const aendern = id === "stueck" || id.startsWith("packung") || id.startsWith("eigen_");
+  const gramm = id.startsWith("packung") ? packungGramm(e) : jetzt.einheit.gramm;
+  const name = id.startsWith("packung") ? "Packung" : jetzt.einheit.name;
+  const feld = aendern && gramm
+    ? `<label class="me-gramm-zeile">1 ${escapeHtml(name)} =
+         <input class="me-gramm" type="text" inputmode="decimal" autocomplete="off" value="${komma(Math.round(gramm * 10) / 10)}" data-i="${i}" data-einheit="${id}" aria-label="Gramm je ${escapeHtml(name)}"> g
+       </label>${id.startsWith("eigen_") ? `<button type="button" class="me-eigen-weg" data-eigen-weg="${id}" data-i="${i}">entfernen</button>` : ""}`
+    : "";
+  return `<div class="me-einheit-zeile">${feld}
+    <details class="me-eigen">
+      <summary>Eigene Einheit</summary>
+      <div class="me-eigen-form">
+        <input class="me-eigen-name" type="text" maxlength="24" placeholder="Name, z. B. Riegel" aria-label="Name der Einheit">
+        <input class="me-eigen-gramm" type="text" inputmode="decimal" placeholder="Gramm" aria-label="Gramm je Einheit">
+        <button type="button" class="me-eigen-add" data-eigen-add="${i}">Anlegen</button>
+      </div>
+      <div class="me-eigen-hinweis" role="status"></div>
+    </details>
+  </div>`;
 }
 
 function meSummeZeichnen() {
@@ -7053,7 +7087,8 @@ function komma(zahl) {
 
 /** Hängt einen Posten an und zeigt ihn sofort. */
 function mePostenAnhaengen(eintrag) {
-  mePosten.push(eintrag);
+  // Was jemand an Einheiten dieses Lebensmittels schon geändert hat, gilt wieder.
+  mePosten.push(einheitenAnwenden(store.getSettings(), eintrag));
   mePostenZeichnen();
   // An das Ende der Liste scrollen, sonst landet der neue Posten unsichtbar
   // über dem Suchfeld.
@@ -7241,12 +7276,63 @@ $("mePosten").addEventListener("change", (event) => {
   mePosten[i] = mengeInEinheitSetzen(alt, anzahl, wahl.value);
   const feld = wahl.closest("li")?.querySelector(".me-menge");
   if (feld) feld.value = komma(anzahl);
+  // Die Gramm-Zeile gehört zur gewählten Einheit und wechselt mit ihr.
+  const einheitZeile = wahl.closest("li")?.querySelector(".me-einheit-zeile");
+  const lesen = mengeInEinheitLesen(mePosten[i]);
+  if (einheitZeile && lesen) einheitZeile.outerHTML = einheitZeileHtml(mePosten[i], i, lesen);
   const zeile = wahl.closest("li")?.querySelector(".me-werte");
   if (zeile) zeile.innerHTML = postenWerte(mePosten[i], dayNumbers(meTag).targets);
   meSummeZeichnen();
 });
 
+// Gramm einer Einheit ändern: "1 Ei = 55 g". Die Zahl der Einheiten bleibt.
+$("mePosten").addEventListener("input", (event) => {
+  const feld = event.target.closest(".me-gramm");
+  if (!feld) return;
+  const i = Number(feld.dataset.i);
+  const gramm = Number(String(feld.value).replace(",", ".").trim());
+  const alt = mePosten[i];
+  if (!alt || !Number.isFinite(gramm) || gramm <= 0) return;
+  const vorher = mengeInEinheitLesen(alt);
+  if (!vorher) return;
+  mePosten[i] = einheitGrammSetzen(alt, feld.dataset.einheit, gramm, vorher.anzahl);
+  const zeile = feld.closest("li")?.querySelector(".me-werte");
+  if (zeile) zeile.innerHTML = postenWerte(mePosten[i], dayNumbers(meTag).targets);
+  meSummeZeichnen();
+});
+$("mePosten").addEventListener("change", (event) => {
+  if (!event.target.closest(".me-gramm")) return;
+  const alt = mePosten[Number(event.target.dataset.i)];
+  if (alt) store.setSettings(einheitenMerken(store.getSettings(), alt));
+});
+
 $("mePosten").addEventListener("click", (event) => {
+  const anlegen = event.target.closest("[data-eigen-add]");
+  if (anlegen) {
+    const i = Number(anlegen.dataset.eigenAdd);
+    const form = anlegen.closest(".me-eigen");
+    const name = form.querySelector(".me-eigen-name").value;
+    const gramm = Number(String(form.querySelector(".me-eigen-gramm").value).replace(",", ".").trim());
+    const neu = eigeneEinheitAnlegen(mePosten[i], name, gramm);
+    if (!neu) {
+      form.querySelector(".me-eigen-hinweis").textContent = "Name und Gramm fehlen, oder den Namen gibt es schon.";
+      return;
+    }
+    mePosten[i] = mengeInEinheitSetzen(neu.posten, 1, neu.einheitId);
+    store.setSettings(einheitenMerken(store.getSettings(), mePosten[i]));
+    mePostenZeichnen();
+    return;
+  }
+  const weg = event.target.closest("[data-eigen-weg]");
+  if (weg) {
+    const i = Number(weg.dataset.i);
+    const alt = mePosten[i];
+    const gramm = Math.round(mengeInEinheitLesen(alt)?.gramm ?? 100);
+    mePosten[i] = mengeInEinheitSetzen(eigeneEinheitEntfernen(alt, weg.dataset.eigenWeg), gramm, "g");
+    store.setSettings(einheitenMerken(store.getSettings(), mePosten[i]));
+    mePostenZeichnen();
+    return;
+  }
   const knopf = event.target.closest("[data-weg]");
   if (!knopf) return;
   mePosten.splice(Number(knopf.dataset.weg), 1);
@@ -7275,6 +7361,8 @@ $("meTreffer").addEventListener("click", (event) => {
     ...(t.zuckerG !== undefined ? { zuckerG: t.zuckerG } : {}),
     ...(t.salzG !== undefined ? { salzG: t.salzG } : {}),
     ...(t.bild ? { bild: t.bild } : {}),
+    ...(t.produkt?.packungG ? { packungG: t.produkt.packungG } : {}),
+    ...(t.produkt?.stueckG ? { stueckG: t.produkt.stueckG } : {}),
   });
   // Gemerkt, damit es beim nächsten Mal ab dem ersten Buchstaben ohne Netz vorn steht.
   if (t.produkt) store.setSettings(produktGemerkt(store.getSettings(), t.produkt, $("meSuche").value));
@@ -7884,6 +7972,21 @@ const abend = abendStarten({
 });
 $("btnAbendroutine").addEventListener("click", () => abend.oeffnen());
 
+// Energie, Stress und die fünf Minuten: ein Tipp auf die Mitteilung öffnet
+// dieses Blatt und nicht den Chat.
+var frageBlatt = frageStarten({ store, heute: todayIso, energieCheck, gespeichert: () => refreshAll(),
+  // Die Analyse steht danach als Nachricht von daevo im Gespräch: der Coach
+  // kennt sie bei der nächsten Antwort, und ohne KI bleibt sie lesbar.
+  imChat: (text) => {
+    showView("assistant");
+    const chat = store.getChat();
+    chat.push({ role: "assistant", text, at: new Date().toISOString() });
+    store.setChat(chat);
+    $("assistant").classList.add("has-chat");
+    renderTranscript();
+    $("chatInput").focus();
+  } });
+
 /* ---------- Guten Morgen Check-in ---------- */
 
 const morgen = morgenStarten({
@@ -7961,6 +8064,45 @@ function eigeneErinnerungenZeigen() {
     : "";
   $("btnErinnerungNeu").disabled = liste.filter((e) => !istEinmalig(e)).length >= MAX_EIGENE;
 }
+
+// Hat dieses Gerät Web Push, kennt der Worker die Wahl nur, wenn sie ihm
+// jemand sagt. Ohne Abo oder ohne Worker gibt es nichts zu melden.
+async function pushBereicheSenden() {
+  const e = pushEinstellungen();
+  if (!e.worker || istNativ()) return;
+  try {
+    if (await pushAbo()) await pushAnmelden(e);
+  } catch { /* das nächste Ändern oder Anmelden versucht es erneut */ }
+}
+
+function mitteilungsBereicheZeigen() {
+  const s = store.getSettings();
+  const wahl = s.mitteilungsBereiche || [];
+  $("mbListe").innerHTML = FOKUS_BEREICHE.map((b) =>
+    `<button type="button" class="mb-chip${wahl.includes(b.id) ? " on" : ""}" data-mb="${b.id}" aria-pressed="${wahl.includes(b.id)}">${escapeHtml(b.titel)}</button>`).join("");
+  $("mbAlle").checked = !!s.mitteilungenAlle;
+  $("mbZaehler").textContent = s.mitteilungenAlle || !wahl.length
+    ? "Du bekommst alle Erinnerungen."
+    : `${wahl.length} von ${MAX_BEREICHE} Bereichen gewählt. Nur dazu schickt daevo Erinnerungen.`;
+}
+$("mbListe").addEventListener("click", (event) => {
+  const b = event.target.closest("[data-mb]");
+  if (!b) return;
+  const s = store.getSettings();
+  const wahl = s.mitteilungsBereiche || [];
+  const neu = wahl.includes(b.dataset.mb) ? wahl.filter((x) => x !== b.dataset.mb) : [...wahl, b.dataset.mb];
+  if (neu.length > MAX_BEREICHE) { toast(`Mehr als ${MAX_BEREICHE} geht nicht. Nimm zuerst einen weg.`); return; }
+  store.setSettings(bereicheWaehlen(s, neu));
+  mitteilungsBereicheZeigen();
+  mitteilungenNativ();
+  pushBereicheSenden();
+});
+$("mbAlle").addEventListener("change", () => {
+  store.setSettings({ ...store.getSettings(), mitteilungenAlle: $("mbAlle").checked });
+  mitteilungsBereicheZeigen();
+  mitteilungenNativ();
+  pushBereicheSenden();
+});
 
 $("erWann").addEventListener("change", () => {
   const fest = $("erWann").value === "uhrzeit";
@@ -8262,7 +8404,7 @@ async function renderPush() {
 
 function pushEinstellungen() {
   const settings = store.getSettings();
-  return { worker: settings.pushWorker || "", wort: settings.pushWort || "" };
+  return { worker: settings.pushWorker || "", wort: settings.pushWort || "", bereiche: wirksameBereiche(settings) };
 }
 
 function pushFelderSichern() {
@@ -8324,6 +8466,11 @@ function impulsOeffnen(daten, { still = false } = {}) {
   if (art === "nachfrage") { morgen.nachfrage(); return; }
   if (art === "luecke") { lueckeFrageOeffnen(); return; }
   if (art === "satzpause") { training.fortsetzen(); return; }
+  // Eine Frage mit einer Zahl oder Ja und Nein als Antwort bekommt ein eigenes
+  // Blatt. Still, also aus einer Antwort mit Text, bleibt es der Chat.
+  // Das Blatt liegt über dem Start: nach "Fertig" steht dort der Assistent und
+  // nicht die Seite, auf der die App zuletzt stand.
+  if (!still && Object.hasOwn(FRAGE_ARTEN, art)) { showView("assistant"); frageBlatt.oeffnen(art); return; }
   // Seiten statt Chat, wo es eine Seite gibt, siehe MITTEILUNG_ZIEL.
   const ziel = MITTEILUNG_ZIEL[art];
   if (ziel && ziel.ansicht !== "assistant") {

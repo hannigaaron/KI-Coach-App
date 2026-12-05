@@ -647,6 +647,18 @@ try {
     </div>
   </div>
 
+  <!-- Die Antwort auf eine Frage aus einer Mitteilung: Energie, Stress, fünf
+       Minuten. Ein Tipp auf die Mitteilung öffnet dieses Blatt, siehe frage-blatt.js. -->
+  <div id="frageBlatt" class="blatt mg-blatt fr-blatt" hidden>
+    <div class="blatt-innen" role="dialog" aria-modal="true" aria-labelledby="frageTitel">
+      <header class="blatt-kopf">
+        <h2 id="frageTitel">Frage</h2>
+        <button id="frageZu" class="icon-btn" aria-label="Schließen"><span class="kreuz"></span></button>
+      </header>
+      <div class="blatt-scroll" id="frageInhalt"></div>
+    </div>
+  </div>
+
   <!-- Die Abendroutine. Kommt 90 Minuten vor der Schlafenszeit als
        Mitteilung, ein Tipp öffnet dieses Blatt, siehe abend.js. -->
   <div id="abendBlatt" class="blatt mg-blatt ab-blatt" hidden>
@@ -1700,6 +1712,13 @@ try {
       <!-- Eigene Erinnerungen gibt es nur in der iPhone App. Im Browser
            plant niemand die Mitteilung ein, und eine Erinnerung an ein
            Medikament, die nie kommt, ist schlimmer als keine. -->
+      <div>
+        <div class="section-title">Wozu soll daevo dich erinnern</div>
+        <p class="sub" id="mbZaehler"></p>
+        <div id="mbListe" class="mb-liste"></div>
+        <label class="mb-alle"><input type="checkbox" id="mbAlle"> Alle Erinnerungen, nicht nur diese</label>
+        <p class="sub">Eigene Erinnerungen, Kalender und die Nachfrage nach einem schwachen Morgen kommen immer.</p>
+      </div>
       <div data-nur-nativ hidden>
         <div class="section-title">Eigene Erinnerungen</div>
         <ul id="eigeneListe" class="list"></ul>

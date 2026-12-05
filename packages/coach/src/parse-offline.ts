@@ -1,5 +1,5 @@
 import { mikroFuer, type FoodEntry } from "@daevo/core";
-import { findFood, normalize } from "./foods.js";
+import { findFood, normalize, PACKUNG_G } from "./foods.js";
 
 // Zahl, dann optional ein Beiwort wie "gehäuft", dann die Einheit. Das
 // Beiwort steht beim Löffel fast immer dazwischen: "1 gehäufter Teelöffel".
@@ -77,7 +77,7 @@ export function parseMealOffline(text: string): { entries: FoodEntry[]; unresolv
       if (normalize(chunk).length > 2) unresolved.push(chunk);
       continue;
     }
-    const menge = extractGrams(chunk, food.pieceG, food.handvollG, food.glasG);
+    const menge = extractGrams(chunk, food.pieceG, food.handvollG, food.glasG, PACKUNG_G[food.key]);
     if (menge === null) {
       unresolved.push(chunk);
       continue;
@@ -145,10 +145,28 @@ function mengenText(chunk: string): string {
 
 const FLUESSIG = new Set(["ml", "milliliter", "l", "liter", "glas", "glaeser", "tasse"]);
 
-export function extractGrams(chunk: string, pieceG?: number, handvollG?: number, glasG?: number): { grams: number; explizit: boolean; ml?: boolean } | null {
+/**
+ * "eine Packung Skyr", "halbe Packung", "Viertel Packung", "3 Viertel Packung".
+ * Nur mit bekannter Packungsgröße: ohne sie wäre jede Zahl geraten.
+ */
+function packungsMenge(text: string, packungG?: number): number | null {
+  if (!packungG) return null;
+  const m = text.match(/(?:(\d+(?:[.,]\d+)?)\s*)?(halbe[rsn]?|drittel|viertel)?\s*(?:packung(?:en)?|pckg|packerl)\b/);
+  if (!m) return null;
+  const teil = m[2] ? (m[2].startsWith("halb") ? 0.5 : m[2] === "drittel" ? 1 / 3 : 0.25) : null;
+  const zahl = m[1] ? Number(m[1].replace(",", ".")) : null;
+  if (zahl !== null && !(zahl > 0)) return null;
+  // "1 halbe Packung" kommt aus "eine halbe Packung": die 1 ist nur das Zahlwort.
+  const faktor = teil === null ? (zahl ?? 1) : teil * (zahl && zahl !== 1 ? zahl : 1);
+  return Math.round(packungG * faktor * 10) / 10;
+}
+
+export function extractGrams(chunk: string, pieceG?: number, handvollG?: number, glasG?: number, packungG?: number): { grams: number; explizit: boolean; ml?: boolean } | null {
   // Mehrere Zahlen im Posten: die mit Einheit gilt ("ein Joghurt 200 g",
   // "ein Bier 0,5 l"), sonst nähme die Suche das "ein" als Menge.
   const text = mengenText(chunk);
+  const packung = packungsMenge(text, packungG);
+  if (packung !== null) return { grams: packung, explizit: true };
   let match: RegExpExecArray | null = null;
   for (const m of text.matchAll(new RegExp(QUANTITY.source, "g"))) {
     if (!match) match = m as RegExpExecArray;

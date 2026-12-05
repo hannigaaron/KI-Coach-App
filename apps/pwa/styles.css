@@ -2029,7 +2029,7 @@ body.blatt-offen { overflow: hidden; }
 
 .me-zeile { display: flex; align-items: center; gap: var(--s-2); }
 .me-name { flex: 1; font-size: var(--t-md); font-weight: 500; min-width: 0; overflow-wrap: anywhere; }
-.me-mengefeld { display: flex; align-items: center; gap: 5px; flex: none; }
+.me-mengefeld { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; }
 /* Breit genug für vier Ziffern. Ein Feld, das bei 1000 umbricht, sieht nach
    Fehler aus. */
 .me-menge {
@@ -2042,7 +2042,7 @@ body.blatt-offen { overflow: hidden; }
 /* Die Einheit als Auswahl neben der Zahl: g, ml, EL, TL, Glas, Schüssel,
    Teller, Stück. Gleiche Höhe und Rundung wie das Feld davor. */
 .me-einheit-wahl {
-  max-width: 150px;
+  max-width: 190px;
   background: var(--panel); border: 1px solid var(--border); color: var(--text);
   border-radius: var(--r-md); padding: 7px 8px; font-size: var(--t-sm);
 }
@@ -5315,3 +5315,47 @@ button.rz-mini.rz-tausch { color: var(--accent-text); }
 .rest-tipp-sub { font-size: var(--t-sm); color: var(--muted); }
 
 #heuteBewegung { margin-top: var(--s-10); }
+
+/* ---------- Frage aus einer Mitteilung ---------- */
+.fr-blatt .blatt-scroll { padding-bottom: calc(var(--s-5) + env(safe-area-inset-bottom, 0px)); }
+.fr-frage { margin: 0 0 var(--s-4); font-size: var(--t-md); line-height: 1.45; }
+.fr-skala { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: var(--s-2); }
+.fr-janein { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s-2); }
+.fr-ergebnis { margin: 0 0 var(--s-4); font-size: var(--t-md); line-height: 1.5; white-space: pre-line; }
+.fr-wert { display: flex; align-items: baseline; gap: var(--s-2); margin: 0 0 var(--s-4); }
+.fr-wert b { font-family: var(--schrift-display); font-size: 56px; line-height: 1; font-weight: 600; letter-spacing: -0.02em; }
+.fr-wert span { color: var(--muted); font-size: var(--t-md); }
+.fr-kopf { margin: 0 0 var(--s-2); font-size: var(--t-sm); font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
+.fr-liste { list-style: none; margin: 0 0 var(--s-4); padding: 0; }
+.fr-ursache { display: flex; flex-direction: column; gap: var(--s-1); padding: var(--s-3) 0; border-top: 1px solid var(--linie); }
+.fr-ursache:first-child { border-top: 0; }
+.fr-ursache b { font-size: var(--t-md); }
+.fr-zahl { color: var(--muted); font-size: var(--t-sm); line-height: 1.4; }
+.fr-tipp { font-size: var(--t-sm); line-height: 1.4; color: var(--brand-text, var(--text)); }
+.fr-muster { display: flex; flex-direction: column; gap: var(--s-1); margin: 0 0 var(--s-4); padding: var(--s-3) var(--s-4); border-radius: var(--r-karte); background: var(--flaeche); }
+.fr-muster span { font-size: var(--t-sm); line-height: 1.4; color: var(--muted); }
+.fr-klein { margin: 0 0 var(--s-4); font-size: var(--t-xs); color: var(--muted); line-height: 1.4; }
+.fr-knoepfe { display: flex; gap: var(--s-2); flex-wrap: wrap; }
+.fr-knoepfe .tr-weiter { flex: 1; min-width: 120px; }
+
+/* Bereiche für Erinnerungen im Profil */
+.mb-liste { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0 12px; }
+.mb-chip { padding: 9px 14px; font-size: var(--t-sm, 14px); background: var(--flaeche, var(--panel)); color: var(--text); }
+.mb-chip.on { background: var(--text); color: var(--bg); }
+.mb-alle { display: flex; align-items: center; gap: 10px; margin: 4px 0 8px; font-size: var(--t-sm, 14px); }
+
+/* Gramm je Einheit und eigene Einheit, unter der Mengenzeile eines Postens. */
+.me-einheit-zeile { flex-basis: 100%; display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2); margin-top: var(--s-1); font-size: var(--t-sm); color: var(--muted); }
+.me-gramm-zeile { display: inline-flex; align-items: center; gap: 6px; }
+.me-gramm { width: 64px; text-align: right; background: var(--bg); border: none; box-shadow: var(--haarlinie); color: var(--text); border-radius: 12px; padding: 6px 8px; font: inherit; font-variant-numeric: tabular-nums; }
+.me-eigen { flex-basis: 100%; }
+.me-eigen summary { cursor: pointer; width: fit-content; color: var(--brand-text, var(--muted)); list-style: none; padding: 2px 0; }
+.me-eigen summary::-webkit-details-marker { display: none; }
+.me-eigen-form { display: flex; flex-wrap: wrap; gap: var(--s-2); margin-top: var(--s-2); }
+.me-eigen-name, .me-eigen-gramm { background: var(--bg); border: none; box-shadow: var(--haarlinie); color: var(--text); border-radius: 12px; padding: 7px 10px; font: inherit; min-width: 0; }
+.me-eigen-name { flex: 1 1 130px; }
+.me-eigen-gramm { width: 84px; }
+.me-eigen-add, .me-eigen-weg { background: var(--flaeche, var(--bg)); border: none; box-shadow: var(--haarlinie); color: var(--text); border-radius: var(--r-pill); padding: 7px 14px; font: inherit; font-family: inherit; }
+.me-eigen-weg { background: transparent; color: var(--muted); padding: 4px 8px; }
+.me-eigen-hinweis { margin-top: var(--s-1); color: var(--muted); }
+.me-eigen-hinweis:empty { display: none; }

@@ -1096,7 +1096,7 @@ Zeichen in der Profilliste: im hellen Modus mischt `.pf-sym` 45 Prozent Textfarb
 
 ```bash
 npm install
-npm test           # 1598 Tests
+npm test           # 1658 Tests
 npm run serve:pwa  # Web App auf http://localhost:8080
 npm run dev        # API auf http://localhost:8787
 npm run build:pwa  # statische Ausgabe nach dist-pages
@@ -1964,6 +1964,35 @@ wieder bricht.
 Die Frage nach dem Tonfall ist eine Anweisung, keine Vorliebe. Wer sagt, dass er
 sich selbst genug Druck macht, bekommt keine Ansage, auch wenn eine Ansage
 wirksamer wäre.
+
+## Erinnerungen nur zu den gewählten Bereichen
+
+`apps/pwa/js/mitteilungs-bereiche.js`. Der Bogen lässt bis zu fünf Bereiche
+wählen (Ernährung, Krafttraining, Ausdauer, Schlaf, Stress, Trinken,
+Routinen, Gewicht). `anamneseFertig` speichert sie in
+`settings.mitteilungsBereiche`, und `mitteilungsPlan` plant nur Mitteilungen,
+deren Art zu einem gewählten Bereich gehört, `BEREICH_ARTEN`. Eigene
+Erinnerungen, die Nachfrage nach einem schwachen Morgen sowie Kalender und
+Antworten kommen immer, `IMMER`. Wer mehr will, ändert die Wahl im Profil
+unter Benachrichtigungen oder wählt "Alle Erinnerungen", `mitteilungenAlle`.
+Ohne gespeicherte Wahl, etwa bei älteren Installationen, kommt alles wie
+bisher. Die Zuordnung steht im Kern, `packages/core/src/mitteilungsbereiche.ts`,
+und ist eine Regel der App. Auch der Worker filtert danach: das Abo trägt
+`bereiche`, `pushAnmelden` schickt sie mit, und ändert jemand die Wahl im
+Profil, meldet `pushBereicheSenden` das Abo neu an. `verschicke` überspringt
+Geräte, deren Wahl die Art nicht enthält. Die Wahl im Profil steht in beiden
+Fassungen, nur die eigenen Erinnerungen darunter gibt es in der iPhone App.
+Auf dem Gerät und gegen einen echten Worker ungeprüft.
+
+## Bereit für TestFlight
+
+`docs/TESTFLIGHT.md` führt von den Konten bis zum ersten Tester. Im Code
+stehen dafür `apps/ios/ios/App/App/PrivacyInfo.xcprivacy` (UserDefaults der
+App Group, keine Verfolgung, dieselben Datentypen wie im Datenschutz Label)
+und `ITSAppUsesNonEncryptionExports` im `Info.plist`. Das Manifest ist im
+Xcode Projekt als Ressource eingetragen. Ohne es lehnt App Store Connect den
+Upload ab. Wer eine API nutzt, für die Apple einen Grund verlangt
+(Dateizeitstempel, Speicherplatz, Systemstart), ergänzt sie dort.
 
 ## Die Einführung
 
@@ -5427,6 +5456,38 @@ mit Health. `daevoMitteilungAntworten` öffnet den Tipp ebenfalls, denn
 "abholen" leert ihn. Eine Minute danach öffnet sich kein Morgen Check-in von
 selbst, `mitteilungGeoeffnetUm`. Ungeprüft auf dem Gerät.
 
+### Energie, Stress und die fünf Minuten haben ein eigenes Blatt
+
+`apps/pwa/js/frage-blatt.js`, das Blatt `#frageBlatt`, `frageBlatt.oeffnen` in
+`impulsOeffnen`. Ein Tipp auf "Energielevel von 1 bis 10" öffnete den Chat,
+und dort musste man erst eine Nachricht tippen. Jetzt steht die Frage allein
+da: zehn Zahlen zum Antippen, bei den fünf Minuten Ja und Nein, danach der
+Satz von daevo und "Fertig". Energie rechnet `energieCheck`, Stress und Pause
+werden als Check-in gespeichert, `settings.impulsBeantwortet` merkt es. Aus
+einer Antwort mit Text (`still`) bleibt es der Chat. Ungeprüft auf dem Gerät.
+
+Die Energie antwortet nicht mit einem Satz, sondern mit Ursachen:
+`packages/core/src/energieanalyse.ts`, `energieLage` und `energieVerlauf` in
+`assistant.js`. Das Blatt zeigt die Zahl, bis zu drei Ursachen mit Zahl und
+einem Schritt und, wenn es eines gibt, ein Muster. Geprüft werden Schlafdauer
+gegen das eigene Ziel (unter 6 Stunden oder eine Stunde darunter),
+Tiefschlaf unter 13 Prozent (Ohayon 2004, Uhren messen Phasen ungenau), der
+Abstand von 5 Stunden zur letzten Mahlzeit, eine Mahlzeit ab 40 Prozent des
+Tagesziels, mittags (11 bis 15 Uhr) über 55 Prozent Kohlenhydrate bei unter 30
+g Protein, die letzte Mahlzeit von gestern ab 21:30, zu wenig Wasser und, ohne
+Uhr, die Schlafqualität aus dem Morgen Check-in. Die Schwellen sind Regeln der
+App. Fehlt eine Zahl, fällt die Ursache weg, sie wird nie geraten. Das Muster
+vergleicht die letzten 28 Tage mit einer Energieangabe: ab drei schwachen
+(unter 5) und drei guten Tagen, die Ursache stand an mindestens zwei
+Dritteln der schwachen und höchstens einem Drittel der guten Tage da. Der
+Satz sagt, dass es ein Zusammenhang und keine Ursache ist. "Mit daevo besprechen" legt `analyseText` als Nachricht von daevo in den
+Chat, statt einen freien Satz an den Regelweg zu schicken: der antwortete mit
+einem fremden Musterhinweis. Das Blatt öffnet über dem Assistenten, damit nach
+"Fertig" nicht eine zufällige Ansicht dasteht. Im Regelweg beantwortet eine
+Frage nach einem einzelnen Wert (Protein, Kalorien, Wasser) nur diesen Wert,
+nicht den ganzen Tag. Im Chat bleibt
+der alte Text aus `energieBefund`.
+
 ## Jede Frage hat ein Antwortfeld
 
 Wo daevo auf einer Karte fragt, steht darunter eine Pille zum Antworten,
@@ -6345,6 +6406,27 @@ rundet jedes Umstellen. Löffel und Glas sind dieselben Faustwerte wie im
 Regelweg, Tasse, Schüssel, Teller und Handvoll Annahmen der App, deshalb
 stehen die Gramm in jeder Menge: "1 Teller (350 g)". Der Regelweg liest
 dieselben Wörter im Satz.
+
+### Liter, Packung und eigene Einheiten
+
+`EINHEITEN` kennt jetzt auch L (1000 g). Dazu je Posten, nur wenn die Größe bekannt ist:
+Stück (`stueckG`), Packung mit halber, Drittel und Viertel Packung
+(`packungG`, `PACKUNG_TEILE`) und eigene Einheiten (`eigeneEinheiten`, etwa
+"Riegel = 45 g"). `packungG` kommt aus der Packungsangabe von Open Food Facts
+(`packungAusAngabe`: "500 g", "1,5 l", "6 x 125 g" ergibt Packung 750 und Stück
+125) oder aus `PACKUNG_G` in `foods.ts`, einer Annahme der App je Lebensmittel
+der Tabelle. Beides ist nie geraten: ohne bekannte Größe gibt es keine Packung.
+
+Unter der Einheit steht "1 Ei = 55 g" zum Ändern, `einheitGrammSetzen`. Bei
+einer halben Packung meint das Feld die ganze Packung. "Eigene Einheit"
+legt eine neue an, heisst sie Stück oder Packung, setzt sie deren Gramm,
+`eigeneEinheitAnlegen`. Was jemand ändert, gilt für dieses Lebensmittel beim
+nächsten Mal wieder, `settings.einheitenMerk` (höchstens 200) über
+`einheitenMerken` und `einheitenAnwenden` in `bibliothek.js`. Fehlt der
+Merkzettel, kommen Stückgewicht und Packung aus der Tabelle, auch für Einträge
+aus Chat und Verlauf. Der Regelweg liest "halbe Packung Skyr" und "drei Viertel
+Packung" über `packungsMenge` in `parse-offline.ts`, nur mit bekannter Packung.
+Im Browser geprüft, auf dem Gerät nicht.
 
 ## Alltagsgerichte in der Tabelle
 

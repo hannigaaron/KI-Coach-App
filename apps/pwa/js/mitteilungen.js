@@ -31,6 +31,7 @@ export function randMitKalender(profil, tag, termine = []) {
   const ausKalender = schlafenszeitAusKalender(termine, tag);
   return ausKalender ? { ...rand, sleepTime: ausKalender } : rand;
 }
+import { mitteilungErlaubt } from "./mitteilungs-bereiche.js";
 import { lueckeAusSpeicher, lueckeGefragtMerken, trainingsTageAusQuellen } from "./luecke.js";
 
 export const MAX_GEPLANT = 60;
@@ -230,7 +231,9 @@ export function mitteilungsPlan({ store, jetzt, luecke = null, vorausblicke = []
     return (t >= von && t <= bis) || (t + 1440 >= von && t + 1440 <= bis);
   };
 
+  const einstellungen = store.getSettings();
   return plan
+    .filter((m) => mitteilungErlaubt(einstellungen, m.art))
     .filter(imWachfenster)
     .filter((m) => m.tag > jetzt.tag || minuten(m.uhrzeit) > minuten(jetzt.uhrzeit))
     .sort((a, b) => `${a.tag} ${a.uhrzeit}`.localeCompare(`${b.tag} ${b.uhrzeit}`))

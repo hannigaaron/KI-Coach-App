@@ -17,6 +17,8 @@
  * `packages/coach/src/off.ts`, damit der Rechenkern ohne Netz testbar bleibt.
  */
 
+import { packungAusAngabe } from "./portion.js";
+
 export interface Naehrwerte {
   kcal: number;
   proteinG: number;
@@ -35,6 +37,10 @@ export interface Produkt {
   per100: Naehrwerte;
   /** Gewicht einer Portion in Gramm, wenn der Hersteller eine angibt. */
   portionG?: number;
+  /** Gramm einer ganzen Packung, gelesen aus der Packungsangabe. */
+  packungG?: number;
+  /** Gramm eines einzelnen Stücks, wenn die Packung mehrere gleiche enthält ("6 x 125 g"). */
+  stueckG?: number;
   /** Ballaststoffe je 100 g. Erklaeren die Luecke zwischen Etikett und Makrorechnung. */
   ballaststoffeG?: number;
   /** Zucker und Salz je 100 g, wie auf dem Etikett. */
@@ -95,6 +101,7 @@ export function produktAusOff(roh: unknown): Produkt | null {
     menge: text(p.quantity),
     per100,
     portionG: portionInGramm(text(p.serving_size)) ?? undefined,
+    ...(packungAusAngabe(text(p.quantity)) ?? {}),
     ballaststoffeG: zahl(n.fiber_100g) ?? undefined,
     zuckerG: zahl(n.sugars_100g) ?? undefined,
     salzG: zahl(n.salt_100g) ?? undefined,
