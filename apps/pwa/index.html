@@ -372,18 +372,22 @@ try {
       </div>
       <div id="mealFeedback" class="feedback" hidden></div>
 
-      <h2 class="abschnitt">Wie ging es dir danach</h2>
-      <div id="feelingRow" class="feelings"></div>
+      <details class="ci-jetzt">
+        <summary><span><b>Wie ging es dir danach?</b><small>Ein Tipp, daevo merkt sich, was dir gut tut</small></span><span class="ci-plus" aria-hidden="true"></span></summary>
+        <div id="feelingRow" class="feelings"></div>
+      </details>
 
       <h2 class="abschnitt">Rest des Tages</h2>
       <p class="sub" id="restSatz"></p>
 
-      <label class="feld-label">Welche Mahlzeiten kommen heute noch</label>
-      <div id="restMahlzeiten" class="pills"></div>
-
-      <div class="field"><label for="fridgeInput">Was hast du zu Hause</label>
-        <textarea id="fridgeInput" rows="2" placeholder="Eier, Reis, Brokkoli, Magerquark"></textarea>
-      </div>
+      <details class="ci-jetzt">
+        <summary><span><b>Mahlzeiten und Vorrat</b><small>Was noch kommt und was du zu Hause hast</small></span><span class="ci-plus" aria-hidden="true"></span></summary>
+        <label class="feld-label">Welche Mahlzeiten kommen heute noch</label>
+        <div id="restMahlzeiten" class="pills"></div>
+        <div class="field"><label for="fridgeInput">Was hast du zu Hause</label>
+          <textarea id="fridgeInput" rows="2" placeholder="Eier, Reis, Brokkoli, Magerquark"></textarea>
+        </div>
+      </details>
 
       <button id="btnRestPlanen" class="primary breit">Rest aufteilen und Vorschläge holen</button>
       <button id="btnSuggest" class="ghost breit">Nur eine Mahlzeit vorschlagen</button>
@@ -644,6 +648,29 @@ try {
       </header>
       <div class="blatt-scroll" id="morgenInhalt"></div>
       <div class="mg-fuss"><button type="button" id="morgenAuswerten" class="tr-weiter" disabled>Auswerten</button></div>
+    </div>
+  </div>
+
+  <!-- Der Mittags Check-in. Eigenes Fenster, erreichbar unter Check-ins:
+       drei Zahlen, danach sagt daevo, ob es am Essen lag. -->
+  <div id="mittagBlatt" class="blatt mg-blatt" hidden>
+    <div class="blatt-innen" role="dialog" aria-modal="true" aria-labelledby="mittagTitel">
+      <header class="blatt-kopf">
+        <h2 id="mittagTitel">Mittags Check-in</h2>
+        <button id="mittagZu" class="icon-btn" aria-label="Schließen"><span class="kreuz"></span></button>
+      </header>
+      <div class="blatt-scroll" id="mittagInhalt">
+      <p class="fineprint" id="mittagSub">Nach dem Mittagessen. Drei Zahlen, danach sage ich dir, ob es am Essen lag.</p>
+      <fieldset class="mg-frage ci-stufen"><legend>Energie</legend><input id="mEnergie" type="hidden" value="7"><div class="ci-skala" data-stufen="mEnergie" data-stufen-fuenf></div>
+        <div class="mg-enden"><span>leer</span><span>voll da</span></div></fieldset>
+      <fieldset class="mg-frage ci-stufen"><legend>Konzentration</legend><input id="mKonz" type="hidden" value="7"><div class="ci-skala" data-stufen="mKonz" data-stufen-fuenf></div>
+        <div class="mg-enden"><span>zerstreut</span><span>klar</span></div></fieldset>
+      <fieldset class="mg-frage ci-stufen"><legend>Sättigung</legend><input id="mSatt" type="hidden" value="5"><div class="ci-skala" data-stufen="mSatt" data-stufen-fuenf></div>
+        <div class="mg-enden"><span>hungrig</span><span>übervoll</span></div></fieldset>
+      <button id="btnMittag" class="primary big">Auswerten</button>
+      <pre class="pre" id="mittagBefund" hidden></pre>
+      <button id="btnMittagAlternative" class="ghost" hidden>Bessere Mahlzeit vorschlagen</button>
+      </div>
     </div>
   </div>
 
@@ -932,6 +959,7 @@ try {
         <button type="button" id="btnMorgenCheckin" class="ci-kachel"><small><svg class="sym" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/></svg><span id="ciMorgenStand">offen</span></small><b>Guten Morgen</b></button>
         <button type="button" id="btnAbendroutine" class="ci-kachel"><small><svg class="sym" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></svg><span id="ciAbendStand"></span></small><b>Abendroutine</b></button>
       </div>
+      <button type="button" id="btnMittagCheckin" class="ci-kachel ci-breit"><small><svg class="sym" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M12 7.5V12l3 2"/></svg><span id="ciMittagStand">14:00</span></small><b>Mittags Check-in</b></button>
       <h2 class="section-title">Deine Woche</h2>
       <div id="ciWoche" class="ci-woche"></div>
       <!-- Der tägliche Bogen bleibt, aber zugeklappt: wer öffnet, will meist
@@ -1152,7 +1180,7 @@ try {
   <section class="view" data-view="einkauf" hidden>
     <header class="bar"><button class="icon-btn back" data-back aria-label="Zurück"><span class="chev"></span></button><h1>Einkaufen</h1><div class="bar-spacer"></div></header>
     <div class="scroll">
-      <p class="sub" id="einkaufSub">Gerechnet aus deinen Tageszielen. Tippe einen Posten an, wenn du ihn gekauft hast.</p>
+      <p class="sub" id="einkaufSub"></p>
       <div class="field-row">
         <div class="field"><label for="einkaufTage">Für wie viele Tage</label>
           <input id="einkaufTage" type="number" inputmode="numeric" min="1" max="14" value="7"></div>
@@ -1253,20 +1281,6 @@ try {
         <button id="btnAufgabe" type="submit" class="tag-neu-knopf" aria-label="Aufgabe anlegen"><span class="ci-plus" aria-hidden="true"></span></button>
       </form>
       <p class="fineprint" id="aufgabeEcho"></p>
-
-      <div class="tag-karte" id="mittagKarte">
-      <div class="tag-karte-kopf"><h2>Mittags Check-in</h2><span>14:00</span></div>
-      <p class="fineprint" id="mittagSub">Nach dem Mittagessen. Drei Zahlen, danach sage ich dir, ob es am Essen lag.</p>
-      <fieldset class="mg-frage ci-stufen"><legend>Energie</legend><input id="mEnergie" type="hidden" value="7"><div class="ci-skala" data-stufen="mEnergie" data-stufen-fuenf></div>
-        <div class="mg-enden"><span>leer</span><span>voll da</span></div></fieldset>
-      <fieldset class="mg-frage ci-stufen"><legend>Konzentration</legend><input id="mKonz" type="hidden" value="7"><div class="ci-skala" data-stufen="mKonz" data-stufen-fuenf></div>
-        <div class="mg-enden"><span>zerstreut</span><span>klar</span></div></fieldset>
-      <fieldset class="mg-frage ci-stufen"><legend>Sättigung</legend><input id="mSatt" type="hidden" value="5"><div class="ci-skala" data-stufen="mSatt" data-stufen-fuenf></div>
-        <div class="mg-enden"><span>hungrig</span><span>übervoll</span></div></fieldset>
-      <button id="btnMittag" class="primary big">Auswerten</button>
-      <pre class="pre" id="mittagBefund" hidden></pre>
-      <button id="btnMittagAlternative" class="ghost" hidden>Bessere Mahlzeit vorschlagen</button>
-      </div>
 
       <!-- Zwei Werkzeuge für einen bestimmten Moment, deshalb zugeklappt als
            Kacheln. Ein Tipp klappt den Bereich darunter auf. -->
@@ -2000,7 +2014,7 @@ try {
         <button type="button" class="menu-zurueck" data-menu-zurueck><span class="chev"></span>Menü</button>
         <h2 class="menu-seitentitel">Alltag</h2>
         <div class="menu-liste">
-          <button class="menu-zeile" data-go="tag"><span class="menu-sym" data-sym="sonne"></span><span><b>Dein Tag</b><small>Briefing, Mittagscheck, Aufgaben</small></span></button>
+          <button class="menu-zeile" data-go="tag"><span class="menu-sym" data-sym="sonne"></span><span><b>Dein Tag</b><small>Briefing und Aufgaben</small></span></button>
           <button class="menu-zeile" data-go="kalender"><span class="menu-sym" data-sym="kalender"></span><span><b>Kalender</b><small>Termine, Lücken, Mahlzeiten</small></span></button>
           <button class="menu-zeile" data-go="balance"><span class="menu-sym" data-sym="waage"></span><span><b>Balance</b><small>Wo deine Zeit hingeht</small></span></button>
           <button class="menu-zeile" data-go="standards"><span class="menu-sym" data-sym="schild"></span><span><b>Mindeststandards</b><small>Deine Untergrenze, jede Woche</small></span></button>

@@ -5147,7 +5147,10 @@ button.pf-zeile { display: flex; align-items: center; gap: 14px; width: 100%; mi
 .tag-aufgaben { margin: 0; padding: 0; }
 .tag-aufgaben > li.tag-aufgabe { display: flex; flex-wrap: wrap; align-items: center; gap: 14px; padding: 14px 0; margin: 0; border: 0; border-bottom: 1px solid var(--border); border-radius: 0; background: none; box-shadow: none; }
 .tag-aufgabe .li-main { flex: 1; min-width: 0; }
-.tag-aufgabe .li-title { font-size: 16px; font-weight: 600; line-height: 1.3; }
+.tag-aufgabe .li-title { font-size: 16px; font-weight: 600; line-height: 1.3; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.tag-rest { list-style: none; padding: 12px 0 0; }
+button.tag-rest-knopf { min-height: 0; padding: 6px 0; border: 0; background: none; box-shadow: none; color: var(--accent-text); font-family: var(--schrift-text); font-size: 14px; cursor: pointer; }
+.ci-kachel.ci-breit { grid-column: 1 / -1; width: 100%; min-height: 0; margin-top: var(--s-3); }
 button.tag-meta, .tag-aufgabe .li-sub { display: block; margin-top: 3px; padding: 0; border: 0; background: none; box-shadow: none; color: var(--muted); font-family: var(--schrift-text); font-size: 14px; text-align: left; cursor: pointer; }
 button.tag-haken { flex: none; width: 26px; height: 26px; min-height: 0; padding: 0; border: 2px solid var(--muted); border-radius: 50%; background: none; box-shadow: none; cursor: pointer; transition: background var(--dauer-kurz, .18s), border-color var(--dauer-kurz, .18s); }
 .tag-aufgabe:first-child button.tag-haken { border-color: var(--brand); }
@@ -5385,3 +5388,18 @@ button.rz-mini.rz-tausch { color: var(--accent-text); }
 .sl-fuell { position: absolute; left: 0; top: 2px; bottom: 2px; border-radius: 4px; background: var(--ton); }
 .sl-unter { margin: 0; color: var(--muted); font-size: var(--t-xs); }
 @media (prefers-reduced-motion: no-preference) { .sl-fuell { transition: width 420ms var(--kurve, ease); } }
+
+/* ---------- Einkaufen: eine ruhige Zeile je Posten ---------- */
+#einkaufList { margin: 0; padding: 0; }
+#einkaufList > li.ek-zeile { display: flex; align-items: center; gap: 14px; padding: 12px 0; margin: 0; border: 0; border-bottom: 1px solid var(--border); border-radius: 0; background: none; box-shadow: none; }
+#einkaufList .ek-zeile .li-title { font-size: 16px; font-weight: 600; line-height: 1.3; }
+#einkaufList .ek-zeile .li-sub { margin-top: 2px; color: var(--muted); font-size: 14px; }
+#einkaufList .ek-zeile.erledigt .li-title { color: var(--muted); text-decoration: line-through; }
+#einkaufList .ek-zeile.erledigt button.tag-haken { background: var(--brand); border-color: var(--brand); }
+#einkaufList > li.ek-gruppe { list-style: none; margin: 22px 0 0; padding: 0 0 4px; border: 0; background: none; box-shadow: none; color: var(--muted); font-size: 13px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; }
+button.ek-zuhause { flex: none; min-height: 0; padding: 6px 4px; border: 0; background: none; box-shadow: none; color: var(--accent-text); font-family: var(--schrift-text); font-size: 14px; cursor: pointer; }
+
+/* Auswertung: drei Zeilen je Befund, der Rest hinter einem Tipp. */
+#empfehlungenInhalt .befund-text:not(.auf) { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; cursor: pointer; }
+#einkaufList .ek-zeile .li-main { flex: 1; min-width: 0; text-align: left; }
+[data-view="essen"] details.ci-jetzt { margin: var(--s-3) 0 var(--s-4); }
