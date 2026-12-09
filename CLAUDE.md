@@ -1196,6 +1196,55 @@ Weiter offen: der Swift Teil ist nirgends kompiliert, nichts lief auf einem
 Gerät, und die Impulse des Web Push Workers gelten nur für Geräte, die nach
 dieser Änderung neu gemeldet haben.
 
+### Zweiter Prüflauf, Dezember 2026
+
+Fünf Prüfer, rund 400 Sätze und Szenarien, der Nutzer hat alles zur Behebung
+freigegeben, was nerven oder zu schlechten Bewertungen führen könnte. Behoben:
+
+- **Chat ohne KI.** `istFrageOderVorhaben` in `agent.ts`: "Kann ich Pizza
+  essen", "Morgen esse ich Pizza", "Ich muss noch Milch kaufen", "Eier habe ich
+  noch" und "Erinnere mich ans Magnesium" tragen nichts mehr ein, beim Diktat
+  fehlt das Fragezeichen. "Mach den Quark weg", "Streich den Reis" nehmen den
+  Posten raus. "Statt 200 g waren es 300 g" und "Das waren eigentlich 300 g"
+  korrigieren, die zweite Menge gilt bei "statt" und "sondern". "Ich hab
+  Fieber, soll ich trainieren" sagt Pause und Arzt, "Ich kann nicht mehr" und
+  "Ich hasse meinen Körper" nennen die Telefonseelsorge. "Neue Aufgabe:
+  Wohnung streichen" legt an, "Hab die Rechnung bezahlt, erledigt" und
+  "Steuer und Zahnarzt sind erledigt" haken ab, jede Aufgabe einzeln. "Erinnere
+  mich später" fragt nach der Uhrzeit.
+- **Aufgaben.** Der Blick auf morgen nennt abends die offenen Aufgaben von
+  heute und alles Überfällige. Eine Aufgabe, die allein grösser ist als der
+  ganze Tag, sperrt keine kleinere mehr, sie bleibt sichtbar auf morgen mit dem
+  Hinweis, sie aufzuteilen. Briefing und Dein Tag haben bei Gleichstand dasselbe
+  Alter im Rang. Feierabend ist eine Rechnung, `feierabendFuerTag`: unter der
+  Woche 21 Uhr, am Wochenende die 13,5 Stunden, nie nach der Abendroutine.
+  Die Wortlisten sind enger: Sonderangebot, Kundalini, Berechnung, Europa und
+  Geldbeutel zählen nicht mehr.
+- **Mahlzeiten.** Bei Aufstehen ab 2 Stunden vor oder nach 7 Uhr rücken Mittag,
+  Snack und Abend mit, in der Schicht stehen sie in der richtigen Reihenfolge.
+  Zwischen zwei Mahlzeiten liegen in der ersten Suche 45 Minuten. Die
+  "nach dem Training" Rolle bekommt die zeitlich nächste Mahlzeit. Das
+  Abendessen ist bis 45 Minuten vor dem Schlafen nie vorbei, solange nichts
+  eingetragen ist. Ab 900 kcal und bei mehr als 20 Prozent Abweichung vom Rest
+  steht ein Hinweis. Das Wachfenster über Mitternacht rechnet in Ortszeit.
+- **Mitteilungen.** Der Abend rückt vor, wenn eine eigene Erinnerung knapp
+  danach liegt, ein Überlauf über Mitternacht geht auf den nächsten Tag. Der
+  Ruhetag gilt für jeden geplanten Tag, auch über den Worker. Nach einem
+  schweren Gespräch ruht nur, was vor `belastetBis` liegt. Der Blick auf morgen
+  sagt ohne Titel "auf einem Termin".
+- **Kalenderwache.** Gedenktage nur um 00:00 und als ganzes Wort, jeder Block ab
+  12 Stunden zählt nicht, "Zwei Termine überschneiden sich" trägt den Tag, die
+  Kennung der Trainingsmeldung ist stabil. Swift nicht kompiliert.
+
+Nicht behoben, aus Aufwand oder weil es eine Entscheidung braucht: eine
+Satzzahl je Partie, die Mitteilung "Deine Nacht ist da" bei weggewischtem
+Morgen Check-in, Aufgaben die auf einer Mahlzeit liegen (`essensfenster` der
+Aufgabenplanung rechnet anders als `tagesessen`), Lücke, Wochenbogen und
+Rückblick bei sehr spätem Aufstehen, "2 Stück Pizza" als zwei Stücke, Marken
+aus Open Food Facts mit fremden Namen, "Wasser korrigieren" per Satz, der
+Datenschutz der Geburtstagsnamen auf dem Sperrbildschirm, `passtSchluessel`
+wird nicht aufgeräumt und `pruefen` in der Wache läuft ohne Sperre.
+
 Kalender, `apps/pwa/js/kalender-zeitleiste.js`: sieben Tage zum Antippen,
 darunter "5 h verplant · frei 15:45 bis 22:45" und eine Zeitleiste mit
 Terminen, Essen (Foto, Kalorien, Austauschen als Zeichen), Aufgaben zum

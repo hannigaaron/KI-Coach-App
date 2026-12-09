@@ -1853,7 +1853,7 @@ export async function runOffline(
   // Ein Termin mit "Müller" ist kein Produkt von Müller: mit Terminwörtern im
   // Satz kommt der Kalenderzweig weiter unten zum Zug.
   if (MARKEN.some((m) => enthaeltMarke(text, m)) && !istAufzaehlung(text)
-    && !/\b(termin\w*|kunde|kundin|verschieb\w*|verleg\w*|absag\w*|kalender|meeting|call)\b/.test(text)) {
+    && !/\b(termin\w*|kunde|kundin|verschieb\w*|verleg\w*|absag\w*|kalender|meeting|call|schreib\w*|geschrieben|anruf\w*|anrufen|telefon\w*|mail\w*|angebot\w*|gesprochen|besprech\w*|treffen|getroffen)\b/.test(text)) {
     const gramm = extractGramm(text);
     // Der Haendlername gehoert nicht in den Suchbegriff: "Skyr von Lidl"
     // findet weniger als "Skyr".
@@ -2008,6 +2008,10 @@ export async function runOffline(
   // Erinnerungen vor allem, was einträgt. "Erinnere mich um 8 an das
   // Training" ist kein Training, und "an meine Tabletten" keine Aufgabe.
   const erinnerung = erinnerungAus(nachricht);
+  // "Erinnere mich später an die Tablette": ohne Uhrzeit wird nichts geraten, sondern gefragt.
+  if (!erinnerung && /\berinner\w* mich\b/.test(text) && !/\b(was|wie|wann|warum|woran)\b.*\?/.test(text)) {
+    return { text: "Wann soll ich dich erinnern? Nenn eine Uhrzeit, zum Beispiel 'heute um 20 Uhr' oder 'jeden Tag um 8'. Angelegt habe ich noch nichts.", ausgeführt, source: "offline", unverstanden: true };
+  }
   if (erinnerung) {
     const antwort = await actions.erinnerungAnlegen(erinnerung);
     const ok = antwort.startsWith("Erinnerung angelegt");
@@ -2079,7 +2083,10 @@ export async function runOffline(
 
   // Abhaken vor dem Anlegen. "Angebot geschrieben, erledigt" enthaelt beides,
   // und wer abhaken will, bekam sonst dieselbe Aufgabe ein zweites Mal.
-  if (pattern("erledigt", "abhaken", "hake ab", "fertig mit", "hab ich gemacht", "ist durch").test(text)) {
+  // "Hab die Steuer gemacht", "Rechnung bezahlt": ein Haken, wenn kein Essen und kein Training gemeint ist.
+  const getanSatz = (/\b(hab|habe)\b.*\b(gemacht|bezahlt|geschrieben|geschickt|abgeschickt|gebucht)\b/.test(text) || /\bbin ich fertig\b/.test(text))
+    && !/\b(training|einheit|sport|gym|hausaufgabe\w*)\b/.test(text) && parseMealOffline(text).entries.length === 0;
+  if (getanSatz || pattern("erledigt", "abhaken", "hake ab", "fertig mit", "hab ich gemacht", "ist durch").test(text)) {
     // Eine Verneinung hakt nichts ab: "Die Steuer ist noch nicht erledigt"
     // schloss vorher die Steuer, bei Todoist gleich dort. Gelesen wird je
     // Satzteil, und nur ein Teil ohne Verneinung zählt.
@@ -2361,7 +2368,8 @@ export async function runOffline(
   if (anlegen && !/\?\s*$/.test(text.trim())) {
     const inhalt = nachricht
       .replace(/^.*?(ich muss noch|nicht vergessen zu|steht noch an|auf die liste|erinnere mich daran)\s*,?\s*/i, "")
-      .replace(/^\s*(?:leg(?: mir)?\s+)?(?:eine?\s+)?(?:neue\s+)?aufgabe\s*(?:an)?\s*[:,-]?\s*/i, "")
+      .replace(/^\s*(?:leg(?: mir)?\s+)?(?:eine?\s+)?(?:neue\s+)?aufgabe\s*(?:an|hinzufügen|hinzufuegen|erstellen|anlegen)?\s*[:,-]?\s*/i, "")
+      .replace(/^\s*(?:to ?do|todo)\s*[:,-]\s*/i, "")
       .replace(/\s+als aufgabe\s*(an)?\s*$/i, "")
       .replace(/^[\s:,-]+/, "")
       .trim();

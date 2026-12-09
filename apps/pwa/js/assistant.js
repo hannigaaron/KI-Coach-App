@@ -2401,6 +2401,11 @@ function trainingFuerBriefing(tagIso) {
  * wichtig da, alles andere zählt nur als Zahl: wer abends eine lange Liste
  * liest, schläft schlechter, nicht besser.
  */
+/** Gefaltete Suchwörter wie "fruehstueck" heissen in der Antwort Frühstück. */
+function anzeigeName(t) {
+  return String(t ?? "").replace(/fruehstueck/gi, "Frühstück").replace(/\bmittagessen\b/gi, "Mittagessen").replace(/\babendessen\b/gi, "Abendessen");
+}
+
 function abendroutineFuer(heute, morgenIso, jetzt) {
   const profil = store.getProfile();
   if (!profil) return undefined;
@@ -3684,7 +3689,7 @@ export function buildActions({ onChange, anhaenge = [], anbieter = provider() } 
           : meals[meals.length - 1];
       if (!treffer) {
         return gesucht
-          ? (gesucht.split(/\s+/).length > 3 ? `Dazu finde ich ${tagWort(day, todayIso())} keinen passenden Eintrag.` : `Dazu finde ich ${tagWort(day, todayIso())} keinen Eintrag mit ${suche}.`)
+          ? (gesucht.split(/\s+/).length > 3 ? `Dazu finde ich ${tagWort(day, todayIso())} keinen passenden Eintrag.` : `Dazu finde ich ${tagWort(day, todayIso())} keinen Eintrag mit ${anzeigeName(suche)}.`)
           : `${fuer} steht noch keine Mahlzeit drin.`;
       }
       const posten = (treffer.entries || []).map((e) => `${e.quantity} ${e.name}`).join(", ");
@@ -3732,7 +3737,7 @@ export function buildActions({ onChange, anhaenge = [], anbieter = provider() } 
       }
       if (!treffer) {
         return gesucht
-          ? (gesucht.split(/\s+/).length > 3 ? "Dazu finde ich heute keinen passenden Eintrag." : `Dazu finde ich heute keinen Eintrag mit ${posten}.`)
+          ? (gesucht.split(/\s+/).length > 3 ? "Dazu finde ich heute keinen passenden Eintrag." : `Dazu finde ich heute keinen Eintrag mit ${anzeigeName(posten)}.`)
           : "Für heute steht noch keine Mahlzeit drin, die ich ändern könnte.";
       }
 

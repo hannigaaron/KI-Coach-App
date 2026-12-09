@@ -1286,3 +1286,12 @@ test("Zweiter Prüflauf: Fragen und Vorhaben sind kein Essen, Rücknahme per Ver
   assert.equal(zwei.log.filter((z) => z.startsWith("abhaken:")).length, 2);
   assert.match((await lauf("Hab die Rechnung bezahlt, erledigt")).log[0]!, /Rechnung/);
 });
+
+test("Erinnerung ohne Uhrzeit: Rückfrage statt Raten, und 'erinnerst du dich' bleibt eine Gedächtnisfrage", async () => {
+  const lauf = async (satz: string) => { const log: string[] = []; const r = await runOffline(satz, stubActions(log)); return { log, text: r.text }; };
+  const r = await lauf("Erinnere mich später an die Tablette");
+  assert.match(r.text, /Wann soll ich dich erinnern/);
+  assert.deepEqual(r.log, []);
+  const g = await lauf("Erinnerst du dich an meine Schwester");
+  assert.ok(!/Wann soll ich dich erinnern/.test(g.text));
+});
