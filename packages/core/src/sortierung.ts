@@ -31,7 +31,7 @@ export interface Einstufung {
  * Zusammengesetzte Wörter zählen ("Kundenangebot"). Vertrag steht nicht drin:
  * einen Handyvertrag zu kündigen bringt keinen Umsatz.
  */
-const UMSATZ = /\b(kund\w*|angebot\w*|umsatz\w*|abschluss|verkauf\w*|akquise\w*|leads?|upsell\w*|pitch\w*|offerte\w*|auftrag(s\w*|e)?|auftraege)\b|kunden|angebot|verkauf|umsatz/;
+const UMSATZ = /\b(kunde\w*|kunden\w*|kundin\w*|kundschaft|umsatz\w*|abschluss|verkaufs\w*|verkauf|akquise\w*|upsell\w*|offerte\w*|auftrag|auftraege|auftraggeber\w*|pitch(deck)?|leads)\b|\w*kunden\w*|(?<!sonder)angebot|\w*umsatz\w*/;
 
 function falte(s: string): string {
   return s.toLowerCase().replace(/ä/g, "ae").replace(/ö/g, "oe").replace(/ü/g, "ue").replace(/ß/g, "ss");

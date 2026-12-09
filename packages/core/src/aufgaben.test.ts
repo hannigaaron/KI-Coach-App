@@ -164,8 +164,23 @@ test("eine grosse überfällige Aufgabe wird nicht von kleinen ohne Frist verdr�
       a({ text: "Klein b", minuten: 30, wichtigkeit: 1 }),
     ],
   });
-  assert.deepEqual(plan.heute.map((x) => x.text), []);
+  // Die grosse Aufgabe passt auch allein nicht in 90 Minuten. Sie sperrt den Tag nicht:
+  // die kleinen kommen rein, die grosse bleibt sichtbar auf morgen, mit Hinweis zum Aufteilen.
+  assert.deepEqual(plan.heute.map((x) => x.text), ["Klein a", "Klein b"]);
   assert.ok(plan.morgen.some((x) => x.text === "Überfällig gross"));
+  assert.ok(plan.begruendung.some((t) => /grösser als heute frei ist/.test(t)));
+});
+
+test("eine grosse überfällige Aufgabe, die passt, geht vor kleinen ohne Frist", () => {
+  const plan = priorisiere({
+    tag: HEUTE, freieMinuten: 150, bereitsGearbeitet: 0,
+    aufgaben: [
+      a({ text: "Überfällig gross", minuten: 120, wichtigkeit: 3, faellig: "2026-09-04" }),
+      a({ text: "Klein a", minuten: 30, wichtigkeit: 1 }),
+      a({ text: "Klein b", minuten: 30, wichtigkeit: 1 }),
+    ],
+  });
+  assert.deepEqual(plan.heute.map((x) => x.text), ["Überfällig gross", "Klein a"]);
 });
 
 test("gleiche Rangzahl: die Reihenfolge der Eingabe ändert das Ergebnis nicht", () => {

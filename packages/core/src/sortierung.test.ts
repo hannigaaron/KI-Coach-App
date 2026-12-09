@@ -23,7 +23,7 @@ test("Umsatz, Geld und Frist heute sind Stufe 1, wichtig ohne Frist Stufe 2, der
 });
 
 test("das Briefing sortiert: Stufe 1 vor 2, Wartendes getrennt, Abendtermine nach Feierabend extra", () => {
-  const termine = [termin("Kunde", h(9), h(10)), termin("Essen mit Freunden", h(20.5), h(21.5))];
+  const termine = [termin("Kunde", h(9), h(10)), termin("Essen mit Freunden", h(21.25), h(22))];
   const ablauf = tagesablauf({ tag: TAG, termine, profile: PROFIL, ziele: ZIELE });
   const b = tagesbriefing({
     art: "morgen", datum: "Dienstag", ablauf, essen: null, vorausblick: null, training: null,
@@ -53,4 +53,19 @@ test("leere Gruppen fallen weg", () => {
     aufgaben: [], ziele: { kcal: 3000, proteinG: 180 }, standards: [],
   } as never);
   assert.deepEqual(b.reihenfolge, []);
+});
+
+test("Wortlisten: Zufallstreffer sind keine Stufe 1, Zusammensetzungen schon", async () => {
+  const { aufgabeStufe } = await import("./sortierung.js");
+  const { darfNachFeierabend } = await import("./feierabend.js");
+  const stufe1 = (text: string) => aufgabeStufe({ text, wichtigkeit: 1 }, "2026-09-07").stufe === 1;
+  for (const text of ["Kundalini Yoga", "Sonderangebot Supermarkt prüfen", "Lead Gitarre üben", "Pitchfork Playlist", "Auftragsbuch Deko kaufen", "Fahrrad verkaufen", "Zahlen lernen", "Steuerung prüfen"]) {
+    assert.ok(!stufe1(text), text);
+  }
+  for (const text of ["Kundenangebot schreiben", "Angebot Müller", "Neukunden anrufen", "Stromrechnung bezahlen", "Steuererklärung"]) {
+    assert.ok(stufe1(text) || darfNachFeierabend({ text, wichtigkeit: 1 }), text);
+  }
+  for (const text of ["Berechnung Trainingsbelastung", "Hochrechnung Marathon", "Europa Reise planen", "Geldbeutel kaufen", "Mieter Tipps lesen", "Lohnt sich ein Buch", "Gehaltvolle Rezepte"]) {
+    assert.equal(darfNachFeierabend({ text, wichtigkeit: 1 }), false, text);
+  }
 });

@@ -96,6 +96,7 @@ import {
   bericht,
   berichtText,
   zeitplan,
+  feierabendFuerTag,
   feierabendZeitpunkt,
   darfNachFeierabend,
   abendplan,
@@ -2407,8 +2408,12 @@ function abendroutineFuer(heute, morgenIso, jetzt) {
   const wt = new Date(`${heute}T12:00:00`).getDay();
   const min = (u) => { const [h = 0, m = 0] = String(u).split(":").map(Number); return h * 60 + m; };
   let feierabend = "21:00";
-  if (wt === 0 || wt === 6) {
-    const f = feierabendZeitpunkt(min(randHeute.wakeTime), min(randHeute.sleepTime) <= min(randHeute.wakeTime) ? min(randHeute.sleepTime) + 1440 : min(randHeute.sleepTime));
+  {
+    // Dieselbe Rechnung wie im Briefing, `feierabendFuerTag`: Minuten ab Mitternacht.
+    const von = min(randHeute.wakeTime);
+    const bis = min(randHeute.sleepTime) <= von ? min(randHeute.sleepTime) + 1440 : min(randHeute.sleepTime);
+    const basis = new Date(`${heute}T00:00:00`).getTime();
+    const f = Math.round((feierabendFuerTag(basis + von * 60000, basis + bis * 60000) - basis) / 60000);
     feierabend = `${String(Math.floor((f % 1440) / 60)).padStart(2, "0")}:${String(f % 60).padStart(2, "0")}`;
   }
   // Feierabend nie nach dem Beginn der Abendroutine.
@@ -2461,7 +2466,10 @@ export function tagesbriefingFuer(artVorgabe = "morgen", jetzt = Date.now(), fue
     // "Frist heute" hiesse im Blick auf morgen den falschen Tag. Gemeint ist
     // der Tag des Briefings, also steht er da.
     const grund = tag !== heute && e.grund === "Frist heute" ? `Frist ${tagWort(tag, heute)}` : e.grund;
-    return hoch ? { stufe: hoch.stufe, grund: hoch.grund, punkte: e.punkte } : { stufe: e.stufe, grund, punkte: e.punkte };
+    // Dasselbe Alter wie in `aufgabenRang`, sonst sortieren Briefing und Dein Tag bei Gleichstand verschieden.
+    const alterTage = Math.max(0, Math.min(10, Math.floor((Date.parse(`${tag}T12:00:00`) - Date.parse(String(a.erstellt || "").slice(0, 10) || tag)) / 86400000) || 0));
+    const punkte = e.punkte + alterTage;
+    return hoch ? { stufe: hoch.stufe, grund: hoch.grund, punkte } : { stufe: e.stufe, grund, punkte };
   };
   if (tag === heute) {
     const { plan, zeiten } = tagesplan(jetzt);
@@ -2476,7 +2484,12 @@ export function tagesbriefingFuer(artVorgabe = "morgen", jetzt = Date.now(), fue
     const offen = alleAufgaben().filter((a) => !a.erledigt);
     const ids = new Set();
     const gewaehlt = [];
-    for (const a of [...(plan?.morgen || []), ...offen.filter((x) => x.faellig === tag)]) {
+    // Was heute offen bleibt, ist morgen dran: der Blick auf morgen am Abend
+    // verschwieg vorher Steuer und Rechnung mit Frist heute. Dazu alles
+    // Überfällige, das nicht bewusst verschoben ist.
+    const bleibt = (plan?.heute || []).filter((x) => !x.erledigt);
+    const ueberfaellig = offen.filter((x) => x.faellig && x.faellig <= tag && !(x.ab && x.ab > tag));
+    for (const a of [...(plan?.morgen || []), ...(tag === morgenIso ? bleibt : []), ...offen.filter((x) => x.faellig === tag), ...ueberfaellig]) {
       const k = a.id ?? a.text;
       if (ids.has(k)) continue;
       ids.add(k);

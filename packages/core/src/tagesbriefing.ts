@@ -1,4 +1,4 @@
-import { abendroutineBeginn, darfNachFeierabend, feierabendZeitpunkt } from "./feierabend.js";
+import { abendroutineBeginn, darfNachFeierabend, feierabendFuerTag } from "./feierabend.js";
 import { uhrzeit } from "./ical.js";
 import type { SortierGruppe, SortierPunkt, SortierStufe } from "./sortierung.js";
 import type { Tagesablauf } from "./tagesablauf.js";
@@ -143,7 +143,7 @@ const MAX_TERMINE = 6;
 function begrenzt(e: BriefingEingaben): { termine: Tagesablauf["termine"]; aufgaben: BriefingEingaben["aufgaben"]; feierabend: number | null } {
   const a = e.ablauf;
   if (!a) return { termine: [], aufgaben: e.aufgaben, feierabend: null };
-  const feierabend = feierabendZeitpunkt(a.wachVon, a.wachBis);
+  const feierabend = feierabendFuerTag(a.wachVon, a.wachBis);
   const abend = abendroutineBeginn(a.wachBis);
   const tag = a.tag;
   const aufgaben = e.aufgaben.filter((x) => {
@@ -496,7 +496,7 @@ export function briefingPunkte(e: BriefingEingaben): BriefingPunkt[] {
   const tag = e.ablauf?.tag ?? (e.essen?.mahlzeiten[0] ? new Date(e.essen.mahlzeiten[0].um).toISOString().slice(0, 10) : "");
   const punkte: BriefingPunkt[] = [];
   if (e.ablauf) {
-    const fa = feierabendZeitpunkt(e.ablauf.wachVon, e.ablauf.wachBis);
+    const fa = feierabendFuerTag(e.ablauf.wachVon, e.ablauf.wachBis);
     punkte.push({ art: "feierabend", um: fa, titel: "Feierabend", unter: "Ab jetzt kein Termin und keine Aufgabe mehr" });
   }
   for (const t of e.ablauf?.termine ?? []) {

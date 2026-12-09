@@ -129,6 +129,7 @@ export function priorisiere(eingabe: PlanEingabe): Plan {
   // Platz einnehmen. Sonst verdrängten drei kleine Aufgaben ohne Frist die
   // grosse, die seit Tagen überfällig ist.
   let schlechtesteErlaubte = 3;
+  let zuGross: Aufgabe | null = null;
 
   for (const { a, stufe } of bewertet) {
     // Verschoben heisst verschoben. Eine Aufgabe, die heute wieder oben steht,
@@ -143,7 +144,10 @@ export function priorisiere(eingabe: PlanEingabe): Plan {
       belegt += a.minuten;
       continue;
     }
-    if (heute.length < MAX_HEUTE && belegt + a.minuten > budget) schlechtesteErlaubte = Math.min(schlechtesteErlaubte, stufe);
+    // Eine Aufgabe, die allein grösser ist als der ganze Tag, sperrt keine
+    // kleinere: sonst bleibt der Tag leer, weil eine 300 Minuten Aufgabe nie passt.
+    if (a.minuten > budget && !zuGross) zuGross = a;
+    else if (heute.length < MAX_HEUTE && belegt + a.minuten > budget) schlechtesteErlaubte = Math.min(schlechtesteErlaubte, stufe);
     // Passt nicht mehr. Eine Aufgabe mit Frist heute wandert trotzdem nicht
     // ins Nirgendwo, sondern sichtbar auf morgen, mit Grund.
     if (ueberfaellig || (a.faellig && a.faellig <= naechsterTag(eingabe.tag))) morgen.push(a);
@@ -155,6 +159,13 @@ export function priorisiere(eingabe: PlanEingabe): Plan {
     begruendung.push("Heute passt keine Aufgabe mehr rein. Das ist kein Versagen, das ist der Kalender.");
   } else if (heute.length > 0) {
     begruendung.push(`${heute.length} ${heute.length === 1 ? "Aufgabe" : "Aufgaben"} für heute, zusammen ${belegt} Minuten.`);
+  }
+
+  if (zuGross) {
+    begruendung.push(
+      `„${(zuGross as Aufgabe).text}“ braucht ${(zuGross as Aufgabe).minuten} Minuten und ist damit grösser als heute frei ist. ` +
+      "Teil sie in Schritte, dann passt der erste heute hinein.",
+    );
   }
 
   const heuteFaellig = morgen.filter((a) => a.faellig && a.faellig <= eingabe.tag);
