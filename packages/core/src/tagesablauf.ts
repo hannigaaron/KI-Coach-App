@@ -104,7 +104,10 @@ export function tagesablauf(params: {
   const wachVon = zeitAmTag(tag, rand.wakeTime);
   // Geht jemand nach Mitternacht ins Bett, endet der Wachtag am nächsten Tag.
   const rohBis = zeitAmTag(tag, rand.sleepTime);
-  const wachBis = rohBis > wachVon ? rohBis : rohBis + 86400_000;
+  // Nach Mitternacht über die Ortszeit des Folgetags, nicht mit 24 Stunden
+  // addieren: an den Tagen der Zeitumstellung läge das Ende sonst eine Stunde daneben.
+  const naechster = (() => { const d = new Date(`${tag}T12:00:00`); d.setDate(d.getDate() + 1); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; })();
+  const wachBis = rohBis > wachVon ? rohBis : zeitAmTag(naechster, rand.sleepTime);
 
   // Derselbe Termin aus zwei Kalendern, etwa ein Feiertag in iCloud und in
   // Google, steht sonst doppelt da und zählt doppelt in der Auslastung.

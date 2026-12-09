@@ -194,3 +194,22 @@ test("Termine ohne Lücke hintereinander: das Mittagessen liegt davor, nicht im 
     assert.ok(!(mittag.um < b && ende > v), `Mittag ${uhrzeit(mittag.um)} liegt in ${von} bis ${bis}`);
   }
 });
+
+test("Schicht: wer um 14 Uhr aufsteht, isst über den Wachtag verteilt und in der richtigen Reihenfolge", () => {
+  const profil: UserProfile = { ...PROFIL, wakeTime: "14:00", sleepTime: "02:00", sessions: [] };
+  const ablauf = tagesablauf({ tag: TAG, termine: [], profile: profil, ziele: ZIELE });
+  const p = tagesessen({ ablauf, ziele: ZIELE, trainings: [] });
+  const reihe = ["fruehstueck", "mittagessen", "snack", "abendessen"];
+  const arten = [...p.mahlzeiten].sort((x, y) => x.um - y.um).map((m) => reihe.indexOf(m.art));
+  assert.deepEqual(arten, [...arten].sort((x, y) => x - y), "Reihenfolge");
+  const zeiten = [...p.mahlzeiten].sort((x, y) => x.um - y.um).map((m) => m.um);
+  for (let i = 1; i < zeiten.length; i++) assert.ok(zeiten[i]! - zeiten[i - 1]! >= 45 * 60000, "mindestens 45 Minuten Abstand");
+  assert.ok(zeiten[zeiten.length - 1]! - zeiten[0]! >= 5 * 3600000, "über mehrere Stunden verteilt");
+});
+
+test("Abendessen um 22 Uhr ohne Eintrag ist nicht vorbei", () => {
+  const ablauf = tagesablauf({ tag: TAG, termine: [], profile: PROFIL, ziele: ZIELE });
+  const jetzt = new Date(`${TAG}T21:40:00`).getTime();
+  const p = tagesessen({ ablauf, ziele: ZIELE, trainings: [], jetzt });
+  assert.ok(p.mahlzeiten.some((m) => m.art === "abendessen"), "Abendessen fehlt");
+});

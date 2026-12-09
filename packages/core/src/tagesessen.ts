@@ -223,6 +223,17 @@ export function tagesessen(p: {
     fruehstueck: { von: aufstehen + 0.25, bis: Math.max(aufstehen + 2.5, 10.5), wunsch: aufstehen + 0.75 },
   };
   const schlafen = stundeVon(a.wachBis) < aufstehen ? stundeVon(a.wachBis) + 24 : stundeVon(a.wachBis);
+  // Die festen Fenster gelten für einen Tag, der um 7 beginnt. Wer 2 Stunden
+  // oder mehr davon abweicht (Schicht), bekommt Mittag, Snack und Abend um
+  // denselben Abstand verschoben: Aufstehen um 14 Uhr ergab sonst vier
+  // Mahlzeiten in fünf Stunden und Mittag vor dem Frühstück.
+  const versatz = Math.abs(aufstehen - 7) >= 2 ? aufstehen - 7 : 0;
+  if (versatz !== 0) {
+    for (const art of ["mittagessen", "snack", "abendessen"] as MahlzeitArt[]) {
+      const f0 = fenster[art];
+      fenster[art] = { von: f0.von + versatz, bis: f0.bis + versatz, wunsch: f0.wunsch + versatz };
+    }
+  }
   const ez = p.essenszeiten;
   if (ez) {
     // Wer erst zwei Stunden nach dem Aufstehen isst, bekommt kein Frühstück
@@ -264,11 +275,14 @@ export function tagesessen(p: {
       if (fenster[davor].bis <= fenster[davor].von) davor = null;
     }
     if (davor) {
-      rollen[davor] = { training: "davor", grund: `90 Minuten vor ${tr.titel} um ${uhrzeit(tr.von)}: Kohlenhydrate, wenig Fett, damit du nicht leer reingehst` };
+      rollen[davor] = { training: "davor", grund: `vor ${tr.titel} um ${uhrzeit(tr.von)}: Kohlenhydrate, wenig Fett, damit du nicht leer reingehst` };
     }
     // Danach: die nächste Mahlzeit nach dem Ende, innerhalb von zwei Stunden.
-    const danach = (["fruehstueck", "abendessen", "snack", "mittagessen"] as MahlzeitArt[])
-      .find((art) => art !== davor && fenster[art].bis >= trEnde && fenster[art].von <= trEnde + 2);
+    // Die zeitlich nächste Mahlzeit nach dem Training bekommt die Rolle, nicht
+    // der Snack drei Stunden später, nur weil er in der Liste weiter vorn steht.
+    const danach = (["fruehstueck", "mittagessen", "snack", "abendessen"] as MahlzeitArt[])
+      .filter((art) => art !== davor && fenster[art].bis >= trEnde && fenster[art].von <= trEnde + 2)
+      .sort((x, y) => Math.max(fenster[x].wunsch, trEnde) - Math.max(fenster[y].wunsch, trEnde))[0];
     if (danach) {
       fenster[danach] = { ...fenster[danach], von: Math.max(fenster[danach].von, trEnde + 0.25), wunsch: Math.max(fenster[danach].wunsch, trEnde + 0.5) };
       rollen[danach] = { training: "danach", grund: `nach ${tr.titel}: die grösste Portion Protein des Tages` };
@@ -279,6 +293,9 @@ export function tagesessen(p: {
   const reihenfolge: MahlzeitArt[] = ["fruehstueck", "mittagessen", "snack", "abendessen"];
   const offen = reihenfolge.filter((art) => {
     if (gegesseneArten.has(art) || gewaehlt.some((w) => w.art === art)) return false;
+    // Abendessen ist nie vorbei, solange nichts eingetragen ist. Was nicht
+    // eingetragen ist, ist vergessen und nicht ausgefallen.
+    if (art === "abendessen") return !(p.jetzt && p.jetzt > a.wachBis - 45 * 60000);
     if (p.jetzt && amTag(a.tag, fenster[art].bis) < p.jetzt) return false;
     return true;
   });
@@ -345,15 +362,23 @@ export function tagesessen(p: {
   // Selbst gewählte Mahlzeiten stehen schon fest und blockieren ihre Zeit.
   const mahlzeitZeit = (um: number, art: MahlzeitArt) => ({ von: um, bis: um + (art === "snack" ? MIN_SNACK : MIN_ESSEN) * 60000 });
   const gesetzt: Array<{ von: number; bis: number }> = gewaehltePlanen().map((m) => mahlzeitZeit(m.um, m.art));
-  const untergrenze = Math.max(a.wachVon, p.jetzt ?? 0);
+  const untergrenzeTag = Math.max(a.wachVon, p.jetzt ?? 0);
+  let letzteEnde = 0;
   for (const anteil of anteile) {
+    // Mindestens 45 Minuten nach der vorigen Mahlzeit: so überholen sich
+    // Snack, Frühstück und Mittag in einer kurzen Lücke nicht mehr.
+    const abstandAb = Math.max(untergrenzeTag, letzteEnde ? letzteEnde + 45 * 60000 : 0);
+    // Der Abstand gilt für die erste Suche. Findet sich damit nichts, gilt wieder nur Aufstehen und jetzt,
+    // sonst landete die Mahlzeit in der Rückfallstufe auf einem Termin.
+    const untergrenze = untergrenzeTag;
     const art = anteil.art;
     // Eine Mahlzeit liegt weder auf einem Termin noch auf einer anderen
     // Mahlzeit: die Lücken ohne die schon gesetzten.
     const frei = { ...freiTag, luecken: ohneBelegt(freiTag.luecken, gesetzt) };
     const f = fenster[art];
-    const von = Math.max(amTag(a.tag, f.von), p.jetzt ?? 0);
-    const bis = amTag(a.tag, f.bis);
+    const von = Math.max(amTag(a.tag, f.von), abstandAb);
+    // Abends nach dem Fenster: jetzt ist die Zeit, nicht ein Fenster von gestern.
+    const bis = art === "abendessen" && p.jetzt && amTag(a.tag, f.bis) < p.jetzt ? Math.min(a.wachBis, p.jetzt + 90 * 60000) : amTag(a.tag, f.bis);
     const wunsch = Math.max(amTag(a.tag, f.wunsch), von);
     const dauer = art === "snack" ? MIN_SNACK : MIN_ESSEN;
     const platz = bis > von ? platzImFenster(frei, von, bis, wunsch, dauer) : null;
@@ -414,6 +439,7 @@ export function tagesessen(p: {
       }
     }
     gesetzt.push(mahlzeitZeit(um, art));
+    letzteEnde = um + dauer * 60000;
 
     const ergebnis = rezeptEmpfehlungen({
       ziel: { kcal: anteil.kcal, proteinG: anteil.proteinG, fatG: anteil.fatG, carbsG: anteil.carbsG },
@@ -449,6 +475,15 @@ export function tagesessen(p: {
     });
   }
 
+  // Hinweise zu dem, was wirklich dasteht, nicht zum Anteil vor der Rezeptwahl.
+  const gross = mahlzeiten.filter((m) => m.art !== "snack" && m.kcal > 900 && !hinweise.some((h) => /1200/.test(h)));
+  if (gross.length) {
+    hinweise.push(`${gross[0]!.name} hat ${gross[0]!.kcal} kcal und ist damit viel für eine Mahlzeit. Teil es auf zwei Gelegenheiten, wenn es dir zu viel wird.`);
+  }
+  const geplantKcal = mahlzeiten.reduce((x, m) => x + m.kcal, 0);
+  if (mahlzeiten.length && rest.kcal >= 300 && Math.abs(geplantKcal - rest.kcal) / rest.kcal > 0.2) {
+    hinweise.push(`Die Vorschläge decken ${geplantKcal} von ${Math.round(rest.kcal)} offenen kcal. Ein Rezept lässt sich nicht beliebig klein oder gross rechnen.`);
+  }
   return { mahlzeiten: [...mahlzeiten, ...gewaehltePlanen()].sort((x, y) => x.um - y.um), gegessenKcal: Math.round(summe.kcal - gewaehlt.reduce((x, w) => x + gewaehltSumme(w).kcal, 0)), hinweise };
 }
 
