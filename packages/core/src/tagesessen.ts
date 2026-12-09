@@ -110,7 +110,22 @@ const MIN_ESSEN = 20;
 const MIN_SNACK = 10;
 
 function amTag(tag: string, stunden: number): number {
-  return new Date(`${tag}T00:00:00`).getTime() + Math.round(stunden * 60) * 60000;
+  // Über die Ortszeit setzen, nicht Millisekunden addieren: an den Tagen der
+  // Zeitumstellung ist der Tag 23 oder 25 Stunden lang, und 12:30 läge sonst
+  // eine Stunde daneben.
+  const d = new Date(`${tag}T00:00:00`);
+  d.setMinutes(Math.round(stunden * 60));
+  return d.getTime();
+}
+
+/** Zieht belegte Zeiträume von den freien Lücken ab. Kürzere als MIN_SNACK fallen weg. */
+function ohneBelegt(luecken: Tagesablauf["luecken"], belegt: Array<{ von: number; bis: number }>): Tagesablauf["luecken"] {
+  return belegt.reduce((ls, x) => ls.flatMap((l) => {
+    if (x.bis <= l.von || x.von >= l.bis) return [l];
+    return [{ von: l.von, bis: x.von }, { von: x.bis, bis: l.bis }]
+      .filter((r) => r.bis - r.von >= MIN_SNACK * 60000)
+      .map((r) => ({ ...r, minuten: Math.round((r.bis - r.von) / 60000) }));
+  }), luecken);
 }
 
 function stundeVon(ms: number): number {
@@ -195,6 +210,7 @@ export function tagesessen(p: {
       .map((r) => ({ ...r, minuten: Math.round((r.bis - r.von) / 60000) }));
   }), a.luecken);
   const frei: Tagesablauf = { ...a, luecken };
+  const freiTag = frei;
   // Um das letzte Training des Tages wird gegessen: davor etwas Leichtes,
   // danach die grosse Mahlzeit. Bei zweien wäre die Mittagspause sonst
   // schon das Essen "nach dem Training" und der Abend leer.
@@ -234,13 +250,24 @@ export function tagesessen(p: {
     const trEnde = stundeVon(tr.bis);
     // Davor: die Mahlzeit, deren Fenster 1 bis 3 Stunden vor dem Training
     // liegt. Gibt es keine, wird der Snack der Snack davor.
-    const davor = (["mittagessen", "snack", "fruehstueck", "abendessen"] as MahlzeitArt[])
+    let davor: MahlzeitArt | null = (["mittagessen", "snack", "fruehstueck", "abendessen"] as MahlzeitArt[])
       .find((art) => fenster[art].von <= trStart - 1 && fenster[art].bis >= trStart - 3) ?? "snack";
-    const wunschDavor = trStart - 1.5;
-    fenster[davor] = { von: Math.max(fenster[davor].von, trStart - 3), bis: Math.min(Math.max(fenster[davor].bis, trStart - 0.75), trStart - 0.5), wunsch: wunschDavor };
-    rollen[davor] = { training: "davor", grund: `90 Minuten vor ${tr.titel} um ${uhrzeit(tr.von)}: Kohlenhydrate, wenig Fett, damit du nicht leer reingehst` };
+    // Liegt das Training so früh, dass die Zeit davor noch vor dem Aufstehen
+    // läge, gibt es keine Mahlzeit davor: ein Snack um 15 Uhr als Vorbereitung
+    // auf ein Training um 7:30 war der Fehler. Dort zählt nur das Essen danach.
+    const davorVon = Math.max(aufstehen + 0.25, trStart - 3);
+    const davorBis = trStart - 0.5;
+    if (davorBis - davorVon < 0.25) davor = null;
+    if (davor) {
+      const wunschDavor = Math.max(davorVon, trStart - 1.5);
+      fenster[davor] = { von: Math.max(fenster[davor].von, davorVon), bis: Math.min(Math.max(fenster[davor].bis, trStart - 0.75), davorBis), wunsch: wunschDavor };
+      if (fenster[davor].bis <= fenster[davor].von) davor = null;
+    }
+    if (davor) {
+      rollen[davor] = { training: "davor", grund: `90 Minuten vor ${tr.titel} um ${uhrzeit(tr.von)}: Kohlenhydrate, wenig Fett, damit du nicht leer reingehst` };
+    }
     // Danach: die nächste Mahlzeit nach dem Ende, innerhalb von zwei Stunden.
-    const danach = (["abendessen", "snack", "mittagessen"] as MahlzeitArt[])
+    const danach = (["fruehstueck", "abendessen", "snack", "mittagessen"] as MahlzeitArt[])
       .find((art) => art !== davor && fenster[art].bis >= trEnde && fenster[art].von <= trEnde + 2);
     if (danach) {
       fenster[danach] = { ...fenster[danach], von: Math.max(fenster[danach].von, trEnde + 0.25), wunsch: Math.max(fenster[danach].wunsch, trEnde + 0.5) };
@@ -315,8 +342,15 @@ export function tagesessen(p: {
 
   const genutzt = new Set<string>();
   const mahlzeiten: GeplanteMahlzeit[] = [];
+  // Selbst gewählte Mahlzeiten stehen schon fest und blockieren ihre Zeit.
+  const mahlzeitZeit = (um: number, art: MahlzeitArt) => ({ von: um, bis: um + (art === "snack" ? MIN_SNACK : MIN_ESSEN) * 60000 });
+  const gesetzt: Array<{ von: number; bis: number }> = gewaehltePlanen().map((m) => mahlzeitZeit(m.um, m.art));
+  const untergrenze = Math.max(a.wachVon, p.jetzt ?? 0);
   for (const anteil of anteile) {
     const art = anteil.art;
+    // Eine Mahlzeit liegt weder auf einem Termin noch auf einer anderen
+    // Mahlzeit: die Lücken ohne die schon gesetzten.
+    const frei = { ...freiTag, luecken: ohneBelegt(freiTag.luecken, gesetzt) };
     const f = fenster[art];
     const von = Math.max(amTag(a.tag, f.von), p.jetzt ?? 0);
     const bis = amTag(a.tag, f.bis);
@@ -343,21 +377,43 @@ export function tagesessen(p: {
       // Wunsch herum nach einer Lücke suchen, früher oder später essen ist
       // besser als nie. Im Betrieb stand das Mittagessen um 12:30 neben einem
       // Termin um 12:30. Ein langer Block wie ein Lehrgang bleibt zum Mitnehmen.
-      const weit = platzImFenster(frei, Math.max(wunsch - 60 * 60000, p.jetzt ?? 0), wunsch + 60 * 60000, wunsch, dauer);
+      const weit = platzImFenster(frei, Math.max(wunsch - 60 * 60000, untergrenze), wunsch + 60 * 60000, wunsch, dauer);
       if (weit !== null) {
         um = weit;
         grund = `zwischen ${uhrzeit(amTag(a.tag, f.von))} und ${uhrzeit(bis)} ist kein Platz, deshalb ${weit < wunsch ? "früher" : "später"}`;
       } else {
-        // Auch dort nichts frei: direkt vor den Termin legen, der den Wunsch
-        // belegt, zum Mitnehmen. Nie mitten in den Termin.
-        const alles = [...a.termine.map((x) => ({ von: x.von, bis: x.bis })), ...trainings];
-        const blocker = alles.filter((x) => x.von <= wunsch && x.bis > wunsch).sort((x, y) => x.von - y.von)[0];
-        const vorher = blocker ? Math.floor((blocker.von - dauer * 60000) / 300000) * 300000 : wunsch;
-        um = Math.max(vorher, p.jetzt ?? 0);
-        mitnehmen = true;
-        grund = `zwischen ${uhrzeit(amTag(a.tag, f.von))} und ${uhrzeit(bis)} ist kein Platz von ${dauer} Minuten. Bereite es vor und iss unterwegs`;
+        // Zum Mitnehmen: die letzte freie Lücke vor dem Wunsch, am Ende der
+        // Lücke und damit direkt vor dem Termin. Gerechnet wird gegen die
+        // freien Lücken und nicht gegen den einen Termin, der den Wunsch
+        // belegt: hängen mehrere Termine ohne Pause hintereinander, lag die
+        // Mahlzeit sonst im Termin davor. Gibt es davor nichts, kommt die
+        // nächste Lücke danach, und nie eine Zeit vor dem Aufstehen.
+        const lang = dauer * 60000;
+        const davor = frei.luecken
+          .map((l) => ({ von: Math.max(l.von, untergrenze), bis: Math.min(l.bis, wunsch + lang) }))
+          .filter((l) => l.bis - l.von >= lang && l.von < wunsch)
+          .sort((x, y) => y.bis - x.bis)[0];
+        const danach = frei.luecken
+          .map((l) => ({ von: Math.max(l.von, untergrenze, wunsch), bis: Math.min(l.bis, a.wachBis) }))
+          .filter((l) => l.bis - l.von >= lang)
+          .sort((x, y) => x.von - y.von)[0];
+        if (davor) {
+          um = Math.floor((davor.bis - lang) / 300000) * 300000;
+          mitnehmen = true;
+          grund = `zwischen ${uhrzeit(amTag(a.tag, f.von))} und ${uhrzeit(bis)} ist kein Platz von ${dauer} Minuten. Bereite es vor und iss unterwegs`;
+        } else if (danach) {
+          um = Math.ceil(danach.von / 300000) * 300000;
+          mitnehmen = true;
+          grund = `zwischen ${uhrzeit(amTag(a.tag, f.von))} und ${uhrzeit(bis)} ist kein Platz von ${dauer} Minuten, die nächste Lücke ist später`;
+        } else {
+          um = Math.max(wunsch, untergrenze);
+          mitnehmen = true;
+          grund = "heute ist kein freier Block für eine Pause, iss unterwegs";
+          hinweise.push(`Für ${info.name} ist heute kein freier Block da. Iss unterwegs und plane ihn nächstes Mal ein.`);
+        }
       }
     }
+    gesetzt.push(mahlzeitZeit(um, art));
 
     const ergebnis = rezeptEmpfehlungen({
       ziel: { kcal: anteil.kcal, proteinG: anteil.proteinG, fatG: anteil.fatG, carbsG: anteil.carbsG },

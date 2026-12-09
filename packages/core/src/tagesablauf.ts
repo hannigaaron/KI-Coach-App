@@ -195,7 +195,11 @@ export function schlafenszeitAusKalender(termine: { titel: string; von: number; 
 
 function zeitAmTag(tagIso: string, hhmm: string): number {
   const [h, m] = (hhmm || "00:00").split(":");
-  return new Date(`${tagIso}T00:00:00`).getTime() + (Number(h) * 60 + Number(m)) * 60000;
+  // Ortszeit setzen statt Millisekunden addieren, sonst liegt alles an den
+  // beiden Tagen der Zeitumstellung eine Stunde daneben.
+  const d = new Date(`${tagIso}T00:00:00`);
+  d.setMinutes(Number(h) * 60 + Number(m));
+  return d.getTime();
 }
 
 /** Ueberlappende Termine zu Blöcken zusammenfassen. Sonst zählt Zeit doppelt. */

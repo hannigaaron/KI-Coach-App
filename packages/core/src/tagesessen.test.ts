@@ -137,3 +137,60 @@ test("Mittagessen liegt nie auf einem Termin, sondern in der Lücke davor", () =
     assert.ok(um < von || um >= bis, `Mittagessen um ${uhrzeit(um)} liegt auf ${termin.join(" bis ")}`);
   }
 });
+
+function tagTest(tag: string, seed0: number, laeufe: number) {
+  let seed = seed0;
+  const r = () => { seed = (seed * 1664525 + 1013904223) % 4294967296; return seed / 4294967296; };
+  const base = new Date(`${tag}T00:00:00`).getTime();
+  const probleme: string[] = [];
+  for (let i = 0; i < laeufe; i++) {
+    const termine: Termin[] = [];
+    const k = Math.floor(r() * 7);
+    for (let j = 0; j < k; j++) {
+      const s = Math.round((6 + r() * 16) * 4) / 4;
+      const d = [0.25, 0.5, 1, 1.5, 2, 3, 4][Math.floor(r() * 7)]!;
+      termine.push({ uid: `${j}`, titel: `T${j}`, ort: "", von: base + s * 3600000, bis: base + (s + d) * 3600000, ganztags: false });
+    }
+    const tr = r() < 0.4 ? [{ von: base + Math.round((8 + r() * 12) * 4) / 4 * 3600000, bis: 0, titel: "Krafttraining" }] : [];
+    tr.forEach((x) => { x.bis = x.von + 3600000; });
+    const ablauf = tagesablauf({ tag, termine, profile: { ...PROFIL, sessions: [] }, ziele: ZIELE });
+    const ms = tagesessen({ ablauf, ziele: ZIELE, trainings: tr }).mahlzeiten;
+    const blocker = [...ablauf.termine, ...tr];
+    const dauer = (art: string) => (art === "snack" ? 10 : 20) * 60000;
+    for (const m of ms) {
+      if (blocker.some((x) => m.um < x.bis && m.um + dauer(m.art) > x.von)) probleme.push(`${m.art} auf Termin: ${ms.map((x) => x.art[0] + uhrzeit(x.um)).join(" ")}`);
+      if (m.um < ablauf.wachVon) probleme.push(`${m.art} vor dem Aufstehen`);
+    }
+    for (let x = 0; x < ms.length; x++) for (let y = x + 1; y < ms.length; y++) {
+      if (ms[x]!.um < ms[y]!.um + dauer(ms[y]!.art) && ms[y]!.um < ms[x]!.um + dauer(ms[x]!.art)) probleme.push("Mahlzeit auf Mahlzeit");
+    }
+  }
+  return probleme;
+}
+
+test("Mahlzeit nie auf einem Termin, nie vor dem Aufstehen, nie auf einer Mahlzeit (Zufallstage, auch an den Zeitumstellungen)", () => {
+  for (const tag of ["2026-09-07", "2026-10-25", "2026-03-29"]) {
+    const probleme = tagTest(tag, 42, 600);
+    assert.deepEqual(probleme.slice(0, 3), [], `${tag}: ${probleme.length} Fehler`);
+  }
+});
+
+test("Frühtraining: keine Mahlzeit davor am Nachmittag, das Frühstück kommt nach dem Training", () => {
+  const profil: UserProfile = { ...PROFIL, sessions: [{ type: "strength", minutes: 60, weekday: 1, startsAt: "07:30" }] };
+  const ablauf = tagesablauf({ tag: TAG, termine: [], profile: profil, ziele: ZIELE });
+  const p = tagesessen({ ablauf, ziele: ZIELE, trainings: trainingAusProfil(profil.sessions, TAG) });
+  assert.ok(!p.mahlzeiten.some((m) => m.training === "davor"), p.mahlzeiten.map((m) => `${m.art}:${m.training ?? ""}`).join(" "));
+  const fruehstueck = p.mahlzeiten.find((m) => m.art === "fruehstueck");
+  assert.equal(fruehstueck?.training, "danach");
+});
+
+test("Termine ohne Lücke hintereinander: das Mittagessen liegt davor, nicht im ersten Termin", () => {
+  const p = plan([t("09:00", "12:00", "A"), t("12:00", "15:00", "B"), t("15:00", "18:00", "C"), t("18:00", "21:00", "D")], { trainings: [] });
+  const mittag = p.mahlzeiten.find((m) => m.art === "mittagessen")!;
+  const ende = mittag.um + 20 * 60000;
+  for (const [von, bis] of [["09:00", "12:00"], ["12:00", "15:00"], ["15:00", "18:00"]] as const) {
+    const v = new Date(`${TAG}T${von}:00`).getTime();
+    const b = new Date(`${TAG}T${bis}:00`).getTime();
+    assert.ok(!(mittag.um < b && ende > v), `Mittag ${uhrzeit(mittag.um)} liegt in ${von} bis ${bis}`);
+  }
+});
