@@ -3867,8 +3867,16 @@ Mahlzeiten, die längste Kochzeit (`maxMinuten`, gilt nicht für Snacks) und das
 Vorkochen in `settings.planWunsch`. Bei Erkrankungen verweist der Block auf
 Ärztin oder Arzt.
 
-Monat: `essensplanMonat` im Kern baut vier Wochenpläne hintereinander, jede mit
-eigener Variante und eigenen Vorkochen Paaren, die Einkaufsliste zählt alles.
+Monat: `essensplanMonat` im Kern baut Woche A und Woche B und wiederholt sie
+als A, B, A, B, jede mit eigenen Vorkochen Paaren. Die Wiederholung ist
+gewollt (Wunsch des Nutzers): zwei Wochen kaufen und planen statt vier. Die
+Einkaufsliste zählt alle vier. Stressige Tage (Pro, wie der ganze Plan):
+`Stressiger Tag` und `Ganze Woche stressig` über dem Tag, gespeichert als
+Änderung `Datum|stress`. `essensplanAnpassen` ersetzt dann jedes Gericht über
+`STRESS_MINUTEN` (15) durch das beste schnelle für dieselbe Mahlzeit, ausser
+Snacks, Aufgewärmtes vom Vortag und selbst gewählte Gerichte, ohne ein Gericht
+zweimal am Tag. Die Nährwerte bleiben aus den Zutaten, die Marke "schnell"
+steht an der Mahlzeit, der Druck vermerkt "stressig".
 Bearbeiten: `essensplanAnpassen` legt `settings.essensplan.aenderungen`
 (Schlüssel `Datum|Mahlzeit`, Gericht und/oder Portion 0,5 bis 1,5) über den
 gerechneten Plan, Nährwerte weiter aus den Zutaten. Gespeichert wird nur die

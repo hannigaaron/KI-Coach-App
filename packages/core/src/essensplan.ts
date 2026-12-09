@@ -64,6 +64,8 @@ export interface PlanMahlzeit {
   vorkochen?: "doppelt" | "vorgekocht";
   /** Der Nutzer hat Gericht oder Portion selbst geändert. */
   geaendert?: boolean;
+  /** Das Gericht ist der schnelle Ersatz für einen stressigen Tag. */
+  stressErsatz?: boolean;
 }
 
 export interface PlanTag {
@@ -78,6 +80,8 @@ export interface PlanTag {
   ziel: Rest;
   /** 0 bis 100, wie gut der ganze Tag zum Tagesziel passt. */
   passung: number;
+  /** Stressiger Tag: Gerichte bis `STRESS_MINUTEN`. */
+  stress?: boolean;
 }
 
 export interface EinkaufPosten {
@@ -586,11 +590,14 @@ function tagPlus(iso: string, n: number): string {
 
 
 /** Eine eigene Änderung an einer Mahlzeit: anderes Gericht und/oder Portion. */
-export interface Aenderung { rezeptId?: string; faktor?: number }
+export interface Aenderung { rezeptId?: string; faktor?: number; stress?: boolean }
 /** Schlüssel: "JJJJ-MM-TT|mittagessen". */
 export type Aenderungen = Record<string, Aenderung>;
 
 export const aenderungsSchluessel = (datum: string, art: string) => `${datum}|${art}`;
+
+/** Längste Zubereitung an einem stressigen Tag. Eine Regel der App: unter einer Viertelstunde steht es auch an einem vollen Tag auf dem Tisch. */
+export const STRESS_MINUTEN = 15;
 
 const FAKTOR_GRENZE = { min: 0.5, max: 1.5 };
 
@@ -609,7 +616,7 @@ function gerundet(w: Werte): Werte {
 export function essensplanAnpassen(
   plan: Essensplan,
   aenderungen: Aenderungen = {},
-  optionen: { vorrat?: string[]; rezepte?: Rezept[] } = {},
+  optionen: { vorrat?: string[]; rezepte?: Rezept[]; ernaehrung?: Ernaehrung } = {},
 ): Essensplan {
   if (!Object.keys(aenderungen).length) return plan;
   const rezepte = optionen.rezepte ?? REZEPTE;
@@ -633,7 +640,24 @@ export function essensplanAnpassen(
       }
       return { ...m, empfehlung: emp, geaendert: true };
     });
-    return { ...t, mahlzeiten };
+    // Stressiger Tag: jedes Gericht über 15 Minuten, das der Nutzer nicht selbst
+    // gewählt hat und das nicht vom Vortag aufgewärmt wird, wird durch das
+    // beste schnelle Gericht für dieselbe Mahlzeit ersetzt. Snacks bleiben.
+    const stress = aenderungen[aenderungsSchluessel(t.datum, "stress")]?.stress === true;
+    if (!stress) return { ...t, mahlzeiten };
+    const belegt = new Set(mahlzeiten.map((m) => m.empfehlung.rezept.id));
+    const schnell = rezepte.filter((r) => r.minuten <= STRESS_MINUTEN);
+    const ersetzt = mahlzeiten.map((m): PlanMahlzeit => {
+      const eigen = aenderungen[aenderungsSchluessel(t.datum, m.art)]?.rezeptId;
+      if (eigen || m.vorkochen === "vorgekocht" || m.art === "snack" || m.empfehlung.rezept.minuten <= STRESS_MINUTEN) return m;
+      const { empfehlungen } = rezeptEmpfehlungen({ ziel: m.empfehlung.ziel, art: m.art, ernaehrung: optionen.ernaehrung, vorrat: optionen.vorrat, rezepte: schnell });
+      const ersatz = empfehlungen.find((x) => !belegt.has(x.rezept.id));
+      if (!ersatz) return m;
+      belegt.add(ersatz.rezept.id);
+      const { vorkochen: _v, ...rest } = m;
+      return { ...rest, empfehlung: ersatz, stressErsatz: true };
+    });
+    return { ...t, mahlzeiten: ersetzt, stress: true };
   });
   // Paare prüfen: doppelt gekocht gilt nur, wenn der nächste Abend dasselbe Gericht trägt.
   const abend = (i: number) => tage[i]?.mahlzeiten.find((m) => m.art === "abendessen");
@@ -658,18 +682,22 @@ export function essensplanAnpassen(
 }
 
 /**
- * Ein Monat: vier Wochen hintereinander, jede mit eigener Variante, damit
- * nicht jede Woche dieselben Gerichte trägt. Jede Woche ist ein eigener Plan
- * mit eigenen Paaren zum Vorkochen. Die Einkaufsliste zählt alles zusammen.
+ * Ein Monat nach Woche A und Woche B: A, B, A, B. Wiederholung ist gewollt,
+ * wer zwei Wochen im Wechsel kocht, kauft und plant weniger neu. Beide Wochen
+ * sind eigene Pläne mit eigenen Paaren zum Vorkochen und eigener Variante. Die
+ * Einkaufsliste zählt alle vier zusammen.
  */
 export function essensplanMonat(e: EssensplanEingabe, wochen = 4): Essensplan {
+  const basis = (e.variante ?? 0) * 2;
   const teile = Array.from({ length: wochen }, (_, w) =>
-    essensplanBauen({ ...e, start: tagPlus(e.start, w * 7), tage: 7, variante: (e.variante ?? 0) * wochen + w }));
+    essensplanBauen({ ...e, start: tagPlus(e.start, w * 7), tage: 7, variante: basis + (w % 2) }));
   const tage = teile.flatMap((t) => t.tage);
+  const hinweise = [...new Set(teile.flatMap((t) => t.hinweise))];
+  hinweise.push("Woche A und Woche B wechseln sich ab: A, B, A, B. So kaufst und planst du nur zwei Wochen.");
   return {
     tage,
     einkauf: einkaufAus(tage, e.vorrat ?? [], e.personen ?? []),
-    hinweise: [...new Set(teile.flatMap((t) => t.hinweise))],
+    hinweise,
     luecken: teile.flatMap((t) => t.luecken),
     variante: e.variante ?? 0,
     personen: e.personen ?? [],

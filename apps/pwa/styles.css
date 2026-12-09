@@ -5465,3 +5465,6 @@ button.ek-zuhause { flex: none; min-height: 0; padding: 6px 4px; border: 0; back
   .pd-rezept li i { color: #444; min-width: 28mm; text-align: right; }
   .pd-rezept ol { margin: 0; padding-left: 5mm; }
 }
+
+.ep-stress { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2); margin: 0 0 var(--s-3); }
+.ep-stress small { flex-basis: 100%; color: var(--muted); }

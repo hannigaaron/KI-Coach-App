@@ -2659,7 +2659,7 @@ export function essensplanRechnen({ neu = false, andere = false, monat, heute = 
     trainingstag: (tag) => (profil.sessions || []).some((x) => x.weekday === new Date(`${tag}T12:00:00`).getDay()),
   };
   const plan = istMonat ? essensplanMonat(eingabe) : essensplanBauen(eingabe);
-  return essensplanAnpassen(plan, stand.aenderungen || {}, { vorrat: eingabe.vorrat });
+  return essensplanAnpassen(plan, stand.aenderungen || {}, { vorrat: eingabe.vorrat, ernaehrung: eingabe.ernaehrung });
 }
 
 /** Ändert eine Mahlzeit im Plan: anderes Gericht oder Portion. `null` setzt sie zurück. */
@@ -2671,6 +2671,20 @@ export function essensplanAendern(datum, art, aenderung) {
   const k = aenderungsSchluessel(datum, art);
   if (aenderung === null) delete alle[k];
   else alle[k] = { ...(alle[k] || {}), ...aenderung };
+  store.setSettings({ ...store.getSettings(), essensplan: { ...stand, aenderungen: alle } });
+  return essensplanRechnen();
+}
+
+/** Stressiger Tag an oder aus, für einen oder mehrere Tage. Gehört zu Pro wie der ganze Plan. */
+export function essensplanStress(daten, an) {
+  const s = store.getSettings();
+  if (!s.essensplan) essensplanRechnen();
+  const stand = store.getSettings().essensplan;
+  const alle = { ...(stand.aenderungen || {}) };
+  for (const d of daten) {
+    const k = aenderungsSchluessel(d, "stress");
+    if (an) alle[k] = { stress: true }; else delete alle[k];
+  }
   store.setSettings({ ...store.getSettings(), essensplan: { ...stand, aenderungen: alle } });
   return essensplanRechnen();
 }

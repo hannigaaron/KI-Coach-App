@@ -9,7 +9,7 @@
  * Rechenkern. Diese Datei rechnet nichts, sie zeigt nur.
  */
 import { MAHLZEITEN, STUFEN, ZUTATEN, einkaufsMenge, haushaltText, mahlzeitFaktor, personFaktor, eiweissHinweis, mengenSchritt, passung, postenMenge, postenSumme, postenTauschen, tauschOptionen } from "@daevo/core";
-import { essensplanEinkauf, essensplanRechnen, essensplanAenderungenLesen, essensplanAendern, essensplanAlternativen, haushaltLesen, haushaltSetzen, planAngabenSetzen, planWunschLesen, rezeptEintragen, rezeptVorschlaege } from "./assistant.js";
+import { essensplanEinkauf, essensplanRechnen, essensplanAenderungenLesen, essensplanAendern, essensplanStress, essensplanAlternativen, haushaltLesen, haushaltSetzen, planAngabenSetzen, planWunschLesen, rezeptEintragen, rezeptVorschlaege } from "./assistant.js";
 import { todayIso, store } from "./storage.js";
 import { ALLERGENE_EU, AUSSCHLUESSE, GERAETE, UNVERTRAEGLICHKEITEN } from "./anamnese.js";
 import { symbol } from "./symbole.js";
@@ -97,6 +97,13 @@ export function rezepteAnsicht({ wurzel, toast, beiEintrag, planFrei = () => tru
       return `<button type="button" class="pill${i === zustand.tag ? " on" : ""}" role="tab" aria-selected="${i === zustand.tag}" data-ep-tag="${i}">${name} <small>${d.getDate()}.</small></button>`;
     }).join("");
 
+    // Stressiger Tag: Gerichte bis 15 Minuten, für diesen Tag oder die ganze Woche.
+    const wocheStart = Math.floor(zustand.tag / 7) * 7;
+    const wocheTage = plan.tage.slice(wocheStart, wocheStart + 7);
+    const alleStress = wocheTage.every((t) => t.stress);
+    el("epStress").innerHTML = `<button type="button" class="pill${tag.stress ? " on" : ""}" data-ep-stress="tag" aria-pressed="${!!tag.stress}">Stressiger Tag</button>
+      <button type="button" class="pill${alleStress ? " on" : ""}" data-ep-stress="woche" aria-pressed="${alleStress}">Ganze Woche stressig</button>
+      ${tag.stress ? '<small>Gerichte bis 15 Minuten, Aufgewärmtes und Snacks bleiben.</small>' : ""}`;
     const s = tag.summe;
     const zt = tag.ziel;
     const wert = (name, ist, soll, einheit) => `<div class="ep-wert"><b>${zahl(ist)}</b><span>von ${zahl(soll)} ${einheit}</span><i>${name}</i></div>`;
@@ -111,7 +118,7 @@ export function rezepteAnsicht({ wurzel, toast, beiEintrag, planFrei = () => tru
       <ul class="ep-liste">${tag.mahlzeiten.map((m, i) => {
         const e = m.empfehlung;
         const offen = zustand.offen === i;
-        const marke = m.vorkochen === "doppelt" ? '<em class="ep-marke">doppelt kochen</em>'
+        const marke = m.stressErsatz ? '<em class="ep-marke">schnell</em>' : m.vorkochen === "doppelt" ? '<em class="ep-marke">doppelt kochen</em>'
           : m.vorkochen === "vorgekocht" ? '<em class="ep-marke">vom Vortag</em>' : "";
         return `<li class="ep-mahlzeit${offen ? " offen" : ""}">
           <button type="button" class="ep-kopf" data-ep-m="${i}" aria-expanded="${offen}">
@@ -398,6 +405,15 @@ export function rezepteAnsicht({ wurzel, toast, beiEintrag, planFrei = () => tru
     if (zeit) {
       zustand.plan = essensplanRechnen({ monat: zeit.dataset.epZeit === "monat" });
       zustand.tag = 0; zustand.offen = -1; zustand.tausch = -1;
+      return zeichnen();
+    }
+    const stress = event.target.closest("[data-ep-stress]");
+    if (stress && zustand.plan) {
+      const w0 = Math.floor(zustand.tag / 7) * 7;
+      const tage = stress.dataset.epStress === "woche" ? zustand.plan.tage.slice(w0, w0 + 7) : [zustand.plan.tage[zustand.tag]];
+      const an = !tage.every((t) => t.stress);
+      zustand.plan = essensplanStress(tage.map((t) => t.datum), an);
+      zustand.offen = -1;
       return zeichnen();
     }
     const portion = event.target.closest("[data-ep-portion]");

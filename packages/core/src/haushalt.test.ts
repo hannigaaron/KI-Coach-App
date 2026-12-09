@@ -53,13 +53,43 @@ test("Zeitgrenze und Mahlzeitenwahl wirken im Plan, Snacks bleiben von der Zeit 
   }
 });
 
-test("Monat: 28 Tage, vier Wochen mit Abwechslung, Einkauf zählt alles", () => {
+test("Monat nach Woche A und B: Woche 3 ist Woche 1, Woche 4 ist Woche 2", () => {
+  const m = essensplanMonat({ ziel: ZIEL, start: START });
+  const namen = (w: number) => m.tage.slice(w * 7, w * 7 + 7).map((t) => t.mahlzeiten.map((x) => x.empfehlung.rezept.id).join("+"));
+  assert.deepEqual(namen(2), namen(0));
+  assert.deepEqual(namen(3), namen(1));
+  assert.notDeepEqual(namen(1), namen(0));
+  assert.match(m.hinweise.join(" "), /Woche A und Woche B/);
+});
+
+test("Stressiger Tag: Gerichte bis 15 Minuten, Snacks und Aufgewärmtes bleiben, Nährwerte aus den Zutaten", () => {
+  const plan = essensplanBauen({ ziel: ZIEL, start: START });
+  const i = plan.tage.findIndex((t) => t.mahlzeiten.some((m) => m.art !== "snack" && m.empfehlung.rezept.minuten > 15 && m.vorkochen !== "vorgekocht"));
+  assert.ok(i >= 0);
+  const d = plan.tage[i]!.datum;
+  const neu = essensplanAnpassen(plan, { [aenderungsSchluessel(d, "stress")]: { stress: true } });
+  const tag = neu.tage[i]!;
+  assert.equal(tag.stress, true);
+  assert.ok(tag.mahlzeiten.some((m) => m.stressErsatz));
+  for (const m of tag.mahlzeiten) if (m.stressErsatz) assert.ok(m.empfehlung.rezept.minuten <= 15, m.empfehlung.rezept.name);
+  const ids = tag.mahlzeiten.map((m) => m.empfehlung.rezept.id);
+  assert.equal(new Set(ids).size, ids.length, "kein Gericht doppelt am Tag");
+  const sum = tag.mahlzeiten.flatMap((x) => x.empfehlung.posten).concat(tag.ergaenzung).reduce((s, p) => s + p.kcal, 0);
+  assert.equal(tag.summe.kcal, Math.round(sum));
+  // Ein selbst gewähltes Gericht bleibt.
+  const m0 = plan.tage[i]!.mahlzeiten.find((m) => m.art !== "snack" && m.empfehlung.rezept.minuten > 15)!;
+  const eigen = REZEPTE.find((r) => r.art === m0.empfehlung.rezept.art && r.minuten > 15 && r.id !== m0.empfehlung.rezept.id)!;
+  const mit = essensplanAnpassen(plan, { [aenderungsSchluessel(d, "stress")]: { stress: true }, [aenderungsSchluessel(d, m0.art)]: { rezeptId: eigen.id } });
+  assert.equal(mit.tage[i]!.mahlzeiten.find((m) => m.art === m0.art)!.empfehlung.rezept.id, eigen.id);
+  // Die anderen Tage bleiben.
+  assert.deepEqual(neu.tage.filter((_, k) => k !== i), plan.tage.filter((_, k) => k !== i));
+});
+
+test("Monat: 28 Tage, Einkauf zählt alles", () => {
   const m = essensplanMonat({ ziel: ZIEL, start: START });
   assert.equal(m.tage.length, 28);
   assert.equal(m.tage[27]!.datum, "2026-11-29");
   const einmal = essensplanBauen({ ziel: ZIEL, start: START });
-  const ids = (p: typeof m) => new Set(p.tage.flatMap((t) => t.mahlzeiten.map((x) => x.empfehlung.rezept.id)));
-  assert.ok(ids(m).size > ids(einmal).size, `${ids(m).size} gegen ${ids(einmal).size}`);
   assert.ok(m.einkauf.reduce((s, x) => s + x.gramm, 0) > 3 * einmal.einkauf.reduce((s, x) => s + x.gramm, 0));
 });
 

@@ -25,7 +25,7 @@ function uebersicht(plan) {
   for (let i = 0; i < plan.tage.length; i += 7) wochen.push(plan.tage.slice(i, i + 7));
   return wochen.map((tage, w) => `<table class="pd-tabelle">
     ${wochen.length > 1 ? `<caption>Woche ${w + 1}</caption>` : ""}
-    <thead><tr><th></th>${tage.map((t) => `<th>${esc(datumKurz(t.datum))}</th>`).join("")}</tr></thead>
+    <thead><tr><th></th>${tage.map((t) => `<th>${esc(datumKurz(t.datum))}${t.stress ? "<small>stressig</small>" : ""}</th>`).join("")}</tr></thead>
     <tbody>${arten.map((a) => `<tr><th>${KURZ[a]}</th>${tage.map((t) => {
       const m = t.mahlzeiten.find((x) => x.art === a);
       return `<td>${m ? `${esc(m.empfehlung.rezept.name)}<small>${m.empfehlung.summe.kcal} kcal${m.vorkochen === "doppelt" ? ", doppelt kochen" : m.vorkochen === "vorgekocht" ? ", vom Vortag" : ""}</small>` : ""}</td>`;
