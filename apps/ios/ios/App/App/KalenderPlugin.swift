@@ -112,6 +112,13 @@ public class KalenderPlugin: CAPPlugin, CAPBridgedPlugin {
     /// einige Male am Tag, und wer gerade ein Training in den Kalender
     /// schreibt, will eine Überschneidung sofort wissen.
     @objc func wachePruefen(_ call: CAPPluginCall) {
+        // Welcher Kalender gilt, entscheidet die App (`kalenderWaehlen`). Die
+        // Wache liest dieselbe Auswahl, sonst meldet sie Überschneidungen aus
+        // einem alten iCloud Kalender, den daevo längst nicht mehr anzeigt.
+        let defaults = UserDefaults.standard
+        if call.hasOption("haupt") { defaults.set(call.getString("haupt") ?? "", forKey: KalenderWache.hauptSchluessel) }
+        if call.hasOption("alle") { defaults.set(call.getBool("alle") ?? false, forKey: KalenderWache.alleSchluessel) }
+        if call.hasOption("titel") { defaults.set(call.getBool("titel") ?? false, forKey: KalenderWache.titelSchluessel) }
         KalenderWache.shared.pruefen { call.resolve() }
     }
 
@@ -166,7 +173,7 @@ public class KalenderPlugin: CAPPlugin, CAPBridgedPlugin {
         // EventKit sucht höchstens vier Jahre am Stück, das Fenster der App
         // liegt mit 150 Tagen weit darunter.
         let suche = speicher.predicateForEvents(withStart: von, end: bis, calendars: nil)
-        let liste: [[String: Any]] = speicher.events(matching: suche).map { e in
+        let liste: [[String: Any]] = speicher.events(matching: suche).filter { $0.status != .canceled }.map { e in
             [
                 "uid": "\(e.calendarItemIdentifier)-\(Int(e.startDate.timeIntervalSince1970))",
                 "titel": e.title ?? "Termin",
@@ -181,6 +188,7 @@ public class KalenderPlugin: CAPPlugin, CAPBridgedPlugin {
                 "kalenderQuelle": e.calendar?.source?.title ?? "",
                 "eid": e.eventIdentifier ?? "",
                 "daevo": e.url?.scheme == "daevo",
+                "frei": e.availability == .free,
                 "schreibbar": e.calendar?.allowsContentModifications ?? false,
             ]
         }
@@ -278,6 +286,12 @@ final class KalenderWache {
     static let shared = KalenderWache()
     static let kennung = "de.daevo.app.kalenderwache"
     private static let gemeldetSchluessel = "daevo.kalender.gemeldet"
+    static let hauptSchluessel = "daevo.wache.haupt"
+    static let alleSchluessel = "daevo.wache.alle"
+    /// Ob Termintitel in Mitteilungen stehen dürfen. Ab Werk nicht: der Sperrbildschirm ist für andere sichtbar.
+    static let titelSchluessel = "daevo.wache.titel"
+    /// Wiederkehrende Termine, bei denen der Nutzer "Passt so" gesagt hat.
+    static let passtSchluessel = "daevo.kalender.passt"
     private let speicher = EKEventStore()
 
     /// Im AppDelegate vor dem Ende von didFinishLaunching, sonst lehnt iOS ab.
@@ -314,18 +328,33 @@ final class KalenderWache {
         speicher.refreshSourcesIfNecessary()
         let jetzt = Date()
         let praedikat = speicher.predicateForEvents(withStart: jetzt, end: jetzt.addingTimeInterval(3 * 86_400), calendars: nil)
-        let termine = speicher.events(matching: praedikat).filter { !$0.isAllDay && $0.availability != .free }
-        let eigene = termine.filter { $0.url?.scheme == "daevo" }
+        let defaults = UserDefaults.standard
+        let haupt = defaults.string(forKey: Self.hauptSchluessel) ?? ""
+        let alleKalender = defaults.bool(forKey: Self.alleSchluessel)
+        let termine = speicher.events(matching: praedikat).filter { e in
+            guard !e.isAllDay, e.availability != .free, zaehltAlsTermin(e) else { return false }
+            // Nur der Kalender, den die App liest. Eigene Einträge von daevo immer.
+            if alleKalender || haupt.isEmpty || e.url?.scheme == "daevo" { return true }
+            return "\(e.calendar?.source?.title ?? "")|\(e.calendar?.title ?? "")" == haupt
+        }
+        // "Training verschieben" gibt es nur für Trainings von daevo. Andere
+        // Überschneidungen bekommen weiter unten die Frage Passt so oder
+        // Anpassen.
+        let eigene = termine.filter { $0.url?.scheme == "daevo" && ($0.title ?? "").localizedCaseInsensitiveContains("training") }
         let andere = termine.filter { $0.url?.scheme != "daevo" }
 
-        let defaults = UserDefaults.standard
         var gemeldet = defaults.dictionary(forKey: Self.gemeldetSchluessel) as? [String: Double] ?? [:]
         // Alte Meldungen vergessen, sonst wächst die Liste unbegrenzt.
         gemeldet = gemeldet.filter { $0.value > jetzt.timeIntervalSince1970 - 7 * 86_400 }
 
         var meldungen = 0
+        // Nachts kommt keine Meldung. Der Schlaf hat Vorrang, und die Wache
+        // kennt die Aufstehzeit nicht. Nichts wird dabei als gemeldet
+        // vermerkt: der nächste Lauf am Tag holt es nach.
+        let stunde = Calendar.current.component(.hour, from: jetzt)
+        let darfMelden = stunde >= 7 && stunde < 22
         for e in eigene {
-            guard meldungen < 2,
+            guard darfMelden, meldungen < 2,
                   let stoerer = andere.first(where: { $0.startDate < e.endDate && $0.endDate > e.startDate }),
                   let eid = e.eventIdentifier else { continue }
             // Je Training, Beginn und Störer genau einmal. Wer "Lassen" sagt,
@@ -336,8 +365,87 @@ final class KalenderWache {
             melden(training: e, stoerer: stoerer, eid: eid)
             meldungen += 1
         }
+        // Zwei gewöhnliche Termine, die sich überschneiden. Das kann Absicht
+        // sein (zwei Kalender, ein Termin zur Info), deshalb fragt daevo und
+        // ändert nichts von selbst. Ein Training von daevo ist oben schon dran.
+        let gewoehnlich = termine.filter { $0.url?.scheme != "daevo" }.sorted { $0.startDate < $1.startDate }
+        let passt = defaults.dictionary(forKey: Self.passtSchluessel) as? [String: Double] ?? [:]
+        outer: for (i, a) in gewoehnlich.enumerated() {
+            for b in gewoehnlich[(i + 1)...] {
+                if b.startDate >= a.endDate { break }
+                guard darfMelden, meldungen < 2 else { break outer }
+                guard let ida = a.eventIdentifier, let idb = b.eventIdentifier else { continue }
+                // Derselbe Termin in zwei Kalendern (gleicher Titel, gleiche Zeit)
+                // ist ein Duplikat und keine Überschneidung.
+                if a.title == b.title && a.startDate == b.startDate && a.endDate == b.endDate { continue }
+                // Bei Serien gilt "Passt so" für die ganze Serie und nicht nur
+                // für dieses eine Vorkommen, sonst fragt daevo jede Woche neu.
+                var serie = ""
+                if a.hasRecurrenceRules && b.hasRecurrenceRules {
+                    let k = Calendar.current
+                    serie = "\(a.title ?? "")|\(b.title ?? "")|\(k.component(.weekday, from: a.startDate))|\(k.component(.hour, from: a.startDate)):\(k.component(.minute, from: a.startDate))|\(k.component(.hour, from: b.startDate)):\(k.component(.minute, from: b.startDate))"
+                    if passt[serie] != nil { continue }
+                }
+                let schluessel = "termine|\(ida)|\(idb)|\(Int(a.startDate.timeIntervalSince1970))"
+                if gemeldet[schluessel] != nil { continue }
+                gemeldet[schluessel] = jetzt.timeIntervalSince1970
+                meldenTermine(a, b, ida: ida, idb: idb, schluessel: schluessel, serie: serie)
+                meldungen += 1
+            }
+        }
         defaults.set(gemeldet, forKey: Self.gemeldetSchluessel)
         fertig()
+    }
+
+    /// Zählt der Eintrag als Termin, der sich überschneiden kann? Abgesagte und
+    /// abgelehnte Einladungen belegen keine Zeit, und Geburtstage, Feiertage
+    /// und Urlaub sind Einträge über den ganzen Tag, die als Termin getarnt
+    /// sind. Dieselbe Regel wie `istGanztagsartig` im Kern.
+    private func zaehltAlsTermin(_ e: EKEvent) -> Bool {
+        if e.status == .canceled { return false }
+        if e.calendar?.type == .birthday { return false }
+        if e.attendees?.contains(where: { $0.isCurrentUser && $0.participantStatus == .declined }) == true { return false }
+        let titel = (e.title ?? "").lowercased()
+        if titel.contains("schlafenszeit") { return false }
+        if titel.range(of: "\\bsleep\\b", options: .regularExpression) != nil { return false }
+        let dauer = e.endDate.timeIntervalSince(e.startDate)
+        let k = Calendar.current
+        let mitternacht = k.component(.hour, from: e.startDate) == 0 && k.component(.minute, from: e.startDate) == 0
+        // Gedenktage nur um 00:00 und als ganzes Wort, wie `gedenkArt` im Kern:
+        // "Geburtstagsfeier bei Max" um 19:00 ist ein Termin.
+        if mitternacht, titel.range(of: "\\b(geburtstag|feiertag|jahrestag|namenstag)\\b", options: .regularExpression) != nil { return false }
+        // Ein Block über zwölf Stunden (Messe, Schicht, Urlaub) belegt keine
+        // einzelne Zeit, sonst überschneidet er fast jeden Termin.
+        if dauer >= 12 * 3600 { return false }
+        if mitternacht && dauer == 0 { return false }
+        return true
+    }
+
+    private func meldenTermine(_ a: EKEvent, _ b: EKEvent, ida: String, idb: String, schluessel: String, serie: String) {
+        let tag = DateFormatter()
+        tag.locale = Locale(identifier: "de_DE")
+        tag.dateFormat = "EEE"
+        let uhr = DateFormatter()
+        uhr.locale = Locale(identifier: "de_DE")
+        uhr.dateFormat = "HH:mm"
+        let mitTitel = UserDefaults.standard.bool(forKey: Self.titelSchluessel)
+        let na = mitTitel ? (a.title ?? "Termin") : "Termin"
+        let nb = mitTitel ? (b.title ?? "Termin") : "Termin"
+        let inhalt = UNMutableNotificationContent()
+        inhalt.title = mitTitel ? "\u{201E}\(na)\u{201C} und \u{201E}\(nb)\u{201C} überschneiden sich" : "Zwei Termine überschneiden sich (\(tag.string(from: a.startDate)) \(uhr.string(from: a.startDate)))"
+        inhalt.body = "\(tag.string(from: a.startDate)): \(uhr.string(from: a.startDate)) bis \(uhr.string(from: a.endDate)) und \(uhr.string(from: b.startDate)) bis \(uhr.string(from: b.endDate)). Ist das bewusst so gewollt? Oder soll ich das anpassen?"
+        inhalt.sound = .default
+        inhalt.categoryIdentifier = "termine"
+        inhalt.userInfo = [
+            "art": "termine", "eid": ida, "idb": idb, "serie": serie,
+            "ta": na, "tb": nb,
+            "von": a.startDate.timeIntervalSince1970 * 1000, "bis": a.endDate.timeIntervalSince1970 * 1000,
+            "vonB": b.startDate.timeIntervalSince1970 * 1000, "bisB": b.endDate.timeIntervalSince1970 * 1000,
+        ]
+        // Die Kennung kommt aus dem Merkschlüssel und nicht aus dem
+        // Prozess: zwei Überschneidungen im selben Lauf ersetzten sich sonst
+        // gegenseitig, und die erste ging verloren.
+        UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: "daevo.\(schluessel)", content: inhalt, trigger: nil))
     }
 
     private func melden(training: EKEvent, stoerer: EKEvent, eid: String) {
@@ -345,8 +453,15 @@ final class KalenderWache {
         zeit.locale = Locale(identifier: "de_DE")
         zeit.dateFormat = "EEE HH:mm"
         let inhalt = UNMutableNotificationContent()
-        inhalt.title = "\(training.title ?? "Training") überschneidet sich"
-        inhalt.body = "\(zeit.string(from: training.startDate)) liegt auch \u{201E}\(stoerer.title ?? "ein Termin")\u{201C}. Ist das so gewollt? Ich kann dein Training auf den nächsten freien Platz verschieben."
+        let uhr = DateFormatter()
+        uhr.locale = Locale(identifier: "de_DE")
+        uhr.dateFormat = "HH:mm"
+        let name = training.title ?? "Training"
+        let anderer = UserDefaults.standard.bool(forKey: Self.titelSchluessel) ? (stoerer.title ?? "ein Termin") : "ein Termin"
+        let mitTitel = UserDefaults.standard.bool(forKey: Self.titelSchluessel)
+        let wen = mitTitel ? "\u{201E}\(anderer)\u{201C}" : "einem Termin"
+        inhalt.title = "\(name) überschneidet sich mit \(wen)"
+        inhalt.body = "\(zeit.string(from: training.startDate)) bis \(uhr.string(from: training.endDate)) trifft \(wen) von \(uhr.string(from: stoerer.startDate)) bis \(uhr.string(from: stoerer.endDate)). Soll ich das Training auf den nächsten freien Platz legen?"
         inhalt.sound = .default
         inhalt.categoryIdentifier = "kalender"
         // Welcher Kalender: Google, wenn das Training dort liegt. Danach öffnet
@@ -354,7 +469,7 @@ final class KalenderWache {
         let quelle = (training.calendar?.source?.title ?? "").lowercased()
         let google = quelle.contains("google") || quelle.contains("gmail")
         inhalt.userInfo = ["art": "kalender", "eid": eid, "von": training.startDate.timeIntervalSince1970 * 1000, "google": google]
-        let anfrage = UNNotificationRequest(identifier: "daevo.kalender.\(eid.hashValue)", content: inhalt, trigger: nil)
+        let anfrage = UNNotificationRequest(identifier: "daevo.kalender.\(eid.unicodeScalars.map { String($0.value, radix: 16) }.joined().suffix(40))", content: inhalt, trigger: nil)
         UNUserNotificationCenter.current().add(anfrage)
     }
 }

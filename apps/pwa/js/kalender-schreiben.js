@@ -394,6 +394,31 @@ export async function konfliktUmplanen({ eid, von }, { jetzt = Date.now() } = {}
 }
 
 /**
+ * Die Frage nach zwei überschneidenden Terminen, aus dem frischen Stand des
+ * Kalenders und nicht aus dem Text der Mitteilung. Gibt `status` "ok" mit dem
+ * Satz für den Chat zurück, sonst "weg" oder "geloest" mit einem Satz für eine
+ * kurze Meldung. Die Zeile nennt beide Termine mit Tag, Datum und Uhrzeit, denn
+ * der Coach braucht Titel und Tag, um den richtigen Termin zu finden, und bei
+ * einer Serie hilft nur das Datum.
+ */
+export async function termineFragen({ eid, idb, von, vonB } = {}) {
+  await neuLesen();
+  const termine = store.getKalender().termine || [];
+  const finde = (kennung, beginn) => termine.find((t) => t.eid === kennung && Math.abs(t.von - Number(beginn)) < 60000);
+  const a = finde(eid, von);
+  const b = finde(idb, vonB);
+  if (!a || !b) return { status: "weg", text: "Diese Termine stehen nicht mehr in deinem Kalender. Hat sich erledigt." };
+  if (!(a.von < b.bis && b.von < a.bis)) return { status: "geloest", text: "Die beiden Termine überschneiden sich nicht mehr. Hat sich erledigt." };
+  const tag = new Intl.DateTimeFormat("de-DE", { weekday: "short", day: "numeric", month: "numeric" });
+  const zeit = (t) => `${tag.format(new Date(t.von))}, ${uhr(t.von)} bis ${uhr(t.bis)}`;
+  return {
+    status: "ok",
+    text: `Zwei Termine überschneiden sich: \u201e${a.titel}\u201c (${zeit(a)}) und \u201e${b.titel}\u201c (${zeit(b)}).\n\n`
+      + "Welchen soll ich verschieben, und wohin? Wenn es so gewollt ist, sag einfach, dass es passt.",
+  };
+}
+
+/**
  * Eine feste Trainingseinheit im Profil wurde geändert, etwa Montag 17 Uhr
  * auf Dienstag 18 Uhr. Die Termine, die daevo dafür in den nächsten vier
  * Wochen eingetragen hat, wandern mit, jeweils in derselben Woche. Fremde

@@ -31,11 +31,14 @@ const RUECKBLICK = {
 test("Wochenrückblick: Zahlen als Karten, Fokus mit Anpassen, Werte aus `zahlen`", () => {
   const folien = rueckblickFolien(RUECKBLICK);
   const arten = pruefen(folien);
-  assert.deepEqual(arten, ["titel", "zahl", "ringe", "zahl", "punkte", "punkte", "punkte", "frage", "schluss"]);
+  assert.deepEqual(arten, ["titel", "zahl", "ringe", "zahl", "zahl", "punkte", "punkte", "punkte", "frage", "schluss"]);
   assert.equal(folien[1].zahl, "7");
   assert.match(folien[1].satz, /1 Tag sieht unvollständig aus/);
   assert.match(folieHtml(folien[3]), /von 5 Einheiten/);
-  assert.match(folieHtml(folien[3]), /-0,4 kg/);
+  // Wasser, Schlaf und Gewicht stehen nicht auf der Trainingskarte.
+  assert.doesNotMatch(folieHtml(folien[3]), /Wasser|Gewicht|Schlaf/);
+  assert.match(folieHtml(folien[4]), /-0,4 kg/);
+  assert.match(folieHtml(folien[4]), /85 %/);
   assert.equal(folien.at(-2).anpassen.id, "fokus-aufgabe");
   assert.match(folien.at(-2).satz, /Magerquark/);
 });

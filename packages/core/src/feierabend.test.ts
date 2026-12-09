@@ -58,9 +58,9 @@ test("im Briefing steht nach der Abendroutine kein Termin, nach Feierabend nur W
   const b = tagesbriefing({
     art: "morgen", datum: "Dienstag", ablauf, essen: null, vorausblick: null, training: null,
     aufgaben: [
-      { id: "1", text: "Reel schneiden", um: "20:30" },
-      { id: "2", text: "Angebot senden", um: "20:30", wichtig: true },
-      { id: "3", text: "Steuer zahlen", um: "21:00" },
+      { id: "1", text: "Reel schneiden", um: "21:15" },
+      { id: "2", text: "Angebot senden", um: "21:15", wichtig: true },
+      { id: "3", text: "Steuer zahlen", um: "21:15" },
       { id: "4", text: "Mails", um: "10:00" },
     ],
     ziele: { kcal: 3000, proteinG: 180 }, standards: [],
@@ -72,7 +72,7 @@ test("im Briefing steht nach der Abendroutine kein Termin, nach Feierabend nur W
   assert.match(text, /Angebot senden/);
   assert.match(text, /Steuer zahlen/);
   assert.match(text, /Mails/);
-  assert.match(text, /Ab 20:00 ist Feierabend/);
-  assert.ok(b.punkte.some((p) => p.art === "feierabend" && uhrzeit(p.um!) === "20:00"));
+  assert.match(text, /Ab 21:00 ist Feierabend/);
+  assert.ok(b.punkte.some((p) => p.art === "feierabend" && uhrzeit(p.um!) === "21:00"));
   assert.ok(!b.punkte.some((p) => p.titel === "Call Übersee"));
 });

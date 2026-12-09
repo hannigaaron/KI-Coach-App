@@ -34,12 +34,31 @@ export function feierabendZeitpunkt(wachVon: number, wachBis: number): number {
   return Math.min(Math.max(wunsch, frueh), Math.max(spaetestens, wachVon));
 }
 
+/**
+ * Feierabend für einen bestimmten Tag. Unter der Woche um 21 Uhr, eine Regel
+ * des Nutzers, am Wochenende nach `feierabendZeitpunkt`. Nie nach dem Beginn
+ * der Abendroutine. Eine Quelle für Briefing, Zeitplan und Abendkarte: vorher
+ * stand im Morgenbriefing 20:30 und abends 21:00.
+ */
+export function feierabendFuerTag(wachVon: number, wachBis: number): number {
+  const tag = new Date(wachVon);
+  const wochentag = tag.getDay();
+  if (wochentag === 0 || wochentag === 6) return Math.min(feierabendZeitpunkt(wachVon, wachBis), abendroutineBeginn(wachBis));
+  const einundzwanzig = new Date(wachVon);
+  einundzwanzig.setHours(21, 0, 0, 0);
+  return Math.max(wachVon, Math.min(einundzwanzig.getTime(), abendroutineBeginn(wachBis)));
+}
+
 /** Ab hier gilt die Abendroutine, nichts Neues beginnt mehr. */
 export function abendroutineBeginn(wachBis: number): number {
   return wachBis - ABENDROUTINE_VOR_SCHLAF_MIN * 60000;
 }
 
-const GELD = /\b(geld|euro|rechnung|steuer|steuern|zahlung|zahlen|ueberweis\w*|miete|kredit|mahnung|finanzamt|gehalt|lohn|versicherung|konto|bank|frist|rueckerstattung|erstattung|abschlag|nachzahlung)\b|€|\d\s?(eur|euro)\b|\d{3,}\s?(k\b|tsd)/;
+// Zusammengesetzte Wörter zählen ("Stromrechnung", "Steuererklärung"), darum
+// stehen die eindeutigen Stämme ohne Wortgrenze davor. Bewusst nicht drin:
+// "Zahlen" (Zahlen lernen), "Bank" (Bank streichen), "Konto" (Konto Yoga) und
+// "Frist" allein. Eine falsche Stufe 1 verdrängt eine echte.
+const GELD = /(?<!be)(?<!hoch)rechnung|steuer(?!ung|n\b)|versicherung|erstattung|nachzahlung|\bmahnung|finanzamt|ueberweis|bezahl|\bzahlung|\b(geld|euro|miete|kredit|gehalt|lohn|abschlag)\b|(miet|gehalt|kredit|lohn)s?(vertrag|abrechnung|zahlung|erhoehung)|€|\d\s?(eur|euro)\b|\d{3,}\s?(k\b|tsd)/;
 
 function falte(s: string): string {
   return s.toLowerCase().replace(/ä/g, "ae").replace(/ö/g, "oe").replace(/ü/g, "ue").replace(/ß/g, "ss");

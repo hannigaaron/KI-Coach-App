@@ -15,7 +15,7 @@
  * Browser testbar, wie storage.js und assistant.js auch.
  */
 
-import { LUECKEN_ANTWORTEN, LUECKE_UHRZEIT, bereichVon, schieflageFinden, trainingslueckeFinden } from "@daevo/core";
+import { LUECKEN_ANTWORTEN, LUECKE_UHRZEIT, bereichVon, lueckenText, schieflageFinden, trainingslueckeFinden } from "@daevo/core";
 
 /** Derselbe Name wie im Service Worker. Wer ihn hier ändert, bricht beides. */
 export const ANTWORT_CACHE = "daevo-antworten";
@@ -248,4 +248,31 @@ export function antwortVerarbeiten(eintrag, { store, brain }) {
   // eine Reaktion darauf gerade jetzt etwas bringen würde.
   store.setSettings({ ...store.getSettings(), lueckeAntwort: { id: wahl.id, at: eintrag.at || Date.now() } });
   return wahl.satz;
+}
+
+
+/**
+ * Hat der Nutzer gerade Ruhe nötig? Dann fragt daevo nicht nach Training:
+ * ein gestrichenes Training im Morgen Check-in zählt drei Tage, die Antwort
+ * "krank oder verletzt" auf die Lücke sieben. Wer krank im Bett liegt, will
+ * nicht hören, dass er seit fünf Tagen nicht trainiert hat.
+ */
+export function ruhephase(store, heute) {
+  const tag = (n) => { const d = new Date(`${heute}T12:00:00Z`); d.setUTCDate(d.getUTCDate() - n); return d.toISOString().slice(0, 10); };
+  for (let n = 0; n < 3; n++) {
+    if ((store.getDay(tag(n)).checkins || []).some((c) => c.trainingGestrichen)) return true;
+  }
+  const a = store.getSettings().lueckeAntwort;
+  if (a?.id === "krank" && Number.isFinite(Number(a.at))) {
+    const her = (Date.parse(`${heute}T12:00:00Z`) - Number(a.at)) / 86400000;
+    if (her < 7) return true;
+  }
+  return false;
+}
+
+/** Titel und Text der Lücke für einen späteren Zustelltag: es sind dann einen Tag mehr. */
+export function lueckeFuerTag(luecke, plusTage, einheiten) {
+  if (!plusTage) return luecke;
+  const tageOhne = luecke.tageOhne + plusTage;
+  return { ...luecke, tageOhne, ...lueckenText(tageOhne, einheiten) };
 }

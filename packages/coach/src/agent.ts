@@ -1214,25 +1214,32 @@ function enthaeltMarke(text: string, marke: string): boolean {
 function korrekturAus(text: string, nachricht: string): { posten?: string; neueMenge: number; mengeText?: string } | null {
   const richtigstellung = pattern("waren nur", "war nur", "waren blos", "nicht die ganze",
     "nicht die komplette", "nur ein", "nur eine", "nur zwei", "korrigier", "richtig waren",
-    "eigentlich nur", "stattdessen", "war falsch", "und nicht", "nicht so viel").test(text);
+    "eigentlich nur", "stattdessen", "war falsch", "und nicht", "nicht so viel",
+    "eigentlich", "waren es", "war es", "stimmt nicht", "sondern", "es waren", "es war", "setz", "mach aus", "der \\w+ (war|waren)").test(text)
+    || /\bstatt \d/.test(text) || /\bnicht \d/.test(text) || /\b\d+ \w+,? nicht \d/.test(text);
   if (!richtigstellung) return null;
 
   // Löffel und Zahlwörter zählen mit. "Es war nur ein Teelöffel" ist im
   // Live-Test im Regelweg durchgefallen, weil nur Gramm und Stück galten.
-  const menge = /(\d+(?:[.,]\d+)?|ein|eine|einen|zwei|drei|vier|fuenf)\s*(g|gramm|ml|stueck|st|teeloeffel|tl|essloeffel|el|scheiben?|portionen?)\b/.exec(text);
+  const mengenRe = /(\d+(?:[.,]\d+)?|ein|eine|einen|zwei|drei|vier|fuenf)\s*(g|gramm|ml|stueck|st|teeloeffel|tl|essloeffel|el|scheiben?|portionen?|eier|ei)\b/g;
+  const alle = [...text.matchAll(mengenRe)];
+  // "Statt 200 g waren es 300 g" und "nicht 200 sondern 300": die zweite Menge gilt.
+  const menge = /\b(statt|sondern)\b/.test(text) ? alle[alle.length - 1] : alle[0];
   if (!menge) return null;
   const zahl = parseAmount(menge[1]);
   if (zahl === null || !(zahl > 0)) return null;
 
   // Ein Bezug auf etwas, das schon dasteht. Ohne den ist es eine neue Mahlzeit.
-  const bezug = pattern("eingetragen", "steht", "drin", "das war", "davon", "eintrag", "das mit", "war falsch").test(text);
+  const bezug = pattern("eingetragen", "steht", "drin", "das war", "das waren", "davon", "eintrag", "das mit", "war falsch",
+    "eigentlich", "statt", "waren es", "war es", "stimmt nicht", "sondern", "es waren", "es war", "korrigier", "setz", "mach aus", "nein", "der \\w+ (war|waren)").test(text)
+    || /\bnicht \d/.test(text);
   if (!bezug) return null;
 
   const einheit = menge[2]!;
   const umrechnen = !/^(g|gramm|ml)$/.test(einheit);
   const schoen: Record<string, string> = {
     teeloeffel: "Teelöffel", tl: "Teelöffel", essloeffel: "Esslöffel", el: "Esslöffel",
-    stueck: "Stück", st: "Stück", scheibe: "Scheibe", scheiben: "Scheiben", portion: "Portion", portionen: "Portionen",
+    ei: "Ei", eier: "Eier", stueck: "Stück", st: "Stück", scheibe: "Scheibe", scheiben: "Scheiben", portion: "Portion", portionen: "Portionen",
   };
   return { posten: nachricht, neueMenge: zahl, ...(umrechnen ? { mengeText: `${zahl} ${schoen[einheit] ?? einheit}` } : {}) };
 }
@@ -1293,6 +1300,9 @@ export function eigeneEinheitAus(nachricht: string): { gruppen: string[]; uebung
     // "Stell mir folgendes zusammen: 3 Sätze Bankdrücken" und "Heute:
     // Bankdrücken 3x8". Was vor dem Doppelpunkt steht, ist der Auftrag.
     let text = stueck.replace(/^[^:]*:\s*/, "").replace(/^(?:und|noch|ich (?:mache|mach|will|möchte)|heute|machen wir|mach(?:e)?)\s+/i, "").trim();
+    // Ein Gewicht hinter den Sätzen ("Bankdrücken 3x8 80 kg") liess die Übung durchfallen und die Einheit ohne sie anlegen.
+    // Das Gewicht kennt die Einheit nicht, der Trainingsmodus füllt es vom letzten Mal.
+    text = text.replace(/\s+(?:mit\s+|bei\s+|@\s*)?\d+(?:[.,]\d+)?\s*(?:kg|kilo)\b/gi, "").trim();
     let superset: string | undefined;
     const ss = /\s*(?:,\s*)?(?:im\s+|als\s+)?super\s?(?:set|satz)\s+mit\s+(.+)$/i.exec(text);
     if (ss) { superset = ss[1]!.replace(/\s+(?:die|in der)\s+letzte.*$/i, "").trim(); text = text.slice(0, ss.index).trim(); }
@@ -1380,11 +1390,16 @@ export function trainingHeuteAus(text: string, jetzt: Date = new Date()): { grup
 function ruecknahmeAus(text: string): { art?: string; suche?: string; tag?: string } | null {
   const ruecknahme = pattern("loesch", "loeschen", "entferne", "entfernen",
     "raus damit", "rueckgaengig", "war falsch", "stimmt nicht", "doch nicht gegessen",
-    "nicht gegessen", "falsch eingetragen", "doppelt drin", "steht doppelt").test(text)
+    "falsch eingetragen", "doppelt drin", "steht doppelt").test(text)
+    // "Das hab ich nicht gegessen" meint einen Eintrag, "ich habe nicht gegessen" nicht.
+    || /\b(das|den|die|dies\w*|der) (\w+ )?(hab|habe) ich (doch )?nicht (gegessen|getrunken)\b/.test(text)
     // "Nimm den Eintrag raus": zwischen Verb und Partikel steht das Objekt,
     // deshalb reicht eine feste Wortfolge nicht.
-    || (pattern("nimm", "nehme").test(text) && pattern("raus", "weg").test(text));
+    || (pattern("nimm", "nehme", "mach", "mache").test(text) && pattern("raus", "weg").test(text))
+    || /\bstreich\w*\b/.test(text);
   if (!ruecknahme) return null;
+  // "Neue Aufgabe: Wohnung streichen": das Verb gehört zum Namen der Aufgabe.
+  if (/^\s*(eine? )?(neue )?aufgabe\s*[:,-]|^\s*(neue aufgabe|leg( mir)? (eine? )?(neue )?aufgabe|to ?do|todo)\b/.test(text)) return null;
   // Ein Termin im Kalender ist kein Eintrag im Tag, dafür gibt es
   // kalender_termin mit aktion loeschen.
   if (pattern("kalender", "termin").test(text)) return null;
@@ -1394,7 +1409,9 @@ function ruecknahmeAus(text: string): { art?: string; suche?: string; tag?: stri
   const gegenstand = pattern("eintrag", "eintraege", "mahlzeit", "essen", "gegessen",
     "letzte", "letzten", "wasser", "getrunken", "training", "einheit", "aufgabe",
     "fruehstueck", "mittagessen", "abendessen", "snack").test(text)
-    || /\b(den|die|das) \w+ (hab|habe) ich (doch )?nicht\b/.test(text);
+    || /\b(den|die|das) \w+ (hab|habe) ich (doch )?nicht\b/.test(text)
+    // "Mach den Quark weg", "Streich den Reis": das Lebensmittel ist der Gegenstand.
+    || parseMealOffline(text).entries.length > 0;
   if (!gegenstand) return null;
 
   // Wasser nur, wenn Wasser gemeint ist. "Den Kaffee hab ich doch nicht
@@ -1413,6 +1430,16 @@ function ruecknahmeAus(text: string): { art?: string; suche?: string; tag?: stri
     // letzte. Die App sucht dann über die Uhrzeit des Eintrags.
     const tageszeit = /\b(fruehstueck|mittagessen|abendessen|snack)\b/.exec(text)?.[1];
     const suche = getraenk?.[1] ?? parseMealOffline(text).entries[0]?.name ?? tageszeit;
+    return { art, ...(suche ? { suche } : {}), ...(tag ? { tag } : {}) };
+  }
+  if (art === "aufgabe") {
+    // Der Name der Aufgabe, nicht die letzte. "Lösch die Aufgabe Angebot
+    // schreiben" löschte vorher die zuletzt angelegte, und "lösch alle
+    // Aufgaben" genau eine. Ohne erkannten Namen fragt die App nach.
+    if (/\balle\b/.test(text)) return { art, suche: "*alle" };
+    const suche = text
+      .replace(/\b(loesch\w*|entfern\w*|streich\w*|nimm|nehme|raus|weg|bitte|mal|die|den|das|der|aufgaben?|von der liste|aus der liste|von heute|von morgen|noch|doch|nicht)\b/g, " ")
+      .replace(/[^a-z0-9 ]+/g, " ").replace(/\s+/g, " ").trim();
     return { art, ...(suche ? { suche } : {}), ...(tag ? { tag } : {}) };
   }
   return { art, ...(tag ? { tag } : {}) };
@@ -1500,6 +1527,37 @@ export function mahlzeitAuftrag(roh: string): boolean {
   const anderes = /\b(kalender|termin\w*|aufgaben?|to ?dos?|todoist|einkauf\w*|statt|korrigier\w*|aender\w*|loesch\w*|zurueck\w*|austrag\w*|gewicht|wiege|training|vorschlag\w*)\b|plan|\btrag\w* (\w+ )?aus\b/.test(t);
   if (anderes) return false;
   return !/(?<!heute )\b(morgen|uebermorgen)\b/.test(t);
+}
+
+/**
+ * Eine Frage oder ein Vorhaben ist kein Eintrag. Beim Diktat gibt es kein
+ * Fragezeichen: "Kann ich Pizza essen" trug vorher 952 kcal ein, "Ich muss noch
+ * Milch kaufen" 50 ml Milch, "Eier habe ich noch" ein Ei. Fragewörter vorn
+ * sperren immer, Vorhaben und Vorrat nur ohne Wort für gegessen oder getrunken.
+ */
+export function istFrageOderVorhaben(roh: string): boolean {
+  const t = foldUmlauts(String(roh ?? "").toLowerCase()).trim();
+  if (/^(kann|darf|soll|sollte|ist|sind|hat|haben|wie|wieviel\w*|was|welche\w*|wann|wo|warum|wieso|wer|gibt es|gib|zeig|nenn|sag mir|hab ich|habe ich)\b/.test(t)) return true;
+  if (/\berinner\w*\b/.test(t)) return true;
+  // Fragen nach Nährwerten und Rezepten ohne Fragezeichen: "Kalorien von 200 g Reis", "Kcal Pizza", "Rezept mit Hähnchen".
+  if (/^(kalorien|kcal|protein|eiweiss)\b/.test(t) || /\b(kalorien|kcal) (von|in|bei|hat|haben)\b/.test(t) || /\brezept\w*\b/.test(t)) return true;
+  // Eine Verneinung ist kein Eintrag: "keine Pizza gegessen", "Kaffee nicht getrunken", "esse keine Pizza mehr", "mag keinen Frischkaese".
+  // Ausnahmen: eine Korrektur ("nicht 200 sondern 300", "und nicht") und "nichts ausser einem Apfel".
+  if (/\b(kein|keine|keinen|keinem|keiner|nicht|nichts|nie|kaum)\b/.test(t)
+    && /\b(gegessen|getrunken|esse|essen|trinke|mag|moechte|verputzt|gefruehstueckt)\b/.test(t)
+    && !/\b(sondern|statt|und nicht|ausser)\b/.test(t) && !/\bnicht \d/.test(t)) return true;
+  if (/\b(gegessen|getrunken|gefruehstueckt|verputzt|hatte|hab ich|habe ich)\b/.test(t) && !/\b\w+ (habe|hab) ich noch\b/.test(t)) return false;
+  return /\b(lust auf|hunger auf|appetit auf|heisshunger|ich brauche|ich braeuchte|ich muss|ich sollte|sollte mehr|kaufen|einkaufen|trinke gleich|trinke nachher|trinke spaeter|esse morgen|trinke morgen)\b/.test(t)
+    // Wünsche, Pläne, Überlegungen: "würde gern", "hätte gern", "ich überlege", "ich könnte", "hoffentlich", "plan fürs Abendessen".
+    || /\b(wuerde|haette|koennte|ueberlege|ueberlegt|hoffentlich|vielleicht|eventuell)\b/.test(t)
+    || /^plan\b|\bplan fuer\w*|\bplan fuers\w*/.test(t)
+    // "Heute Abend esse ich", "heute Abend gibt es", "um 19 Uhr gibt es": ein Vorhaben, kein Eintrag.
+    || /\b(heute|morgen) (abend|mittag|nachmittag|frueh)\b.*\b(esse|trinke|gibt es|koche|mache)\b/.test(t)
+    || /\bgibt es\b/.test(t)
+    || /(?<!heute )\bmorgen (esse|trinke|gibt|gehe|mache|koche)\b/.test(t)
+    || /\b\w+ (habe|hab) ich noch\b/.test(t)
+    // "Ich hab noch Eier da": Vorrat, nicht gegessen.
+    || /\b(hab|habe)\b.*\bnoch\b.*\b(da|zuhause|daheim)\b/.test(t);
 }
 
 export function istAbsicht(roh: string): boolean {
@@ -1656,7 +1714,36 @@ export async function runOffline(
   { nachModellfehler = false }: { nachModellfehler?: boolean } = {},
 ): Promise<AgentReply> {
   const text = foldUmlauts(nachricht.toLowerCase());
+
   const ausgeführt: string[] = [];
+
+  // Zwei Dinge in einem Satz: "ein Glas Wasser getrunken und 3 Eier gegessen",
+  // "45 Minuten trainiert und 300 g Reis gegessen". Vorher verschwand der zweite
+  // Teil, und die Antwort meldete nur den ersten. Gesplittet wird nur, wenn
+  // jeder Teil für sich etwas tut; sonst läuft der Satz wie bisher.
+  if (!nachModellfehler && !/\?/.test(nachricht) && /\b(gegessen|getrunken|trainiert|gym|minuten)\b/.test(text)) {
+    const teile = nachricht.split(/\s+und\s+(?=(?:hab|habe|dann|noch|\d+|ein|eine|einen|zwei|drei)\b)/i);
+    if (teile.length === 2 && teile.every((t) => t.trim().length > 3)) {
+      const einzeln: AgentReply[] = [];
+      for (const t of teile) {
+        const log0: string[] = [];
+        // Probelauf ohne Wirkung: nur ob der Teil etwas erkennt.
+        const stumm = new Proxy({}, { get: (_z, n) => (typeof n === "string" && n !== "then" ? async () => { log0.push(n); return "ok"; } : undefined) }) as AgentActions;
+        const probe = await runOffline(t, stumm, false, { nachModellfehler: true });
+        if (!log0.length || /^Ohne KI verstehe ich/.test(probe.text)) { einzeln.length = 0; break; }
+        einzeln.push(probe);
+      }
+      if (einzeln.length === 2) {
+        const antworten: string[] = [];
+        for (const t of teile) {
+          const r = await runOffline(t, actions, false, { nachModellfehler: true });
+          antworten.push(r.text);
+          ausgeführt.push(...r.ausgeführt);
+        }
+        return { text: antworten.join("\n"), ausgeführt, source: "offline" };
+      }
+    }
+  }
 
   // Ein Bild ohne Modell auszuwerten geht nicht. Das ehrlich sagen, statt so
   // zu tun, als hätte man es gesehen.
@@ -1707,7 +1794,7 @@ export async function runOffline(
   const ruecknahme = ruecknahmeAus(text);
   if (ruecknahme) {
     const antwort = await actions.eintragZuruecknehmen(ruecknahme);
-    const erledigt = !/^(Dazu finde ich|Für heute steht|Für gestern steht|Für vorgestern steht|Am .* steht|Es gibt)/.test(antwort);
+    const erledigt = !/^(Dazu finde ich|Für heute steht|Für gestern steht|Für vorgestern steht|Am .* steht|Es gibt|Die Aufgabe finde ich nicht|Welche Aufgabe|Alle Aufgaben)/.test(antwort);
     return { text: antwort, ausgeführt: erledigt ? ["Eintrag zurückgenommen"] : [], source: "offline" };
   }
 
@@ -1738,7 +1825,9 @@ export async function runOffline(
     if (tagesfrage.art === "essen") {
       // Mit Essensplan wie überall sonst daraus, ohne ihn die Mahlzeiten nach dem Kalender.
       if (actions.essensplanAbrufen && diff >= 0 && diff <= 6) {
-        return { text: mahlzeitAusPlan(await actions.essensplanAbrufen({ inTagen: diff }), nachricht), ausgeführt, source: "offline" };
+        const plan = await actions.essensplanAbrufen({ inTagen: diff });
+        // Der Plan gehört zu Pro. Ohne ihn bekommt die Frage nach dem Essen die Mahlzeiten nach dem Kalender, nicht die Sperre.
+        if (!plan.startsWith(NICHT_GESPEICHERT)) return { text: mahlzeitAusPlan(plan, nachricht), ausgeführt, source: "offline" };
       }
       return { text: await actions.tagesablaufPlanen({ tag: tagesfrage.tag }), ausgeführt, source: "offline" };
     }
@@ -1771,7 +1860,8 @@ export async function runOffline(
   // Getränke mit Kalorien gehören in die Mahlzeit, nicht in die Trinkmenge.
   const kalorienGetränk = pattern("cola", "limo", "saft", "bier", "wein", "milch", "shake", "smoothie", "kaffee mit", "latte", "apfelschorle").test(text);
   const trinkAbsicht = pattern("getrunken", "trinken", "durst", "wasser", "gläser", "glas", "flasche").test(text);
-  if (trinkAbsicht && !kalorienGetränk) {
+  if (trinkAbsicht && !kalorienGetränk && !istFrageOderVorhaben(text)
+    && !/\bnicht\b.*\b(sondern|statt)\b|\bstatt\b/.test(text)) {
     const ml = extractMl(text);
     if (ml) {
       const antwort = await actions.wasserEintragen(ml);
@@ -1812,7 +1902,10 @@ export async function runOffline(
   }
   // Nur echte Produktmarken loesen eine Suche aus, und nur wenn der Satz ein
   // einzelnes Produkt nennt. Eine Aufzaehlung ist eine Mahlzeit.
-  if (MARKEN.some((m) => enthaeltMarke(text, m)) && !istAufzaehlung(text)) {
+  // Ein Termin mit "Müller" ist kein Produkt von Müller: mit Terminwörtern im
+  // Satz kommt der Kalenderzweig weiter unten zum Zug.
+  if (MARKEN.some((m) => enthaeltMarke(text, m)) && !istAufzaehlung(text)
+    && !/\b(termin\w*|kunde|kundin|verschieb\w*|verleg\w*|absag\w*|kalender|meeting|call|schreib\w*|geschrieben|anruf\w*|anrufen|telefon\w*|mail\w*|angebot\w*|gesprochen|besprech\w*|treffen|getroffen)\b/.test(text)) {
     const gramm = extractGramm(text);
     // Der Haendlername gehoert nicht in den Suchbegriff: "Skyr von Lidl"
     // findet weniger als "Skyr".
@@ -1923,6 +2016,15 @@ export async function runOffline(
   // "hatte" und landete sonst beim Erfassen einer Mahlzeit. Aussagen über
   // Schlaf und Stress werden als Ja oder Nein weitergegeben, nicht als Zahl:
   // "schlecht geschlafen" ist keine 3 von 10.
+  if (/\b(fieber|krank|erkaeltet|erkaeltung|grippe|infekt|durchfall|erbrochen|uebel|halsschmerzen)\b/.test(text)
+    && /\b(trainier\w*|training|gym|workout|sport|laufen|joggen)\b/.test(text)) {
+    return {
+      text: "Nein. Mit Fieber, Infekt oder akutem Unwohlsein trainierst du nicht. Pause, bis du fieberfrei und mindestens einen Tag beschwerdefrei bist, viel trinken und schlafen. " +
+        "Bei hohem Fieber, Atemnot, Brustschmerz oder wenn es nicht besser wird, geh zum Arzt. Ich habe nichts eingetragen.",
+      ausgeführt,
+      source: "offline",
+    };
+  }
   if (pattern("soll ich (heute |trotzdem |noch )*(\\w+ )?(trainieren|ins gym|zum training|training machen)", "training anpassen",
     "trainingsplan anpassen", "leichter trainieren", "angepasstes training", "alternativ\\w* training",
     "wie (soll|sollte) ich heute trainieren", "kann ich heute trainieren").test(text)
@@ -1958,6 +2060,10 @@ export async function runOffline(
   // Erinnerungen vor allem, was einträgt. "Erinnere mich um 8 an das
   // Training" ist kein Training, und "an meine Tabletten" keine Aufgabe.
   const erinnerung = erinnerungAus(nachricht);
+  // "Erinnere mich später an die Tablette": ohne Uhrzeit wird nichts geraten, sondern gefragt.
+  if (!erinnerung && /\berinner\w* mich\b/.test(text) && !/\b(was|wie|wann|warum|woran)\b.*\?/.test(text)) {
+    return { text: "Wann soll ich dich erinnern? Nenn eine Uhrzeit, zum Beispiel 'heute um 20 Uhr' oder 'jeden Tag um 8'. Angelegt habe ich noch nichts.", ausgeführt, source: "offline", unverstanden: true };
+  }
   if (erinnerung) {
     const antwort = await actions.erinnerungAnlegen(erinnerung);
     const ok = antwort.startsWith("Erinnerung angelegt");
@@ -2029,10 +2135,36 @@ export async function runOffline(
 
   // Abhaken vor dem Anlegen. "Angebot geschrieben, erledigt" enthaelt beides,
   // und wer abhaken will, bekam sonst dieselbe Aufgabe ein zweites Mal.
-  if (pattern("erledigt", "abhaken", "hake ab", "fertig mit", "hab ich gemacht", "ist durch").test(text)) {
-    const antwort = await actions.aufgabeAbhaken({ text: nachricht });
-    const gefunden = !antwort.startsWith("Die Aufgabe finde ich nicht");
-    return { text: antwort, ausgeführt: gefunden ? ["Aufgabe abgehakt"] : [], source: "offline" };
+  // "Hab die Steuer gemacht", "Rechnung bezahlt": ein Haken, wenn kein Essen und kein Training gemeint ist.
+  const getanSatz = (/\b(hab|habe)\b.*\b(gemacht|bezahlt|geschrieben|geschickt|abgeschickt|gebucht)\b/.test(text) || /\bbin ich fertig\b/.test(text))
+    && !/\b(\w*training|einheit|sport|gym|hiit|cardio|kniebeug\w*|bankdr\w*|klimmz\w*|saetze|sitze|\d+ ?x ?\d+|hausaufgabe\w*)\b/.test(text) && parseMealOffline(text).entries.length === 0;
+  if (getanSatz || pattern("erledigt", "abhaken", "hake ab", "fertig mit", "hab ich gemacht", "ist durch").test(text)) {
+    // Eine Verneinung hakt nichts ab: "Die Steuer ist noch nicht erledigt"
+    // schloss vorher die Steuer, bei Todoist gleich dort. Gelesen wird je
+    // Satzteil, und nur ein Teil ohne Verneinung zählt.
+    const teile = nachricht.split(/,|;|\baber\b|\bund\b/i).map((t) => t.trim()).filter(Boolean);
+    const verneint = (t: string) => /\b(nicht|kein|keine|keinen|nie|noch offen|noch nix|nichts)\b/.test(foldUmlauts(t.toLowerCase()));
+    const gesagt = (t: string) => pattern("erledigt", "abhaken", "hake ab", "fertig mit", "hab ich gemacht", "ist durch").test(foldUmlauts(t.toLowerCase()));
+    const positiv = teile.filter((t) => gesagt(t) && !verneint(t));
+    if (positiv.length === 0 && verneint(nachricht)) {
+      return { text: "Alles klar, die Aufgabe bleibt offen. Ich habe nichts abgehakt.", ausgeführt, source: "offline" };
+    }
+    // Der Name steht oft neben dem Wort: "Hab die Rechnung bezahlt, erledigt"
+    // und "Steuer und Zahnarzt sind erledigt". Je Namen wird einzeln abgehakt,
+    // verneinte Teile bleiben offen.
+    const marker = /\b(erledigt|abhaken|hake ab|fertig mit|hab ich gemacht|ist durch|sind|ist)\b/gi;
+    const namen = teile.filter((t) => !verneint(t))
+      .map((t) => t.replace(marker, " ").replace(/\s+/g, " ").trim()).filter(Boolean);
+    const antworten: string[] = [];
+    let gefundenAlle = false;
+    // Ein einzelner Name bleibt, wie gesagt ("Rechnung ist erledigt"), erst mehrere werden einzeln abgehakt.
+    const einzeln = teile.filter((t) => !verneint(t)).join(" ");
+    for (const name of namen.length > 1 ? namen : [einzeln || (positiv.length ? positiv.join(" ") : nachricht)]) {
+      const a = await actions.aufgabeAbhaken({ text: name });
+      antworten.push(a);
+      if (!a.startsWith("Die Aufgabe finde ich nicht")) gefundenAlle = true;
+    }
+    return { text: antworten.join("\n"), ausgeführt: gefundenAlle ? ["Aufgabe abgehakt"] : [], source: "offline" };
   }
 
   const dazu = postenFuerListe(nachricht);
@@ -2090,17 +2222,22 @@ export async function runOffline(
 
   // "Ich esse gleich Lachs" ist noch kein Eintrag. Eine Antwort, die das
   // sagt, ist besser als die allgemeine Hilfe.
-  if (istAbsicht(text) && /\b(gleich|nachher|spaeter|heute abend)\b/.test(text) && /\b(esse|essen|gibt es)\b/.test(text)) {
+  if ((istAbsicht(text) || (istFrageOderVorhaben(text) && !/\?\s*$/.test(text) && !/^(kann|darf|soll|sollte|ist|sind|wie|was|welche|wann|wo|warum|wieso|wer|gib|zeig|nenn|sag)\b/.test(text) && /\b(esse|essen|gibt es|wuerde|haette|ueberlege|plan\w*|heisshunger|lust auf)\b/.test(text) && parseMealOffline(text).entries.length > 0))
+    && /\b(gleich|nachher|spaeter|heute abend|gibt es|wuerde|haette|ueberlege|plan\w*|heisshunger|lust auf|esse)\b/.test(text) && /\b(esse|essen|gibt es|wuerde|haette|ueberlege|plan\w*|heisshunger|lust auf)\b/.test(text)) {
     return { text: "Guten Appetit. Sag mir danach, was und wie viel es war, dann trage ich es ein.", ausgeführt, source: "offline" };
   }
 
   // Eine Frage nach dem eigenen Tag und ein "nichts gegessen" enthalten das
   // Wort gegessen und trugen deshalb eine leere Mahlzeit ein.
-  if ((/\?\s*$/.test(text) || /^(was|wie ?viel\w*|welche\w*)\b/.test(text)) && /\b(gegessen|getrunken)\b/.test(text)) {
+  if ((/\?\s*$/.test(text) || /^(was|wie ?viel\w*|welche\w*|hab ich|habe ich)\b/.test(text)) && /\b(gegessen|getrunken)\b/.test(text)) {
     return { text: await actions.tagesstandAbrufen(), ausgeführt, source: "offline" };
   }
-  if (/\b(nichts|nix|noch nichts|gar nichts)\b(\s+\w+){0,2}\s+(gegessen|getrunken)\b/.test(text)) {
+  if (/\b(nichts|nix|noch nichts|gar nichts|noch nicht|nicht)\b(\s+\w+){0,2}\s+(gegessen|getrunken)\b/.test(text) && !/\b(ausser|sondern|statt)\b/.test(text) && !/\b(das|den|die|der) (\w+ )?(hab|habe) ich\b/.test(text)) {
     return { text: `Dann ist heute noch alles offen. ${await actions.tagesstandAbrufen()}`, ausgeführt, source: "offline" };
+  }
+  // "Keine Pizza gegessen", "Kaffee nicht getrunken": nichts eintragen, aber sagen, dass es verstanden ist.
+  if (/\b(kein|keine|keinen|keinem|keiner)\b/.test(text) && /\b(gegessen|getrunken|esse|trinke)\b/.test(text) && !/\bausser\b/.test(text)) {
+    return { text: "Alles klar, das trage ich nicht ein.", ausgeführt, source: "offline" };
   }
 
   // Eindeutige Wörter reichen für den Versuch. "hatte" allein nicht, es steht
@@ -2117,13 +2254,21 @@ export async function runOffline(
   const nurDauer = dauerAus(text) !== null && parseMealOffline(nachricht).entries.length === 0;
   const mitMenge = /\bhatte\b/.test(text) && !nurDauer
     && /\b(\d+|ein|eine|einen|zwei|drei|glas|tasse|becher|flasche|portion|stueck|scheibe|schuessel|teller|riegel|dose)\b/.test(text);
-  if (!istAbsicht(text) && (eindeutig || mitMenge)) {
+  // "Trag mein Gewicht ein: 84,2" ist keine Mahlzeit, auch wenn "trag ... ein" dasteht.
+  const trageAnderes = /\btrag\w*\b/.test(text) && /\b(gewicht|kg|wiege|training|minuten|aufgabe|to ?do|todo|erinnerung|schlaf)\b/.test(text);
+  const terminSatz = /\b(termin\w*|bescheid|treffe\w*|treffen|meeting\w*|besprechung|call|anruf\w*)\b/.test(text);
+  if (!istAbsicht(text) && !istFrageOderVorhaben(text) && !trageAnderes && !terminSatz && (eindeutig || mitMenge)) {
     const antwort = await actions.mahlzeitErfassen(nachricht);
     // "Eingetragen" steht nur dabei, wenn die Tabelle etwas erkannt hat.
     // Sonst stand unter "daraus konnte ich keine Mahlzeit lesen" der Vermerk
     // "Mahlzeit eingetragen", und beides zusammen ist ein Widerspruch.
     if (parseMealOffline(nachricht).entries.length > 0) ausgeführt.push("Mahlzeit eingetragen");
     return { text: antwort, ausgeführt, source: "offline" };
+  }
+
+  // "Ich hab Krafttraining gemacht": eingetragen wird nur mit Dauer, aber nachfragen statt zu schweigen.
+  if (/\b(hab|habe|war)\b/.test(text) && /\b(\w*training|gym|hiit|cardio|krafttraining)\b/.test(text) && /\b(gemacht|trainiert|hinter mir)\b/.test(text) && dauerAus(text) === null) {
+    return { text: "Stark. Wie lange hat es gedauert? Dann trage ich es ein.", ausgeführt, source: "offline" };
   }
 
   const gewicht = extractGewicht(text);
@@ -2234,6 +2379,18 @@ export async function runOffline(
     return { text: await actions.widerspruechePruefen(), ausgeführt, source: "offline" };
   }
 
+  // "Setz Angebot schreiben auf Priorität 1" ändert nichts, wenn nur sortiert
+  // wird, und "Tag sortiert" darunter wäre ein Scheinerfolg.
+  if (/\b(setz\w*|mach\w*|stuf\w*|aender\w*)\b.*\b(priorit\w*|wichtiger|unwichtiger|dringend\w*)\b|\bpriorit\w*\s+(runter|hoch)\b/.test(text)
+    && !/\b(was|welche\w*)\b/.test(text)) {
+    return {
+      text: "Die Priorität einer Aufgabe ändere ich ohne KI nicht. Ich habe nichts geändert. Die Einstufung steht an jeder Aufgabe unter Dein Tag, ein Tipp darauf schaltet sie weiter.",
+      ausgeführt,
+      source: "offline",
+      unverstanden: true,
+    };
+  }
+
   if (pattern("was zuerst", "womit anfangen", "als naechstes", "als nächstes", "was jetzt", "priorit", "reihenfolge", "was mache ich (jetzt|zuerst)",
     "rest des tages", "schaffe ich heute", "was kann warten", "to do", "todo", "aufgabenliste").test(text)) {
     return { text: await actions.aufgabenPriorisieren(), ausgeführt: [...ausgeführt, "Tag sortiert"], source: "offline" };
@@ -2249,13 +2406,40 @@ export async function runOffline(
     }
   }
 
-  if (pattern("ich muss noch", "nicht vergessen zu", "steht noch an", "auf die liste", "erinnere mich daran",
-    "aufgabe").test(text)) {
+  // Das Wort "Aufgabe" allein legt nichts an: "Zu viele Aufgaben heute" und
+  // "Verschieb die Aufgabe Steuer auf morgen" erzeugten vorher neue Einträge.
+  // Eine Aufgabe ändern oder verschieben kann der Regelweg nicht, und das sagt
+  // er, statt ein Duplikat anzulegen.
+  const anlegenPraefix = /^\s*(eine? )?(neue )?aufgabe\s*[:,-]/.test(text) || /^\s*(neue aufgabe|leg( mir)? (eine? )?(neue )?aufgabe)\b/.test(text)
+    || /^\s*(to ?do|todo)\s*[:,-]/.test(text) || /^\s*aufgabe (hinzufuegen|erstellen|anlegen)\b/.test(text);
+  const aufgabeAendern = !anlegenPraefix && /\b(verschieb\w*|verleg\w*|schieb\w*|aender\w*|setz\w*|mach\w*|stuf\w*|streich\w*|umbenenn\w*|hoch|runter|wichtiger|unwichtiger|dringend\w*)\b/.test(text)
+    && /\b(aufgabe\w*|priorit\w*)\b/.test(text);
+  if (aufgabeAendern || /\b(zu viele?|wie viele?|welche|wie lang\w*)\b.*\baufgabe/.test(text)) {
+    return {
+      text: aufgabeAendern
+        ? "Eine bestehende Aufgabe ändern oder verschieben kann ich ohne KI nicht. Ich habe nichts geändert. Verschieben geht auf Dein Tag über das Kalender-Zeichen an der Aufgabe."
+        : "Dazu brauche ich die KI. Ich habe nichts eingetragen. Welche Aufgaben heute dran sind, siehst du unter Dein Tag.",
+      ausgeführt,
+      source: "offline",
+      unverstanden: true,
+    };
+  }
+
+  const anlegen = anlegenPraefix || /^\s*(eine? )?(neue )?aufgabe\s*[:,-]/.test(text) || /^\s*(neue aufgabe|leg( mir)? (eine? )?(neue )?aufgabe)\b/.test(text)
+    || pattern("ich muss noch", "nicht vergessen zu", "steht noch an", "auf die liste", "erinnere mich daran").test(text)
+    || /\bals aufgabe\b/.test(text);
+  if (anlegen && !/\?\s*$/.test(text.trim())) {
     const inhalt = nachricht
-      .replace(/^.*?(ich muss noch|nicht vergessen zu|steht noch an|auf die liste|erinnere mich daran|aufgabe)\s*,?\s*/i, "")
+      .replace(/^.*?(ich muss noch|nicht vergessen zu|steht noch an|auf die liste|erinnere mich daran)\s*,?\s*/i, "")
+      .replace(/^\s*(?:leg(?: mir)?\s+)?(?:eine?\s+)?(?:neue\s+)?aufgabe\s*(?:an|hinzufügen|hinzufuegen|erstellen|anlegen)?\s*[:,-]?\s*/i, "")
+      .replace(/^\s*(?:to ?do|todo)\s*[:,-]\s*/i, "")
+      .replace(/\s+als aufgabe\s*(an)?\s*$/i, "")
+      .replace(/^[\s:,-]+/, "")
       .trim();
     if (inhalt.length >= 3) {
-      const antwort = await actions.aufgabeAnlegen({ text: inhalt });
+      // Frist und Dauer liest dieselbe Funktion wie bei "ich muss".
+      const auftrag = aufgabeMitFrist(`ich muss ${inhalt}`) ?? { text: inhalt };
+      const antwort = await actions.aufgabeAnlegen(auftrag);
       return { text: antwort, ausgeführt: ["Aufgabe angelegt"], source: "offline" };
     }
   }
@@ -2395,6 +2579,19 @@ export function aufgabeMitFrist(satz: string, heute = new Date()): { text: strin
     const ziel = tage.indexOf(tag[1]!);
     d.setDate(d.getDate() + ((ziel - d.getDay() + 7) % 7 || 7));
     faellig = iso(d);
+  } else if (/\bbis (?:heute|ende des tages)\b/.test(text)) {
+    faellig = iso(heute);
+  } else if (/\bin (\d{1,2}|einem|zwei|drei|vier|fuenf|einer) (tag(?:en)?|woche|wochen)\b/.test(text)) {
+    const m = /\bin (\d{1,2}|einem|zwei|drei|vier|fuenf|einer) (tag(?:en)?|woche|wochen)\b/.exec(text)!;
+    const z = ({ einem: 1, einer: 1, zwei: 2, drei: 3, vier: 4, fuenf: 5 } as Record<string, number>)[m[1]!] ?? Number(m[1]);
+    const d = new Date(heute); d.setDate(d.getDate() + z * (m[2]!.startsWith("woche") ? 7 : 1)); faellig = iso(d);
+  } else if (/\b(?:bis|am|zum)\s+(\d{1,2})\.\s?(\d{1,2})\.?(?:\s?(\d{2,4}))?/.test(text)) {
+    const m = /\b(?:bis|am|zum)\s+(\d{1,2})\.\s?(\d{1,2})\.?(?:\s?(\d{2,4}))?/.exec(text)!;
+    let j = m[3] ? Number(m[3]) : heute.getFullYear();
+    if (j < 100) j += 2000;
+    const d = new Date(j, Number(m[2]) - 1, Number(m[1]));
+    if (!m[3] && d.getTime() < new Date(heute.getFullYear(), heute.getMonth(), heute.getDate()).getTime()) d.setFullYear(j + 1);
+    if (!Number.isNaN(d.getTime()) && d.getMonth() === Number(m[2]) - 1) faellig = iso(d);
   } else if (/\b(bis )?uebermorgen\b/.test(text)) {
     const d = new Date(heute); d.setDate(d.getDate() + 2); faellig = iso(d);
   } else if (/\b(bis )?morgen\b/.test(text)) {
@@ -2408,9 +2605,12 @@ export function aufgabeMitFrist(satz: string, heute = new Date()): { text: strin
     minuten = Math.round(/^(stunde|stunden|std|h)$/.test(dauer[2]!) ? zahl * 60 : zahl);
   }
   rest = rest
-    .replace(/\s*,?\s*(das|es|dauert|braucht|so|etwa|ungefähr|ca\.?)\b.*$/i, "")
+    .replace(/(?<=\S)\s*,?\s*(das|es|dauert|braucht|so|etwa|ungefähr|ca\.?)\b.*$/i, "")
     .replace(/\b(bis|am)\s+(sonntag|montag|dienstag|mittwoch|donnerstag|freitag|samstag|morgen|übermorgen)\b\s*/i, "")
     .replace(/\b(bis\s+)?(morgen|übermorgen)\b\s*/i, "")
+    .replace(/\bbis (?:heute|ende des tages)\b\s*/i, "")
+    .replace(/\bin (?:\d{1,2}|einem|einer|zwei|drei|vier|fünf) (?:tagen?|wochen?)\b\s*/i, "")
+    .replace(/\b(?:bis|am|zum)\s+\d{1,2}\.\s?\d{1,2}\.?(?:\s?\d{2,4})?\s*/i, "")
     .trim();
   if (rest.length < 3) return null;
   const titel = rest.charAt(0).toUpperCase() + rest.slice(1);
@@ -2428,8 +2628,19 @@ export function aufgabeMitFrist(satz: string, heute = new Date()): { text: strin
  */
 export function naehrwertFrage(satz: string): string | null {
   const text = foldUmlauts(satz.toLowerCase()).replace(/\?+\s*$/, "").trim();
-  const m = /\bwie ?viel\w*\s+(kalorien|kcal|protein|eiweiss|fett|kohlenhydrate|kh)\s+(?:hat|haben|hat ein\w*|stecken in|sind in|steckt in)\s+(.+)$/.exec(text);
+  // Auch ohne "wie viel": "Kalorien von 200 g Reis", "Kcal Pizza", "Kalorien in einem Apfel".
+  const kurz = /^(kalorien|kcal|protein|eiweiss|fett|kohlenhydrate)\s+(?:von|in|bei|im|vom)?\s*(.+)$/.exec(text);
+  const m = /\bwie ?viel\w*\s+(kalorien|kcal|protein|eiweiss|fett|kohlenhydrate|kh)\s+(?:hat|haben|hat ein\w*|stecken in|sind in|steckt in)\s+(.+)$/.exec(text)
+    ?? (kurz ? ([kurz[0], kurz[1], kurz[2]] as unknown as RegExpExecArray) : null);
   if (!m) return null;
+  if (kurz && !/\bwie ?viel\w*/.test(text)) {
+    const was0 = satz.replace(/\?+\s*$/, "").replace(/^\s*(kalorien|kcal|protein|eiwei(?:ß|ss)|fett|kohlenhydrate)\s+(?:von|in|bei|im|vom)?\s*/i, "").replace(/^(ein|eine|einen|einem|der|die|das|den)\s+/i, "").trim();
+    const roh0 = /^\d/.test(was0) ? was0 : `1 ${was0}`;
+    const t0 = parseMealOffline(roh0).entries;
+    if (t0.length === 0) return `${was0} steht nicht in meiner eingebauten Tabelle. Scann den Barcode oder fotografier das Etikett, dann habe ich die echten Werte.`;
+    const e0 = t0[0]!;
+    return `Laut meiner Tabelle: ${e0.quantity} ${e0.name} hat ${Math.round(e0.kcal)} kcal, ${Math.round(e0.proteinG)} g Protein, ${Math.round(e0.fatG)} g Fett und ${Math.round(e0.carbsG)} g Kohlenhydrate.`;
+  }
   // Der Name kommt aus dem Original, sonst stand "Big mac" da.
   const o = /\bwie ?viel\w*\s+(?:kalorien|kcal|protein|eiwei(?:ß|ss)|fett|kohlenhydrate|kh)\s+(?:hat|haben|hat ein\w*|stecken in|sind in|steckt in)\s+(.+?)\??\s*$/i.exec(satz);
   const was = (o?.[1] ?? m[2]!).replace(/^(ein|eine|einen|einem|der|die|das|den)\s+/i, "").trim();
@@ -2459,7 +2670,8 @@ function beschwerdeAus(text: string): string | null {
 }
 
 function belastet(text: string): boolean {
-  return /\b(scham|schaem\w*|schuld\w*|kontrolle\w*( \w+){0,3} verloren|fressattacke\w*|essattacke\w*|heisshunger\w*attacke|hasse mich|wertlos|versag\w*|depress\w*|panik\w*|traurig|einsam\w*|sinnlos|nicht mehr leben|suizid\w*|umbringen|selbst verletz\w*|mag mich nicht|ekel\w* mich)\b/.test(text);
+  if (/\b(kann|will) (einfach |echt |wirklich |grad |gerade )?nicht mehr(?! (laufen|trainieren|gehen|essen|heben|stehen|sitzen|rennen|fahren|schlafen|tragen|spielen|atmen|sehen|hoeren|lesen))( weiter| leben)?|\bbin (total |echt |so |komplett )?am ende\b|\bkeinen sinn mehr\b|\bausgebrannt\b|\bburn ?out\b|\bhasse (meinen|mein) \w+|\balles (ist )?(mir )?zu viel\b|\bkeine kraft mehr\b|\bhoffnungslos\b|\bueberfordert\b|\bangst vor (morgen|allem|dem leben)\b/.test(text)) return true;
+  return /\b(scham|schaem\w*|schuld\w*|kontrolle\w*( \w+){0,3} verloren|fressattacke\w*|essattacke\w*|heisshunger\w*attacke|hasse mich|wertlos|versag\w*|depress\w*|panik\w*|traurig|einsam\w*|sinnlos|essstoerung\w*|bulimie|magersucht|anorexie|erbrech\w*|uebergebe mich|finger in den hals|fressanfall\w*|hungere\w*|angst (davor )?zuzunehmen|ueberfress\w*|fuehle mich (zu |so )?(fett|dick)|nicht mehr leben|suizid\w*|umbringen|selbst verletz\w*|mag mich nicht|ekel\w* mich)\b/.test(text);
 }
 
 /**

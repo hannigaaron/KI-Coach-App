@@ -40,6 +40,13 @@ final class MitteilungenZentrale: NSObject, UNUserNotificationCenterDelegate {
             UNNotificationAction(identifier: "umplanen", title: "Training verschieben", options: []),
             UNNotificationAction(identifier: "kalender_oeffnen", title: "Kalender öffnen", options: [.foreground]),
         ], intentIdentifiers: [], options: [])
+        // Zwei gewöhnliche Termine überschneiden sich: bewusst oder nicht?
+        // "Passt so" tut nichts, "Anpassen" öffnet daevo mit der Frage, was
+        // wohin soll.
+        let termine = UNNotificationCategory(identifier: "termine", actions: [
+            UNNotificationAction(identifier: "passt", title: "Passt so", options: []),
+            UNNotificationAction(identifier: "anpassen", title: "Anpassen", options: [.foreground]),
+        ], intentIdentifiers: [], options: [])
         // Trinken ohne die App: ein Tipp, und das Wasser steht im Tag. Auf der
         // Uhr zeigt watchOS dieselben Knöpfe.
         let trinken = UNNotificationCategory(identifier: "trinken", actions: [
@@ -60,7 +67,7 @@ final class MitteilungenZentrale: NSObject, UNUserNotificationCenterDelegate {
             UNTextInputNotificationAction(identifier: "antworten", title: "Antworten", options: [],
                                           textInputButtonTitle: "Senden", textInputPlaceholder: "Deine Antwort"),
         ], intentIdentifiers: [], options: [])
-        center.setNotificationCategories([luecke, kalender, frage, trinken, essen])
+        center.setNotificationCategories([luecke, kalender, termine, frage, trinken, essen])
     }
 
     // Auch bei offener App zeigen. Sonst geht die Erinnerung ans Runterfahren
@@ -99,6 +106,14 @@ final class MitteilungenZentrale: NSObject, UNUserNotificationCenterDelegate {
             }
         case UNNotificationDismissActionIdentifier:
             break
+        case "passt":
+            // "Passt so" bei einer Serie gilt für die ganze Serie. Sonst fragt
+            // daevo bei jedem Vorkommen neu, ob die Überschneidung Absicht ist.
+            if let serie = info["serie"] as? String, !serie.isEmpty {
+                var gemerkt = defaults.dictionary(forKey: KalenderWache.passtSchluessel) as? [String: Double] ?? [:]
+                gemerkt[serie] = Date().timeIntervalSince1970
+                defaults.set(gemerkt, forKey: KalenderWache.passtSchluessel)
+            }
         case "kalender_oeffnen":
             // Dorthin, wo der Nutzer seinen Tag liest: Google Kalender, sonst
             // der Apple Kalender, jeweils beim Tag des Trainings.
@@ -126,6 +141,13 @@ final class MitteilungenZentrale: NSObject, UNUserNotificationCenterDelegate {
                 // Beim Kalender: welches Training gemeint ist.
                 "eid": info["eid"] as? String ?? "",
                 "von": info["von"] as? Double ?? 0,
+                // Bei zwei Terminen: der zweite, Titel und Zeiten beider.
+                "idb": info["idb"] as? String ?? "",
+                "ta": info["ta"] as? String ?? "",
+                "tb": info["tb"] as? String ?? "",
+                "bis": info["bis"] as? Double ?? 0,
+                "vonB": info["vonB"] as? Double ?? 0,
+                "bisB": info["bisB"] as? Double ?? 0,
             ]
             if let text = (response as? UNTextInputNotificationResponse)?.userText.trimmingCharacters(in: .whitespacesAndNewlines) {
                 eintrag["text"] = String(text.prefix(1000))
@@ -140,6 +162,17 @@ final class MitteilungenZentrale: NSObject, UNUserNotificationCenterDelegate {
             // es keine Web Ansicht, dann wartet sie bis zum Öffnen.
             // Auch Knöpfe ohne Text (Wasser, Verschieben) laufen sofort durch
             // die App, wenn sie noch im Speicher liegt.
+            // "Anpassen" öffnet die App. Liegt sie noch im Speicher, soll die
+            // Frage sofort im Gespräch stehen und nicht erst nach dem nächsten
+            // Wechsel in den Hintergrund. Gibt es die Web Ansicht noch nicht,
+            // holt der Start die Antwort ab.
+            if response.actionIdentifier == "anpassen" {
+                DispatchQueue.main.async {
+                    guard let plugin = self.plugin else { completionHandler(); return }
+                    plugin.antwortenJetzt { completionHandler() }
+                }
+                return
+            }
             if eintrag["text"] != nil || response.actionIdentifier.hasPrefix("wasser_") || response.actionIdentifier == "umplanen" {
                 DispatchQueue.main.async {
                     guard let plugin = self.plugin else {

@@ -34,7 +34,7 @@ import { trainingStarten } from "./training.js";
 import { frageStarten, FRAGE_ARTEN } from "./frage-blatt.js";
 import { morgenStarten, morgenVonHeute, trainingGestrichen } from "./morgen.js";
 import { abendplanFuer, abendStarten, schlafWocheFuer, schlafWocheHtml } from "./abend.js";
-import {
+import { ruhephase,
   antwortVerarbeiten, antwortenAbholen, lueckeAusSpeicher, lueckeMelden,
   schieflageAusSpeicher, schieflageMelden,
 } from "./luecke.js";
@@ -88,7 +88,7 @@ import { antwortAufFrage, trainingErkannt } from "./training-erkannt.js";
 import { abosAbgleichen, kaufenNativ, startAnlass } from "./kauf.js";
 import { anmeldeWege, anmeldenApple, anmeldenGoogleNativ, anmeldungSenden, anmeldungText } from "./anmeldung.js";
 import { aboEntfernen, aboHinzufuegen, APPLE_QUELLE, appleKalenderTrennen, appleKalenderVerbinden, kalenderAbgleichen, kalenderAbos } from "./kalender-sync.js";
-import { MITTEILUNG_ZIEL, mitteilungenPlanen } from "./mitteilungen.js";
+import { MITTEILUNG_ZIEL, erledigtHeute, mitteilungenPlanen } from "./mitteilungen.js";
 import { MAX_BEREICHE, bereicheWaehlen, wirksameBereiche } from "./mitteilungs-bereiche.js";
 import { BEREICHE as FOKUS_BEREICHE } from "./anamnese.js";
 import { berechtigungenFragen, berechtigungenOffen, berechtigungenText, kontenText } from "./berechtigungen.js";
@@ -2466,6 +2466,9 @@ function renderCheckins() {
   $("ciAbendStand").textContent = k.abend;
   $("btnMorgenCheckin").classList.toggle("an", k.morgenOffen && jetzt.getHours() < 12);
   $("btnAbendroutine").classList.toggle("an", k.abendJetzt);
+  const mittagDa = (store.getDay(todayIso()).checkins || []).some((c) => c.kind === "midday");
+  $("ciMittagStand").textContent = mittagDa ? "heute beantwortet" : "14:00, nach dem Essen";
+  $("btnMittagCheckin").classList.toggle("an", !mittagDa && jetzt.getHours() >= 13 && jetzt.getHours() < 18);
 }
 
 function renderMemories() {
@@ -2512,17 +2515,22 @@ function renderEinkauf() {
   $("einkaufHinweis").textContent = liste.hinweis +
     (liste.gemieden.length ? ` Ausgelassen: ${liste.gemieden.join(", ")}.` : "");
 
+  // Eine Zeile je Posten: Haken, Name, darunter die Menge. Die Kategorie steht
+  // einmal als Überschrift, nicht als Etikett an jeder Zeile, und "Hab ich"
+  // ist ein leiser Text statt eines zweiten Knopfes in gleicher Grösse.
+  let kategorie = "";
   el.innerHTML = liste.items.map((item) => {
     const erledigt = item.stand !== "offen";
-    return `<li${erledigt ? ' class="erledigt"' : ""}>
+    const kopf = item.kategorie !== kategorie ? `<li class="ek-gruppe">${EK_TITEL[item.kategorie]}</li>` : "";
+    kategorie = item.kategorie;
+    const zusatz = [item.menge, item.stand === "zuhause" ? "hab ich zuhause" : ""].filter(Boolean).join(" · ");
+    return `${kopf}<li class="ek-zeile${erledigt ? " erledigt" : ""}">
+      <button type="button" class="tag-haken" data-ek="${item.key}" data-stand="${erledigt ? "offen" : "gekauft"}" aria-label="${erledigt ? "Wieder offen" : "Gekauft"}: ${escapeHtml(item.name)}"></button>
       <div class="li-main">
-        <span class="ek-stand ${item.stand}">${EK_TITEL[item.kategorie]}${item.stand === "offen" ? "" : `, ${EK_STAND[item.stand]}`}</span>
-        <div class="li-title">${escapeHtml(item.name)}${item.menge ? `, ${escapeHtml(item.menge)}` : ""}</div>
+        <div class="li-title">${escapeHtml(item.name)}</div>
+        ${zusatz ? `<div class="li-sub">${escapeHtml(zusatz)}</div>` : ""}
       </div>
-      <div class="li-side ek-knoepfe">
-        <button class="ghost" data-ek="${item.key}" data-stand="${item.stand === "gekauft" ? "offen" : "gekauft"}">${item.stand === "gekauft" ? "Zurück" : "Gekauft"}</button>
-        <button class="ghost" data-ek="${item.key}" data-stand="${item.stand === "zuhause" ? "offen" : "zuhause"}">${item.stand === "zuhause" ? "Zurück" : "Hab ich"}</button>
-      </div>
+      ${erledigt ? "" : `<button type="button" class="ek-zuhause" data-ek="${item.key}" data-stand="zuhause">Hab ich</button>`}
     </li>`;
   }).join("");
 }
@@ -2594,6 +2602,12 @@ function befundHtml(b, i) {
     </form>
   </article>`;
 }
+
+// Der Befund zeigt drei Zeilen, ein Tipp auf den Text klappt den Rest auf.
+$("empfehlungenInhalt").addEventListener("click", (ev) => {
+  const text = ev.target.closest(".befund-text");
+  if (text) text.classList.toggle("auf");
+});
 
 function renderRecommendations() {
   const recos = recommendations();
@@ -5134,6 +5148,9 @@ function minutenKurz(m) {
  * trug jede Aufgabe eine Karte mit drei Zeichen, und drei Aufgaben füllten
  * den Bildschirm. Verschieben und Streichen liegen hinter den drei Punkten.
  */
+const AUFGABEN_SICHTBAR = 5;
+const aufgabenAlle = new Set();
+
 function fuelleAufgaben(id, aufgaben, leerText, { heute = false } = {}) {
   const el = $(id);
   el.innerHTML = "";
@@ -5141,23 +5158,32 @@ function fuelleAufgaben(id, aufgaben, leerText, { heute = false } = {}) {
     el.innerHTML = `<li class="empty">${escapeHtml(leerText)}</li>`;
     return;
   }
-  aufgaben.forEach((a, i) => {
+  // Mehr als fünf offene Aufgaben auf einmal liest niemand. Der Rest steht
+  // hinter einem Tipp, die Summe im Kopf zählt trotzdem alle.
+  const sichtbar = !aufgabenAlle.has(id) && aufgaben.length > AUFGABEN_SICHTBAR ? AUFGABEN_SICHTBAR : aufgaben.length;
+  aufgaben.slice(0, sichtbar).forEach((a, i) => {
     const li = document.createElement("li");
     li.className = "aufgabe tag-aufgabe";
-    const frist = a.faellig ? `fällig ${a.faellig === todayIso() ? "heute" : tagGesagt(a.faellig)}` : "";
-    const ab = a.ab && a.ab > todayIso() ? `ab ${tagGesagt(a.ab)}` : "";
+    // Nur, was beim Entscheiden hilft. "Heute" an jeder Zeile, "etwa 30 min"
+    // als geratene Dauer und der Name der Quelle standen vorher an jeder
+    // Aufgabe und machten die Liste unlesbar.
+    const heuteTag = todayIso();
+    const frist = !a.faellig ? ""
+      : a.faellig < heuteTag ? `überfällig seit ${tagGesagt(a.faellig)}`
+      : a.faellig === heuteTag ? "heute fällig" : `fällig ${tagGesagt(a.faellig)}`;
+    const ab = a.ab && a.ab > heuteTag ? `ab ${tagGesagt(a.ab)}` : "";
     const wichtig = ["nebensächlich", "normal", "wichtig"][a.wichtigkeit - 1] || "normal";
     const ausTodoist = a.quelle === "todoist";
-    const dauer = `${a.dauerAngenommen ? "etwa " : ""}${a.minuten} min`;
-    const meta = [dauer, frist, ab, ausTodoist ? "Todoist" : ""].filter(Boolean).join(" · ");
-    const marke = heute ? (i === 0 ? `<span class="tag-marke zuerst">Zuerst</span>` : `<span class="tag-marke">Heute</span>`) : "";
+    const dauer = a.dauerAngenommen ? "" : `${a.minuten} min`;
+    const meta = [frist, ab, dauer].filter(Boolean).join(" · ");
+    const marke = heute && i === 0 ? `<span class="tag-marke zuerst">Zuerst</span>` : "";
     li.innerHTML =
       `<button type="button" class="tag-haken" aria-label="Erledigt: ${escapeHtml(a.text)}"></button>`
       + `<div class="li-main"><div class="li-title">${escapeHtml(a.text)}</div>`
       // Ein Tipp auf die Zeile darunter schaltet die Wichtigkeit weiter. Eine
       // Einschätzung, die man nicht korrigieren kann, ist eine Bevormundung.
       + (ausTodoist
-        ? `<div class="li-sub">${escapeHtml(meta)}</div>`
+        ? (meta ? `<div class="li-sub">${escapeHtml(meta)}</div>` : "")
         : `<button class="stufe tag-meta" data-stufe="${a.wichtigkeit}" type="button" title="Tipp ändert die Wichtigkeit, jetzt ${wichtig}${a.warum ? `: ${escapeHtml(a.warum)}` : ""}">${escapeHtml(meta)}${a.wichtigkeit === 3 ? " · wichtig" : ""}</button>`)
       + `</div>${marke}`
       + (ausTodoist ? "" : `<button type="button" class="tag-mehr" aria-label="Verschieben oder streichen: ${escapeHtml(a.text)}" aria-expanded="false"><i></i><i></i><i></i></button>`);
@@ -5191,6 +5217,13 @@ function fuelleAufgaben(id, aufgaben, leerText, { heute = false } = {}) {
     });
     el.appendChild(li);
   });
+  if (sichtbar < aufgaben.length) {
+    const mehr = document.createElement("li");
+    mehr.className = "tag-rest";
+    mehr.innerHTML = `<button type="button" class="tag-rest-knopf">${aufgaben.length - sichtbar} weitere anzeigen</button>`;
+    mehr.querySelector("button").addEventListener("click", () => { aufgabenAlle.add(id); renderTag(); });
+    el.appendChild(mehr);
+  }
 }
 
 // Enter im Feld schickt das Formular ab, und das löst den Klick auf den Knopf
@@ -5637,6 +5670,21 @@ $("kalShowNeben").addEventListener("click", () => {
   if (art === "abschluss") briefingShowOeffnen("abend", { nur: ABSCHLUSS_KARTEN });
   else briefingShowOeffnen(art);
 });
+
+function mittagBlattOeffnen() {
+  renderTag();
+  $("mittagBefund").hidden = true;
+  $("btnMittagAlternative").hidden = true;
+  $("mittagBlatt").hidden = false;
+  document.body.classList.add("blatt-offen");
+}
+function mittagBlattSchliessen() {
+  $("mittagBlatt").hidden = true;
+  document.body.classList.remove("blatt-offen");
+}
+$("btnMittagCheckin").addEventListener("click", mittagBlattOeffnen);
+$("mittagZu").addEventListener("click", mittagBlattSchliessen);
+$("mittagBlatt").addEventListener("click", (ev) => { if (ev.target === $("mittagBlatt")) mittagBlattSchliessen(); });
 
 $("btnMittag").addEventListener("click", () => {
   const zahl = (id, min, max) => Math.max(min, Math.min(max, Number($(id).value) || min));
@@ -6148,7 +6196,9 @@ async function kalenderStill() {
       const p = await planInDenKalender();
       if (p.angelegt || p.entfernt) refreshAll();
       // Überschneidungen sofort melden, nicht erst, wenn iOS die Wache weckt.
-      nativAufruf("Kalender", "wachePruefen").catch(() => {});
+      // Mit der Kalenderwahl der App, damit die Wache denselben Kalender liest.
+      const ue = store.getSettings().kalenderUebersicht;
+      nativAufruf("Kalender", "wachePruefen", { haupt: ue?.haupt?.schluss || "", alle: store.getSettings().kalenderAlle === true, titel: store.getSettings().mitteilungenMitTitel === true }).catch(() => {});
     }
     if (!r.uebersprungen && r.ergebnisse.some((e) => e.anzahl !== undefined)) {
       refreshAll();
@@ -7855,6 +7905,7 @@ async function mitteilungenNativ() {
         // "Kalender öffnen" heissen für die App nichts tun.
         if (await aktionAusMitteilung(eintrag)) continue;
         if (eintrag?.art === "kalender") continue;
+        if (eintrag?.art === "termine") { await termineAnpassen(eintrag); continue; }
         if (antwortVerarbeiten(eintrag, { store, brain })) toast("Antwort übernommen");
       } catch (e) {
         // Eine Antwort, die scheitert, darf die übrigen nicht verlieren.
@@ -7929,12 +7980,40 @@ window.daevoMitteilungAntworten = async () => {
   for (const eintrag of antworten) {
     if (eintrag?.text) await mitteilungAntworten(eintrag);
     else if (await aktionAusMitteilung(eintrag)) continue;
+    else if (eintrag?.art === "termine") await termineAnpassen(eintrag);
     else if (antwortVerarbeiten(eintrag, { store, brain })) refreshAll();
   }
   // "abholen" leert auch den Tipp auf eine Mitteilung. Ohne das ging er hier
   // verloren, und die App blieb beim Start.
   geoeffnetOeffnen(geoeffnet);
 };
+
+/**
+ * Zwei gewöhnliche Termine überschneiden sich. "Passt so" tut die Wache selbst,
+ * hier geht es um "Anpassen". Erst wird neu gelesen: die Mitteilung kann
+ * Stunden alt sein, und ein Termin, der inzwischen verschoben oder abgesagt
+ * ist, ist keine Frage mehr wert. Steht die Überschneidung noch, fragt daevo
+ * im Gespräch, mit beiden Terminen samt Datum und Uhrzeit. Die Antwort des
+ * Nutzers ist dann das Ja, einen davon zu verschieben.
+ */
+async function termineAnpassen(eintrag) {
+  if (eintrag?.aktion !== "anpassen") return;
+  const { termineFragen } = await import("./kalender-schreiben.js");
+  const r = await termineFragen(eintrag);
+  if (r.status !== "ok") {
+    toast(r.text, 6000);
+    return;
+  }
+  const chat = store.getChat();
+  chat.push({ role: "assistant", text: r.text, at: new Date().toISOString() });
+  store.setChat(chat);
+  gespraechNachziehen();
+  showView("assistant");
+  renderTranscript();
+  // Kein Morgen Check-in über dieser Frage.
+  mitteilungGeoeffnetUm = Date.now();
+  $("chatInput")?.focus();
+}
 
 /**
  * Ein Knopf an einer Mitteilung, der etwas tut: Wasser dazu oder das Training
@@ -7971,7 +8050,17 @@ async function mitteilungenNeuPlanen() {
  */
 // eslint-disable-next-line no-var
 var planTimer = 0;
+// Meldet dem Push Worker, welche Impulse heute schon erledigt sind, damit er
+// sie nicht mehr schickt. Gebündelt, und nur mit Web Push in diesem Browser.
+var pushErledigtTimer = 0;
+function pushErledigtSpaeter() {
+  if (istNativ()) return;
+  clearTimeout(pushErledigtTimer);
+  pushErledigtTimer = setTimeout(() => pushBereicheSenden(), 5000);
+}
+
 function planSpaeter() {
+  pushErledigtSpaeter();
   // Nicht rechteOffen lesen: das ist ein let, und refreshAll läuft beim Start
   // vor seiner Zeile. Das wäre ein ReferenceError und eine schwarze App.
   if (!istNativ() || !store.getSettings().mitteilungenGefragt) return;
@@ -8105,8 +8194,10 @@ function mitteilungsBereicheZeigen() {
   $("mbListe").innerHTML = FOKUS_BEREICHE.map((b) =>
     `<button type="button" class="mb-chip${wahl.includes(b.id) ? " on" : ""}" data-mb="${b.id}" aria-pressed="${wahl.includes(b.id)}">${escapeHtml(b.titel)}</button>`).join("");
   $("mbAlle").checked = !!s.mitteilungenAlle;
+  $("mbTitel").checked = !!s.mitteilungenMitTitel;
+  $("mbUeber").checked = !(s.mitteilungenAus || {}).ueberschneidung;
   $("mbZaehler").textContent = s.mitteilungenAlle || !wahl.length
-    ? "Du bekommst alle Erinnerungen."
+    ? (s.mitteilungenAlle ? "Du bekommst alle Erinnerungen." : "Noch kein Bereich gewählt. Bis dahin kommen nur deine eigenen Erinnerungen und der Kalender.")
     : `${wahl.length} von ${MAX_BEREICHE} Bereichen gewählt. Nur dazu schickt daevo Erinnerungen.`;
 }
 $("mbListe").addEventListener("click", (event) => {
@@ -8121,11 +8212,23 @@ $("mbListe").addEventListener("click", (event) => {
   mitteilungenNativ();
   pushBereicheSenden();
 });
+$("mbUeber").addEventListener("change", () => {
+  const s = store.getSettings();
+  store.setSettings({ ...s, mitteilungenAus: { ...(s.mitteilungenAus || {}), ueberschneidung: !$("mbUeber").checked } });
+  mitteilungenNativ();
+});
 $("mbAlle").addEventListener("change", () => {
   store.setSettings({ ...store.getSettings(), mitteilungenAlle: $("mbAlle").checked });
   mitteilungsBereicheZeigen();
   mitteilungenNativ();
   pushBereicheSenden();
+});
+
+// Termintitel stehen auf dem Sperrbildschirm, den andere sehen. Ab Werk aus.
+$("mbTitel").addEventListener("change", () => {
+  store.setSettings({ ...store.getSettings(), mitteilungenMitTitel: $("mbTitel").checked });
+  mitteilungenNativ();
+  if (istNativ()) nativAufruf("Kalender", "wachePruefen", { titel: $("mbTitel").checked }).catch(() => {});
 });
 
 $("erWann").addEventListener("change", () => {
@@ -8428,7 +8531,7 @@ async function renderPush() {
 
 function pushEinstellungen() {
   const settings = store.getSettings();
-  return { worker: settings.pushWorker || "", wort: settings.pushWort || "", bereiche: wirksameBereiche(settings) };
+  return { worker: settings.pushWorker || "", wort: settings.pushWort || "", bereiche: wirksameBereiche(settings), erledigt: erledigtHeute(store, todayIso()) };
 }
 
 function pushFelderSichern() {
@@ -8574,7 +8677,8 @@ async function lueckePruefen() {
   // nach, wenn nirgends eins zu sehen ist. Auf der Balance Seite steht sie
   // weiter.
   const schieflage = null;
-  if (!luecke) return;
+  // Krank geantwortet oder Training gestrichen: auch über den Worker keine Frage nach der Lücke.
+  if (!luecke || ruhephase(store, todayIso())) return;
 
   const worker = store.getSettings().pushWorker || KONFIG.pushUrl || "";
   if (!worker || !navigator.serviceWorker) return;

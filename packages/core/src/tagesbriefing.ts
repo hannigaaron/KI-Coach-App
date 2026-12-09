@@ -1,4 +1,4 @@
-import { abendroutineBeginn, darfNachFeierabend, feierabendZeitpunkt } from "./feierabend.js";
+import { abendroutineBeginn, darfNachFeierabend, feierabendFuerTag } from "./feierabend.js";
 import { uhrzeit } from "./ical.js";
 import type { SortierGruppe, SortierPunkt, SortierStufe } from "./sortierung.js";
 import type { Tagesablauf } from "./tagesablauf.js";
@@ -45,6 +45,8 @@ export interface TagesBriefing {
   titel: string;
   /** Ein bis zwei Sätze für den Sperrbildschirm. */
   kurz: string;
+  /** Hat der Tag etwas zu sagen: Termine, etwas Vorzubereiten oder einen Geburtstag? Sonst keine Mitteilung. */
+  hatInhalt: boolean;
   abschnitte: BriefingAbschnitt[];
   /** Alles als Text, für Chat und Teilen. */
   text: string;
@@ -94,6 +96,8 @@ export interface BriefingPunkt {
   mahlzeit?: string;
   /** Bei Essen die Kalorien, für das Blatt zum Austauschen. */
   kcal?: number;
+  /** Titel der Punkte, mit denen dieser sich überschneidet. Leer oder fehlend: nichts. */
+  konflikt?: string[];
 }
 
 export interface BriefingEingaben {
@@ -141,7 +145,7 @@ const MAX_TERMINE = 6;
 function begrenzt(e: BriefingEingaben): { termine: Tagesablauf["termine"]; aufgaben: BriefingEingaben["aufgaben"]; feierabend: number | null } {
   const a = e.ablauf;
   if (!a) return { termine: [], aufgaben: e.aufgaben, feierabend: null };
-  const feierabend = feierabendZeitpunkt(a.wachVon, a.wachBis);
+  const feierabend = feierabendFuerTag(a.wachVon, a.wachBis);
   const abend = abendroutineBeginn(a.wachBis);
   const tag = a.tag;
   const aufgaben = e.aufgaben.filter((x) => {
@@ -457,9 +461,17 @@ export function tagesbriefing(roh: BriefingEingaben): TagesBriefing {
   // Die Mitteilung: abends das, was heute Abend zu tun ist, morgens der Tag
   // in einer Zeile und der Fokus.
   const titel = morgens ? `Dein Tag, ${e.datum}` : (e.vorausblick?.titel ?? `Morgen, ${e.datum}`);
+  const gebSatz = !morgens && geb.length
+    ? `Morgen hat ${geb.length === 1 ? geb[0] : `${geb.slice(0, -1).join(", ")} und ${geb[geb.length - 1]}`} Geburtstag.`
+    : null;
   const kurz = morgens
     ? [kopf || null, fokusSatz].filter(Boolean).join(" ")
-    : (achtung[0] ?? [kopf || null, `Fokus: ${fokusSatz}`].filter(Boolean).join(" "));
+    : (achtung[0] ?? gebSatz ?? [kopf || null, `Fokus: ${fokusSatz}`].filter(Boolean).join(" "));
+  // Hat der Abend überhaupt etwas zu sagen? Ohne Termine, ohne Vorbereitung
+  // und ohne Geburtstag ist "Dein längster freier Block ist 07:00 bis 23:00"
+  // keine Mitteilung, sondern Lärm, und wer sie jeden Abend bekommt, liest
+  // keine mehr.
+  const hatInhalt = Boolean(achtung[0]) || geb.length > 0 || (e.ablauf?.termine?.length ?? 0) > 0;
 
   const text = [
     morgens ? ((e.stunde === undefined || e.stunde < 11) ? `Guten Morgen. ${e.datum}.` : `Dein Tag, ${e.datum}.`) : (nurEinTag ? `Dein Blick auf morgen, ${e.datum}.` : `Dein Blick auf ${tagWort}.`),
@@ -467,7 +479,7 @@ export function tagesbriefing(roh: BriefingEingaben): TagesBriefing {
   ].join("\n");
 
   const folien = briefingFolien(e, { tagWort, feierabend: grenze.feierabend, tagTermine, kopf });
-  return { art: e.art, titel, kurz, abschnitte, text, punkte: briefingPunkte(e), reihenfolge: reihenfolgeBauen(e, grenze.feierabend), musterHinweis: roh.musterHinweis ?? null, folien };
+  return { art: e.art, titel, kurz, hatInhalt, abschnitte, text, punkte: briefingPunkte(e), reihenfolge: reihenfolgeBauen(e, grenze.feierabend), musterHinweis: roh.musterHinweis ?? null, folien };
 }
 
 function amTag(tag: string, hhmm: string): number | null {
@@ -486,7 +498,7 @@ export function briefingPunkte(e: BriefingEingaben): BriefingPunkt[] {
   const tag = e.ablauf?.tag ?? (e.essen?.mahlzeiten[0] ? new Date(e.essen.mahlzeiten[0].um).toISOString().slice(0, 10) : "");
   const punkte: BriefingPunkt[] = [];
   if (e.ablauf) {
-    const fa = feierabendZeitpunkt(e.ablauf.wachVon, e.ablauf.wachBis);
+    const fa = feierabendFuerTag(e.ablauf.wachVon, e.ablauf.wachBis);
     punkte.push({ art: "feierabend", um: fa, titel: "Feierabend", unter: "Ab jetzt kein Termin und keine Aufgabe mehr" });
   }
   for (const t of e.ablauf?.termine ?? []) {
@@ -515,7 +527,29 @@ export function briefingPunkte(e: BriefingEingaben): BriefingPunkt[] {
       });
     }
   }
+  konfliktMarkieren(punkte);
   return punkte.sort((x, y) => (x.um ?? Infinity) - (y.um ?? Infinity));
+}
+
+/**
+ * Termine, Training und Essen, die sich um mindestens fünf Minuten
+ * überlappen, tragen den Titel des anderen in `konflikt`. Eine Mahlzeit gilt
+ * 30 Minuten, und zwei Mahlzeiten zählen nicht gegeneinander. Aufgaben und
+ * der Feierabend haben keine Dauer und zählen nicht.
+ */
+function konfliktMarkieren(punkte: BriefingPunkt[]): void {
+  const mit = punkte.filter((p) => p.um !== null && (p.art === "termin" || p.art === "training" || p.art === "essen"));
+  const ende = (p: BriefingPunkt) => p.bis ?? (p.um as number) + 30 * 60000;
+  for (let i = 0; i < mit.length; i++) {
+    for (let j = i + 1; j < mit.length; j++) {
+      const a = mit[i]!, b = mit[j]!;
+      if (a.art === "essen" && b.art === "essen") continue;
+      if (a.titel === b.titel && a.um === b.um) continue;
+      if (Math.min(ende(a), ende(b)) - Math.max(a.um as number, b.um as number) < 5 * 60000) continue;
+      (a.konflikt ??= []).push(b.titel);
+      (b.konflikt ??= []).push(a.titel);
+    }
+  }
 }
 
 /**

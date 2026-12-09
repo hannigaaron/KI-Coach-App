@@ -26,8 +26,12 @@ export interface Einstufung {
   punkte: number;
 }
 
-/** Wörter, hinter denen Umsatz steht: wer zahlt, kommt vor dem, was nur liegt. */
-const UMSATZ = /\b(kunde|kundin|kunden|angebot|angebote|umsatz|auftrag|abschluss|verkauf|vertrag|akquise|lead|leads|upsell|pitch|offerte|rechnung)\b/;
+/**
+ * Wörter, hinter denen Umsatz steht: wer zahlt, kommt vor dem, was nur liegt.
+ * Zusammengesetzte Wörter zählen ("Kundenangebot"). Vertrag steht nicht drin:
+ * einen Handyvertrag zu kündigen bringt keinen Umsatz.
+ */
+const UMSATZ = /\b(kunde\w*|kunden\w*|kundin\w*|kundschaft|umsatz\w*|abschluss|verkaufs\w*|verkauf|akquise\w*|upsell\w*|offerte\w*|auftrag|auftraege|auftraggeber\w*|pitch(deck)?|leads)\b|\w*kunden\w*|(?<!sonder)angebot|\w*umsatz\w*/;
 
 function falte(s: string): string {
   return s.toLowerCase().replace(/ä/g, "ae").replace(/ö/g, "oe").replace(/ü/g, "ue").replace(/ß/g, "ss");

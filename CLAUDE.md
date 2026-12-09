@@ -1080,6 +1080,193 @@ mit fünf Stufen statt zehn, gespeichert als Stufe mal zwei wie beim Morgen
 Check-in, `data-stufen-fuenf`. Kopf leeren und Herausforderung sind zwei
 Kacheln, die ihren Bereich aufklappen.
 
+Ruhigere Listen, Dezember 2026: An Aufgaben steht nur die Marke "Zuerst" an der
+ersten Zeile, kein "Heute" an jeder. Die Zeile nennt Frist (überfällig seit,
+heute fällig, fällig am) und Dauer nur, wenn sie nicht geraten ist, nie die
+Quelle Todoist. Der Titel hat höchstens zwei Zeilen, nach fünf Aufgaben
+folgt "n weitere anzeigen", `AUFGABEN_SICHTBAR` in `app.js`. Der Mittags
+Check-in steht nicht mehr auf Dein Tag, sondern als eigenes Blatt
+`#mittagBlatt` unter Check-ins, Kachel `#btnMittagCheckin` mit Stand. Dieselben
+Kennungen, nur anderer Ort. Einkaufen ist eine Zeile je Posten mit Haken,
+Menge darunter und "Hab ich" als leisem Text, die Kategorie als Überschrift.
+Auswertung zeigt drei Zeilen je Befund, ein Tipp klappt auf. Mahlzeiten
+klappt "Wie ging es dir danach" und die Wahl von Mahlzeiten und Vorrat zu.
+Browser geprüft, nicht auf dem Gerät.
+
+Drei Regeln des Nutzers vom Dezember 2026. Erstens: höchstens fünf Aufgaben
+auf heute, `MAX_HEUTE` in `aufgaben.ts`, im Blick höchstens fünf Punkte und
+davon nur die wichtigsten in Stufe 1, der Rest ist Priorität 2 oder wartet
+(`tagesbriefingFuer`). Im Betrieb standen zwölf auf heute. Zweitens: eine
+Mahlzeit liegt nie auf einem Termin. Ist ihr Fenster belegt, sucht
+`tagesessen` eine Stunde um den Wunsch nach einer Lücke, sonst steht sie
+vor dem Termin und ist zum Mitnehmen. Drittens: "Training verschieben" gibt es nur
+für Trainings von daevo (`KalenderWache`, Titel mit "training" und
+`daevo://termin`). Zwei gewöhnliche Termine, die sich überschneiden, meldet
+die Wache auch, mit Kategorie `termine`: "Ist das bewusst so gewollt? Oder
+soll ich das anpassen?" und den Knöpfen "Passt so" (nichts tun) und
+"Anpassen" (öffnet daevo, `termineAnpassen` in `app.js` stellt die Frage im
+Chat, die Antwort ist die Bestätigung für `kalender_termin`). Geburtstage,
+SLEEP Marker und derselbe Termin in zwei Kalendern zählen nicht. Swift nicht
+kompiliert.
+
+### Nach dem Test mit fünf Prüfern, Dezember 2026
+
+Fünf Prüfer haben die Fassung gegen Szenarien laufen lassen, und der Nutzer
+hat die Fehler zur Behebung freigegeben. Was daraus geworden ist:
+
+- **Eine Rangfolge.** `aufgabenRang` in `aufgaben.ts` ist jetzt die Stufe aus
+  `aufgabeStufe` (Stufe 1 vor 2 vor 3, darin die Punkte). Vorher wählte
+  `priorisiere` die fünf für heute nach Wichtigkeit und Frist, und erst danach
+  wurden Stufen vergeben: eine Rechnung mit Wichtigkeit 1 verlor gegen fünf
+  mittlere Aufgaben und stand unter "kann warten". Passt eine Aufgabe nicht in
+  die Zeit, darf keine unwichtigere ihren Platz nehmen. Gleicher Rang: Dauer,
+  Alter, Text, damit die Eingabereihenfolge nichts ändert.
+- **Wortlisten** (`UMSATZ`, `GELD`): zusammengesetzte Wörter zählen
+  (Stromrechnung, Kundenangebot, Steuererklärung), Zufallstreffer nicht (Zahlen
+  lernen, Bank im Garten, Konto Yoga, Vertrag kündigen, Steuerung).
+- **Chat ohne KI.** Löschen einer Aufgabe nimmt den genannten Namen, nie die
+  letzte, und fragt ohne Namen nach. Eine Verneinung hakt nichts ab, gelesen
+  wird je Satzteil. "Müller" mit einem Terminwort ist kein Produkt. Das Wort
+  "Aufgabe" legt nur nach "Neue Aufgabe:" oder ähnlich an, mit Frist und
+  Dauer über `aufgabeMitFrist`. Eine Aufgabe ändern, verschieben oder
+  umpriorisieren kann der Regelweg nicht und sagt das, statt Erfolg zu melden.
+- **Mahlzeiten.** Zum Mitnehmen wird gegen die freien Lücken gerechnet und
+  nicht gegen den einen Termin, der den Wunsch belegt, nie vor dem Aufstehen
+  und nie auf einer anderen Mahlzeit. Ein Training so früh, dass davor noch
+  geschlafen wird, bekommt keine Mahlzeit davor, das Frühstück ist dann das
+  Essen danach. `amTag` setzt die Ortszeit, damit die Zeitumstellung nichts
+  verschiebt. Ein Test würfelt 600 Tage je an drei Datumsangaben.
+- **Überlappung zweier Termine.** Kennung aus dem Merkschlüssel statt aus
+  `hashValue`, die Wache liest denselben Kalender wie die App (`haupt` und
+  `alle` kommen mit `wachePruefen`), abgelehnte und abgesagte Termine,
+  Geburtstage und Einträge über zwölf Stunden zählen nicht, nachts (vor 7 und
+  ab 22 Uhr) kommt nichts und wird nichts als gemeldet vermerkt. "Passt so"
+  gilt bei Serien für die ganze Serie. "Anpassen" liest den Kalender neu
+  (`termineFragen`), sagt "hat sich erledigt", wenn die Überschneidung weg ist,
+  und stellt sonst die Frage mit beiden Terminen samt Datum. Swift nicht
+  kompiliert.
+- **Mitteilungen.** Höchstens sechs je Tag und mindestens 25 Minuten
+  Abstand, `entzerren` in `mitteilungen.js`, nach Rang (Lücke, Abend, Morgen vor
+  Check-ins und Impulsen); eigene Erinnerungen und die Nachfrage zählen nicht
+  mit. Die Trainingslücke wird für ihren Zustelltag geplant und nach der
+  Zustellung nicht wieder für morgen, an einem Ruhetag (Training gestrichen,
+  oder "krank" geantwortet) kommt keine Lücke und kein Shake, Energie, Stress
+  oder Pause. Eine heute geplante Lücke nimmt die `TrainingWache` zurück, wenn
+  ein Training in Health erscheint. Der Abend davor kommt nur mit Termin,
+  Vorbereitung oder Geburtstag, `hatInhalt` am Briefing. Das Wachfenster endet
+  vor der Schlafenszeit. "Mega stark" gibt es ab 15 Minuten.
+- **Ton.** Keine Befehle und keine Frage nach dem Warum: "Magst du ein Glas
+  Wasser trinken?" statt "Wird Zeit, was zu trinken", "Was ist
+  dazwischengekommen?" statt "Woran hat es gelegen?", die Nachfrage erinnert
+  nicht an den schlechten Morgen. Eiweiß mit ß.
+
+Danach nachgezogen, vorher bewusst offen:
+
+- **Abend nach Mitternacht.** Liegt die Schlafenszeit vor der Aufstehzeit
+  (01:30 bei Aufstehen um 9), fällt "Dein Abend" auf 00:00 des nächsten
+  Kalendertags, `mitteilungsPlan`.
+- **Nachfrage.** `nachfrageUhrzeit` und `nachfrageBis` in `morgencheck.ts`:
+  12:30, frühestens fünfeinhalb Stunden nach dem Aufstehen, bis 20 Uhr oder
+  drei Stunden nach der Frage. Der Text im Ergebnis nennt dieselbe Zeit.
+- **Nacht und Morgen.** `SchlafWache` meldet "Deine Nacht ist da" nicht, wenn
+  eine Mitteilung der Art `morgen` in den letzten oder nächsten zwei Stunden
+  liegt, `morgenNah`. Swift nicht kompiliert.
+- **Termintitel.** Ab Werk steht kein Termintitel in Mitteilungen
+  (`settings.mitteilungenMitTitel`, Schalter unter Benachrichtigungen):
+  der Blick auf morgen ersetzt „Titel“ durch "ein Termin", die Wache sagt
+  "Zwei Termine überschneiden sich" und nennt nur Zeiten. Die Wache liest den
+  Schalter aus UserDefaults, `titelSchluessel`, gesetzt über `wachePruefen`.
+- **Ruhe nach schwerem Gespräch.** Erkennt `denktiefe` den Modus psyche,
+  setzt `send` `settings.belastetBis` auf 24 Stunden später. Bis dahin plant
+  `mitteilungsPlan` nur eigene Erinnerungen, Nachfrage, Abend, Kalender, Morgen.
+- **Web Push kennt Einträge.** Das Abo trägt `erledigt` mit Tag und Arten
+  (`erledigteImpulse`, `erledigtHeute`), die App meldet es gebündelt nach
+  fünf Sekunden über `/abo`, der Worker lässt diese Arten aus. Der Worker
+  speichert nur Tag und bekannte Arten, keine Zahlen. Die Datenschutzerklärung
+  nennt das Abo bereits mit Auswahl der Bereiche.
+- **Trinken** gilt ab einem Viertel des Tagesziels als beantwortet, nicht
+  schon ab dem ersten Schluck, `wasserZielMl` in `ImpulsLage`.
+- **Nachtschicht.** Weicht die Aufstehzeit um 2 Stunden oder mehr von 7 Uhr
+  ab, rücken die festen Impulse um denselben Abstand, mit Wechsel auf den
+  nächsten Tag, wenn nötig.
+- **Wechselnde Zeiten.** Der Hinweis auf einen frühen Termin behauptet dann
+  keine Aufstehzeit.
+
+Weiter offen: der Swift Teil ist nirgends kompiliert, nichts lief auf einem
+Gerät, und die Impulse des Web Push Workers gelten nur für Geräte, die nach
+dieser Änderung neu gemeldet haben.
+
+### Zweiter Prüflauf, Dezember 2026
+
+Fünf Prüfer, rund 400 Sätze und Szenarien, der Nutzer hat alles zur Behebung
+freigegeben, was nerven oder zu schlechten Bewertungen führen könnte. Behoben:
+
+- **Chat ohne KI.** `istFrageOderVorhaben` in `agent.ts`: "Kann ich Pizza
+  essen", "Morgen esse ich Pizza", "Ich muss noch Milch kaufen", "Eier habe ich
+  noch" und "Erinnere mich ans Magnesium" tragen nichts mehr ein, beim Diktat
+  fehlt das Fragezeichen. "Mach den Quark weg", "Streich den Reis" nehmen den
+  Posten raus. "Statt 200 g waren es 300 g" und "Das waren eigentlich 300 g"
+  korrigieren, die zweite Menge gilt bei "statt" und "sondern". "Ich hab
+  Fieber, soll ich trainieren" sagt Pause und Arzt, "Ich kann nicht mehr" und
+  "Ich hasse meinen Körper" nennen die Telefonseelsorge. "Neue Aufgabe:
+  Wohnung streichen" legt an, "Hab die Rechnung bezahlt, erledigt" und
+  "Steuer und Zahnarzt sind erledigt" haken ab, jede Aufgabe einzeln. "Erinnere
+  mich später" fragt nach der Uhrzeit.
+- **Aufgaben.** Der Blick auf morgen nennt abends die offenen Aufgaben von
+  heute und alles Überfällige. Eine Aufgabe, die allein grösser ist als der
+  ganze Tag, sperrt keine kleinere mehr, sie bleibt sichtbar auf morgen mit dem
+  Hinweis, sie aufzuteilen. Briefing und Dein Tag haben bei Gleichstand dasselbe
+  Alter im Rang. Feierabend ist eine Rechnung, `feierabendFuerTag`: unter der
+  Woche 21 Uhr, am Wochenende die 13,5 Stunden, nie nach der Abendroutine.
+  Die Wortlisten sind enger: Sonderangebot, Kundalini, Berechnung, Europa und
+  Geldbeutel zählen nicht mehr.
+- **Mahlzeiten.** Bei Aufstehen ab 2 Stunden vor oder nach 7 Uhr rücken Mittag,
+  Snack und Abend mit, in der Schicht stehen sie in der richtigen Reihenfolge.
+  Zwischen zwei Mahlzeiten liegen in der ersten Suche 45 Minuten. Die
+  "nach dem Training" Rolle bekommt die zeitlich nächste Mahlzeit. Das
+  Abendessen ist bis 45 Minuten vor dem Schlafen nie vorbei, solange nichts
+  eingetragen ist. Ab 900 kcal und bei mehr als 20 Prozent Abweichung vom Rest
+  steht ein Hinweis. Das Wachfenster über Mitternacht rechnet in Ortszeit.
+- **Mitteilungen.** Der Abend rückt vor, wenn eine eigene Erinnerung knapp
+  danach liegt, ein Überlauf über Mitternacht geht auf den nächsten Tag. Der
+  Ruhetag gilt für jeden geplanten Tag, auch über den Worker. Nach einem
+  schweren Gespräch ruht nur, was vor `belastetBis` liegt. Der Blick auf morgen
+  sagt ohne Titel "auf einem Termin".
+- **Kalenderwache.** Gedenktage nur um 00:00 und als ganzes Wort, jeder Block ab
+  12 Stunden zählt nicht, "Zwei Termine überschneiden sich" trägt den Tag, die
+  Kennung der Trainingsmeldung ist stabil. Swift nicht kompiliert.
+
+Nicht behoben, aus Aufwand oder weil es eine Entscheidung braucht: eine
+Satzzahl je Partie, die Mitteilung "Deine Nacht ist da" bei weggewischtem
+Morgen Check-in, Aufgaben die auf einer Mahlzeit liegen (`essensfenster` der
+Aufgabenplanung rechnet anders als `tagesessen`), Lücke, Wochenbogen und
+Rückblick bei sehr spätem Aufstehen, "2 Stück Pizza" als zwei Stücke, Marken
+aus Open Food Facts mit fremden Namen, "Wasser korrigieren" per Satz, der
+Datenschutz der Geburtstagsnamen auf dem Sperrbildschirm, `passtSchluessel`
+wird nicht aufgeräumt und `pruefen` in der Wache läuft ohne Sperre.
+
+### Überschneidungen fallen auf, vorher und im Bild, Dezember 2026
+
+Im Betrieb lag "Ganzkörper B 14:00" im Kalender exakt auf "Martina Call", und
+niemand sagte etwas. Der Vorabend prüfte nur das Profil gegen den Kalender,
+ein schon eingetragenes Training nicht, und die Wache auf dem iPhone läuft nur,
+wann iOS sie weckt. Jetzt: `ueberlappendeTermine` in `vorausblick.ts` findet
+jedes Paar im Kalender mit mindestens fünf Minuten Überlapp (derselbe Termin
+aus zwei Kalendern und direkt Hintereinander zählen nicht) und setzt es als
+ersten Punkt des Vorausblicks, Art `ueberschneidung`. Die Mitteilung am Abend
+davor trägt dieselbe Art, kommt unabhängig von der Bereichswahl
+(`IMMER_ERLAUBT`) und hat einen eigenen Schalter `mitteilungenAus.ueberschneidung`.
+Ist sie nicht frisch (`FRISCH_MIN`), steht ein neutraler Satz drin. Dazu trägt
+jeder Punkt aus `briefingPunkte` bei Überschneidung `konflikt` (Termin, Training
+und Essen, Essen zählt 30 Minuten, zwei Mahlzeiten nie gegeneinander), und
+Kalender Zeitleiste und Morgen Check-in zeigen "!" und den Namen des anderen.
+Offen: die Meldung kommt nur am Abend davor, ein erst heute eingetragener
+Konflikt steht nur im Bild und im Morgenbriefing, und Aufgaben mit Uhrzeit
+zählen nicht. Swift unverändert.
+
+Der Wochenrückblick hängt Wasser, Schlaf und Gewicht nicht mehr an die
+Trainingskarte, sie stehen auf einer eigenen Karte "Dazu".
+
 Kalender, `apps/pwa/js/kalender-zeitleiste.js`: sieben Tage zum Antippen,
 darunter "5 h verplant · frei 15:45 bis 22:45" und eine Zeitleiste mit
 Terminen, Essen (Foto, Kalorien, Austauschen als Zeichen), Aufgaben zum
@@ -1092,11 +1279,62 @@ der Präsentation, im Chat und im Morgen Check-in.
 
 Zeichen in der Profilliste: im hellen Modus mischt `.pf-sym` 45 Prozent Textfarbe in die Farbe des Zeichens, sonst verschwand das Hellblau von Tagesablauf und Anweisungen auf der zarten Fläche.
 
+### Dritter Prüflauf, Dezember 2026
+
+Fünf Prüfer (Abo-Grenzen, Planrechnung, rund 420 Sätze im Chat ohne KI,
+Oberfläche, Überschneidungen). Behoben:
+
+- **Pro hält auch über Umwege.** Jede Pro Funktion prüft `funktionFrei` an
+  drei Stellen: in der Oberfläche (Kinder von `#rzWoche` sind `inert`, die
+  Handler rufen `proOeffnen`), in den Setzern und Lesern in `assistant.js`
+  (Monat, Änderungen, Haushalt, Plan einstellen werden ohne Pro nicht
+  gelesen und nicht geschrieben, `essensplanRechnen` ignoriert gespeicherte
+  Pro Einstellungen) und im Coach (`NICHT_GESPEICHERT` mit Hinweis auf Pro,
+  die Essensfrage fällt auf den Tagesablauf zurück). Ein Test hält fest,
+  dass jede nur Pro Funktion im Pro Fenster steht.
+- **Planrechnung.** `essensplanAnpassen` arbeitet auf einer Kopie, prüft
+  Allergien und Kochzeit beim Tauschen, begrenzt handgesetzte Portionen auf
+  0,3 bis 3, wählt für stressige Tage abwechslungsreich und hält
+  Vorkochen Paare zusammen. Gibt es kein schnelles Gericht, sagt der Plan es.
+  Vorrat wird auf ganze Wörter geprüft, Stückzahlen runden auf, die
+  Tagesdifferenz rechnet über UTC (Zeitumstellung), Personen ohne Mahlzeit
+  essen nirgends mit.
+- **Chat ohne KI.** Wünsche, Fragen und Vorhaben tragen nichts ein
+  (`istFrageOderVorhaben`), "nicht gegessen" nimmt nichts zurück,
+  Korrekturen mit "es waren", "mach aus", "setz", Uhrzeiten im Satz werden
+  nicht zu Mengen, Belastung wird breiter erkannt, ein Training ohne Dauer
+  fragt nach ihr, "Bankdrücken 3x8 80 kg" behält die Übung. Zwei Angaben in
+  einem Satz ("Wasser getrunken und 3 Eier gegessen") werden beide
+  eingetragen, aber nur, wenn jeder Teil für sich etwas erkennt.
+- **Überschneidungen.** `ueberlappendeTermine` ignoriert Einträge von daevo
+  (ausser Trainings), als frei markierte Termine und Blöcke ab zwölf
+  Stunden, wie die Wache. Abgesagte ICS Termine (`STATUS:CANCELLED`) werden
+  gar nicht gelesen, `TRANSP:TRANSPARENT` setzt `frei`. Typografische
+  Anführungszeichen im Titel werden zu `'`, sonst blieb auf dem
+  Sperrbildschirm ein Titelrest stehen.
+
+Danach nachgezogen: Fristen "bis heute", "in 3 Tagen" und "bis 15.12." liest
+`aufgabeMitFrist` (und eine Aufgabe, die mit "das" beginnt, verschwindet nicht
+mehr). Titel wie "Training: Pull", "Ganzkörper B" oder "Push" zählen im Balance
+Board als Fitness, `Personal Training` und Kundentermine bleiben Arbeit. Im
+Morgen Check-in steht bei sortierter Ansicht eine Zeile "! X überschneidet
+sich mit Y". Unter Benachrichtigungen schaltet "Am Abend davor auf
+überschneidende Termine hinweisen" die Meldung ab,
+`mitteilungenAus.ueberschneidung`. `KalenderPlugin.termine` lässt abgesagte
+Termine weg und meldet `frei` (Swift nicht kompiliert).
+
+Offen, bewusst: ein Konflikt, der erst nach 20 Uhr oder für heute entsteht,
+kommt nur als Bild und im Morgenbriefing, nicht als Mitteilung (dafür bräuchte
+es Fernpush); mehrere Absichten in einem Satz mit Aufgaben ("Aufgabe und
+Essen") läuft weiter über die KI; die Serife in den Alternativen unter
+"Anderes Gericht" und der Umbruch von "kcal" bei 320 Pixeln; `window.print`
+auf dem iPhone und der ganze Swift Teil sind ungeprüft.
+
 ## Befehle
 
 ```bash
 npm install
-npm test           # 1658 Tests
+npm test           # 1723 Tests
 npm run serve:pwa  # Web App auf http://localhost:8080
 npm run dev        # API auf http://localhost:8787
 npm run build:pwa  # statische Ausgabe nach dist-pages
@@ -1989,8 +2227,10 @@ deren Art zu einem gewählten Bereich gehört, `BEREICH_ARTEN`. Eigene
 Erinnerungen, die Nachfrage nach einem schwachen Morgen sowie Kalender und
 Antworten kommen immer, `IMMER`. Wer mehr will, ändert die Wahl im Profil
 unter Benachrichtigungen oder wählt "Alle Erinnerungen", `mitteilungenAlle`.
-Ohne gespeicherte Wahl, etwa bei älteren Installationen, kommt alles wie
-bisher. Die Zuordnung steht im Kern, `packages/core/src/mitteilungsbereiche.ts`,
+Ohne gespeicherte Wahl und ohne "Alle Erinnerungen" kommen nur eigene
+Erinnerungen, die Nachfrage, Kalender und Antworten: wer den Bogen vor der
+Auswahl ausgefüllt hatte, bekam sonst neun Mitteilungen am Tag zu Themen, die
+er nie gewählt hat. Die Zuordnung steht im Kern, `packages/core/src/mitteilungsbereiche.ts`,
 und ist eine Regel der App. Auch der Worker filtert danach: das Abo trägt
 `bereiche`, `pushAnmelden` schickt sie mit, und ändert jemand die Wahl im
 Profil, meldet `pushBereicheSenden` das Abo neu an. `verschicke` überspringt
@@ -3656,6 +3896,60 @@ Vortag. Gespeichert werden nur Beginn und Variante, `settings.essensplan`,
 der Plan wird gerechnet: ändert sich das Gewicht, passt er danach zu den neuen
 Angaben. "Zutaten in die Einkaufsliste" ersetzt Posten aus einem früheren
 Plan statt sie zu addieren, was im Vorrat liegt, kommt als zuhause hinein.
+
+### Was zu welchem Abo gehört
+
+Eine Tabelle, `ABO_FUNKTIONEN` in `apps/pwa/js/abo-funktionen.js`, und eine
+Funktion, `funktionFrei`. Sperre (`essensplanFrei`, `proFrei`), Coach Werkzeug
+und die Haken im Abo Fenster folgen ihr, ein Test hält fest, dass jede nur Pro
+Funktion im Pro Fenster steht und nicht bei Plus. Plus: Coach (250 Nachrichten),
+Fotos, Rezepte, fünf eigene Rezepte, Trainingspläne mit Trainingsmodus und Uhr.
+Pro zusätzlich: 700 Nachrichten, eigene Rezepte ohne Grenze, Trainingsplan mit
+Anpassung nach acht Wochen und der ganze Ernährungsplan (Woche, Monat nach A
+und B, Plan einstellen, Familie, Bearbeiten, stressige Tage, PDF). Die
+Testphase zählt wie Pro. Ohne Abo ist die App gesperrt. Wer eine Funktion
+verschiebt, ändert eine Zeile dort. Eine unbekannte Kennung ist zu.
+
+### Wer mitisst
+
+`packages/core/src/haushalt.ts`, `settings.haushalt`, Block "Wer isst mit?" im
+Wochenplan. Der Plan bleibt auf den Nutzer gerechnet, seine Nährwerte ändern
+sich nie. Mitesser ändern die Mengen: je Person ein Faktor gegen seine Portion,
+gerechnet aus dem Richtwert ihres Bedarfs (`STUFEN`, gerundet nach den
+Referenzwerten der DGE, eine Regel der App) durch sein Tagesziel, oder ein
+eigener Faktor von 0,2 bis 2. Je Person lässt sich wählen, bei welchen
+Mahlzeiten sie mitisst (Kita Kind ohne Mittag). `einkaufAus` multipliziert
+jedes Rezept mit `mahlzeitFaktor`, die Ergänzung (Shake, Quark) bleibt seine
+allein. Die Mahlzeit zeigt "Für alle zusammen" mit den Mengen, die
+Einkaufsliste die größeren Mengen mit "n Personen". Höchstens acht Personen.
+
+"Plan einstellen" über dem Haushalt zeigt die Antworten aus dem Fragebogen zum
+Prüfen und Ändern, `planAngabenSetzen` in `assistant.js`: Ernährungsform,
+Allergien, Unverträglichkeiten, Ausschlüsse, Abneigungen, Geräte und Schritte
+gehen ins Profil und gelten damit auch für Rezepte und Coach, die Wahl der
+Mahlzeiten, die längste Kochzeit (`maxMinuten`, gilt nicht für Snacks) und das
+Vorkochen in `settings.planWunsch`. Bei Erkrankungen verweist der Block auf
+Ärztin oder Arzt.
+
+Monat: `essensplanMonat` im Kern baut Woche A und Woche B und wiederholt sie
+als A, B, A, B, jede mit eigenen Vorkochen Paaren. Die Wiederholung ist
+gewollt (Wunsch des Nutzers): zwei Wochen kaufen und planen statt vier. Die
+Einkaufsliste zählt alle vier. Stressige Tage (Pro, wie der ganze Plan):
+`Stressiger Tag` und `Ganze Woche stressig` über dem Tag, gespeichert als
+Änderung `Datum|stress`. `essensplanAnpassen` ersetzt dann jedes Gericht über
+`STRESS_MINUTEN` (15) durch das beste schnelle für dieselbe Mahlzeit, ausser
+Snacks, Aufgewärmtes vom Vortag und selbst gewählte Gerichte, ohne ein Gericht
+zweimal am Tag. Die Nährwerte bleiben aus den Zutaten, die Marke "schnell"
+steht an der Mahlzeit, der Druck vermerkt "stressig".
+Bearbeiten: `essensplanAnpassen` legt `settings.essensplan.aenderungen`
+(Schlüssel `Datum|Mahlzeit`, Gericht und/oder Portion 0,5 bis 1,5) über den
+gerechneten Plan, Nährwerte weiter aus den Zutaten. Gespeichert wird nur die
+Änderung. Wer am Abend eines Vorkochen Paars tauscht, nimmt die Markierung bei
+beiden Tagen weg. Neu rechnen, anderer Plan oder anderer Zeitraum verwirft die
+Änderungen. Drucken: `plan-druck.js` baut Übersicht, Einkaufsliste zum
+Abhaken und jedes Rezept, `window.print()` zeigt nur `#druck` (A4 quer). Im
+Browser als PDF geprüft, auf dem iPhone und in der Capacitor Hülle nicht: ob
+`window.print` dort einen Druck oder Teilen Dialog öffnet, ist offen.
 
 ### Snacks, Vorlieben und fleischlose Tage
 

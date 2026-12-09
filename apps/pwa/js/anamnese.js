@@ -42,9 +42,9 @@ export const ALLERGENE_EU = [
   "Schalenfrüchte", "Sellerie", "Senf", "Sesam", "Sulfite", "Lupinen", "Weichtiere",
 ];
 
-const UNVERTRAEGLICHKEITEN = ["Laktose", "Histamin", "Fruktose", "Sorbit"];
+export const UNVERTRAEGLICHKEITEN = ["Laktose", "Histamin", "Fruktose", "Sorbit"];
 
-const AUSSCHLUESSE = [
+export const AUSSCHLUESSE = [
   "Kein Schweinefleisch", "Kein Rindfleisch", "Kein Alkohol", "Keine Gelatine",
   "Keine Meeresfrüchte", "Keine Innereien",
 ];
@@ -56,7 +56,7 @@ const BESCHWERDEN_WAHL = [
   { id: "knie", titel: "Knie" }, { id: "sprunggelenk", titel: "Sprunggelenk" },
 ];
 
-const GERAETE = [
+export const GERAETE = [
   "Herd", "Backofen", "Mikrowelle", "Airfryer", "Mixer", "Thermomix", "Grill",
   "Toaster", "Reiskocher", "Sandwichmaker",
 ];

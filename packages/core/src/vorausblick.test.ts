@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { tagesablauf } from "./tagesablauf.js";
-import { vorausblick, vorausblickText, vorausblickUhrzeit } from "./vorausblick.js";
+import { vorausblick, ueberlappendeTermine, vorausblickText, vorausblickUhrzeit } from "./vorausblick.js";
 import type { Termin } from "./ical.js";
 import type { MacroTargets, UserProfile } from "./types.js";
 
@@ -93,4 +93,43 @@ test("ein Geburtstag um 00:00 ist kein Termin und kein früher Start", () => {
 
 test("ein echter früher Termin meldet sich weiter, auch wenn er vor dem Aufstehen liegt", () => {
   assert.match(vorausblickText(blick([t("05:30", "06:30", "Flug")])), /Wecker/);
+});
+
+test("Früher Termin bei wechselnden Zeiten behauptet keine Aufstehzeit", () => {
+  const fest = blick([t("05:30", "06:30", "Frühdienst")]);
+  assert.match(fest!.punkte.find((p) => p.art === "frueh")!.text, /vor deiner Aufstehzeit/);
+  const wechselnd = blick([t("05:30", "06:30", "Frühdienst")], { ...PROFIL, wechselndeZeiten: true });
+  const text = wechselnd!.punkte.find((p) => p.art === "frueh")!.text;
+  assert.doesNotMatch(text, /Aufstehzeit/);
+  assert.match(text, /Zeiten wechseln/);
+});
+
+test("zwei Termine übereinander werden am Vorabend gemeldet, auch ein Training im Kalender auf einem Kundentermin", () => {
+  const v = blick([t("14:00", "15:30", "Training: Ganzkörper B"), t("14:00", "15:30", "Martina Call")]);
+  const p = v?.punkte.find((x) => x.art === "ueberschneidung");
+  assert.ok(p, "Überschneidung gemeldet");
+  assert.match(p!.text, /Ganzkörper B/);
+  assert.match(p!.text, /Martina Call/);
+  assert.equal(v?.titel, "Zwei Termine überschneiden sich");
+});
+
+test("hintereinander, nur kurz berührt oder derselbe Termin aus zwei Kalendern ist keine Überschneidung", () => {
+  const ohne = (ts: Termin[]) => (blick(ts)?.punkte.some((x) => x.art === "ueberschneidung") ?? false);
+  assert.equal(ohne([t("14:00", "15:00", "A"), t("15:00", "16:00", "B")]), false);
+  assert.equal(ohne([t("14:00", "15:00", "A"), t("14:57", "16:00", "B")]), false);
+  assert.equal(ohne([t("14:00", "15:00", "Call"), t("14:00", "15:00", "Call")]), false);
+  assert.equal(ohne([t("14:00", "15:00", "A"), t("14:30", "16:00", "B")]), true);
+});
+
+test("Überschneidung: Titel mit typografischen Anführungszeichen, daevo-Erinnerung und lange Blöcke", () => {
+  const h = 3600000;
+  const t0 = new Date("2026-12-10T09:00:00").getTime();
+  const k = [
+    { titel: "Dr. “Müller” Sitzung", von: t0, bis: t0 + h },
+    { titel: "Call", von: t0 + 30 * 60000, bis: t0 + 90 * 60000 },
+  ];
+  assert.equal(ueberlappendeTermine(k).length, 1);
+  assert.equal(ueberlappendeTermine([{ titel: "Erinnerung: Tablette", von: t0, bis: t0 + 900000, daevo: true }, k[1]!]).length, 0);
+  assert.equal(ueberlappendeTermine([{ titel: "Dienst", von: t0 - 2 * h, bis: t0 + 12 * h }, k[1]!]).length, 0);
+  assert.equal(ueberlappendeTermine([{ titel: "Frei", von: t0, bis: t0 + h, frei: true }, k[1]!]).length, 0);
 });

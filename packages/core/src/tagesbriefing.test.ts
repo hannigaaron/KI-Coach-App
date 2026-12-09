@@ -127,3 +127,19 @@ test("die Karten abends: ohne Essen kein Rat, Protein nachzuholen", () => {
   const u = b.folien.find((f) => f.art === "untergrenze");
   assert.deepEqual(u?.art === "untergrenze" && u.punkte[0], { titel: "Liege an mindestens fünf Tagen die Woche vor 23:00 im Bett", stand: "0 von 5" });
 });
+
+test("der Abendblick hat nur Inhalt, wenn morgen etwas ansteht", () => {
+  const leer = briefing("abend", []);
+  assert.equal(leer.hatInhalt, false);
+  const mitTermin = briefing("abend", [t("09:00", "10:00", "Kunde Müller")]);
+  assert.equal(mitTermin.hatInhalt, true);
+});
+
+test("Überschneidung: beide Punkte der Zeitachse tragen den Titel des anderen", () => {
+  const b = briefing("morgen", [t("14:00", "15:30", "Krafttraining Ganzkörper"), t("14:00", "15:30", "Martina Call"), t("09:00", "10:00", "Kunde")]);
+  const training = b.punkte.find((p) => p.titel === "Krafttraining Ganzkörper")!;
+  const call = b.punkte.find((p) => p.titel === "Martina Call")!;
+  assert.deepEqual(call.konflikt, ["Krafttraining Ganzkörper"]);
+  assert.deepEqual(training.konflikt, ["Martina Call"]);
+  assert.equal(b.punkte.find((p) => p.titel === "Kunde")!.konflikt, undefined);
+});

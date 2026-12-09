@@ -117,6 +117,19 @@ export function rezeptGesperrt(rezept: Rezept, e: Ernaehrung = {}): string | nul
   return null;
 }
 
+/**
+ * Ob ein Vorratswort zu einer Zutat gehört: ganzes Wort oder, ab fünf
+ * Zeichen, der Anfang eines Wortes. "Reis" trifft nicht "Eiweißpulver" oder
+ * "Reiswaffeln", "Ei" trifft nicht "Reis". Vorher prüfte ein Teilstring
+ * ("reis" enthält "ei"), und Eier standen als zuhause im Einkauf.
+ */
+export function vorratTrifft(zutatName: string, vorratWort: string): boolean {
+  const v = foldUmlauts(vorratWort.toLowerCase()).trim();
+  if (v.length < 2) return false;
+  const worte = foldUmlauts(zutatName.toLowerCase()).split(/[^a-z0-9]+/).filter(Boolean);
+  return worte.some((w) => w === v || (v.length >= 5 && w.startsWith(v)) || w === `${v}n` || w === `${v}s` || w === `${v}e`);
+}
+
 /** Welche Rezeptart zu welcher Mahlzeit passt. */
 export function rezeptArtFuer(art: MahlzeitArt): RezeptArt {
   if (art === "fruehstueck") return "fruehstueck";
@@ -136,10 +149,10 @@ export const FAKTOR_MAX = 1.8;
  * gerechnet und nicht aus dem Faktor: sonst stünden bei "3 Eier" die Werte von
  * 2,6 Eiern daneben, und das fällt beim Nachrechnen auf.
  */
-export function rezeptPortion(rezept: Rezept, zielKcal?: number): { faktor: number; posten: Posten[] } {
+export function rezeptPortion(rezept: Rezept, zielKcal?: number, grenzen: { min: number; max: number } = { min: FAKTOR_MIN, max: FAKTOR_MAX }): { faktor: number; posten: Posten[] } {
   const basis = rezept.zutaten.reduce((s, { z, g }) => s + (ZUTATEN[z].per100.kcal * g) / 100, 0);
   let faktor = zielKcal && zielKcal > 0 && basis > 0 ? zielKcal / basis : 1;
-  faktor = Math.round(Math.max(FAKTOR_MIN, Math.min(FAKTOR_MAX, faktor)) * 20) / 20;
+  faktor = Math.round(Math.max(grenzen.min, Math.min(grenzen.max, faktor)) * 20) / 20;
 
   const posten = rezept.zutaten.map(({ z, g }) => {
     const zutat: Zutat = ZUTATEN[z];
@@ -219,8 +232,7 @@ export function rezeptEmpfehlungen(e: RezeptEingabe): RezeptErgebnis {
     const { faktor, posten } = rezeptPortion(rezept, e.ziel.kcal);
     const summe = summieren(posten);
     const imVorrat = posten.filter((p) => {
-      const n = foldUmlauts(p.name.toLowerCase());
-      return vorrat.some((v) => v.length >= 3 && (n.includes(v) || v.includes(n.split(/[ ,]/)[0]!)));
+      return vorrat.some((v) => vorratTrifft(p.name, v));
     }).map((p) => p.name);
     empfehlungen.push({ rezept, faktor, posten, summe, ziel: e.ziel, passung: passung(summe, e.ziel), imVorrat });
   }

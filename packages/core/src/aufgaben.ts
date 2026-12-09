@@ -14,6 +14,8 @@
  * selbst setzt, damit ein Tag ein Ende hat. Mehr wird hier nicht versprochen.
  */
 
+import { aufgabeStufe } from "./sortierung.js";
+
 export interface Aufgabe {
   id: string;
   text: string;
@@ -60,6 +62,13 @@ export interface Plan {
 /** Ab hier gilt der Tag als voll. Als Regel gesetzt, nicht gemessen. */
 export const ARBEITSGRENZE_MINUTEN = 600;
 
+/**
+ * Mehr Aufgaben schafft ein Tag nicht. Im Betrieb standen zwölf auf heute,
+ * und eine Liste, die niemand abarbeiten kann, wird nicht angefangen. Der Rest
+ * wartet sichtbar auf morgen oder später. Eine Regel der App.
+ */
+export const MAX_HEUTE = 5;
+
 export interface PlanEingabe {
   aufgaben: Aufgabe[];
   /** Heute, JJJJ-MM-TT. */
@@ -105,15 +114,24 @@ export function priorisiere(eingabe: PlanEingabe): Plan {
   }
 
   const bewertet = offen
-    .map((a) => ({ a, rang: aufgabenRang(a, eingabe.tag) }))
-    .sort((x, y) => y.rang - x.rang || x.a.minuten - y.a.minuten);
+    .map((a) => ({ a, rang: aufgabenRang(a, eingabe.tag), stufe: stufeVon(a, eingabe.tag) }))
+    .sort((x, y) =>
+      y.rang - x.rang ||
+      x.a.minuten - y.a.minuten ||
+      x.a.erstellt.localeCompare(y.a.erstellt) ||
+      x.a.text.localeCompare(y.a.text));
 
   const heute: Aufgabe[] = [];
   const morgen: Aufgabe[] = [];
   const spaeter: Aufgabe[] = [];
   let belegt = 0;
+  // Passt eine Aufgabe nicht mehr in die Zeit, darf keine unwichtigere ihren
+  // Platz einnehmen. Sonst verdrängten drei kleine Aufgaben ohne Frist die
+  // grosse, die seit Tagen überfällig ist.
+  let schlechtesteErlaubte = 3;
+  let zuGross: Aufgabe | null = null;
 
-  for (const { a } of bewertet) {
+  for (const { a, stufe } of bewertet) {
     // Verschoben heisst verschoben. Eine Aufgabe, die heute wieder oben steht,
     // obwohl man sie bewusst auf morgen gelegt hat, macht den Knopf zur Lüge.
     if (a.ab && a.ab > eingabe.tag) {
@@ -121,15 +139,19 @@ export function priorisiere(eingabe: PlanEingabe): Plan {
       continue;
     }
     const ueberfaellig = a.faellig ? a.faellig <= eingabe.tag : false;
-    if (belegt + a.minuten <= budget) {
+    if (heute.length < MAX_HEUTE && belegt + a.minuten <= budget && stufe <= schlechtesteErlaubte) {
       heute.push(a);
       belegt += a.minuten;
       continue;
     }
+    // Eine Aufgabe, die allein grösser ist als der ganze Tag, sperrt keine
+    // kleinere: sonst bleibt der Tag leer, weil eine 300 Minuten Aufgabe nie passt.
+    if (a.minuten > budget && !zuGross) zuGross = a;
+    else if (heute.length < MAX_HEUTE && belegt + a.minuten > budget) schlechtesteErlaubte = Math.min(schlechtesteErlaubte, stufe);
     // Passt nicht mehr. Eine Aufgabe mit Frist heute wandert trotzdem nicht
     // ins Nirgendwo, sondern sichtbar auf morgen, mit Grund.
     if (ueberfaellig || (a.faellig && a.faellig <= naechsterTag(eingabe.tag))) morgen.push(a);
-    else if (a.wichtigkeit >= 3) morgen.push(a);
+    else if (a.wichtigkeit >= 3 || stufe === 1) morgen.push(a);
     else spaeter.push(a);
   }
 
@@ -137,6 +159,13 @@ export function priorisiere(eingabe: PlanEingabe): Plan {
     begruendung.push("Heute passt keine Aufgabe mehr rein. Das ist kein Versagen, das ist der Kalender.");
   } else if (heute.length > 0) {
     begruendung.push(`${heute.length} ${heute.length === 1 ? "Aufgabe" : "Aufgaben"} für heute, zusammen ${belegt} Minuten.`);
+  }
+
+  if (zuGross) {
+    begruendung.push(
+      `„${(zuGross as Aufgabe).text}“ braucht ${(zuGross as Aufgabe).minuten} Minuten und ist damit grösser als heute frei ist. ` +
+      "Teil sie in Schritte, dann passt der erste heute hinein.",
+    );
   }
 
   const heuteFaellig = morgen.filter((a) => a.faellig && a.faellig <= eingabe.tag);
@@ -150,30 +179,29 @@ export function priorisiere(eingabe: PlanEingabe): Plan {
   return { heute, morgen, spaeter, freieMinuten: rest, geplanteMinuten: belegt, begruendung };
 }
 
+function stufeVon(a: Aufgabe, tag: string): 1 | 2 | 3 {
+  return aufgabeStufe({ text: a.text, wichtigkeit: a.wichtigkeit, faellig: a.faellig || undefined }, tag).stufe;
+}
+
 /**
  * Rangzahl einer Aufgabe.
  *
- * Wichtigkeit zählt bis 30, die Frist bis 60. Damit gewinnt eine Frist heute
- * gegen jede Wichtigkeit, und unter gleichen Fristen entscheidet die
- * Wichtigkeit. Alte Aufgaben bekommen einen kleinen Zuschlag, damit nichts
- * ewig unten liegen bleibt.
+ * Es gibt genau eine Rangfolge, und sie ist die der Stufen aus
+ * `sortierung.ts`: Stufe 1 (überfällig, Frist heute, Umsatz, Geld, höchste
+ * Wichtigkeit) kommt vor Stufe 2 und die vor Stufe 3, innerhalb einer Stufe
+ * entscheiden die Punkte. Vorher rechnete diese Funktion nur mit Wichtigkeit
+ * und Frist, und die Stufen wurden erst danach vergeben: eine Rechnung mit
+ * Wichtigkeit 1 verlor so gegen fünf mittlere Aufgaben und stand unter "kann
+ * warten", obwohl dort steht, dass Geld zuerst kommt.
  *
- * Exportiert, weil der Wochenplan dieselbe Rangfolge braucht. Eine zweite
- * Rechnung dort würde irgendwann anders sortieren als der Tag, und dann steht
- * im Wochenplan eine andere Reihenfolge als morgens im Tagesplan.
+ * Alte Aufgaben bekommen einen kleinen Zuschlag, damit nichts ewig unten
+ * liegen bleibt. Exportiert, weil der Wochenplan dieselbe Rangfolge braucht.
+ * Eine zweite Rechnung dort würde irgendwann anders sortieren als der Tag.
  */
 export function aufgabenRang(a: Aufgabe, tag: string): number {
-  let punkte = Math.max(1, Math.min(3, a.wichtigkeit)) * 10;
-  if (a.faellig) {
-    const tage = tageZwischen(tag, a.faellig);
-    if (tage <= 0) punkte += 60;
-    else if (tage === 1) punkte += 40;
-    else if (tage <= 3) punkte += 25;
-    else if (tage <= 7) punkte += 12;
-  }
+  const e = aufgabeStufe({ text: a.text, wichtigkeit: a.wichtigkeit, faellig: a.faellig || undefined }, tag);
   const alter = tageZwischen(a.erstellt.slice(0, 10), tag);
-  punkte += Math.min(10, Math.max(0, alter));
-  return punkte;
+  return (4 - e.stufe) * 1000 + e.punkte + Math.min(10, Math.max(0, alter));
 }
 
 function tageZwischen(vonIso: string, bisIso: string): number {
@@ -192,8 +220,9 @@ function naechsterTag(tagIso: string): string {
 function stunden(minuten: number): string {
   const h = Math.floor(minuten / 60);
   const m = minuten % 60;
-  if (h === 0) return `${m} Minuten`;
-  return m === 0 ? `${h} Stunden` : `${h} Stunden ${m} Minuten`;
+  const st = h === 1 ? "1 Stunde" : `${h} Stunden`;
+  if (h === 0) return m === 1 ? "1 Minute" : `${m} Minuten`;
+  return m === 0 ? st : `${st} ${m} Minuten`;
 }
 
 /** Der Plan in Worten. Für den Prompt, die Erinnerung und die Anzeige. */
@@ -216,7 +245,7 @@ export function planText(plan: Plan, heute?: string): string {
   }
 
   if (plan.spaeter.length) {
-    zeilen.push(`Ohne Frist und heute ohne Nutzen: ${plan.spaeter.map((a) => a.text).join(", ")}.`);
+    zeilen.push(`Kann warten: ${plan.spaeter.map((a) => a.text).join(", ")}.`);
   }
 
   for (const b of plan.begruendung) zeilen.push(b);

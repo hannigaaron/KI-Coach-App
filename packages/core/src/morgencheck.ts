@@ -69,6 +69,8 @@ export interface MorgenEingabe {
   schlafMinuten?: number | null;
   /** Die Schlafenszeit von heute Abend, "HH:MM". */
   schlafenszeit?: string | null;
+  /** Die Aufstehzeit von heute, "HH:MM". Bestimmt, wann mittags nachgefragt wird. */
+  aufstehen?: string | null;
   /** Was heute im Wochenplan steht. Leer heisst Ruhetag. */
   training?: GeplantesTraining[];
 }
@@ -94,6 +96,24 @@ export interface MorgenErgebnis {
  * weil die meisten danach erst trainieren. Eine Regel der App.
  */
 export const NACHFRAGE_UHRZEIT = "12:30";
+
+const minAus = (u: string) => { const [h = 0, m = 0] = u.split(":").map(Number); return h * 60 + m; };
+const uhrAus = (min: number) => { const m = Math.max(0, Math.min(1439, min)); return `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`; };
+
+/**
+ * Die Nachfrage kommt frühestens fünfeinhalb Stunden nach dem Aufstehen, sonst
+ * um 12:30. Wer um 14 Uhr aufsteht (Nachtschicht, Wechselzeiten), bekommt die
+ * Frage um 19:30 und nicht mitten in der Nacht seines Tages. Eine Regel der App.
+ */
+export function nachfrageUhrzeit(aufstehen?: string | null): string {
+  if (!aufstehen || !/^\d{1,2}:\d{2}$/.test(aufstehen)) return NACHFRAGE_UHRZEIT;
+  return uhrAus(Math.max(minAus(NACHFRAGE_UHRZEIT), minAus(aufstehen) + 330));
+}
+
+/** Bis wann nachgefragt wird: 20 Uhr, bei spätem Aufstehen drei Stunden nach der Frage, höchstens 23:30. */
+export function nachfrageBis(aufstehen?: string | null): string {
+  return uhrAus(Math.min(1410, Math.max(minAus("20:00"), minAus(nachfrageUhrzeit(aufstehen)) + 180)));
+}
 
 /** Ob morgens so wenig Fitheit angegeben wurde, dass mittags nachgefragt wird. */
 export const nachfrageNoetig = (a: Pick<MorgenAntworten, "gesund">) => a.gesund <= 2;
@@ -169,19 +189,19 @@ export function morgenAuswerten(e: MorgenEingabe): MorgenErgebnis {
     wert, belastbarkeit: b, warum,
     // Fitheit 1 oder 2: noch keine Entscheidung. Ein Infekt zeigt sich oft
     // erst im Lauf des Vormittags, eine schlechte Nacht ist mittags oft vorbei.
-    training: nachfrage ? vorlaeufig(e.training ?? []) : trainingFuer(b, e.training ?? [], a),
+    training: nachfrage ? vorlaeufig(e.training ?? [], e.aufstehen) : trainingFuer(b, e.training ?? [], a),
     tipps: tippsFuer(a, b, e.schlafenszeit ?? null),
     alsZehner: { sleepQuality: aufZehn(a.schlaf), energy: aufZehn(a.erholt) },
     nachfrage,
   };
 }
 
-function vorlaeufig(geplant: GeplantesTraining[]): string[] {
+function vorlaeufig(geplant: GeplantesTraining[], aufstehen?: string | null): string[] {
   const was = geplant.length
     ? geplant.map((t) => `${t.titel ? `${ART[t.art] ?? t.art}, ${t.titel}` : ART[t.art] ?? t.art}${t.uhrzeit ? ` um ${t.uhrzeit}` : ""}`).join(" und ")
     : null;
   return [
-    `${was ? `${was} ist vorerst ausgesetzt.` : "Heute steht kein Training an."} Um ${NACHFRAGE_UHRZEIT} fragt daevo nochmal, wie du dich fühlst.`
+    `${was ? `${was} ist vorerst ausgesetzt.` : "Heute steht kein Training an."} Um ${nachfrageUhrzeit(aufstehen)} fragt daevo nochmal, wie du dich fühlst.`
       + (was ? " Bist du dann bei 3 oder besser, darfst du trainieren. Bleibt es bei 1 oder 2, fällt das Training heute aus." : ""),
   ];
 }

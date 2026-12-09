@@ -5147,7 +5147,10 @@ button.pf-zeile { display: flex; align-items: center; gap: 14px; width: 100%; mi
 .tag-aufgaben { margin: 0; padding: 0; }
 .tag-aufgaben > li.tag-aufgabe { display: flex; flex-wrap: wrap; align-items: center; gap: 14px; padding: 14px 0; margin: 0; border: 0; border-bottom: 1px solid var(--border); border-radius: 0; background: none; box-shadow: none; }
 .tag-aufgabe .li-main { flex: 1; min-width: 0; }
-.tag-aufgabe .li-title { font-size: 16px; font-weight: 600; line-height: 1.3; }
+.tag-aufgabe .li-title { font-size: 16px; font-weight: 600; line-height: 1.3; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.tag-rest { list-style: none; padding: 12px 0 0; }
+button.tag-rest-knopf { min-height: 0; padding: 6px 0; border: 0; background: none; box-shadow: none; color: var(--accent-text); font-family: var(--schrift-text); font-size: 14px; cursor: pointer; }
+.ci-kachel.ci-breit { grid-column: 1 / -1; width: 100%; min-height: 0; margin-top: var(--s-3); }
 button.tag-meta, .tag-aufgabe .li-sub { display: block; margin-top: 3px; padding: 0; border: 0; background: none; box-shadow: none; color: var(--muted); font-family: var(--schrift-text); font-size: 14px; text-align: left; cursor: pointer; }
 button.tag-haken { flex: none; width: 26px; height: 26px; min-height: 0; padding: 0; border: 2px solid var(--muted); border-radius: 50%; background: none; box-shadow: none; cursor: pointer; transition: background var(--dauer-kurz, .18s), border-color var(--dauer-kurz, .18s); }
 .tag-aufgabe:first-child button.tag-haken { border-color: var(--brand); }
@@ -5385,3 +5388,100 @@ button.rz-mini.rz-tausch { color: var(--accent-text); }
 .sl-fuell { position: absolute; left: 0; top: 2px; bottom: 2px; border-radius: 4px; background: var(--ton); }
 .sl-unter { margin: 0; color: var(--muted); font-size: var(--t-xs); }
 @media (prefers-reduced-motion: no-preference) { .sl-fuell { transition: width 420ms var(--kurve, ease); } }
+
+/* ---------- Einkaufen: eine ruhige Zeile je Posten ---------- */
+#einkaufList { margin: 0; padding: 0; }
+#einkaufList > li.ek-zeile { display: flex; align-items: center; gap: 14px; padding: 12px 0; margin: 0; border: 0; border-bottom: 1px solid var(--border); border-radius: 0; background: none; box-shadow: none; }
+#einkaufList .ek-zeile .li-title { font-size: 16px; font-weight: 600; line-height: 1.3; }
+#einkaufList .ek-zeile .li-sub { margin-top: 2px; color: var(--muted); font-size: 14px; }
+#einkaufList .ek-zeile.erledigt .li-title { color: var(--muted); text-decoration: line-through; }
+#einkaufList .ek-zeile.erledigt button.tag-haken { background: var(--brand); border-color: var(--brand); }
+#einkaufList > li.ek-gruppe { list-style: none; margin: 22px 0 0; padding: 0 0 4px; border: 0; background: none; box-shadow: none; color: var(--muted); font-size: 13px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; }
+button.ek-zuhause { flex: none; min-height: 0; padding: 6px 4px; border: 0; background: none; box-shadow: none; color: var(--accent-text); font-family: var(--schrift-text); font-size: 14px; cursor: pointer; }
+
+/* Auswertung: drei Zeilen je Befund, der Rest hinter einem Tipp. */
+#empfehlungenInhalt .befund-text:not(.auf) { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; cursor: pointer; }
+#einkaufList .ek-zeile .li-main { flex: 1; min-width: 0; text-align: left; }
+[data-view="essen"] details.ci-jetzt { margin: var(--s-3) 0 var(--s-4); }
+
+/* Überschneidung: ein Ausrufezeichen und der Name des anderen Punkts. Gelb ist hier die Warnfarbe, wie sonst in der App. */
+.kz-konflikt { display: flex !important; align-items: center; gap: 6px; margin-top: 4px; color: color-mix(in srgb, var(--warn) 55%, var(--text)) !important; font-weight: 600; }
+.kz-konflikt span { display: inline-grid; place-items: center; width: 16px; height: 16px; flex: none; border-radius: 50%; background: var(--warn); color: #1a1405; font-size: 11px; font-weight: 800; }
+.kz-ueber .kz-karte { box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--warn) 70%, transparent); }
+.mg-konflikt { color: color-mix(in srgb, var(--warn) 55%, var(--text)); font-weight: 600; }
+
+/* Haushalt im Essensplan: wer mitisst. */
+.ep-haushalt { margin: var(--s-3) 0; }
+.ep-haushalt summary { cursor: pointer; font-weight: 600; padding: var(--s-2) 0; }
+.ep-person { display: grid; gap: var(--s-2); padding: var(--s-3) 0; border-top: 1px solid var(--line, rgba(127,127,127,.2)); }
+.ep-person input[type="text"], .ep-person select, .ep-person input[type="number"] { width: 100%; }
+.ep-faktor { display: grid; gap: 4px; font-size: var(--t-xs, 13px); color: var(--muted); }
+.ep-arten { display: flex; flex-wrap: wrap; gap: var(--s-3); font-size: var(--t-xs, 13px); }
+.ep-arten label { display: inline-flex; align-items: center; gap: 6px; }
+
+/* Plan einstellen: die Fragebogen-Antworten zum Prüfen. */
+.ea-feld { display: grid; gap: 4px; margin: var(--s-3) 0; font-size: var(--t-sm, 14px); }
+.ea-feld input[type="text"], .ea-feld input[type="number"], .ea-feld select { width: 100%; }
+.ea-zeile { display: flex; align-items: center; gap: var(--s-2); }
+.ea-gruppe { border: 0; padding: 0; margin: var(--s-3) 0; display: flex; flex-wrap: wrap; gap: var(--s-2) var(--s-4); font-size: var(--t-sm, 14px); }
+.ea-gruppe legend { width: 100%; padding: 0; font-weight: 600; margin-bottom: var(--s-1, 4px); }
+.ea-gruppe label { display: inline-flex; align-items: center; gap: 6px; }
+
+/* Plan bearbeiten */
+.ep-bearbeiten { display: flex; flex-wrap: wrap; gap: var(--s-2); margin: var(--s-3) 0; }
+.ep-alternativen { list-style: none; margin: 0 0 var(--s-3); padding: 0; display: grid; gap: var(--s-2); }
+.ep-alternativen button { width: 100%; text-align: left; display: grid; gap: 2px; padding: var(--s-3); border-radius: 14px; background: var(--flaeche); box-shadow: var(--haarlinie); }
+.ep-alternativen small { color: var(--muted); }
+
+/* Druck: nur der Plan, hell auf Papier, A4 quer. */
+#druck { display: none; }
+@media print {
+  @page { size: A4 landscape; margin: 12mm; }
+  body.druckt > *:not(#druck) { display: none !important; }
+  body.druckt #druck { display: block !important; color: #000; background: #fff; font: 11px/1.4 system-ui, sans-serif; }
+  body.druckt { background: #fff !important; }
+  .pd-seite { page-break-after: always; }
+  .pd-seite h1 { font-size: 22px; margin: 0 0 2mm; }
+  .pd-seite h2 { font-size: 18px; margin: 0 0 4mm; }
+  .pd-unter { margin: 0 0 4mm; color: #444; }
+  .pd-tabelle { width: 100%; border-collapse: collapse; table-layout: fixed; margin-bottom: 6mm; page-break-inside: avoid; }
+  .pd-tabelle caption { text-align: left; font-weight: 700; padding: 2mm 0; }
+  .pd-tabelle th, .pd-tabelle td { border: 1px solid #999; padding: 2mm; vertical-align: top; overflow-wrap: anywhere; }
+  .pd-tabelle th { background: #eee; text-align: left; font-weight: 600; }
+  .pd-tabelle small { display: block; color: #555; margin-top: 1mm; }
+  .pd-summe td { background: #f6f6f6; }
+  .pd-fuss { color: #555; font-size: 9px; }
+  .pd-einkauf { list-style: none; padding: 0; margin: 0; columns: 3; column-gap: 8mm; }
+  .pd-einkauf li { break-inside: avoid; padding: 1.5mm 0; border-bottom: 1px solid #ddd; display: flex; gap: 3mm; align-items: baseline; }
+  .pd-einkauf b { margin-left: auto; }
+  .pd-einkauf small { color: #666; }
+  .pd-box { width: 3mm; height: 3mm; border: 1px solid #000; flex: none; }
+  .pd-rezept { break-inside: avoid; margin-bottom: 6mm; }
+  .pd-rezept h3 { font-size: 14px; margin: 0 0 1mm; }
+  .pd-rezept p { margin: 0 0 2mm; color: #444; }
+  .pd-rezept ul { list-style: none; padding: 0; margin: 0 0 2mm; }
+  .pd-rezept li { display: flex; gap: 3mm; }
+  .pd-rezept li b { margin-left: auto; }
+  .pd-rezept li i { color: #444; min-width: 28mm; text-align: right; }
+  .pd-rezept ol { margin: 0; padding-left: 5mm; }
+}
+
+.ep-stress { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2); margin: 0 0 var(--s-3); }
+.ep-stress small { flex-basis: 100%; color: var(--muted); }
+
+/* Haken in Plan einstellen und Wer isst mit: appearance none nahm ihnen jede Anzeige. */
+[data-ea], [data-ep-art] {
+  appearance: none; -webkit-appearance: none;
+  width: 20px; height: 20px; flex: 0 0 20px; padding: 0; margin: 0 6px 0 0;
+  vertical-align: -5px; border-radius: 6px;
+  background: var(--panel-2); box-shadow: inset 0 0 0 1.5px var(--muted);
+}
+[data-ea]:checked, [data-ep-art]:checked {
+  background: var(--brand-deep, #1E7FA8) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='M5 10.5l3.2 3.2L15 6.8' fill='none' stroke='%23fff' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / 100% no-repeat;
+  box-shadow: none;
+}
+[data-ea]:focus-visible, [data-ep-art]:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+
+.mg-konflikt-zeile { margin: var(--s-3) 0; font-size: var(--t-sm); color: var(--warn); }
+@media (max-width: 340px) { .ep-wert span { font-size: 10px; letter-spacing: -0.01em; } }
+.ep-alternativen button, .ep-alternativen button b, .ep-alternativen button small { font-family: var(--schrift-text, inherit); }

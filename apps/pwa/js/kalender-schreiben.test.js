@@ -213,3 +213,23 @@ test("Ohne die iPhone App schreibt der Plan nichts", async () => {
   lage([], { nativ: false });
   assert.deepEqual(await planInDenKalender({ zwang: true }), { angelegt: 0, entfernt: 0 });
 });
+
+test("Überschneidung zweier Termine: die Frage nennt beide mit Datum, und prüft vorher neu", async () => {
+  const { termineFragen } = await import("./kalender-schreiben.js");
+  const a = { uid: "a", titel: "Kunde Müller", von: morgen("10:00"), bis: morgen("11:00"), eid: "ea", schreibbar: true };
+  const b = { uid: "b", titel: "Team Call", von: morgen("10:30"), bis: morgen("11:30"), eid: "eb", schreibbar: true };
+  lage([a, b]);
+  const ok = await termineFragen({ eid: "ea", idb: "eb", von: a.von, vonB: b.von });
+  assert.equal(ok.status, "ok");
+  assert.match(ok.text, /Kunde Müller.*10:00 bis 11:00.*Team Call.*10:30 bis 11:30/s);
+  assert.match(ok.text, /passt/);
+
+  // Der zweite Termin wurde inzwischen verschoben: keine Frage mehr.
+  lage([a, { ...b, von: morgen("12:00"), bis: morgen("13:00") }]);
+  const geloest = await termineFragen({ eid: "ea", idb: "eb", von: a.von, vonB: b.von });
+  assert.equal(geloest.status, "weg");
+
+  lage([a, { ...b, von: morgen("11:00"), bis: morgen("12:00") }]);
+  const beruehren = await termineFragen({ eid: "ea", idb: "eb", von: a.von, vonB: morgen("11:00") });
+  assert.equal(beruehren.status, "geloest");
+});

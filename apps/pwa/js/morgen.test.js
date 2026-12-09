@@ -13,6 +13,13 @@ class SpeicherAttrappe {
 globalThis.localStorage = new SpeicherAttrappe();
 
 const { store } = await import("./storage.js");
+// Diese Tests prüfen den Plan selbst. Ohne Wahl kommen nur selbst angestossene
+// Mitteilungen, deshalb gilt hier "Alle Erinnerungen", wo ein Test nichts anderes setzt.
+{
+  const leeren = localStorage.clear.bind(localStorage);
+  localStorage.clear = () => { leeren(); store.setSettings({ ...store.getSettings(), mitteilungenAlle: true }); };
+  store.setSettings({ ...store.getSettings(), mitteilungenAlle: true });
+}
 const { ergebnisHtml, fragenHtml, morgenFaellig, morgenSpeichern, morgenVonHeute, nachfrageFaellig, nachfrageSpeichern, trainingGestrichen, trainingHeute } = await import("./morgen.js");
 const { mitteilungsPlan } = await import("./mitteilungen.js");
 

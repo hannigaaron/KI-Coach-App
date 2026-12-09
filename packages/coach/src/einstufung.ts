@@ -114,7 +114,7 @@ export async function einstufeAufgabe(
 
 /* ---------- Ohne Modell ---------- */
 
-const WICHTIG = /\b(kunde|kundin|rechnung|angebot|vertrag|zusage|zugesagt|steuer|frist|deadline|abgabe|termin|arzt|bewerbung|gehalt|miete|versicherung|yan|franchise|konzept)\b/i;
+const WICHTIG = /\b(kunde|kundin|rechnung|angebot|vertrag|zusage|zugesagt|steuer|frist|deadline|abgabe|arzt|bewerbung|gehalt|miete|versicherung|yan|franchise)\b/i;
 const NEBENSACHE = /\b(irgendwann|vielleicht|mal wieder|bei gelegenheit|wenn zeit|nice to have|aufräumen|sortieren|ausmisten)\b/i;
 
 const KURZ = /\b(anrufen|melden|schicken|antworten|absagen|zusagen|nachfragen|buchen|bestellen)\b/i;

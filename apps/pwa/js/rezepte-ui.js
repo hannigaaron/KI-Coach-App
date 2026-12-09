@@ -8,10 +8,12 @@
  * Die Zahlen kommen aus `rezeptVorschlaege` in assistant.js und damit aus dem
  * Rechenkern. Diese Datei rechnet nichts, sie zeigt nur.
  */
-import { MAHLZEITEN, ZUTATEN, eiweissHinweis, mengenSchritt, passung, postenMenge, postenSumme, postenTauschen, tauschOptionen } from "@daevo/core";
-import { essensplanEinkauf, essensplanRechnen, rezeptEintragen, rezeptVorschlaege } from "./assistant.js";
-import { todayIso } from "./storage.js";
+import { MAHLZEITEN, STUFEN, ZUTATEN, einkaufsMenge, haushaltText, mahlzeitFaktor, personFaktor, eiweissHinweis, mengenSchritt, passung, postenMenge, postenSumme, postenTauschen, tauschOptionen } from "@daevo/core";
+import { essensplanEinkauf, essensplanRechnen, essensplanAenderungenLesen, essensplanAendern, essensplanStress, essensplanAlternativen, haushaltLesen, haushaltSetzen, planAngabenSetzen, planWunschLesen, rezeptEintragen, rezeptVorschlaege } from "./assistant.js";
+import { todayIso, store } from "./storage.js";
+import { ALLERGENE_EU, AUSSCHLUESSE, GERAETE, UNVERTRAEGLICHKEITEN } from "./anamnese.js";
 import { symbol } from "./symbole.js";
+import { planDruckHtml } from "./plan-druck.js";
 
 const escapeHtml = (text) =>
   String(text).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -64,13 +66,18 @@ export function rezepteAnsicht({ wurzel, toast, beiEintrag, planFrei = () => tru
     // bekäme, und wer es nicht sieht, will es auch nicht.
     const gesperrt = !planFrei();
     el("rzWoche").classList.toggle("pro-gesperrt", gesperrt);
+    // Nicht nur verschwommen: nichts im gesperrten Plan nimmt Tastatur oder Hilfstechnik an.
+    for (const kind of el("rzWoche").children) {
+      if (kind.classList.contains("pro-schleier")) continue;
+      if (gesperrt) kind.setAttribute("inert", ""); else kind.removeAttribute("inert");
+    }
     el("rzWoche").querySelector(".pro-schleier")?.remove();
     if (gesperrt) {
       el("rzWoche").insertAdjacentHTML("beforeend", `<div class="pro-schleier">
         <div class="pro-schloss">${symbol("schloss", { groesse: 22 })}</div>
         <span class="pro-chip">Pro</span>
         <h2>Dein Essensplan für die Woche</h2>
-        <p>Sieben Tage aus den Rezepten, gerechnet auf deine Kalorien und Makros, mit Abendessen zum Vorkochen und fertiger Einkaufsliste.</p>
+        <p>Woche oder Monat, gerechnet auf deine Kalorien und Makros, für dich oder die ganze Familie. Mit Einkaufsliste, stressigen Tagen und PDF für den Kühlschrank.</p>
         <button type="button" class="primary breit" data-ep-pro>Mit Pro freischalten</button>
       </div>`);
     }
@@ -79,8 +86,15 @@ export function rezepteAnsicht({ wurzel, toast, beiEintrag, planFrei = () => tru
     if (zustand.tag >= plan.tage.length) zustand.tag = 0;
     const tag = plan.tage[zustand.tag];
     const z = plan.tage[0].ziel;
+    if (!el("epHaushalt").open) haushaltZeichnen(z.kcal);
+    if (!el("epAngaben").open) angabenZeichnen();
     el("epZiel").textContent = `Gerechnet auf ${zahl(z.kcal)} kcal und ${z.proteinG} g Protein am Tag, an Trainingstagen auf dein höheres Ziel.`;
 
+    for (const b of el("epZeitraum").querySelectorAll("[data-ep-zeit]")) {
+      const an = (b.dataset.epZeit === "monat") === (plan.tage.length > 7);
+      b.classList.toggle("on", an);
+      b.setAttribute("aria-selected", String(an));
+    }
     const heute = todayIso();
     el("epTage").innerHTML = plan.tage.map((t, i) => {
       const d = new Date(`${t.datum}T12:00:00`);
@@ -88,6 +102,13 @@ export function rezepteAnsicht({ wurzel, toast, beiEintrag, planFrei = () => tru
       return `<button type="button" class="pill${i === zustand.tag ? " on" : ""}" role="tab" aria-selected="${i === zustand.tag}" data-ep-tag="${i}">${name} <small>${d.getDate()}.</small></button>`;
     }).join("");
 
+    // Stressiger Tag: Gerichte bis 15 Minuten, für diesen Tag oder die ganze Woche.
+    const wocheStart = Math.floor(zustand.tag / 7) * 7;
+    const wocheTage = plan.tage.slice(wocheStart, wocheStart + 7);
+    const alleStress = wocheTage.every((t) => t.stress);
+    el("epStress").innerHTML = `<button type="button" class="pill${tag.stress ? " on" : ""}" data-ep-stress="tag" aria-pressed="${!!tag.stress}">Stressiger Tag</button>
+      <button type="button" class="pill${alleStress ? " on" : ""}" data-ep-stress="woche" aria-pressed="${alleStress}">Ganze Woche stressig</button>
+      ${tag.stress ? '<small>Gerichte bis 15 Minuten, Aufgewärmtes und Snacks bleiben.</small>' : ""}`;
     const s = tag.summe;
     const zt = tag.ziel;
     const wert = (name, ist, soll, einheit) => `<div class="ep-wert"><b>${zahl(ist)}</b><span>von ${zahl(soll)} ${einheit}</span><i>${name}</i></div>`;
@@ -102,7 +123,7 @@ export function rezepteAnsicht({ wurzel, toast, beiEintrag, planFrei = () => tru
       <ul class="ep-liste">${tag.mahlzeiten.map((m, i) => {
         const e = m.empfehlung;
         const offen = zustand.offen === i;
-        const marke = m.vorkochen === "doppelt" ? '<em class="ep-marke">doppelt kochen</em>'
+        const marke = m.stressErsatz ? '<em class="ep-marke">schnell</em>' : m.vorkochen === "doppelt" ? '<em class="ep-marke">doppelt kochen</em>'
           : m.vorkochen === "vorgekocht" ? '<em class="ep-marke">vom Vortag</em>' : "";
         return `<li class="ep-mahlzeit${offen ? " offen" : ""}">
           <button type="button" class="ep-kopf" data-ep-m="${i}" aria-expanded="${offen}">
@@ -114,10 +135,12 @@ export function rezepteAnsicht({ wurzel, toast, beiEintrag, planFrei = () => tru
             </span>
           </button>
           ${offen ? `<div class="ep-detail">
-            ${m.vorkochen === "doppelt" ? zusammenHtml(m, plan.tage[zustand.tag + 1]) : ""}
+            ${m.vorkochen === "doppelt" ? zusammenHtml(m, plan.tage[zustand.tag + 1], plan.personen ? mahlzeitFaktor(plan.personen, m.art, zt.kcal) : 1) : ""}
             ${m.vorkochen === "vorgekocht" ? '<p class="sub">Vom Vortag aufwärmen. Die Menge unten ist deine Portion für heute.</p>' : ""}
             <ul class="rz-zutaten">${e.posten.map((p) => `<li><span>${escapeHtml(p.name)}</span><b>${escapeHtml(p.menge)}</b></li>`).join("")}</ul>
+            ${fuerAlleHtml(m, plan.personen, zt.kcal)}
             ${m.vorkochen === "vorgekocht" ? "" : `<ol class="rz-schritte">${e.rezept.schritte.map((t) => `<li>${escapeHtml(t)}</li>`).join("")}</ol>`}
+            ${bearbeitenHtml(m, tag, i)}
             ${darfEintragen ? `<button type="button" class="ghost breit" data-ep-eintragen="${i}">Gegessen, eintragen</button>` : ""}
           </div>` : ""}
         </li>`;
@@ -133,21 +156,109 @@ export function rezepteAnsicht({ wurzel, toast, beiEintrag, planFrei = () => tru
    * Tage sind einzeln gerechnet, an einem Trainingstag ist die zweite grösser.
    * Wer vorkocht, will eine Zahl je Zutat und nicht zwei zum Addieren.
    */
-  function zusammenHtml(m, morgen) {
+  function zusammenHtml(m, morgen, faktor = 1) {
     const zweite = morgen?.mahlzeiten.find((x) => x.art === m.art && x.empfehlung.rezept.id === m.empfehlung.rezept.id);
     if (!zweite) return "";
     const summe = new Map();
     for (const p of [...m.empfehlung.posten, ...zweite.empfehlung.posten]) {
       const alt = summe.get(p.key);
-      summe.set(p.key, { name: p.name, gramm: (alt?.gramm ?? 0) + p.gramm, stueck: p.menge.endsWith(" g") ? null : p.menge, n: (alt?.n ?? 0) + (Number.parseInt(p.menge, 10) || 0) });
+      summe.set(p.key, { key: p.key, name: p.name, gramm: (alt?.gramm ?? 0) + p.gramm, stueck: p.menge.endsWith(" g") ? null : p.menge, n: (alt?.n ?? 0) + (Number.parseInt(p.menge, 10) || 0) });
     }
     const zeilen = [...summe.values()].map((z) => {
-      const menge = z.stueck ? `${z.n} ${z.stueck.replace(/^\d+\s*/, "")}` : `${z.gramm} g`;
+      // Mit Mitessern wächst der Topf wie die Einkaufsliste, sonst widersprechen sich beide.
+      const menge = faktor > 1 ? einkaufsMenge(z.key, z.gramm * faktor) : z.stueck ? `${z.n} ${z.stueck.replace(/^\d+\s*/, "")}` : `${z.gramm} g`;
       return `<li><span>${escapeHtml(z.name)}</span><b>${escapeHtml(menge)}</b></li>`;
     }).join("");
     return `<p class="sub">Koch heute für zwei Tage. Morgen gibt es das Gericht noch einmal. So viel kommt zusammen in den Topf:</p>
       <ul class="rz-zutaten">${zeilen}</ul>
       <h3 class="section-title">Davon deine Portion heute</h3>`;
+  }
+
+  /** Die Zutaten für alle am Tisch, wenn jemand mitisst. Deine Portion steht darüber. */
+  function fuerAlleHtml(m, personen, eigeneKcal) {
+    if (!personen?.length) return "";
+    const f = mahlzeitFaktor(personen, m.art, eigeneKcal);
+    if (f <= 1) return "";
+    const zeilen = m.empfehlung.posten.map((p) => `<li><span>${escapeHtml(p.name)}</span><b>${escapeHtml(einkaufsMenge(p.key, p.gramm * f))}</b></li>`).join("");
+    return `<h3 class="section-title">Für alle zusammen, ${String(f).replace(".", ",")} Portionen</h3><ul class="rz-zutaten">${zeilen}</ul>`;
+  }
+
+  /** Portion kleiner oder größer, anderes Gericht, zurück zum Vorschlag. */
+  function bearbeitenHtml(m, tag, i) {
+    const aus = `data-ep-datum="${tag.datum}" data-ep-art="${m.art}"`;
+    const alternativen = zustand.tausch === i ? essensplanAlternativen(tag.datum, m.art) : null;
+    return `<div class="ep-bearbeiten">
+      <button type="button" class="ghost" data-ep-portion="-0.1" ${aus} aria-label="Portion kleiner">Kleiner</button>
+      <button type="button" class="ghost" data-ep-portion="0.1" ${aus} aria-label="Portion größer">Größer</button>
+      <button type="button" class="ghost" data-ep-tausch="${i}">Anderes Gericht</button>
+      ${m.geaendert ? `<button type="button" class="ghost" data-ep-zurueck ${aus}>Zurücksetzen</button>` : ""}
+    </div>
+    ${alternativen ? `<ul class="ep-alternativen">${alternativen.length ? alternativen.map((x) => `<li><button type="button" data-ep-wahl="${escapeHtml(x.rezept.id)}" ${aus}><b>${escapeHtml(x.rezept.name)}</b><small>${zahl(x.summe.kcal)} kcal · ${x.summe.proteinG} g Protein · ${x.rezept.minuten} Min.</small></button></li>`).join("") : "<li>Kein anderes Gericht passt zu deinen Angaben.</li>"}</ul>` : ""}`;
+  }
+
+  const FORMEN = [["omnivor", "Ich esse alles"], ["flexitarisch", "Flexitarisch"], ["vegetarisch", "Vegetarisch"], ["pescetarisch", "Pescetarisch"], ["vegan", "Vegan"]];
+  const haken = (name, liste, optionen) => optionen.map((o) => `<label><input type="checkbox" data-ea="${name}" value="${escapeHtml(o)}"${liste.includes(o) ? " checked" : ""}> ${escapeHtml(o)}</label>`).join("");
+
+  /** "Plan einstellen": die Antworten aus dem Fragebogen, zum Prüfen und Ändern. */
+  function angabenZeichnen() {
+    const profil = store.getProfile() || {};
+    const e = profil.ernaehrung || {};
+    const w = planWunschLesen();
+    el("epAngabenForm").innerHTML = `
+      <label class="ea-feld">Ernährungsform
+        <select data-ea-form>${FORMEN.map(([id, name]) => `<option value="${id}"${id === (e.form || "omnivor") ? " selected" : ""}>${name}</option>`).join("")}</select></label>
+      <fieldset class="ea-gruppe"><legend>Allergien</legend>${haken("allergien", e.allergien || [], ALLERGENE_EU)}</fieldset>
+      <fieldset class="ea-gruppe"><legend>Unverträglichkeiten</legend>${haken("unvertraeglichkeiten", e.unvertraeglichkeiten || [], UNVERTRAEGLICHKEITEN)}</fieldset>
+      <fieldset class="ea-gruppe"><legend>Ausschlüsse</legend>${haken("ausschluesse", e.ausschluesse || [], AUSSCHLUESSE)}</fieldset>
+      <label class="ea-feld">Das mag ich nicht
+        <input type="text" data-ea-meiden maxlength="300" placeholder="Pilze, Koriander" value="${escapeHtml((e.meiden || []).join(", "))}"></label>
+      <fieldset class="ea-gruppe"><legend>Mahlzeiten am Tag</legend>${ART_WAHL.map(([id, name]) => `<label><input type="checkbox" data-ea="arten" value="${id}"${w.arten.includes(id) ? " checked" : ""}> ${name}</label>`).join("")}</fieldset>
+      <label class="ea-feld">Wie lange darf Kochen dauern?
+        <select data-ea-minuten>${[[0, "Egal"], [20, "Bis 20 Minuten"], [30, "Bis 30 Minuten"], [45, "Bis 45 Minuten"]].map(([m, n]) => `<option value="${m}"${m === w.maxMinuten ? " selected" : ""}>${n}</option>`).join("")}</select></label>
+      <label class="ea-feld ea-zeile"><input type="checkbox" data-ea-vorkochen${w.vorkochen ? " checked" : ""}> Abendessen zwei Tage hintereinander, einmal kochen</label>
+      <fieldset class="ea-gruppe"><legend>Küchengeräte (nichts gewählt: alles möglich)</legend>${haken("geraete", e.geraete || [], GERAETE)}</fieldset>
+      <label class="ea-feld">Schritte pro Tag im Schnitt
+        <input type="number" inputmode="numeric" min="1000" max="40000" step="500" data-ea-schritte value="${Number(profil.dailySteps) || ""}"></label>`;
+  }
+
+  function angabenLesen() {
+    const gewaehlt = (n) => [...el("epAngabenForm").querySelectorAll(`[data-ea="${n}"]`)].filter((c) => c.checked).map((c) => c.value);
+    const f = el("epAngabenForm");
+    return {
+      form: f.querySelector("[data-ea-form]").value, allergien: gewaehlt("allergien"), unvertraeglichkeiten: gewaehlt("unvertraeglichkeiten"),
+      ausschluesse: gewaehlt("ausschluesse"), geraete: gewaehlt("geraete"), meiden: f.querySelector("[data-ea-meiden]").value,
+      dailySteps: f.querySelector("[data-ea-schritte]").value, arten: gewaehlt("arten"),
+      maxMinuten: Number(f.querySelector("[data-ea-minuten]").value), vorkochen: f.querySelector("[data-ea-vorkochen]").checked,
+    };
+  }
+
+  const ART_WAHL = [["fruehstueck", "Frühstück"], ["mittagessen", "Mittag"], ["abendessen", "Abend"], ["snack", "Snack"]];
+
+  /** Die Personen als Zeilen: Name, Stufe, Faktor, bei welchen Mahlzeiten. */
+  function haushaltZeichnen(eigeneKcal) {
+    const personen = haushaltLesen();
+    el("epHaushaltKopf").textContent = personen.length ? `Wer isst mit? ${haushaltText(personen)}` : "Wer isst mit? Nur du";
+    el("epPersonen").innerHTML = personen.map((p, i) => {
+      const arten = p.arten ?? ART_WAHL.map((a) => a[0]);
+      return `<div class="ep-person" data-ep-p="${i}">
+        <input type="text" maxlength="30" value="${escapeHtml(p.name)}" data-ep-name aria-label="Name">
+        <select data-ep-stufe aria-label="Größe der Portion">${STUFEN.map((s) => `<option value="${s.id}"${s.id === p.stufe ? " selected" : ""}>${escapeHtml(s.name)}</option>`).join("")}</select>
+        <label class="ep-faktor">Portion im Vergleich zu dir
+          <input type="number" inputmode="decimal" min="0.2" max="2" step="0.05" value="${personFaktor(p, eigeneKcal)}" data-ep-faktor></label>
+        <div class="ep-arten">${ART_WAHL.map(([id, name]) => `<label><input type="checkbox" data-ep-art="${id}"${arten.includes(id) ? " checked" : ""}> ${name}</label>`).join("")}</div>
+        <button type="button" class="ghost" data-ep-person-weg="${i}">Entfernen</button>
+      </div>`;
+    }).join("");
+  }
+
+  function haushaltSpeichern() {
+    const liste = [...el("epPersonen").querySelectorAll(".ep-person")].map((zeile) => {
+      const arten = [...zeile.querySelectorAll("[data-ep-art]")].filter((c) => c.checked).map((c) => c.dataset.epArt);
+      const roh = zeile.querySelector("[data-ep-faktor]").value;
+      return { name: zeile.querySelector("[data-ep-name]").value, stufe: zeile.querySelector("[data-ep-stufe]").value, faktor: roh ? Number(roh) : undefined, arten };
+    });
+    haushaltSetzen(liste);
+    zustand.plan = essensplanRechnen();
   }
 
   function einzelnZeichnen() {
@@ -284,7 +395,99 @@ export function rezepteAnsicht({ wurzel, toast, beiEintrag, planFrei = () => tru
       + "Die Passung ist eine Regel der App: Kalorien und Protein zählen je 35 Prozent, Fett und Kohlenhydrate je 15.";
   }
 
+  // Der Haushalt: Änderungen speichern sofort, der Plan rechnet neu.
+  const kcalEigen = () => (zustand.plan ?? essensplanRechnen()).tage[0].ziel.kcal;
+  wurzel.addEventListener("change", (event) => {
+    const zeile = event.target.closest?.(".ep-person");
+    if (!zeile) return;
+    if (!planFrei()) return proOeffnen();
+    // Eine neue Stufe gilt, bis jemand den Faktor selbst setzt.
+    if (event.target.matches("[data-ep-stufe]")) zeile.querySelector("[data-ep-faktor]").value = "";
+    haushaltSpeichern();
+    // Nur eine neue Stufe verändert den Faktor im Feld. Sonst bliebe nach dem
+    // Verlassen eines Felds der Fokus nicht, wo der Nutzer hintippt.
+    if (event.target.matches("[data-ep-stufe]")) haushaltZeichnen(kcalEigen());
+    else el("epHaushaltKopf").textContent = haushaltLesen().length ? `Wer isst mit? ${haushaltText(haushaltLesen())}` : "Wer isst mit? Nur du";
+    zeichnen();
+  });
   wurzel.addEventListener("click", (event) => {
+    // Alles im Wochenplan ausser dem Knopf zum Freischalten gehört zu Pro.
+    if (!planFrei() && event.target.closest("#rzWoche") && !event.target.closest("[data-ep-pro]")) { event.preventDefault(); return proOeffnen(); }
+    const zeit = event.target.closest("[data-ep-zeit]");
+    if (zeit) {
+      zustand.plan = essensplanRechnen({ monat: zeit.dataset.epZeit === "monat" });
+      zustand.tag = 0; zustand.offen = -1; zustand.tausch = -1;
+      return zeichnen();
+    }
+    const stress = event.target.closest("[data-ep-stress]");
+    if (stress && zustand.plan) {
+      const w0 = Math.floor(zustand.tag / 7) * 7;
+      const tage = stress.dataset.epStress === "woche" ? zustand.plan.tage.slice(w0, w0 + 7) : [zustand.plan.tage[zustand.tag]];
+      const an = !tage.every((t) => t.stress);
+      zustand.plan = essensplanStress(tage.map((t) => t.datum), an);
+      zustand.offen = -1;
+      return zeichnen();
+    }
+    const portion = event.target.closest("[data-ep-portion]");
+    if (portion) {
+      const { epDatum: d, epArt: a } = portion.dataset;
+      const tag = zustand.plan.tage.find((t) => t.datum === d);
+      const m = tag.mahlzeiten.find((x) => x.art === a);
+      // Die Stufe rechnet gegen die jetzige Portion, in 10 Prozent Schritten, 50 bis 150 Prozent der Empfehlung.
+      const alt = essensplanAenderungenLesen()[`${d}|${a}`]?.faktor ?? 1;
+      const neu = Math.round((alt + Number(portion.dataset.epPortion)) * 10) / 10;
+      zustand.plan = essensplanAendern(d, a, { faktor: Math.min(1.5, Math.max(0.5, neu)) });
+      return zeichnen();
+    }
+    const epTausch = event.target.closest("[data-ep-tausch]");
+    if (epTausch) {
+      const i = Number(epTausch.dataset.epTausch);
+      zustand.tausch = zustand.tausch === i ? -1 : i;
+      return zeichnen();
+    }
+    const wahl = event.target.closest("[data-ep-wahl]");
+    if (wahl) {
+      zustand.plan = essensplanAendern(wahl.dataset.epDatum, wahl.dataset.epArt, { rezeptId: wahl.dataset.epWahl, faktor: 1 });
+      zustand.tausch = -1;
+      return zeichnen();
+    }
+    const zurueck = event.target.closest("[data-ep-zurueck]");
+    if (zurueck) {
+      zustand.plan = essensplanAendern(zurueck.dataset.epDatum, zurueck.dataset.epArt, null);
+      return zeichnen();
+    }
+    if (event.target.closest("#epDrucken") && zustand.plan) {
+      document.getElementById("druck").innerHTML = planDruckHtml(zustand.plan);
+      document.body.classList.add("druckt");
+      const fertig = () => { document.body.classList.remove("druckt"); window.removeEventListener("afterprint", fertig); };
+      window.addEventListener("afterprint", fertig);
+      window.print();
+      return;
+    }
+    if (event.target.closest("#epAngabenSpeichern")) {
+      const a = angabenLesen();
+      if (!a.arten.length) return toast("Wähle mindestens eine Mahlzeit.");
+      planAngabenSetzen(a);
+      zustand.plan = essensplanRechnen({ neu: true });
+      zustand.offen = -1;
+      el("epAngaben").open = false;
+      toast("Plan neu gerechnet. Einzelne Änderungen und stressige Tage sind dabei zurückgesetzt.");
+      return zeichnen();
+    }
+    if (event.target.closest("#epPersonNeu")) {
+      haushaltSetzen([...haushaltLesen(), { name: "Person", stufe: "erw" }]);
+      zustand.plan = essensplanRechnen();
+      haushaltZeichnen(kcalEigen());
+      return zeichnen();
+    }
+    const personWeg = event.target.closest("[data-ep-person-weg]");
+    if (personWeg) {
+      haushaltSetzen(haushaltLesen().filter((_, i) => i !== Number(personWeg.dataset.epPersonWeg)));
+      zustand.plan = essensplanRechnen();
+      haushaltZeichnen(kcalEigen());
+      return zeichnen();
+    }
+
     const modus = event.target.closest("[data-rz-modus]");
     if (modus) {
       zustand.modus = modus.dataset.rzModus;

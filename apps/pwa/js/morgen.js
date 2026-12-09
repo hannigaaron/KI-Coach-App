@@ -17,7 +17,7 @@
  */
 import { sortiertHtml, sortiertGezeigt } from "./sortierung.js";
 import {
-  bereichVon, MORGEN_FRAGEN, BELASTBARKEIT_NAME, PHASE_NAME, SYMPTOM_NAME, zyklusEmpfehlung, zyklusStand, NACHFRAGE_UHRZEIT, morgenAuswerten, morgenUhrzeit, morgenVollstaendig, nachfrageAuswerten, nachfrageNoetig, tagesrandFuer,
+  bereichVon, MORGEN_FRAGEN, BELASTBARKEIT_NAME, PHASE_NAME, SYMPTOM_NAME, zyklusEmpfehlung, zyklusStand, nachfrageUhrzeit, nachfrageBis, morgenAuswerten, morgenUhrzeit, morgenVollstaendig, nachfrageAuswerten, nachfrageNoetig, tagesrandFuer,
 } from "@daevo/core";
 import { newId, nowTime } from "./storage.js";
 import { bestellteEinheit, planEinheitFuer } from "./vorhaben.js";
@@ -117,9 +117,6 @@ export function morgenFaellig(store, jetzt) {
   return min(jetzt.uhrzeit) >= min(ab) && min(jetzt.uhrzeit) < min(MORGEN_BIS);
 }
 
-/** Bis zu dieser Uhrzeit wird mittags nachgefragt. Abends ist die Frage nach dem Training vorbei. */
-export const NACHFRAGE_BIS = "20:00";
-
 /**
  * Ob mittags nachgefragt werden soll: morgens Fitheit 1 oder 2, noch nicht
  * nachgefragt, nach 12:30 und vor 20 Uhr, und heute noch nicht von selbst
@@ -129,7 +126,8 @@ export function nachfrageFaellig(store, jetzt) {
   const c = morgenVonHeute(store, jetzt.tag);
   if (!c || c.nachgefragt || !nachfrageNoetig(c.morgen)) return false;
   if (store.getSettings().nachfrageAngeboten === jetzt.tag) return false;
-  return min(jetzt.uhrzeit) >= min(NACHFRAGE_UHRZEIT) && min(jetzt.uhrzeit) < min(NACHFRAGE_BIS);
+  const wake = tagesrandFuer(store.getProfile(), jetzt.tag).wakeTime;
+  return min(jetzt.uhrzeit) >= min(nachfrageUhrzeit(wake)) && min(jetzt.uhrzeit) < min(nachfrageBis(wake));
 }
 
 function eingabe(store, tag, antworten) {
@@ -139,6 +137,7 @@ function eingabe(store, tag, antworten) {
     antworten,
     schlafMinuten: Number.isFinite(Number(gesundheit?.schlafMinuten)) && gesundheit?.schlafMinuten !== null ? Number(gesundheit.schlafMinuten) : null,
     schlafenszeit: profil ? tagesrandFuer(profil, tag).sleepTime : null,
+    aufstehen: profil ? tagesrandFuer(profil, tag).wakeTime : null,
     training: trainingHeute(store, tag),
   };
 }
@@ -262,13 +261,20 @@ export function briefingHtml(b) {
   const leiste = punkte.length
     ? `<h3 class="mg-titel">Dein Tag</h3><ol class="mg-zeitleiste">${punkte.map((p) => `<li class="mg-zeile" data-art="${esc(p.art)}">`
       + `<span class="mg-uhr">${esc(zeit(p.um))}</span><span class="mg-pkt" aria-hidden="true"></span>`
-      + `<span class="mg-was"><b>${esc(p.titel)}</b><small>${esc(p.unter || ART_WORT[p.art] || "")}</small></span></li>`).join("")}</ol>`
+      + `<span class="mg-was"><b>${esc(p.titel)}</b><small>${esc(p.unter || ART_WORT[p.art] || "")}</small>`
+      + (p.konflikt?.length ? `<small class="mg-konflikt">! Überschneidet sich mit ${esc(p.konflikt.join(", "))}</small>` : "")
+      + `</span></li>`).join("")}</ol>`
     : "";
   const abschnitt = (a) => `<h3 class="mg-titel">${esc(a.titel)}</h3>`
     + (a.zeilen.length > 1 ? `<ul class="mg-liste">${a.zeilen.map((z) => `<li>${esc(z)}</li>`).join("")}</ul>` : `<p class="mg-warum">${esc(a.zeilen[0] || "")}</p>`);
+  // Mit der sortierten Ansicht stand der Hinweis auf Überschneidungen nirgends.
+  const konflikte = (b.punkte || []).filter((p) => p.konflikt?.length && p.art !== "essen");
+  const konfliktZeile = sortiert && konflikte.length
+    ? `<p class="mg-konflikt-zeile">! ${konflikte.slice(0, 3).map((p) => `${esc(p.titel)} überschneidet sich mit ${esc(p.konflikt.join(", "))}`).join(". ")}</p>`
+    : "";
   return `<div class="mg-ergebnis mg-tag">`
     + (fokus ? `<div class="mg-fokus"><span>Fokus heute</span><p>${esc(fokus.zeilen.join(" "))}</p></div>` : "")
-    + sortiert + leiste + rest.map(abschnitt).join("") + `</div>`;
+    + konfliktZeile + sortiert + leiste + rest.map(abschnitt).join("") + `</div>`;
 }
 
 /* ---------- Oberfläche ---------- */

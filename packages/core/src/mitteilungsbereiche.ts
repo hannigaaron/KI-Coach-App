@@ -24,7 +24,7 @@ export const BEREICH_ARTEN: Record<string, string[]> = {
 };
 
 /** Arten, die nie von der Auswahl abhängen. */
-export const IMMER_ERLAUBT = new Set(["eigene", "nachfrage", "kalender", "antwort"]);
+export const IMMER_ERLAUBT = new Set(["eigene", "nachfrage", "kalender", "antwort", "ueberschneidung"]);
 
 /** Nur bekannte Bereiche, ohne Doppelte, höchstens fünf. */
 export function bereicheBereinigen(ids: unknown): string[] {

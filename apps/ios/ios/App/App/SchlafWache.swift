@@ -53,15 +53,46 @@ final class SchlafWache {
         let filter = HKQuery.predicateForSamples(withStart: heuteBeginn, end: jetzt)
         let abfrage = HKSampleQuery(sampleType: typ, predicate: filter, limit: 1, sortDescriptors: nil) { [weak self] _, proben, _ in
             guard let self, let proben, !proben.isEmpty else { fertig(); return }
-            defaults.set(heute, forKey: self.schluessel)
-            let inhalt = UNMutableNotificationContent()
-            inhalt.title = "Deine Nacht ist da"
-            inhalt.body = "Dein Schlafindex für heute Nacht steht bereit. Tipp hier, dann siehst du ihn."
-            inhalt.sound = .default
-            inhalt.userInfo = ["art": "schlaf"]
-            UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: "daevo.schlaf.\(heute)", content: inhalt, trigger: nil))
-            fertig()
+            // Kommt gerade der Guten Morgen Check-in, wäre "Deine Nacht ist da"
+            // die zweite Mitteilung zum Aufwachen innerhalb weniger Minuten.
+            // Dann bleibt sie weg, die Nacht steht im Check-in und in der Erholung.
+            self.morgenNah(jetzt) { nah in
+                if nah { fertig(); return }
+                defaults.set(heute, forKey: self.schluessel)
+                self.melden(heute)
+                fertig()
+            }
         }
         store.execute(abfrage)
+    }
+
+    /// Ob eine Mitteilung der Art `morgen` in den letzten oder nächsten zwei Stunden liegt.
+    private func morgenNah(_ jetzt: Date, _ antwort: @escaping (Bool) -> Void) {
+        let zentrum = UNUserNotificationCenter.current()
+        let fenster: TimeInterval = 2 * 3600
+        zentrum.getDeliveredNotifications { geliefert in
+            let schonDa = geliefert.contains { n in
+                (n.request.content.userInfo["art"] as? String) == "morgen" && abs(n.date.timeIntervalSince(jetzt)) < fenster
+            }
+            if schonDa { antwort(true); return }
+            zentrum.getPendingNotificationRequests { offen in
+                let gleich = offen.contains { r in
+                    guard (r.content.userInfo["art"] as? String) == "morgen",
+                          let t = r.trigger as? UNCalendarNotificationTrigger,
+                          let ziel = t.nextTriggerDate() else { return false }
+                    return abs(ziel.timeIntervalSince(jetzt)) < fenster
+                }
+                antwort(gleich)
+            }
+        }
+    }
+
+    private func melden(_ heute: String) {
+        let inhalt = UNMutableNotificationContent()
+        inhalt.title = "Deine Nacht ist da"
+        inhalt.body = "Dein Schlafindex für heute Nacht steht bereit. Tipp hier, dann siehst du ihn."
+        inhalt.sound = .default
+        inhalt.userInfo = ["art": "schlaf"]
+        UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: "daevo.schlaf.\(heute)", content: inhalt, trigger: nil))
     }
 }

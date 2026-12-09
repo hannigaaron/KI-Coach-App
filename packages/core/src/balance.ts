@@ -67,7 +67,7 @@ const WORTE: { bereich: Bereich; worte: string[] }[] = [
     worte: [
       "krafttraining", "gym", "volleyball", "workout", "laufen", "joggen", "schwimmen",
       "radfahren", "mobility", "beweglichkeit", "sport", "wettkampf", "spiel", "turnier",
-      "calisthenics",
+      "calisthenics", "training", "ganzkoerper", "oberkoerper", "unterkoerper", "beintag", "push", "pull",
     ],
   },
   {

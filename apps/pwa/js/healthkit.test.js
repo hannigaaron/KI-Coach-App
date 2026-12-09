@@ -13,6 +13,13 @@ class SpeicherAttrappe {
 globalThis.localStorage = new SpeicherAttrappe();
 
 const { store } = await import("./storage.js");
+// Diese Tests prüfen den Plan selbst. Ohne Wahl kommen nur selbst angestossene
+// Mitteilungen, deshalb gilt hier "Alle Erinnerungen": der Test ruft setProfile
+// auf, bevor er den Plan liest. Tests, die auf leeren Speicher prüfen, rufen es nicht.
+{
+  const profilSetzen = store.setProfile.bind(store);
+  store.setProfile = (p) => { profilSetzen(p); store.setSettings({ ...store.getSettings(), mitteilungenAlle: true }); };
+}
 const { healthEinfangen, healthkitAbgleichen, healthkitSchreiben, workoutsSchreiben } = await import("./healthkit.js");
 const { brauchtWiederherstellung, schnappschuss } = await import("./nativ.js");
 
@@ -286,6 +293,19 @@ test("der Blick auf morgen kommt abends und geht vor die Impulse", async () => {
   assert.ok(MAX_GEPLANT >= 1);
 });
 
+test("eine Überschneidung kommt als eigene Art, auch bei ausgeschaltetem Blick auf morgen und anderer Bereichswahl", async () => {
+  frisch();
+  const { mitteilungsPlan } = await import("./mitteilungen.js");
+  const vorausblicke = [{ tag: HEUTE, uhrzeit: "20:00", titel: "Zwei Termine überschneiden sich", text: "Morgen überschneiden sich zwei Termine.", art: "ueberschneidung" }];
+  store.setSettings({ ...store.getSettings(), mitteilungenAus: { vorausblick: true }, mitteilungsBereiche: ["trinken"] });
+  const m = mitteilungsPlan({ store, jetzt: { tag: HEUTE, uhrzeit: "19:00" }, vorausblicke }).find((x) => x.art === "ueberschneidung");
+  assert.ok(m, "kommt trotzdem");
+  assert.match(m.text, /überschneiden/);
+  // Der eigene Schalter schaltet sie ab.
+  store.setSettings({ ...store.getSettings(), mitteilungenAus: { ueberschneidung: true } });
+  assert.equal(mitteilungsPlan({ store, jetzt: { tag: HEUTE, uhrzeit: "19:00" }, vorausblicke }).some((x) => x.art === "ueberschneidung"), false);
+});
+
 test("die Periode aus Apple Health landet im Zyklus, eingeschaltet nur bei Frauen", async () => {
   const { healthkitSchreiben } = await import("./healthkit.js");
   const speicher = (sex, zyklus) => {
@@ -313,7 +333,10 @@ test("ein Impuls kommt nur, wenn das Passende noch nicht eingetragen ist", async
   const eintrag = { name: "Quark", amount: "250 g", kcal: 170, proteinG: 30, fatG: 1, carbsG: 10 };
   store.addMeal(HEUTE, { id: "m1", at: "07:30", entries: [eintrag] });
   store.addMeal(HEUTE, { id: "m2", at: "13:00", entries: [eintrag] });
-  const d = store.getDay(HEUTE); d.waterMl = 500; store.setDay(HEUTE, d);
+  // Ein Glas am Morgen beantwortet die Frage um 11 Uhr nicht: unter einem Viertel des Ziels kommt sie weiter.
+  const d = store.getDay(HEUTE); d.waterMl = 250; store.setDay(HEUTE, d);
+  assert.ok(arten().includes("trinken"), "250 ml sind zu wenig, die Erinnerung bleibt");
+  d.waterMl = 1500; store.setDay(HEUTE, d);
   store.setSettings({ ...store.getSettings(), impulsBeantwortet: { stress: HEUTE } });
   const rest = arten();
   for (const art of ["protein", "shake", "trinken", "stress"]) assert.ok(!rest.includes(art), art);
@@ -395,4 +418,37 @@ test("Eine Aufzeichnung in passender Länge wird nicht hochgerechnet", () => {
   const neu = healthEinfangen(store, HEUTE, store.getDay(HEUTE).trainings.at(-1));
   assert.equal(neu.kcal, 300);
   assert.equal(neu.kcalHochgerechnet, undefined);
+});
+
+test("Abend nach Mitternacht fällt auf den nächsten Tag, nach einem belastenden Gespräch bleibt nur Ruhiges", async () => {
+  frisch();
+  const { mitteilungsPlan } = await import("./mitteilungen.js");
+  store.setProfile({ ...store.getProfile(), wakeTime: "09:00", sleepTime: "01:30" });
+  store.setSettings({ ...store.getSettings(), mitteilungenAlle: true });
+  const plan = mitteilungsPlan({ store, jetzt: { tag: HEUTE, uhrzeit: "08:00" } });
+  const abend = plan.find((m) => m.art === "runterfahren" && m.id === `runterfahren-${HEUTE}`);
+  assert.ok(abend, "Abendroutine für heute fehlt");
+  assert.equal(abend.uhrzeit, "00:00");
+  assert.ok(abend.tag > HEUTE, "00:00 gehört zum nächsten Kalendertag");
+  store.setSettings({ ...store.getSettings(), belastetBis: Date.now() + 3600e3 });
+  const still = mitteilungsPlan({ store, jetzt: { tag: HEUTE, uhrzeit: "08:00" } });
+  const erlaubt = new Set(["eigene", "nachfrage", "runterfahren", "kalender", "morgen", "antwort"]);
+  assert.ok(still.length > 0 && still.every((m) => erlaubt.has(m.art)), still.map((m) => m.art).join(","));
+});
+
+test("entzerren: der Abend rückt vor statt zu verschwinden, Überlauf geht auf den nächsten Tag", async () => {
+  const { entzerren } = await import("./mitteilungen.js");
+  const abend = { id: "a", tag: "2026-12-10", uhrzeit: "21:30", art: "runterfahren" };
+  const eigene = { id: "e", tag: "2026-12-10", uhrzeit: "21:40", art: "eigene" };
+  const aus = entzerren([abend, eigene], () => 1380);
+  const a = aus.find((m) => m.id === "a");
+  assert.ok(a, "Abend fehlt");
+  assert.ok(Math.abs(Number(a.uhrzeit.slice(0, 2)) * 60 + Number(a.uhrzeit.slice(3)) - (21 * 60 + 40)) >= 25);
+  // Spät am Abend: das Ergebnis liegt nach Mitternacht und gehört zum nächsten Tag.
+  const spaet = entzerren([
+    { id: "s", tag: "2026-12-10", uhrzeit: "23:50", art: "shake" },
+    { id: "x", tag: "2026-12-10", uhrzeit: "23:45", art: "eigene" },
+  ], () => 1500);
+  const s = spaet.find((m) => m.id === "s");
+  assert.ok(!s || s.tag === "2026-12-11" || s.uhrzeit >= "23:50", JSON.stringify(s));
 });

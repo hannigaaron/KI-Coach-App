@@ -1,4 +1,4 @@
-import { artErlaubt, berlinZeit, faelligerImpuls, impulseFuerTag, type Impuls } from "@daevo/core";
+import { artErlaubt, berlinZeit, faelligerImpuls, impulseFuerTag, type Impuls, type ImpulsArt } from "@daevo/core";
 import { sendeWebPush, vapidPruefen } from "@daevo/push";
 import {
   aboId,
@@ -295,10 +295,10 @@ export async function versendeFaellige(env: Env, jetzt: Date = new Date()): Prom
   if (impuls.at !== zeit) return;
   if (!(await sperren(env.ABOS, tag, impuls.art))) return;
 
-  await verschicke(env, impuls);
+  await verschicke(env, impuls, tag);
 }
 
-async function verschicke(env: Env, impuls: Impuls): Promise<{ zugestellt: number; geraete: number }> {
+async function verschicke(env: Env, impuls: Impuls, tag?: string): Promise<{ zugestellt: number; geraete: number }> {
   const schluessel = { oeffentlich: env.VAPID_PUBLIC, privat: env.VAPID_PRIVATE };
   const abos = await alleAbos(env.ABOS);
   const inhalt = {
@@ -315,6 +315,8 @@ async function verschicke(env: Env, impuls: Impuls): Promise<{ zugestellt: numbe
   for (const { id, abo } of abos) {
     // Wer im Fragebogen Bereiche gewählt hat, bekommt nur Impulse dazu.
     if (!artErlaubt(abo.bereiche, impuls.art)) continue;
+    // Was heute schon eingetragen oder beantwortet ist, kommt nicht mehr.
+    if (tag && abo.erledigt?.tag === tag && abo.erledigt.arten.includes(impuls.art as ImpulsArt)) continue;
     const ergebnis = await sendeWebPush({ abo, inhalt, schluessel, kontakt: env.PUSH_KONTAKT });
     if (ergebnis.ok) zugestellt++;
     // 404 und 410 heissen, dass der Browser das Abo aufgegeben hat. Es weiter

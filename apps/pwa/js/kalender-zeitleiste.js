@@ -47,13 +47,15 @@ export function zeitleisteHtml(punkte, { jetzt = -1, uhr, tausch = () => "" } = 
     if (p.art === "essen") unter = unter.split(", ").slice(1, 3).join(" · ");
     if (p.art === "termin") unter = unter.replace(/^Termin /, "");
     if (p.art === "aufgabe") unter = unter.replace(/^Aufgabe, ?/, "").replace(/^Aufgabe$/, "");
+    const konflikt = p.konflikt?.length
+      ? `<small class="kz-konflikt"><span aria-hidden="true">!</span> Überschneidet sich mit ${esc(p.konflikt.join(", "))}</small>` : "";
     const rezept = p.art === "essen" && p.rezeptId ? ` data-rezept="${esc(p.rezeptId)}" role="button" tabindex="0"` : "";
-    return `<li class="kz-punkt kz-${p.art}${i === jetzt ? " jetzt" : ""}">`
+    return `<li class="kz-punkt kz-${p.art}${i === jetzt ? " jetzt" : ""}${p.konflikt?.length ? " kz-ueber" : ""}">`
       + `<time>${esc(zeit)}</time><span class="kz-dot" aria-hidden="true"></span>`
       + `<div class="kz-karte"${rezept}>${haken}${bild}`
       // Austauschen sitzt als kleines Zeichen hinter den Kalorien, wie im
       // Entwurf: ein beschrifteter Knopf je Essen war grösser als das Gericht.
-      + `<div class="kz-text"><b>${esc(p.titel)}</b>${unter || p.art === "essen" ? `<small>${esc(unter)}${p.art === "essen" ? tausch(p, zeit) : ""}</small>` : ""}</div>`
+      + `<div class="kz-text"><b>${esc(p.titel)}</b>${unter || p.art === "essen" ? `<small>${esc(unter)}${p.art === "essen" ? tausch(p, zeit) : ""}</small>` : ""}${konflikt}</div>`
       + `<span class="kz-art">${ART[p.art] ?? ""}</span></div></li>`;
   }).join("")}</ol>`;
 }

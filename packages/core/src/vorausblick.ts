@@ -20,7 +20,7 @@ import type { TrainingSession, UserProfile } from "./types.js";
  * an dem sie zählt.
  */
 
-export type VorausArt = "vorkochen" | "training" | "frueh" | "voll";
+export type VorausArt = "vorkochen" | "training" | "frueh" | "voll" | "ueberschneidung";
 
 export interface VorausPunkt {
   art: VorausArt;
@@ -48,6 +48,32 @@ const ESSEN_MIN = 20;
 function zeitAmTag(tag: string, hhmm: string): number {
   const [h, m] = (hhmm || "00:00").split(":");
   return new Date(`${tag}T00:00:00`).getTime() + (Number(h) * 60 + Number(m)) * 60000;
+}
+
+/**
+ * Paare, die sich um mindestens fünf Minuten überlappen. Derselbe Termin aus
+ * zwei Kalendern (gleicher Titel, gleicher Beginn) ist keine Überschneidung,
+ * und wer direkt hintereinander liegt, überlappt nicht.
+ */
+export function ueberlappendeTermine<T extends { titel: string; von: number; bis: number; daevo?: boolean; frei?: boolean }>(termine: T[]): Array<[T, T]> {
+  // Wie die Wache auf dem iPhone: Einträge von daevo selbst, als frei markierte
+  // und Blöcke ab zwölf Stunden (Dienst, Seminar, Dienstreise) zählen nicht.
+  const liste = termine.filter((t) => !(t.daevo && !/training/i.test(t.titel)) && !t.frei && t.bis - t.von < 12 * 3600000).sort((x, y) => x.von - y.von);
+  const paare: Array<[T, T]> = [];
+  for (let i = 0; i < liste.length; i++) {
+    for (let j = i + 1; j < liste.length; j++) {
+      const a = liste[i]!, b = liste[j]!;
+      if (b.von >= a.bis) break;
+      if (a.titel === b.titel && a.von === b.von) continue;
+      if (Math.min(a.bis, b.bis) - b.von >= 5 * 60000) paare.push([a, b]);
+    }
+  }
+  return paare;
+}
+
+/** Typografische Anführungszeichen im Titel würden die Textmuster der Mitteilung zerreissen. */
+function q(titel: string): string {
+  return titel.replace(/[„“”"]/g, "'");
 }
 
 function wochentag(tag: string): number {
@@ -154,9 +180,9 @@ export function vorausblick(p: {
       if (platz) {
         punkte.push({
           art: "training",
-          text: `Dein ${art} um ${s.startsAt} liegt ${tag} auf „${stoerer.titel}“. Frei wäre ${uhrzeit(platz.von)} `
+          text: `Dein ${art} um ${s.startsAt} liegt ${tag} auf „${q(stoerer.titel)}“. Frei wäre ${uhrzeit(platz.von)} `
             + `bis ${uhrzeit(platz.bis)}. Sag Bescheid, dann trage ich es dort ein.`,
-          kurz: `${art} liegt auf „${stoerer.titel}“`,
+          kurz: `${art} liegt auf „${q(stoerer.titel)}“`,
           tun: `Frei wäre ${uhrzeit(platz.von)} bis ${uhrzeit(platz.bis)}`,
         });
         continue;
@@ -168,7 +194,7 @@ export function vorausblick(p: {
       punkte.push({
         art: "training",
         text: kurzPlatz
-          ? `Für dein ${art} über ${s.minutes} Minuten ist ${tag} kein Platz, „${stoerer.titel}“ liegt um ${s.startsAt}. `
+          ? `Für dein ${art} über ${s.minutes} Minuten ist ${tag} kein Platz, „${q(stoerer.titel)}“ liegt um ${s.startsAt}. `
             + `Für ${kurz} Minuten wäre ${uhrzeit(kurzPlatz.von)} frei, nur Grundübungen, unter Training für heute.`
           : `Für dein ${art} ist ${tag} kein Platz, auch keine halbe Stunde. Plan es lieber bewusst auf einen anderen `
             + `Tag, statt es ${tag} ausfallen zu lassen.`,
@@ -176,6 +202,23 @@ export function vorausblick(p: {
         tun: kurzPlatz ? `${kurz} Minuten ab ${uhrzeit(kurzPlatz.von)}` : "Bewusst auf einen anderen Tag legen",
       });
     }
+  }
+
+  // Zwei Termine übereinander, auch ein Training aus dem Kalender auf einem
+  // Kundentermin. Das war die Lücke: das Profil wurde gegen den Kalender
+  // geprüft, ein schon eingetragenes Training aber nicht, und die Wache auf
+  // dem iPhone läuft nur, wann iOS sie weckt. Hier steht es am Vorabend.
+  const ueber = ueberlappendeTermine(morgen.termine);
+  if (ueber.length) {
+    const [a, b] = ueber[0]!;
+    const mehr = ueber.length > 1 ? ` Dazu ${ueber.length - 1} weitere Überschneidung${ueber.length > 2 ? "en" : ""}.` : "";
+    punkte.unshift({
+      art: "ueberschneidung",
+      text: `${Tag} überschneiden sich „${q(a.titel)}“ (${uhrzeit(a.von)} bis ${uhrzeit(a.bis)}) und „${q(b.titel)}“ `
+        + `(${uhrzeit(b.von)} bis ${uhrzeit(b.bis)}). Ist das gewollt? Sonst sag Bescheid, dann schiebe ich eines davon.${mehr}`,
+      kurz: `„${q(a.titel)}“ und „${q(b.titel)}“ überschneiden sich`,
+      tun: "Eines verschieben oder bewusst lassen",
+    });
   }
 
   // Früher Start: der erste Termin liegt in der ersten Stunde nach dem
@@ -189,9 +232,12 @@ export function vorausblick(p: {
     punkte.push({
       art: "frueh",
       text: erster.von < aufstehen
-        ? `${Tag} beginnt „${erster.titel}“ schon um ${uhrzeit(erster.von)}, vor deiner Aufstehzeit ${rand.wakeTime}. `
+        ? (profile.wechselndeZeiten
+          // Bei wechselnden Zeiten ist die Aufstehzeit im Profil eine Schätzung: "vor deiner Aufstehzeit" wäre eine Behauptung.
+          ? `${Tag} beginnt „${q(erster.titel)}“ um ${uhrzeit(erster.von)}. Deine Zeiten wechseln, stell den Wecker passend dazu. `
+          : `${Tag} beginnt „${q(erster.titel)}“ schon um ${uhrzeit(erster.von)}, vor deiner Aufstehzeit ${rand.wakeTime}. `)
           + (heute ? "Iss unterwegs etwas mit Protein." : "Stell den Wecker früher und geh heute entsprechend früher ins Bett.")
-        : `${Tag} beginnt „${erster.titel}“ um ${uhrzeit(erster.von)}, eine Stunde nach dem Aufstehen. `
+        : `${Tag} beginnt „${q(erster.titel)}“ um ${uhrzeit(erster.von)}, eine Stunde nach dem Aufstehen. `
           + (heute ? "Frühstück zuerst, bevor das Handy dich hat." : "Leg Frühstück und Tasche heute Abend bereit."),
       kurz: `Start um ${uhrzeit(erster.von)}`,
       tun: erster.von < aufstehen
@@ -215,7 +261,8 @@ export function vorausblick(p: {
 
   if (!punkte.length) return null;
   const haupt = punkte.find((x) => x.art !== "voll") ?? punkte[0]!;
-  const titel = haupt.art === "vorkochen" ? (heute ? "Essen mitnehmen" : "Für morgen vorkochen")
+  const titel = haupt.art === "ueberschneidung" ? "Zwei Termine überschneiden sich"
+    : haupt.art === "vorkochen" ? (heute ? "Essen mitnehmen" : "Für morgen vorkochen")
     : haupt.art === "training" ? `Training ${tag}`
     : haupt.art === "frueh" ? `${Tag} geht es früh los`
     : `${Tag} ist voll`;

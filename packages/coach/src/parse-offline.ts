@@ -55,7 +55,13 @@ const ZAHLWORT: Record<string, string> = {
  * 2. Er liefert eine unabhängige Zweitmeinung, gegen die Modellantworten
  *    auf grobe Ausreisser geprueft werden können.
  */
-export function parseMealOffline(text: string): { entries: FoodEntry[]; unresolved: string[] } {
+export function parseMealOffline(roh: string): { entries: FoodEntry[]; unresolved: string[] } {
+  // Eine Uhrzeit ist keine Menge: "um 18 Uhr einen Shake" trug 18 Stück Pulver ein, 2052 kcal.
+  const text = roh
+    .replace(/\b(um|gegen|ab|bis|von|nach)\s+\d{1,2}(?:[:.]\d{2})?\s*uhr\b/gi, " ")
+    .replace(/\b\d{1,2}[:.]\d{2}\s*uhr\b/gi, " ")
+    .replace(/\b\d{1,2}\s*uhr\b/gi, " ")
+    .replace(/\bum \d{1,2}[:.]\d{2}\b/gi, " ");
   const entries: FoodEntry[] = [];
   const unresolved: string[] = [];
   // Komma trennt nur, wenn es nicht zwischen zwei Ziffern steht. Sonst

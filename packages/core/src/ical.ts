@@ -35,6 +35,8 @@ export interface Termin {
   /** Zum Schreiben, aus der iPhone App: Kennung, Herkunft und ob daevo ihn angelegt hat. */
   eid?: string;
   daevo?: boolean;
+  /** Als frei markiert (TRANSP:TRANSPARENT), blockiert keine Zeit. */
+  frei?: boolean;
   schreibbar?: boolean;
   /** Aus der iPhone App: Name, Typ (3 abonniert, 4 Geburtstage) und Konto des Kalenders. */
   kalender?: string;
@@ -163,6 +165,9 @@ function ausEvent(felder: Record<string, Feld>, fenster: IcsFenster, quelle: str
   if (!start) return [];
   const beginn = zeitpunkt(start);
   if (beginn === null) return [];
+  // Abgesagt heisst nicht mehr da: sonst melden abgesagte Termine Überschneidungen.
+  if (/^CANCELLED$/i.test(felder.STATUS?.wert?.trim() ?? "")) return [];
+  const frei = /^TRANSPARENT$/i.test(felder.TRANSP?.wert?.trim() ?? "");
 
   const ganztags = start.params.VALUE === "DATE" || /^\d{8}$/.test(start.wert.trim());
   const ende = felder.DTEND ? zeitpunkt(felder.DTEND) : null;
@@ -200,6 +205,7 @@ function ausEvent(felder: Record<string, Feld>, fenster: IcsFenster, quelle: str
       von: s,
       bis: b,
       ganztags,
+      ...(frei ? { frei: true } : {}),
       ...(quelle ? { quelle } : {}),
     });
   }

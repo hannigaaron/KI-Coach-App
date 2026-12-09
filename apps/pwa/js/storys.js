@@ -72,14 +72,16 @@ export function rueckblickFolien(r) {
     z.schlafStunden != null ? { name: "Schlaf im Schnitt", wert: `${zahlDe(z.schlafStunden)} h` } : null,
     z.gewichtDiff != null ? { name: "Gewicht", wert: `${z.gewichtDiff > 0 ? "+" : ""}${zahlDe(z.gewichtDiff)} kg` } : null,
   ]);
+  // Wasser, Schlaf und Gewicht gehören nicht zum Training: unter "1 von 1
+  // Einheiten" wirkte "Wasser 13 %" wie ein Teil davon. Eigene Karte.
   if ((z.geplant ?? 0) > 0 || (z.trainiert ?? 0) > 0) {
     folien.push({
       art: "zahl", zeichen: "hantel", ton: STORY_TON.violett, etikett: "Training",
       zahl: String(z.trainiert ?? 0), einheit: z.geplant ? `von ${z.geplant} Einheiten` : (z.trainiert === 1 ? "Einheit" : "Einheiten"),
       unter: z.geplant && z.trainiert >= z.geplant ? "Alles gemacht, was geplant war." : "Aus App, Apple Health und Kalender.",
-      zeilen,
     });
-  } else if (zeilen.length) {
+  }
+  if (zeilen.length) {
     folien.push({ art: "zahl", zeichen: "bett", ton: STORY_TON.violett, etikett: "Dazu", zahl: zeilen[0].wert, einheit: zeilen[0].name, zeilen: zeilen.slice(1) });
   }
   // Der Schlafindex der Woche: derselbe Ring wie je Nacht, mit dem Schnitt.

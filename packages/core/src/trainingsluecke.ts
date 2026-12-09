@@ -164,9 +164,9 @@ export function lueckenText(
 ): { titel: string; text: string } {
   const titel = `${tageOhne} Tage ohne Training`;
   const texte = [
-    "Was ist dazwischen gekommen?",
-    "Woran hat es gelegen?",
-    `Dein Plan steht auf ${geplanteEinheiten} Einheiten die Woche. Was hat gefehlt?`,
+    "Was ist dazwischengekommen?",
+    "Wie liefen die letzten Tage?",
+    `Dein Plan hat ${geplanteEinheiten} Einheiten die Woche. Magst du kurz sagen, was los war?`,
   ];
   return { titel, text: texte[Math.abs(tagFuerAuswahl) % texte.length] as string };
 }

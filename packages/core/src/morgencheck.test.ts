@@ -121,3 +121,12 @@ test("Liegt zur geplanten Zeit ein anderer Termin, steht nicht wie geplant da", 
   assert.ok(!r.training.some((z) => /wie geplant/.test(z)), r.training.join(" | "));
   assert.ok(r.training.some((z) => /YAN Vertretung/.test(z)));
 });
+
+test("Nachfrage: 12:30, bei spätem Aufstehen fünfeinhalb Stunden danach", async () => {
+  const { nachfrageUhrzeit, nachfrageBis } = await import("./morgencheck.js");
+  assert.equal(nachfrageUhrzeit("07:00"), "12:30");
+  assert.equal(nachfrageUhrzeit("14:00"), "19:30");
+  assert.equal(nachfrageUhrzeit(null), "12:30");
+  assert.equal(nachfrageBis("07:00"), "20:00");
+  assert.equal(nachfrageBis("14:00"), "22:30");
+});

@@ -48,9 +48,9 @@ const SLOTS: Slot[] = [
     titel: "Eiweiß zuerst",
     frage: false,
     texte: [
-      "Denk daran, in jede Mahlzeit eine Eiweissquelle einzubauen.",
-      "Erste Mahlzeit heute: steht da eine Eiweissquelle drin?",
-      "Bau in jede Mahlzeit heute eine Eiweissquelle ein. Quark, Eier, Fleisch, Fisch, Hülsenfrüchte.",
+      "Ist in deiner ersten Mahlzeit heute eine Eiweißquelle dabei?",
+      "Quark, Eier, Fleisch, Fisch oder Hülsenfrüchte reichen als Start in den Tag.",
+      "Eine Eiweißquelle pro Mahlzeit: Wie sieht deine erste heute aus?",
     ],
   },
   {
@@ -59,9 +59,9 @@ const SLOTS: Slot[] = [
     titel: "Trinken",
     frage: false,
     texte: [
-      "Wird Zeit, was zu trinken.",
-      "Flasche leer oder voll? Trink jetzt einen halben Liter.",
-      "Zwischendurch trinken. Das kostet dich zehn Sekunden.",
+      "Magst du ein Glas Wasser trinken?",
+      "Wie viel hast du heute schon getrunken? Ein halber Liter ist schnell erledigt.",
+      "Ein Glas Wasser zwischendurch dauert zehn Sekunden.",
     ],
   },
   {
@@ -80,9 +80,9 @@ const SLOTS: Slot[] = [
     titel: "Nachlegen",
     frage: false,
     texte: [
-      "Falls dein Mittagessen ausfallen musste oder keine Eiweissquelle drin war, nimm jetzt einen Shake.",
-      "Mittagessen ausgefallen oder ohne Eiweiß? Dann jetzt ein Shake, damit der Tag nicht kippt.",
-      "Prüf kurz dein Protein für heute. Fehlt was, geht ein Shake schneller als eine Mahlzeit.",
+      "Falls das Mittagessen ausgefallen ist oder kein Eiweiß dabei war: ein Shake geht schnell.",
+      "Fehlt dir heute noch Protein? Ein Shake ist die schnellste Mahlzeit.",
+      "Schau kurz auf dein Protein für heute. Fehlt etwas, geht ein Shake schneller als eine Mahlzeit.",
     ],
   },
   {
@@ -103,7 +103,7 @@ const SLOTS: Slot[] = [
     texte: [
       "Hast du dir heute schon fünf Minuten nur für dich genommen?",
       "Fünf Minuten ohne Handy und ohne To-do. Hattest du die heute?",
-      "Hast du heute irgendwann runtergefahren, oder lief der Tag durch?",
+      "Gab es heute einen ruhigen Moment nur für dich?",
     ],
   },
 ];
@@ -272,6 +272,8 @@ export interface ImpulsLage {
   /** Uhrzeiten HH:MM der eingetragenen Mahlzeiten des Tages. */
   mahlzeiten: string[];
   wasserMl: number;
+  /** Tagesziel Wasser. Mit Ziel zählt "getrunken" erst ab einem Viertel davon. */
+  wasserZielMl?: number;
   /** Arten der Check-ins des Tages, etwa "midday". */
   checkins: string[];
   /** Impulse, die heute schon beantwortet sind. */
@@ -292,11 +294,25 @@ export function impulsNoetig(art: ImpulsArt, lage: ImpulsLage): boolean {
   switch (art) {
     // Die erste Mahlzeit steht schon da: die Frage danach ist beantwortet.
     case "protein": return lage.mahlzeiten.length === 0;
-    case "trinken": return !(lage.wasserMl > 0);
+    // Ein Schluck Wasser um 8 beantwortet die Frage um 11 nicht: ab einem
+    // Viertel des Tagesziels ist sie erledigt.
+    case "trinken": return lage.wasserZielMl ? lage.wasserMl < lage.wasserZielMl * 0.25 : !(lage.wasserMl > 0);
     case "energie": return !lage.checkins.includes("midday") && !lage.beantwortet.includes("energie");
     // "Mittagessen ausgefallen?" nur, wenn ab 11 Uhr nichts eingetragen ist.
     case "shake": return !lage.mahlzeiten.some((at) => stunde(at) >= 11);
     case "stress": return !lage.beantwortet.includes("stress");
     case "pause": return !lage.beantwortet.includes("pause");
   }
+}
+
+/** Die Arten, die heute schon erledigt sind. Der Push Worker lässt sie aus. */
+export function erledigteImpulse(lage: ImpulsLage): ImpulsArt[] {
+  return (["protein", "trinken", "shake", "energie", "stress", "pause"] as ImpulsArt[]).filter((a) => !impulsNoetig(a, lage));
+}
+
+/** Nur bekannte Arten, höchstens sechs. Kommt vom Gerät und wird bereinigt. */
+export function impulsArtenBereinigen(arten: unknown): ImpulsArt[] {
+  if (!Array.isArray(arten)) return [];
+  const bekannt = new Set(["protein", "trinken", "shake", "energie", "stress", "pause"]);
+  return [...new Set(arten.filter((a): a is ImpulsArt => typeof a === "string" && bekannt.has(a)))].slice(0, 6);
 }

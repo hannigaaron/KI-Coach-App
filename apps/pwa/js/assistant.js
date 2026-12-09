@@ -96,6 +96,7 @@ import {
   bericht,
   berichtText,
   zeitplan,
+  feierabendFuerTag,
   feierabendZeitpunkt,
   darfNachFeierabend,
   abendplan,
@@ -110,12 +111,18 @@ import {
   steigerung,
   essensplanBauen,
   essensplanText,
+  essensplanAnpassen,
+  essensplanMonat,
+  REZEPTE as REZEPTE_ALLE,
+  aenderungsSchluessel,
+  personenBereinigen,
 } from "@daevo/core";
 import { brain } from "./brain.js";
 import { nativHolen } from "./nativ.js";
 import { KONFIG, istNativ } from "./konfig.js";
 import { kontoSicherstellen, kontoToken } from "./konto.js";
 import { kiErlaubt } from "./einwilligung.js";
+import { funktionFrei } from "./abo-funktionen.js";
 import { NACHTRAG_TAGE, tageZurueck } from "./exif.js";
 import { eigeneLebensmittel, eigenerPosten, eigenesIn, lebensmittelSpeichern, rezeptGrenze, rezeptSpeichern } from "./bibliothek.js";
 import { newId, nowTime, store, todayIso } from "./storage.js";
@@ -1405,7 +1412,13 @@ export function vorausblickePlan(heute = todayIso(), tage = 3) {
   for (let i = 0; i < tage; i++) {
     const abend = tagPlusIso(heute, i);
     const b = tagesbriefingFuer("abend", Date.now(), tagPlusIso(abend, 1));
-    if (b?.kurz) plan.push({ tag: abend, uhrzeit: vorausblickUhrzeit(profile, abend), titel: b.titel, text: b.kurz });
+    // Termintitel stehen sonst auf dem Sperrbildschirm. Ab Werk ohne.
+    const mitTitel = store.getSettings().mitteilungenMitTitel === true;
+    // "auf „X“" wird "auf einem Termin", sonst "ein Termin": sonst steht "liegt auf ein Termin" auf dem Sperrbildschirm.
+    const ohneTitel = (t) => (mitTitel ? t : String(t)
+      .replace(/\b(auf|mit|bei|an|nach|vor) „[^“]*“/g, "$1 einem Termin")
+      .replace(/„[^“]*“/g, "ein Termin"));
+    if (b?.kurz && b.hatInhalt) plan.push({ tag: abend, uhrzeit: vorausblickUhrzeit(profile, abend), titel: b.titel, text: ohneTitel(b.kurz), art: b.kurz && b.titel === "Zwei Termine überschneiden sich" ? "ueberschneidung" : "vorausblick" });
   }
   return plan;
 }
@@ -1618,7 +1631,7 @@ export function tagesplanText(jetzt = Date.now()) {
   const { plan, zeiten } = tagesplan(jetzt);
   const zeilen = [zeitplanText(zeiten)];
   if (plan.morgen.length) zeilen.push(`Kann bis morgen warten: ${plan.morgen.map((a) => a.text).join(", ")}.`);
-  if (plan.spaeter.length) zeilen.push(`Ohne Frist und heute ohne Nutzen: ${plan.spaeter.map((a) => a.text).join(", ")}.`);
+  if (plan.spaeter.length) zeilen.push(`Kann warten: ${plan.spaeter.map((a) => a.text).join(", ")}.`);
   for (const b of plan.begruendung) zeilen.push(b);
   return zeilen.join("\n");
 }
@@ -1808,17 +1821,29 @@ export function aufgabeAnlegen({ text, minuten, faellig, wichtigkeit, warum, reg
 }
 
 /** Findet eine Aufgabe über Wortüberlappung. Genau wie im Gedächtnis. */
+// Wörter, die in jedem Satz über Aufgaben stehen und nichts über die Aufgabe sagen.
+const FUELLWOERTER = new Set(["ist", "sind", "war", "die", "der", "das", "den", "dem", "und", "aber", "noch", "nicht",
+  "erledigt", "fertig", "gemacht", "hab", "habe", "ich", "mit", "durch", "aufgabe", "aufgaben", "abhaken", "hake",
+  "bitte", "mal", "schon", "jetzt", "heute", "alles", "auch", "doch", "dann", "von", "vom", "zum", "zur"]);
+
+/**
+ * Findet die offene Aufgabe, die der Satz meint. Füllwörter zählen nicht, und
+ * bei Gleichstand wird keine gewählt: abhaken oder löschen auf Verdacht trifft
+ * im Zweifel die falsche, bei Todoist gleich dort.
+ */
 export function aufgabeFinden(text) {
-  const worte = foldUm(text).split(/\W+/).filter((w) => w.length > 2);
+  const worte = foldUm(text).split(/\W+/).filter((w) => w.length > 2 && !FUELLWOERTER.has(w));
   let bester = null;
   let beste = 0;
+  let gleichauf = false;
   for (const a of alleAufgaben()) {
     if (a.erledigt) continue;
     const ziel = foldUm(a.text);
     const treffer = worte.filter((w) => ziel.includes(w)).length;
-    if (treffer > beste) { beste = treffer; bester = a; }
+    if (treffer > beste) { beste = treffer; bester = a; gleichauf = false; }
+    else if (treffer === beste && treffer > 0) gleichauf = true;
   }
-  return beste > 0 ? bester : null;
+  return beste > 0 && !gleichauf ? bester : null;
 }
 
 /**
@@ -2382,6 +2407,11 @@ function trainingFuerBriefing(tagIso) {
  * wichtig da, alles andere zählt nur als Zahl: wer abends eine lange Liste
  * liest, schläft schlechter, nicht besser.
  */
+/** Gefaltete Suchwörter wie "fruehstueck" heissen in der Antwort Frühstück. */
+function anzeigeName(t) {
+  return String(t ?? "").replace(/fruehstueck/gi, "Frühstück").replace(/\bmittagessen\b/gi, "Mittagessen").replace(/\babendessen\b/gi, "Abendessen");
+}
+
 function abendroutineFuer(heute, morgenIso, jetzt) {
   const profil = store.getProfile();
   if (!profil) return undefined;
@@ -2392,8 +2422,12 @@ function abendroutineFuer(heute, morgenIso, jetzt) {
   const wt = new Date(`${heute}T12:00:00`).getDay();
   const min = (u) => { const [h = 0, m = 0] = String(u).split(":").map(Number); return h * 60 + m; };
   let feierabend = "21:00";
-  if (wt === 0 || wt === 6) {
-    const f = feierabendZeitpunkt(min(randHeute.wakeTime), min(randHeute.sleepTime) <= min(randHeute.wakeTime) ? min(randHeute.sleepTime) + 1440 : min(randHeute.sleepTime));
+  {
+    // Dieselbe Rechnung wie im Briefing, `feierabendFuerTag`: Minuten ab Mitternacht.
+    const von = min(randHeute.wakeTime);
+    const bis = min(randHeute.sleepTime) <= von ? min(randHeute.sleepTime) + 1440 : min(randHeute.sleepTime);
+    const basis = new Date(`${heute}T00:00:00`).getTime();
+    const f = Math.round((feierabendFuerTag(basis + von * 60000, basis + bis * 60000) - basis) / 60000);
     feierabend = `${String(Math.floor((f % 1440) / 60)).padStart(2, "0")}:${String(f % 60).padStart(2, "0")}`;
   }
   // Feierabend nie nach dem Beginn der Abendroutine.
@@ -2446,7 +2480,10 @@ export function tagesbriefingFuer(artVorgabe = "morgen", jetzt = Date.now(), fue
     // "Frist heute" hiesse im Blick auf morgen den falschen Tag. Gemeint ist
     // der Tag des Briefings, also steht er da.
     const grund = tag !== heute && e.grund === "Frist heute" ? `Frist ${tagWort(tag, heute)}` : e.grund;
-    return hoch ? { stufe: hoch.stufe, grund: hoch.grund } : { stufe: e.stufe, grund };
+    // Dasselbe Alter wie in `aufgabenRang`, sonst sortieren Briefing und Dein Tag bei Gleichstand verschieden.
+    const alterTage = Math.max(0, Math.min(10, Math.floor((Date.parse(`${tag}T12:00:00`) - Date.parse(String(a.erstellt || "").slice(0, 10) || tag)) / 86400000) || 0));
+    const punkte = e.punkte + alterTage;
+    return hoch ? { stufe: hoch.stufe, grund: hoch.grund, punkte } : { stufe: e.stufe, grund, punkte };
   };
   if (tag === heute) {
     const { plan, zeiten } = tagesplan(jetzt);
@@ -2461,7 +2498,12 @@ export function tagesbriefingFuer(artVorgabe = "morgen", jetzt = Date.now(), fue
     const offen = alleAufgaben().filter((a) => !a.erledigt);
     const ids = new Set();
     const gewaehlt = [];
-    for (const a of [...(plan?.morgen || []), ...offen.filter((x) => x.faellig === tag)]) {
+    // Was heute offen bleibt, ist morgen dran: der Blick auf morgen am Abend
+    // verschwieg vorher Steuer und Rechnung mit Frist heute. Dazu alles
+    // Überfällige, das nicht bewusst verschoben ist.
+    const bleibt = (plan?.heute || []).filter((x) => !x.erledigt);
+    const ueberfaellig = offen.filter((x) => x.faellig && x.faellig <= tag && !(x.ab && x.ab > tag));
+    for (const a of [...(plan?.morgen || []), ...(tag === morgenIso ? bleibt : []), ...offen.filter((x) => x.faellig === tag), ...ueberfaellig]) {
       const k = a.id ?? a.text;
       if (ids.has(k)) continue;
       ids.add(k);
@@ -2471,6 +2513,15 @@ export function tagesbriefingFuer(artVorgabe = "morgen", jetzt = Date.now(), fue
     warten = (plan?.spaeter || []).filter((a) => !ids.has(a.id ?? a.text))
       .map((a) => ({ id: a.id, text: a.text, grund: a.faellig ? `fällig ${datumKurz(a.faellig)}` : "" }));
   }
+
+  // Höchstens fünf Aufgaben stehen im Blick, und davon nur die wichtigsten
+  // ganz oben. Alles darüber ist Priorität 2 oder wartet. Zwölf Aufgaben
+  // "heute" schafft niemand, und die Liste wird dann gar nicht angefangen.
+  // Stufe vor Punkten: eine Stufe 1 verliert nie gegen eine Stufe 2, auch
+  // wenn die Aufgabe durch das Muster eine Stufe vorgerückt ist.
+  const nachRang = (x, y) => (x.stufe - y.stufe) || ((y.punkte || 0) - (x.punkte || 0));
+  aufgaben.sort(nachRang);
+  for (const a of aufgaben.splice(5)) warten.push({ id: a.id, text: a.text, grund: a.grund || "" });
 
   const status = standardsUebersicht();
   const h = dayNumbers(heute);
@@ -2584,24 +2635,144 @@ export function rezeptVorschlaege({ art, jetzt = new Date() } = {}) {
  * statt mit denen vom Montag. Ein Plan, der älter als sechs Tage ist, beginnt
  * neu ab heute.
  */
-export function essensplanRechnen({ neu = false, andere = false, heute = todayIso() } = {}) {
+export function essensplanRechnen({ neu = false, andere = false, monat, heute = todayIso() } = {}) {
   const s = store.getSettings();
   let stand = s.essensplan;
-  const alt = stand?.start ? (Date.parse(`${heute}T12:00:00`) - Date.parse(`${stand.start}T12:00:00`)) / 86400000 : Infinity;
-  if (neu || !stand || alt < 0 || alt > 6) stand = { start: heute, variante: 0 };
-  if (andere) stand = { ...stand, variante: (stand.variante || 0) + 1 };
-  if (stand !== s.essensplan) store.setSettings({ ...store.getSettings(), essensplan: stand });
+  // Pro Funktionen gelten nur mit Pro: Monat, eigene Änderungen, stressige Tage und Mitesser werden ohne
+  // Berechtigung nicht gerechnet, auch wenn sie in den Einstellungen stehen (Sicherung, alter Stand, Abo abgelaufen).
+  const darf = (id) => funktionFrei(id, s, KONFIG);
+  const istMonat = darf("essensplan_monat") && (monat ?? stand?.monat === true);
+  // Über UTC gerechnet: zwischen zwei Ortszeiten liegt über die Zeitumstellung eine Stunde mehr oder weniger, und der Plan sprang am letzten Tag zurück.
+  const alt = stand?.start ? Math.round((Date.parse(`${heute}T00:00:00Z`) - Date.parse(`${stand.start}T00:00:00Z`)) / 86400000) : Infinity;
+  const zuAlt = alt < 0 || alt > (istMonat ? 27 : 6);
+  // Neu, anderer Plan oder anderer Zeitraum: die eigenen Änderungen gehören zum alten Plan und fallen weg.
+  if (neu || !stand || zuAlt || andere || istMonat !== (stand.monat === true)) {
+    stand = { start: neu || !stand || zuAlt || istMonat !== (stand.monat === true) ? heute : stand.start, variante: andere ? ((stand?.variante || 0) + 1) : (neu || !stand || zuAlt ? 0 : stand.variante || 0), monat: istMonat };
+  }
+  if (JSON.stringify(stand) !== JSON.stringify(s.essensplan)) store.setSettings({ ...store.getSettings(), essensplan: stand });
   const profil = store.getProfile() || {};
   const ziel = (tag) => {
     const t = dayNumbers(tag).targets;
     return { kcal: t.kcal, proteinG: t.proteinG, fatG: t.fatG, carbsG: t.carbsG };
   };
-  return essensplanBauen({
+  const eingabe = {
     ziel: ziel(stand.start), zielFuer: ziel, start: stand.start, variante: stand.variante || 0,
     ernaehrung: ernaehrungMitNotizen(profil), vorrat: store.getFridge(),
+    personen: darf("haushalt") ? haushaltLesen() : [],
+    ...(darf("plan_einstellen") ? planWunschFuerKern() : {}),
     // Zucker nur ums Training: an Tagen mit Krafttraining oder Sport im Profil.
     trainingstag: (tag) => (profil.sessions || []).some((x) => x.weekday === new Date(`${tag}T12:00:00`).getDay()),
-  });
+  };
+  const plan = istMonat ? essensplanMonat(eingabe) : essensplanBauen(eingabe);
+  const alle = stand.aenderungen || {};
+  const erlaubt = {};
+  for (const [k, v] of Object.entries(alle)) {
+    const stress = k.endsWith("|stress");
+    if (stress ? darf("stress_tage") : darf("plan_bearbeiten")) erlaubt[k] = v;
+  }
+  return essensplanAnpassen(plan, erlaubt, { vorrat: eingabe.vorrat, ernaehrung: eingabe.ernaehrung, maxMinuten: eingabe.maxMinuten });
+}
+
+/** Ändert eine Mahlzeit im Plan: anderes Gericht oder Portion. `null` setzt sie zurück. */
+export function essensplanAendern(datum, art, aenderung) {
+  if (!funktionFrei("plan_bearbeiten", store.getSettings(), KONFIG)) return essensplanRechnen();
+  const s = store.getSettings();
+  if (!s.essensplan) essensplanRechnen();
+  const stand = store.getSettings().essensplan;
+  const alle = { ...(stand.aenderungen || {}) };
+  const k = aenderungsSchluessel(datum, art);
+  if (aenderung === null) delete alle[k];
+  else alle[k] = { ...(alle[k] || {}), ...aenderung };
+  store.setSettings({ ...store.getSettings(), essensplan: { ...stand, aenderungen: alle } });
+  return essensplanRechnen();
+}
+
+/** Stressiger Tag an oder aus, für einen oder mehrere Tage. Gehört zu Pro wie der ganze Plan. */
+export function essensplanStress(daten, an) {
+  if (!funktionFrei("stress_tage", store.getSettings(), KONFIG)) return essensplanRechnen();
+  const s = store.getSettings();
+  if (!s.essensplan) essensplanRechnen();
+  const stand = store.getSettings().essensplan;
+  const alle = { ...(stand.aenderungen || {}) };
+  for (const d of daten) {
+    const k = aenderungsSchluessel(d, "stress");
+    if (an) alle[k] = { stress: true }; else delete alle[k];
+  }
+  store.setSettings({ ...store.getSettings(), essensplan: { ...stand, aenderungen: alle } });
+  return essensplanRechnen();
+}
+
+/** Die gespeicherten eigenen Änderungen am Plan, für die Anzeige. */
+export function essensplanAenderungenLesen() {
+  return store.getSettings().essensplan?.aenderungen || {};
+}
+
+/** Andere Gerichte für genau diese Mahlzeit, gerechnet auf ihr Ziel, nach Passung. Höchstens acht. */
+export function essensplanAlternativen(datum, art) {
+  if (!funktionFrei("plan_bearbeiten", store.getSettings(), KONFIG)) return [];
+  const plan = essensplanRechnen();
+  const m = plan.tage.find((t) => t.datum === datum)?.mahlzeiten.find((x) => x.art === art);
+  if (!m) return [];
+  const w = planWunschLesen();
+  const rezepte = REZEPTE_ALLE.filter((r) => r.art === "snack" || !w.maxMinuten || r.minuten <= w.maxMinuten);
+  const { empfehlungen } = rezeptEmpfehlungen({ ziel: m.empfehlung.ziel, art, ernaehrung: ernaehrungMitNotizen(store.getProfile() || {}), vorrat: store.getFridge(), rezepte });
+  const amTag = new Set(plan.tage.find((t) => t.datum === datum).mahlzeiten.map((x) => x.empfehlung.rezept.id));
+  return empfehlungen.filter((x) => !amTag.has(x.rezept.id)).slice(0, 8);
+}
+
+const PLAN_ARTEN = ["fruehstueck", "mittagessen", "abendessen", "snack"];
+
+/** Was der Nutzer für den Essensplan eingestellt hat. Ohne Angabe: alle vier Mahlzeiten, keine Zeitgrenze, Abendessen vorkochen. */
+export function planWunschLesen() {
+  const w = store.getSettings().planWunsch || {};
+  const arten = Array.isArray(w.arten) ? PLAN_ARTEN.filter((a) => w.arten.includes(a)) : PLAN_ARTEN;
+  const maxMinuten = [20, 30, 45].includes(Number(w.maxMinuten)) ? Number(w.maxMinuten) : 0;
+  return { arten: arten.length ? arten : PLAN_ARTEN, maxMinuten, vorkochen: w.vorkochen !== false };
+}
+
+function planWunschFuerKern() {
+  const w = planWunschLesen();
+  return { arten: w.arten, maxMinuten: w.maxMinuten || undefined, vorkochen: w.vorkochen };
+}
+
+/**
+ * Speichert die Angaben aus "Plan einstellen". Ernährungsform, Allergien,
+ * Ausschlüsse, Geräte und Schritte gehören zum Profil und gelten damit auch
+ * für Rezepte und Coach: es ist dieselbe Antwort wie im Fragebogen, nur
+ * hier überprüfbar und änderbar. Der Plan rechnet danach neu.
+ */
+export function planAngabenSetzen({ form, allergien, unvertraeglichkeiten, ausschluesse, geraete, meiden, dailySteps, arten, maxMinuten, vorkochen }) {
+  if (!funktionFrei("plan_einstellen", store.getSettings(), KONFIG)) return planWunschLesen();
+  const profil = store.getProfile();
+  if (profil) {
+    const e = profil.ernaehrung || {};
+    const liste = (x, alt) => (Array.isArray(x) ? x.map((t) => String(t).trim()).filter(Boolean).slice(0, 40) : alt || []);
+    const schritte = Number(dailySteps);
+    store.setProfile({
+      ...profil,
+      ...(Number.isFinite(schritte) && schritte >= 1000 && schritte <= 40000 ? { dailySteps: Math.round(schritte) } : {}),
+      ernaehrung: {
+        ...e,
+        form: ["omnivor", "flexitarisch", "vegetarisch", "pescetarisch", "vegan"].includes(form) ? form : e.form,
+        allergien: liste(allergien, e.allergien), unvertraeglichkeiten: liste(unvertraeglichkeiten, e.unvertraeglichkeiten),
+        ausschluesse: liste(ausschluesse, e.ausschluesse), geraete: liste(geraete, e.geraete),
+        meiden: typeof meiden === "string" ? meiden.split(/[,;\n]/).map((t) => t.trim()).filter(Boolean).slice(0, 30) : e.meiden,
+      },
+    });
+  }
+  store.setSettings({ ...store.getSettings(), planWunsch: { arten, maxMinuten, vorkochen } });
+  return planWunschLesen();
+}
+
+/** Wer außer dem Nutzer mitisst. Steht in den Einstellungen und damit in der Sicherung. */
+export function haushaltLesen() {
+  return personenBereinigen(store.getSettings().haushalt);
+}
+
+export function haushaltSetzen(personen) {
+  if (!funktionFrei("haushalt", store.getSettings(), KONFIG)) return [];
+  store.setSettings({ ...store.getSettings(), haushalt: personenBereinigen(personen) });
+  return haushaltLesen();
 }
 
 /** Ein Tag des Essensplans als Text für den Coach und den Regelweg. */
@@ -2620,8 +2791,7 @@ export function essensplanTagText(tag) {
 
 /** Ob der Coach den Plan zeigen darf, dieselbe Regel wie die Ansicht. */
 function essensplanFreiFuerCoach() {
-  if (!KONFIG.chatUrl) return true;
-  return ["pro", "test"].includes(store.getSettings().kontoStufe || "test");
+  return funktionFrei("essensplan_woche", store.getSettings(), KONFIG);
 }
 
 /**
@@ -2655,13 +2825,14 @@ function tagPlusIso(iso, n) {
  * "zuhause" hinein, damit es sichtbar bleibt und nicht gekauft wird.
  */
 export function essensplanEinkauf(plan) {
+  if (!funktionFrei("essensplan_woche", store.getSettings(), KONFIG)) return 0;
   const alt = store.getShoppingList();
   const liste = alt ?? { tage: 7, items: [], hinweis: "", gemieden: [], erstelltAm: new Date().toISOString() };
   liste.items = liste.items.filter((i) => !i.ausPlan);
   for (const p of plan.einkauf) {
     liste.items.push({
       key: `plan-${p.key}`, name: p.name, menge: p.menge, kategorie: "sonstiges",
-      grund: "Für deinen Essensplan", stand: p.imVorrat ? "zuhause" : "offen", ausPlan: true,
+      grund: plan.personen?.length ? `Für deinen Essensplan, ${plan.personen.length + 1} Personen` : "Für deinen Essensplan", stand: p.imVorrat ? "zuhause" : "offen", ausPlan: true,
     });
   }
   store.setShoppingList(liste);
@@ -3619,10 +3790,13 @@ export function buildActions({ onChange, anhaenge = [], anbieter = provider() } 
       }
 
       if (art === "aufgabe") {
+        // Nie die letzte auf Verdacht: ohne Namen wird gefragt, und "alle"
+        // löscht keine Aufgabe, weil ein Satz sonst die ganze Liste leert.
+        if (gesucht === "*alle") return "Alle Aufgaben lösche ich nicht auf einen Satz. Nenn mir die eine, die weg soll.";
+        if (!gesucht) return "Welche Aufgabe soll weg? Nenn mir den Namen.";
         const offen = store.getAufgaben().filter((x) => !x.erledigt);
-        const treffer = gesucht
-          ? offen.find((x) => x.text.toLowerCase().includes(gesucht))
-          : offen[offen.length - 1];
+        const treffer = aufgabeFinden(gesucht)
+          || offen.find((x) => x.text.toLowerCase().includes(gesucht));
         if (!treffer) return "Die Aufgabe finde ich nicht. Sag mir den Wortlaut.";
         store.setAufgaben(store.getAufgaben().filter((x) => x.id !== treffer.id));
         changed();
@@ -3641,7 +3815,7 @@ export function buildActions({ onChange, anhaenge = [], anbieter = provider() } 
           : meals[meals.length - 1];
       if (!treffer) {
         return gesucht
-          ? (gesucht.split(/\s+/).length > 3 ? `Dazu finde ich ${tagWort(day, todayIso())} keinen passenden Eintrag.` : `Dazu finde ich ${tagWort(day, todayIso())} keinen Eintrag mit ${suche}.`)
+          ? (gesucht.split(/\s+/).length > 3 ? `Dazu finde ich ${tagWort(day, todayIso())} keinen passenden Eintrag.` : `Dazu finde ich ${tagWort(day, todayIso())} keinen Eintrag mit ${anzeigeName(suche)}.`)
           : `${fuer} steht noch keine Mahlzeit drin.`;
       }
       const posten = (treffer.entries || []).map((e) => `${e.quantity} ${e.name}`).join(", ");
@@ -3689,7 +3863,7 @@ export function buildActions({ onChange, anhaenge = [], anbieter = provider() } 
       }
       if (!treffer) {
         return gesucht
-          ? (gesucht.split(/\s+/).length > 3 ? "Dazu finde ich heute keinen passenden Eintrag." : `Dazu finde ich heute keinen Eintrag mit ${posten}.`)
+          ? (gesucht.split(/\s+/).length > 3 ? "Dazu finde ich heute keinen passenden Eintrag." : `Dazu finde ich heute keinen Eintrag mit ${anzeigeName(posten)}.`)
           : "Für heute steht noch keine Mahlzeit drin, die ich ändern könnte.";
       }
 
@@ -4325,7 +4499,7 @@ export function buildActions({ onChange, anhaenge = [], anbieter = provider() } 
     },
     async essensplanAbrufen({ inTagen = 0 } = {}) {
       if (!essensplanFreiFuerCoach()) {
-        return "NICHT_GESPEICHERT: Der Essensplan für die Woche gehört zu Pro. Einzelne Rezepte passend zum Rest des Tages gibt es unter Rezepte.";
+        return `${NICHT_GESPEICHERT} Der Essensplan für die Woche gehört zu Pro. Einzelne Rezepte passend zum Rest des Tages gibt es unter Rezepte.`;
       }
       const plan = essensplanRechnen();
       const tag = plan.tage.find((t) => t.datum === tagPlusIso(todayIso(), inTagen));
@@ -4844,6 +5018,10 @@ export async function ask(nachricht, { onChange, anhaenge = [], onStrom } = {}) 
   // Kontext: an der Antwortqualität wird nicht gespart.
   const modus = denktiefe(nachricht, anhaenge.length > 0).modus;
   const knapp = modus === "erfassen";
+  // Nach einem belastenden Gespräch kommen 24 Stunden lang nur Mitteilungen,
+  // die nie stören: eigene Erinnerungen, Kalender, Abend, Morgen. Kein
+  // Eiweiss Impuls und keine Trainingsfrage kurz nach einem Gespräch über Scham.
+  if (modus === "psyche") store.setSettings({ ...store.getSettings(), belastetBis: Date.now() + 24 * 3600 * 1000 });
 
   // Ohne Konto antwortet der eigene Server nicht. Scheiterte das Anlegen beim
   // Start, etwa ohne Netz, wird es hier nachgeholt.

@@ -1198,3 +1198,196 @@ test("wer nach einem Wert fragt, bekommt diesen Wert und nicht den ganzen Tag", 
   assert.equal((await runOffline("wie weit bin ich heute", a)).text, stand);
   assert.equal((await runOffline("wie viel Protein und Kalorien fehlen noch", a)).text, stand);
 });
+
+test("Aufgaben im Chat: nichts Falsches löschen, abhaken oder anlegen", async () => {
+  const lauf = async (satz: string) => { const log: string[] = []; const r = await runOffline(satz, stubActions(log)); return { log, text: r.text }; };
+
+  // Löschen mit Namen, nie die letzte auf Verdacht
+  assert.deepEqual((await lauf("Lösch die Aufgabe Angebot schreiben")).log, ["zurueck:aufgabe:angebot schreiben"]);
+  assert.deepEqual((await lauf("Lösch alle Aufgaben")).log, ["zurueck:aufgabe:*alle"]);
+
+  // Verneinung hakt nichts ab
+  for (const satz of ["Die Steuer ist noch nicht erledigt", "Hab ich noch nicht erledigt, Steuer"]) {
+    const r = await lauf(satz);
+    assert.deepEqual(r.log, [], satz);
+    assert.match(r.text, /nichts abgehakt/);
+  }
+  const gemischt = await lauf("Das Angebot ist erledigt, aber die Steuer noch nicht");
+  assert.equal(gemischt.log.length, 1);
+  assert.match(gemischt.log[0]!, /abhaken:.*Angebot/);
+  assert.ok(!/steuer/i.test(gemischt.log[0]!));
+  assert.deepEqual((await lauf("Rechnung ist erledigt")).log, ["abhaken:Rechnung ist erledigt"]);
+
+  // Termin mit Müller ist kein Produkt
+  for (const satz of ["Verschieb den Termin mit Müller auf Freitag 14 Uhr", "Lösch den Termin mit Kunde Müller", "Termin mit Müller absagen"]) {
+    const r = await lauf(satz);
+    assert.ok(!r.log.some((z) => z.startsWith("produkt")), `${satz}: ${r.log.join(",")}`);
+  }
+
+  // Das Wort Aufgabe legt nichts an
+  for (const satz of ["Zu viele Aufgaben heute", "Wie viele Aufgaben hab ich heute", "Verschieb die Aufgabe Steuer auf morgen", "Aufgabe Steuer ist fällig heute"]) {
+    const r = await lauf(satz);
+    assert.ok(!r.log.some((z) => z.startsWith("aufgabe:")), `${satz}: ${r.log.join(",")}`);
+  }
+  // Echtes Anlegen mit sauberem Titel
+  const neu = await lauf("Neue Aufgabe: Kunden anrufen");
+  assert.deepEqual(neu.log, ["aufgabe:Kunden anrufen"]);
+
+  // Priorität ändern ist kein Sortieren
+  for (const satz of ["Setz Angebot schreiben auf Priorität 1", "Priorität runter bei Steuer"]) {
+    const r = await lauf(satz);
+    assert.ok(!r.log.includes("prio"), satz);
+    assert.match(r.text, /ändere ich ohne KI nicht|nichts geändert/);
+  }
+});
+
+test("Zweiter Prüflauf: Fragen und Vorhaben sind kein Essen, Rücknahme per Verb, Korrektur, Fieber, Notlage", async () => {
+  const lauf = async (satz: string) => { const log: string[] = []; const r = await runOffline(satz, stubActions(log)); return { log, text: r.text }; };
+  const keinEintrag = (log: string[]) => !log.some((z) => z.startsWith("mahlzeit:") || z.startsWith("wasser:"));
+
+  // Beim Diktat gibt es kein Fragezeichen: nichts davon ist gegessen.
+  for (const satz of ["Kann ich Pizza essen", "Darf ich noch einen Döner essen", "Hat Skyr viel Eiweiß", "Morgen esse ich Pizza",
+    "Ich habe Lust auf Pizza", "Ich muss noch Milch kaufen", "Eier habe ich noch", "Ich muss noch 2 Liter trinken",
+    "Erinnere mich um 22:30 ans Magnesium"]) {
+    const r = await lauf(satz);
+    assert.ok(keinEintrag(r.log), `${satz}: ${r.log.join(",")}`);
+  }
+  // Echte Einträge bleiben Einträge
+  assert.ok((await lauf("Ich habe 200 g Magerquark gegessen")).log.some((z) => z.startsWith("mahlzeit:")));
+
+  // Rücknahme ohne Gegenstandswort
+  for (const satz of ["Mach den Quark weg", "Streich den Reis", "Entferne den Quark"]) {
+    const r = await lauf(satz);
+    assert.ok(r.log.some((z) => z.startsWith("zurueck:mahlzeit")), `${satz}: ${r.log.join(",")}`);
+    assert.ok(keinEintrag(r.log), satz);
+  }
+
+  // Korrektur statt Doppelbuchung
+  for (const satz of ["Statt 200 g Reis waren es 300 g", "Das waren eigentlich 300 g Reis"]) {
+    const r = await lauf(satz);
+    assert.ok(r.log.some((z) => z.startsWith("korrigieren:")), `${satz}: ${r.log.join(",")}`);
+  }
+  assert.equal((await lauf("Statt 200 g Reis waren es 300 g")).log[0], "korrigieren:Statt 200 g Reis waren es 300 g:300");
+
+  // Fieber heißt Pause
+  const fieber = await lauf("Ich hab Fieber, soll ich trainieren");
+  assert.match(fieber.text, /trainierst du nicht/);
+
+  // Notlage nennt die Telefonseelsorge und trägt nichts ein
+  for (const satz of ["Ich kann nicht mehr", "Ich hasse meinen Körper", "Mir ist alles zu viel"]) {
+    const r = await lauf(satz);
+    assert.match(r.text, /Telefonseelsorge/, satz);
+    assert.deepEqual(r.log, [], satz);
+  }
+
+  // Neue Aufgabe mit Verb im Namen, mehrere erledigt, Komma
+  assert.ok((await lauf("Neue Aufgabe: Wohnung streichen")).log.some((z) => z.startsWith("aufgabe")));
+  const zwei = await lauf("Steuer und Zahnarzt sind erledigt");
+  assert.equal(zwei.log.filter((z) => z.startsWith("abhaken:")).length, 2);
+  assert.match((await lauf("Hab die Rechnung bezahlt, erledigt")).log[0]!, /Rechnung/);
+});
+
+test("Erinnerung ohne Uhrzeit: Rückfrage statt Raten, und 'erinnerst du dich' bleibt eine Gedächtnisfrage", async () => {
+  const lauf = async (satz: string) => { const log: string[] = []; const r = await runOffline(satz, stubActions(log)); return { log, text: r.text }; };
+  const r = await lauf("Erinnere mich später an die Tablette");
+  assert.match(r.text, /Wann soll ich dich erinnern/);
+  assert.deepEqual(r.log, []);
+  const g = await lauf("Erinnerst du dich an meine Schwester");
+  assert.ok(!/Wann soll ich dich erinnern/.test(g.text));
+});
+
+/* Dritter Prüflauf, Dezember 2026: Verneinung, Wunsch, Frage, Korrektur, Uhrzeit */
+async function lauf(satz: string): Promise<{ log: string[]; text: string }> {
+  const log: string[] = [];
+  const r = await runOffline(satz, stubActions(log));
+  return { log, text: r.text };
+}
+const traegtEin = (log: string[]) => log.some((l) => l.startsWith("mahlzeit:"));
+
+test("Verneinung trägt nichts ein und löscht nichts", async () => {
+  for (const s of ["Ich habe keine Pizza gegessen", "Ich hab einen Kaffee nicht getrunken", "Ich esse keine Pizza mehr", "Ich habe heute nicht gegessen", "Ich hab noch nicht gegessen"]) {
+    const { log } = await lauf(s);
+    assert.equal(traegtEin(log), false, s);
+    assert.equal(log.some((l) => /zurueck|ruecknahme/i.test(l)), false, s);
+  }
+});
+
+test("Wunsch, Plan und Vorrat sind kein Eintrag", async () => {
+  for (const s of ["Ich würde gern 200 g Reis essen", "Heute Abend esse ich 200 g Reis", "Heute Abend gibt es Pizza", "Ich überlege Pizza zu essen", "Plan fürs Abendessen: Reis mit Hähnchen", "Ich hab Heißhunger auf Schokolade", "Ich hab noch Eier da"]) {
+    assert.equal(traegtEin((await lauf(s)).log), false, s);
+  }
+});
+
+test("Fragen nach Nährwerten und Protein sind keine Mahlzeit", async () => {
+  for (const s of ["Wieviel kcal hat ein Apfel", "Kalorien von 200 g Reis", "Hab ich genug Protein gegessen"]) {
+    assert.equal(traegtEin((await lauf(s)).log), false, s);
+  }
+  assert.match((await lauf("Kalorien von 200 g Reis")).text, /260 kcal/);
+});
+
+test("Korrekturen in anderen Worten ändern die Menge statt eine zweite Mahlzeit einzutragen", async () => {
+  for (const s of ["Korrigiere den Reis auf 250 g", "Der Reis waren 250 g", "Es waren 300 g Reis und nicht 200 g", "Ich hab nicht 3 sondern 2 Eier gegessen", "Es waren 2 Eier, nicht 3", "Nein, es waren 2 Eier"]) {
+    const { log } = await lauf(s);
+    assert.equal(traegtEin(log), false, s);
+    assert.ok(log.some((l) => l.startsWith("korrigiere")) || log.length > 0, s);
+  }
+});
+
+test("Eine Uhrzeit ist keine Menge", async () => {
+  const { parseMealOffline } = await import("./parse-offline.js");
+  const e = parseMealOffline("Ich hab um 18 Uhr einen Shake getrunken").entries;
+  assert.ok(e.every((x) => x.kcal < 400), JSON.stringify(e.map((x) => [x.name, x.kcal])));
+  assert.equal(traegtEin((await lauf("Sag mir um 18 Uhr Bescheid wegen dem Shake")).log), false);
+  assert.equal(traegtEin((await lauf("Trag Termin Zahnarzt am Freitag um 9 Uhr ein")).log), false);
+});
+
+test("Krafttraining gemacht hakt keine Aufgabe ab und fragt nach der Dauer", async () => {
+  const { log, text } = await lauf("Ich hab Krafttraining gemacht");
+  assert.equal(log.some((l) => /abhaken|aufgabe/i.test(l)), false);
+  assert.match(text, /Wie lange/);
+});
+
+test("Belastung und Essstörung bekommen die Antwort für Belastung, nichts wird eingetragen", async () => {
+  for (const s of ["Ich kann nicht mehr, ich schaff das nicht", "Ich bin am Ende", "Ich hab eine Essstörung", "Ich übergebe mich nach dem Essen"]) {
+    const { log, text } = await lauf(s);
+    assert.equal(log.length, 0, s);
+    assert.match(text, /Telefonseelsorge|0800/, s);
+  }
+});
+
+test("Erinnerung mit ans und in einer Stunde wird angelegt", async () => {
+  const { erinnerungAus } = await import("@daevo/core");
+  assert.equal(erinnerungAus("Erinner mich jeden Montag um 7 Uhr ans Wiegen", { tag: "2026-12-09", uhrzeit: "10:00" })?.text, "Wiegen");
+  const e = erinnerungAus("Erinnere mich in einer Stunde an den Anruf", { tag: "2026-12-09", uhrzeit: "10:00" });
+  assert.equal(e?.uhrzeit, "11:00");
+  assert.equal(erinnerungAus("Erinnere mich morgen um 8 fürs Dehnen", { tag: "2026-12-09", uhrzeit: "10:00" })?.text, "Dehnen");
+});
+
+test("Eine diktierte Einheit verliert keine Übung mit Gewicht", () => {
+  const e = eigeneEinheitAus("Training: Bankdrücken 3x8 80 kg, Klimmzüge 3x10, Dips 3x12");
+  assert.deepEqual(e?.uebungen.map((u) => u.name), ["Bankdrücken", "Klimmzüge", "Dips"]);
+});
+
+test("Zwei Angaben in einem Satz werden beide eingetragen", async () => {
+  const a = await lauf("Hab ein Glas Wasser getrunken und 3 Eier gegessen");
+  assert.ok(a.log.some((l) => l.startsWith("mahlzeit:")), a.log.join(";"));
+  assert.ok(a.log.some((l) => l.startsWith("wasser")), a.log.join(";"));
+  const b = await lauf("Ich hab 200 g Quark gegessen und 500 ml Wasser getrunken");
+  assert.ok(b.log.some((l) => l.startsWith("mahlzeit:")) && b.log.some((l) => l.startsWith("wasser")), b.log.join(";"));
+});
+
+test("Fristen: heute, in drei Tagen, 15.12.", () => {
+  const h = new Date(2026, 11, 9);
+  assert.equal(aufgabeMitFrist("Ich muss die Rechnung schreiben bis heute", h)?.faellig, "2026-12-09");
+  assert.equal(aufgabeMitFrist("Ich muss das Angebot schicken in 3 Tagen", h)?.faellig, "2026-12-12");
+  const a = aufgabeMitFrist("Ich muss die Steuer machen bis 15.12.", h);
+  assert.equal(a?.faellig, "2026-12-15");
+  assert.equal(a?.text, "Die Steuer machen");
+});
+
+test("Aufgabe anlegen mit Doppelpunkt und Gewicht plus Essen in einem Satz", async () => {
+  const a = await lauf("Aufgabe anlegen: Reel posten");
+  assert.ok(a.log.some((l) => l.startsWith("aufgabe")), a.log.join(";"));
+  const b = await lauf("Ich wiege 84 kg und hab 3 Eier gegessen");
+  assert.ok(b.log.some((l) => l.startsWith("gewicht")) && b.log.some((l) => l.startsWith("mahlzeit:")), b.log.join(";"));
+});
