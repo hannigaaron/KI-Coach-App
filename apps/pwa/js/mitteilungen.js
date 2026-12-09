@@ -135,14 +135,22 @@ export function entzerren(liste, spaetestens = () => 1380) {
     for (const m of rest) {
       const t0 = minuten(m.uhrzeit);
       let gesetzt = null;
-      for (let schritt = 0; schritt < 4 && gesetzt === null; schritt++) {
+      // Erst nach hinten, dann bei wichtigen Mitteilungen (Rang 5 und höher)
+      // auch nach vorn: der Abend ging sonst verloren, wenn eine eigene
+      // Erinnerung zehn Minuten danach lag.
+      const versuche = [0, 1, 2, 3, ...(rang(m) >= 5 ? [-1, -2] : [])];
+      for (const schritt of versuche) {
+        if (gesetzt !== null) break;
         const t = t0 + schritt * MIN_ABSTAND_MIN;
-        if (t > spaetestens(tag)) break;
+        if (t < 0 || t > spaetestens(tag)) continue;
         if (belegt.every((b) => Math.abs(b - t) >= MIN_ABSTAND_MIN)) gesetzt = t;
       }
       if (gesetzt === null) continue;
       belegt.push(gesetzt);
-      behalten.push(gesetzt === t0 ? m : { ...m, uhrzeit: uhrzeitAus(gesetzt) });
+      if (gesetzt === t0) behalten.push(m);
+      // Über Mitternacht gehört die Mitteilung zum nächsten Kalendertag.
+      else if (gesetzt >= 1440) behalten.push({ ...m, tag: tagPlus(m.tag, 1), uhrzeit: uhrzeitAus(gesetzt) });
+      else behalten.push({ ...m, uhrzeit: uhrzeitAus(gesetzt) });
     }
     aus.push(...fest, ...behalten);
   }
@@ -282,20 +290,30 @@ export function mitteilungsPlan({ store, jetzt, luecke = null, vorausblicke = []
     plan.push({ id: `luecke-${tag}`, tag, uhrzeit: LUECKE_UHRZEIT, titel: luecke.titel, text: luecke.text, art: "luecke", kategorie: "luecke" });
   }
 
-  // An einem Ruhetag (Training im Morgen Check-in gestrichen) kommen heute nur
-  // das Trinken, der Abend, eigene Erinnerungen und die Nachfrage. Shake,
-  // Energie, Stress und die Frage nach dem Training sind dann Lärm.
-  if (profil && ruhephase(store, jetzt.tag)) {
+  // An einem Ruhetag (Training im Morgen Check-in gestrichen, oder krank
+  // geantwortet) entfallen Lücke, Shake, Energie, Stress und die Frage nach
+  // der Pause. Alles andere (Protein, Trinken, Abend, Morgen, Rückblick,
+  // eigene Erinnerungen, Nachfrage) bleibt.
+  // Gilt für jeden geplanten Tag nach derselben Regel, nicht nur für heute.
+  if (profil) {
     const still = new Set(["luecke", "shake", "energie", "stress", "pause"]);
-    for (let i = plan.length - 1; i >= 0; i--) if (plan[i].tag === jetzt.tag && still.has(plan[i].art)) plan.splice(i, 1);
+    const ruhe = new Map();
+    for (let i = plan.length - 1; i >= 0; i--) {
+      if (!still.has(plan[i].art)) continue;
+      if (!ruhe.has(plan[i].tag)) ruhe.set(plan[i].tag, ruhephase(store, plan[i].tag));
+      if (ruhe.get(plan[i].tag)) plan.splice(i, 1);
+    }
   }
 
   // Nach einem belastenden Gespräch (Modus psyche, `belastetBis`) kommen
   // nur Mitteilungen, die nie stören. Ein Eiweiss Impuls oder eine Frage nach
   // dem Training einen Abend nach einem Gespräch über Scham wäre Lärm.
-  if ((store.getSettings()?.belastetBis ?? 0) > Date.now()) {
+  const belastetBis = store.getSettings()?.belastetBis ?? 0;
+  if (belastetBis > Date.now()) {
     const bleibt = new Set(["eigene", "nachfrage", "runterfahren", "kalender", "morgen", "antwort"]);
-    for (let i = plan.length - 1; i >= 0; i--) if (!bleibt.has(plan[i].art)) plan.splice(i, 1);
+    // Nur was vor dem Ende der 24 Stunden liegt: spätere Tage planen wieder alles.
+    const vorEnde = (m) => new Date(`${m.tag}T${m.uhrzeit}:00`).getTime() < belastetBis;
+    for (let i = plan.length - 1; i >= 0; i--) if (!bleibt.has(plan[i].art) && vorEnde(plan[i])) plan.splice(i, 1);
   }
 
   // Nichts ausser einer selbst gesetzten Erinnerung kommt ausserhalb der

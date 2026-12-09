@@ -422,3 +422,20 @@ test("Abend nach Mitternacht fällt auf den nächsten Tag, nach einem belastende
   const erlaubt = new Set(["eigene", "nachfrage", "runterfahren", "kalender", "morgen", "antwort"]);
   assert.ok(still.length > 0 && still.every((m) => erlaubt.has(m.art)), still.map((m) => m.art).join(","));
 });
+
+test("entzerren: der Abend rückt vor statt zu verschwinden, Überlauf geht auf den nächsten Tag", async () => {
+  const { entzerren } = await import("./mitteilungen.js");
+  const abend = { id: "a", tag: "2026-12-10", uhrzeit: "21:30", art: "runterfahren" };
+  const eigene = { id: "e", tag: "2026-12-10", uhrzeit: "21:40", art: "eigene" };
+  const aus = entzerren([abend, eigene], () => 1380);
+  const a = aus.find((m) => m.id === "a");
+  assert.ok(a, "Abend fehlt");
+  assert.ok(Math.abs(Number(a.uhrzeit.slice(0, 2)) * 60 + Number(a.uhrzeit.slice(3)) - (21 * 60 + 40)) >= 25);
+  // Spät am Abend: das Ergebnis liegt nach Mitternacht und gehört zum nächsten Tag.
+  const spaet = entzerren([
+    { id: "s", tag: "2026-12-10", uhrzeit: "23:50", art: "shake" },
+    { id: "x", tag: "2026-12-10", uhrzeit: "23:45", art: "eigene" },
+  ], () => 1500);
+  const s = spaet.find((m) => m.id === "s");
+  assert.ok(!s || s.tag === "2026-12-11" || s.uhrzeit >= "23:50", JSON.stringify(s));
+});

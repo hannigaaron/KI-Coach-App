@@ -34,7 +34,7 @@ import { trainingStarten } from "./training.js";
 import { frageStarten, FRAGE_ARTEN } from "./frage-blatt.js";
 import { morgenStarten, morgenVonHeute, trainingGestrichen } from "./morgen.js";
 import { abendplanFuer, abendStarten, schlafWocheFuer, schlafWocheHtml } from "./abend.js";
-import {
+import { ruhephase,
   antwortVerarbeiten, antwortenAbholen, lueckeAusSpeicher, lueckeMelden,
   schieflageAusSpeicher, schieflageMelden,
 } from "./luecke.js";
@@ -8671,7 +8671,8 @@ async function lueckePruefen() {
   // nach, wenn nirgends eins zu sehen ist. Auf der Balance Seite steht sie
   // weiter.
   const schieflage = null;
-  if (!luecke) return;
+  // Krank geantwortet oder Training gestrichen: auch über den Worker keine Frage nach der Lücke.
+  if (!luecke || ruhephase(store, todayIso())) return;
 
   const worker = store.getSettings().pushWorker || KONFIG.pushUrl || "";
   if (!worker || !navigator.serviceWorker) return;

@@ -1408,7 +1408,10 @@ export function vorausblickePlan(heute = todayIso(), tage = 3) {
     const b = tagesbriefingFuer("abend", Date.now(), tagPlusIso(abend, 1));
     // Termintitel stehen sonst auf dem Sperrbildschirm. Ab Werk ohne.
     const mitTitel = store.getSettings().mitteilungenMitTitel === true;
-    const ohneTitel = (t) => (mitTitel ? t : String(t).replace(/„[^“]*“/g, "ein Termin"));
+    // "auf „X“" wird "auf einem Termin", sonst "ein Termin": sonst steht "liegt auf ein Termin" auf dem Sperrbildschirm.
+    const ohneTitel = (t) => (mitTitel ? t : String(t)
+      .replace(/\b(auf|mit|bei|an|nach|vor) „[^“]*“/g, "$1 einem Termin")
+      .replace(/„[^“]*“/g, "ein Termin"));
     if (b?.kurz && b.hatInhalt) plan.push({ tag: abend, uhrzeit: vorausblickUhrzeit(profile, abend), titel: b.titel, text: ohneTitel(b.kurz) });
   }
   return plan;
