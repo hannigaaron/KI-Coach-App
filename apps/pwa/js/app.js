@@ -6196,7 +6196,9 @@ async function kalenderStill() {
       const p = await planInDenKalender();
       if (p.angelegt || p.entfernt) refreshAll();
       // Überschneidungen sofort melden, nicht erst, wenn iOS die Wache weckt.
-      nativAufruf("Kalender", "wachePruefen").catch(() => {});
+      // Mit der Kalenderwahl der App, damit die Wache denselben Kalender liest.
+      const ue = store.getSettings().kalenderUebersicht;
+      nativAufruf("Kalender", "wachePruefen", { haupt: ue?.haupt?.schluss || "", alle: store.getSettings().kalenderAlle === true }).catch(() => {});
     }
     if (!r.uebersprungen && r.ergebnisse.some((e) => e.anzahl !== undefined)) {
       refreshAll();
@@ -7903,7 +7905,7 @@ async function mitteilungenNativ() {
         // "Kalender öffnen" heissen für die App nichts tun.
         if (await aktionAusMitteilung(eintrag)) continue;
         if (eintrag?.art === "kalender") continue;
-        if (eintrag?.art === "termine") { termineAnpassen(eintrag); continue; }
+        if (eintrag?.art === "termine") { await termineAnpassen(eintrag); continue; }
         if (antwortVerarbeiten(eintrag, { store, brain })) toast("Antwort übernommen");
       } catch (e) {
         // Eine Antwort, die scheitert, darf die übrigen nicht verlieren.
@@ -7978,7 +7980,7 @@ window.daevoMitteilungAntworten = async () => {
   for (const eintrag of antworten) {
     if (eintrag?.text) await mitteilungAntworten(eintrag);
     else if (await aktionAusMitteilung(eintrag)) continue;
-    else if (eintrag?.art === "termine") termineAnpassen(eintrag);
+    else if (eintrag?.art === "termine") await termineAnpassen(eintrag);
     else if (antwortVerarbeiten(eintrag, { store, brain })) refreshAll();
   }
   // "abholen" leert auch den Tipp auf eine Mitteilung. Ohne das ging er hier
@@ -7987,23 +7989,30 @@ window.daevoMitteilungAntworten = async () => {
 };
 
 /**
- * Zwei gewöhnliche Termine überschneiden sich. "Passt so" tut nichts. Bei
- * "Anpassen" stellt daevo die Frage im Gespräch, die Antwort des Nutzers ist
- * dann die Bestätigung, einen der Termine zu verschieben.
+ * Zwei gewöhnliche Termine überschneiden sich. "Passt so" tut die Wache selbst,
+ * hier geht es um "Anpassen". Erst wird neu gelesen: die Mitteilung kann
+ * Stunden alt sein, und ein Termin, der inzwischen verschoben oder abgesagt
+ * ist, ist keine Frage mehr wert. Steht die Überschneidung noch, fragt daevo
+ * im Gespräch, mit beiden Terminen samt Datum und Uhrzeit. Die Antwort des
+ * Nutzers ist dann das Ja, einen davon zu verschieben.
  */
-function termineAnpassen(eintrag) {
+async function termineAnpassen(eintrag) {
   if (eintrag?.aktion !== "anpassen") return;
-  const fakten = String(eintrag.frageText || "").replace(/\s*Ist das bewusst so gewollt\? Oder soll ich das anpassen\?\s*$/, "");
+  const { termineFragen } = await import("./kalender-schreiben.js");
+  const r = await termineFragen(eintrag);
+  if (r.status !== "ok") {
+    toast(r.text, 6000);
+    return;
+  }
   const chat = store.getChat();
-  chat.push({
-    role: "assistant",
-    text: `${eintrag.frage || "Zwei Termine überschneiden sich"}. ${fakten}\n\nWelchen Termin soll ich verschieben, und wohin?`,
-    at: new Date().toISOString(),
-  });
+  chat.push({ role: "assistant", text: r.text, at: new Date().toISOString() });
   store.setChat(chat);
   gespraechNachziehen();
   showView("assistant");
   renderTranscript();
+  // Kein Morgen Check-in über dieser Frage.
+  mitteilungGeoeffnetUm = Date.now();
+  $("chatInput")?.focus();
 }
 
 /**
