@@ -20,7 +20,7 @@ import type { TrainingSession, UserProfile } from "./types.js";
  * an dem sie zählt.
  */
 
-export type VorausArt = "vorkochen" | "training" | "frueh" | "voll";
+export type VorausArt = "vorkochen" | "training" | "frueh" | "voll" | "ueberschneidung";
 
 export interface VorausPunkt {
   art: VorausArt;
@@ -48,6 +48,25 @@ const ESSEN_MIN = 20;
 function zeitAmTag(tag: string, hhmm: string): number {
   const [h, m] = (hhmm || "00:00").split(":");
   return new Date(`${tag}T00:00:00`).getTime() + (Number(h) * 60 + Number(m)) * 60000;
+}
+
+/**
+ * Paare, die sich um mindestens fünf Minuten überlappen. Derselbe Termin aus
+ * zwei Kalendern (gleicher Titel, gleicher Beginn) ist keine Überschneidung,
+ * und wer direkt hintereinander liegt, überlappt nicht.
+ */
+export function ueberlappendeTermine<T extends { titel: string; von: number; bis: number }>(termine: T[]): Array<[T, T]> {
+  const liste = [...termine].sort((x, y) => x.von - y.von);
+  const paare: Array<[T, T]> = [];
+  for (let i = 0; i < liste.length; i++) {
+    for (let j = i + 1; j < liste.length; j++) {
+      const a = liste[i]!, b = liste[j]!;
+      if (b.von >= a.bis) break;
+      if (a.titel === b.titel && a.von === b.von) continue;
+      if (Math.min(a.bis, b.bis) - b.von >= 5 * 60000) paare.push([a, b]);
+    }
+  }
+  return paare;
 }
 
 function wochentag(tag: string): number {
@@ -178,6 +197,23 @@ export function vorausblick(p: {
     }
   }
 
+  // Zwei Termine übereinander, auch ein Training aus dem Kalender auf einem
+  // Kundentermin. Das war die Lücke: das Profil wurde gegen den Kalender
+  // geprüft, ein schon eingetragenes Training aber nicht, und die Wache auf
+  // dem iPhone läuft nur, wann iOS sie weckt. Hier steht es am Vorabend.
+  const ueber = ueberlappendeTermine(morgen.termine);
+  if (ueber.length) {
+    const [a, b] = ueber[0]!;
+    const mehr = ueber.length > 1 ? ` Dazu ${ueber.length - 1} weitere Überschneidung${ueber.length > 2 ? "en" : ""}.` : "";
+    punkte.unshift({
+      art: "ueberschneidung",
+      text: `${Tag} überschneiden sich „${a.titel}“ (${uhrzeit(a.von)} bis ${uhrzeit(a.bis)}) und „${b.titel}“ `
+        + `(${uhrzeit(b.von)} bis ${uhrzeit(b.bis)}). Ist das gewollt? Sonst sag Bescheid, dann schiebe ich eines davon.${mehr}`,
+      kurz: `„${a.titel}“ und „${b.titel}“ überschneiden sich`,
+      tun: "Eines verschieben oder bewusst lassen",
+    });
+  }
+
   // Früher Start: der erste Termin liegt in der ersten Stunde nach dem
   // Aufstehen oder davor. Dann gehört das Frühstück auf den Abend vorher.
   const rand = tagesrandFuer(profile, morgen.tag);
@@ -218,7 +254,8 @@ export function vorausblick(p: {
 
   if (!punkte.length) return null;
   const haupt = punkte.find((x) => x.art !== "voll") ?? punkte[0]!;
-  const titel = haupt.art === "vorkochen" ? (heute ? "Essen mitnehmen" : "Für morgen vorkochen")
+  const titel = haupt.art === "ueberschneidung" ? "Zwei Termine überschneiden sich"
+    : haupt.art === "vorkochen" ? (heute ? "Essen mitnehmen" : "Für morgen vorkochen")
     : haupt.art === "training" ? `Training ${tag}`
     : haupt.art === "frueh" ? `${Tag} geht es früh los`
     : `${Tag} ist voll`;

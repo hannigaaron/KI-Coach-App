@@ -261,7 +261,9 @@ export function briefingHtml(b) {
   const leiste = punkte.length
     ? `<h3 class="mg-titel">Dein Tag</h3><ol class="mg-zeitleiste">${punkte.map((p) => `<li class="mg-zeile" data-art="${esc(p.art)}">`
       + `<span class="mg-uhr">${esc(zeit(p.um))}</span><span class="mg-pkt" aria-hidden="true"></span>`
-      + `<span class="mg-was"><b>${esc(p.titel)}</b><small>${esc(p.unter || ART_WORT[p.art] || "")}</small></span></li>`).join("")}</ol>`
+      + `<span class="mg-was"><b>${esc(p.titel)}</b><small>${esc(p.unter || ART_WORT[p.art] || "")}</small>`
+      + (p.konflikt?.length ? `<small class="mg-konflikt">! Überschneidet sich mit ${esc(p.konflikt.join(", "))}</small>` : "")
+      + `</span></li>`).join("")}</ol>`
     : "";
   const abschnitt = (a) => `<h3 class="mg-titel">${esc(a.titel)}</h3>`
     + (a.zeilen.length > 1 ? `<ul class="mg-liste">${a.zeilen.map((z) => `<li>${esc(z)}</li>`).join("")}</ul>` : `<p class="mg-warum">${esc(a.zeilen[0] || "")}</p>`);

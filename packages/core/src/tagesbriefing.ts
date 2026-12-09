@@ -96,6 +96,8 @@ export interface BriefingPunkt {
   mahlzeit?: string;
   /** Bei Essen die Kalorien, für das Blatt zum Austauschen. */
   kcal?: number;
+  /** Titel der Punkte, mit denen dieser sich überschneidet. Leer oder fehlend: nichts. */
+  konflikt?: string[];
 }
 
 export interface BriefingEingaben {
@@ -525,7 +527,29 @@ export function briefingPunkte(e: BriefingEingaben): BriefingPunkt[] {
       });
     }
   }
+  konfliktMarkieren(punkte);
   return punkte.sort((x, y) => (x.um ?? Infinity) - (y.um ?? Infinity));
+}
+
+/**
+ * Termine, Training und Essen, die sich um mindestens fünf Minuten
+ * überlappen, tragen den Titel des anderen in `konflikt`. Eine Mahlzeit gilt
+ * 30 Minuten, und zwei Mahlzeiten zählen nicht gegeneinander. Aufgaben und
+ * der Feierabend haben keine Dauer und zählen nicht.
+ */
+function konfliktMarkieren(punkte: BriefingPunkt[]): void {
+  const mit = punkte.filter((p) => p.um !== null && (p.art === "termin" || p.art === "training" || p.art === "essen"));
+  const ende = (p: BriefingPunkt) => p.bis ?? (p.um as number) + 30 * 60000;
+  for (let i = 0; i < mit.length; i++) {
+    for (let j = i + 1; j < mit.length; j++) {
+      const a = mit[i]!, b = mit[j]!;
+      if (a.art === "essen" && b.art === "essen") continue;
+      if (a.titel === b.titel && a.um === b.um) continue;
+      if (Math.min(ende(a), ende(b)) - Math.max(a.um as number, b.um as number) < 5 * 60000) continue;
+      (a.konflikt ??= []).push(b.titel);
+      (b.konflikt ??= []).push(a.titel);
+    }
+  }
 }
 
 /**

@@ -40,7 +40,7 @@ export const MAX_GEPLANT = 60;
 // Erinnerungen und die Nachfrage nach einem schwachen Morgen gehen immer vor,
 // dann die zwei, die etwas über diesen Nutzer wissen (Lücke, Abend), dann
 // Check-ins und Rückblicke, zuletzt die Impulse, die für alle gleich sind.
-const RANG = { eigene: 9, nachfrage: 9, luecke: 6, runterfahren: 5, morgen: 5, wochencheck: 4, rueckblick: 4, vorausblick: 4,
+const RANG = { eigene: 9, nachfrage: 9, luecke: 6, runterfahren: 5, morgen: 5, wochencheck: 4, rueckblick: 4, vorausblick: 4, ueberschneidung: 8,
   protein: 3, trinken: 3, shake: 2, energie: 2, stress: 2, pause: 2 };
 const rang = (m) => RANG[m.art] ?? 1;
 /** Mehr als so viele Mitteilungen am Tag liest niemand, ausser den eigenen Erinnerungen. */
@@ -88,6 +88,7 @@ export const MITTEILUNG_ZIEL = {
   trinken: { ansicht: "heute", aktion: "wasser" },
   rueckblick: { ansicht: "bericht", aktion: "rueckblick" },
   vorausblick: { ansicht: "kalender", aktion: "morgen" },
+  ueberschneidung: { ansicht: "kalender", aktion: "morgen" },
   wochencheck: { ansicht: "wochencheck" },
   runterfahren: { ansicht: "abend" },
   energie: { ansicht: "assistant", aktion: "frage" },
@@ -266,8 +267,11 @@ export function mitteilungsPlan({ store, jetzt, luecke = null, vorausblicke = []
   // Am Abend vor einem Tag, an dem etwas vorzubereiten ist: vorkochen,
   // Training verlegen, früh los. Der Text kommt aus `vorausblick` im Kern,
   // gerechnet aus Kalender und Profil.
-  if (!aus.vorausblick) {
-    for (const v of vorausblicke) {
+  for (const v of vorausblicke) {
+    // Eine Überschneidung kommt immer, unabhängig von der Bereichswahl, und hat einen eigenen Schalter.
+    const art = v.art === "ueberschneidung" ? "ueberschneidung" : "vorausblick";
+    if (aus[art] || (art === "vorausblick" && aus.vorausblick)) continue;
+    {
       // Der Text ist beim Planen festgelegt, iOS führt zur Zustellung keinen
       // Code aus. Termine und Fokus stehen deshalb nur drin, wenn die
       // Mitteilung bald kommt. Sonst steht ein Termin, den der Nutzer
@@ -276,9 +280,12 @@ export function mitteilungsPlan({ store, jetzt, luecke = null, vorausblicke = []
       const frisch = minutenBis(jetzt, v) <= FRISCH_MIN;
       plan.push({
         id: `voraus-${v.tag}`, tag: v.tag, uhrzeit: v.uhrzeit,
-        titel: frisch ? v.titel : "Dein Blick auf morgen",
-        text: frisch ? v.text : "Termine und Fokus für morgen liegen bereit. Tipp darauf, dann rechne ich sie mit deinem aktuellen Kalender.",
-        art: "vorausblick", kategorie: "frage",
+        titel: frisch ? v.titel : (art === "ueberschneidung" ? "Zwei Termine überschneiden sich" : "Dein Blick auf morgen"),
+        text: frisch ? v.text
+          : art === "ueberschneidung"
+            ? "Beim letzten Abgleich lagen zwei Termine für morgen übereinander. Tipp darauf, dann prüfe ich es mit deinem aktuellen Kalender."
+            : "Termine und Fokus für morgen liegen bereit. Tipp darauf, dann rechne ich sie mit deinem aktuellen Kalender.",
+        art, kategorie: "frage",
       });
     }
   }

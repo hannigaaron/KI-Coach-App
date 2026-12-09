@@ -1245,6 +1245,28 @@ aus Open Food Facts mit fremden Namen, "Wasser korrigieren" per Satz, der
 Datenschutz der Geburtstagsnamen auf dem Sperrbildschirm, `passtSchluessel`
 wird nicht aufgeräumt und `pruefen` in der Wache läuft ohne Sperre.
 
+### Überschneidungen fallen auf, vorher und im Bild, Dezember 2026
+
+Im Betrieb lag "Ganzkörper B 14:00" im Kalender exakt auf "Martina Call", und
+niemand sagte etwas. Der Vorabend prüfte nur das Profil gegen den Kalender,
+ein schon eingetragenes Training nicht, und die Wache auf dem iPhone läuft nur,
+wann iOS sie weckt. Jetzt: `ueberlappendeTermine` in `vorausblick.ts` findet
+jedes Paar im Kalender mit mindestens fünf Minuten Überlapp (derselbe Termin
+aus zwei Kalendern und direkt Hintereinander zählen nicht) und setzt es als
+ersten Punkt des Vorausblicks, Art `ueberschneidung`. Die Mitteilung am Abend
+davor trägt dieselbe Art, kommt unabhängig von der Bereichswahl
+(`IMMER_ERLAUBT`) und hat einen eigenen Schalter `mitteilungenAus.ueberschneidung`.
+Ist sie nicht frisch (`FRISCH_MIN`), steht ein neutraler Satz drin. Dazu trägt
+jeder Punkt aus `briefingPunkte` bei Überschneidung `konflikt` (Termin, Training
+und Essen, Essen zählt 30 Minuten, zwei Mahlzeiten nie gegeneinander), und
+Kalender Zeitleiste und Morgen Check-in zeigen "!" und den Namen des anderen.
+Offen: die Meldung kommt nur am Abend davor, ein erst heute eingetragener
+Konflikt steht nur im Bild und im Morgenbriefing, und Aufgaben mit Uhrzeit
+zählen nicht. Swift unverändert.
+
+Der Wochenrückblick hängt Wasser, Schlaf und Gewicht nicht mehr an die
+Trainingskarte, sie stehen auf einer eigenen Karte "Dazu".
+
 Kalender, `apps/pwa/js/kalender-zeitleiste.js`: sieben Tage zum Antippen,
 darunter "5 h verplant · frei 15:45 bis 22:45" und eine Zeitleiste mit
 Terminen, Essen (Foto, Kalorien, Austauschen als Zeichen), Aufgaben zum

@@ -1412,7 +1412,7 @@ export function vorausblickePlan(heute = todayIso(), tage = 3) {
     const ohneTitel = (t) => (mitTitel ? t : String(t)
       .replace(/\b(auf|mit|bei|an|nach|vor) „[^“]*“/g, "$1 einem Termin")
       .replace(/„[^“]*“/g, "ein Termin"));
-    if (b?.kurz && b.hatInhalt) plan.push({ tag: abend, uhrzeit: vorausblickUhrzeit(profile, abend), titel: b.titel, text: ohneTitel(b.kurz) });
+    if (b?.kurz && b.hatInhalt) plan.push({ tag: abend, uhrzeit: vorausblickUhrzeit(profile, abend), titel: b.titel, text: ohneTitel(b.kurz), art: b.kurz && b.titel === "Zwei Termine überschneiden sich" ? "ueberschneidung" : "vorausblick" });
   }
   return plan;
 }

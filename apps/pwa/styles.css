@@ -5403,3 +5403,9 @@ button.ek-zuhause { flex: none; min-height: 0; padding: 6px 4px; border: 0; back
 #empfehlungenInhalt .befund-text:not(.auf) { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; cursor: pointer; }
 #einkaufList .ek-zeile .li-main { flex: 1; min-width: 0; text-align: left; }
 [data-view="essen"] details.ci-jetzt { margin: var(--s-3) 0 var(--s-4); }
+
+/* Überschneidung: ein Ausrufezeichen und der Name des anderen Punkts. Gelb ist hier die Warnfarbe, wie sonst in der App. */
+.kz-konflikt { display: flex !important; align-items: center; gap: 6px; margin-top: 4px; color: color-mix(in srgb, var(--warn) 55%, var(--text)) !important; font-weight: 600; }
+.kz-konflikt span { display: inline-grid; place-items: center; width: 16px; height: 16px; flex: none; border-radius: 50%; background: var(--warn); color: #1a1405; font-size: 11px; font-weight: 800; }
+.kz-ueber .kz-karte { box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--warn) 70%, transparent); }
+.mg-konflikt { color: color-mix(in srgb, var(--warn) 55%, var(--text)); font-weight: 600; }

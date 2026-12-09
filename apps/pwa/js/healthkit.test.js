@@ -293,6 +293,19 @@ test("der Blick auf morgen kommt abends und geht vor die Impulse", async () => {
   assert.ok(MAX_GEPLANT >= 1);
 });
 
+test("eine Überschneidung kommt als eigene Art, auch bei ausgeschaltetem Blick auf morgen und anderer Bereichswahl", async () => {
+  frisch();
+  const { mitteilungsPlan } = await import("./mitteilungen.js");
+  const vorausblicke = [{ tag: HEUTE, uhrzeit: "20:00", titel: "Zwei Termine überschneiden sich", text: "Morgen überschneiden sich zwei Termine.", art: "ueberschneidung" }];
+  store.setSettings({ ...store.getSettings(), mitteilungenAus: { vorausblick: true }, mitteilungsBereiche: ["trinken"] });
+  const m = mitteilungsPlan({ store, jetzt: { tag: HEUTE, uhrzeit: "19:00" }, vorausblicke }).find((x) => x.art === "ueberschneidung");
+  assert.ok(m, "kommt trotzdem");
+  assert.match(m.text, /überschneiden/);
+  // Der eigene Schalter schaltet sie ab.
+  store.setSettings({ ...store.getSettings(), mitteilungenAus: { ueberschneidung: true } });
+  assert.equal(mitteilungsPlan({ store, jetzt: { tag: HEUTE, uhrzeit: "19:00" }, vorausblicke }).some((x) => x.art === "ueberschneidung"), false);
+});
+
 test("die Periode aus Apple Health landet im Zyklus, eingeschaltet nur bei Frauen", async () => {
   const { healthkitSchreiben } = await import("./healthkit.js");
   const speicher = (sex, zyklus) => {

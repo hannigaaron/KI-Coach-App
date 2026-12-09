@@ -103,3 +103,20 @@ test("Früher Termin bei wechselnden Zeiten behauptet keine Aufstehzeit", () => 
   assert.doesNotMatch(text, /Aufstehzeit/);
   assert.match(text, /Zeiten wechseln/);
 });
+
+test("zwei Termine übereinander werden am Vorabend gemeldet, auch ein Training im Kalender auf einem Kundentermin", () => {
+  const v = blick([t("14:00", "15:30", "Training: Ganzkörper B"), t("14:00", "15:30", "Martina Call")]);
+  const p = v?.punkte.find((x) => x.art === "ueberschneidung");
+  assert.ok(p, "Überschneidung gemeldet");
+  assert.match(p!.text, /Ganzkörper B/);
+  assert.match(p!.text, /Martina Call/);
+  assert.equal(v?.titel, "Zwei Termine überschneiden sich");
+});
+
+test("hintereinander, nur kurz berührt oder derselbe Termin aus zwei Kalendern ist keine Überschneidung", () => {
+  const ohne = (ts: Termin[]) => (blick(ts)?.punkte.some((x) => x.art === "ueberschneidung") ?? false);
+  assert.equal(ohne([t("14:00", "15:00", "A"), t("15:00", "16:00", "B")]), false);
+  assert.equal(ohne([t("14:00", "15:00", "A"), t("14:57", "16:00", "B")]), false);
+  assert.equal(ohne([t("14:00", "15:00", "Call"), t("14:00", "15:00", "Call")]), false);
+  assert.equal(ohne([t("14:00", "15:00", "A"), t("14:30", "16:00", "B")]), true);
+});
