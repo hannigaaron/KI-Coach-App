@@ -1279,11 +1279,56 @@ der Präsentation, im Chat und im Morgen Check-in.
 
 Zeichen in der Profilliste: im hellen Modus mischt `.pf-sym` 45 Prozent Textfarbe in die Farbe des Zeichens, sonst verschwand das Hellblau von Tagesablauf und Anweisungen auf der zarten Fläche.
 
+### Dritter Prüflauf, Dezember 2026
+
+Fünf Prüfer (Abo-Grenzen, Planrechnung, rund 420 Sätze im Chat ohne KI,
+Oberfläche, Überschneidungen). Behoben:
+
+- **Pro hält auch über Umwege.** Jede Pro Funktion prüft `funktionFrei` an
+  drei Stellen: in der Oberfläche (Kinder von `#rzWoche` sind `inert`, die
+  Handler rufen `proOeffnen`), in den Setzern und Lesern in `assistant.js`
+  (Monat, Änderungen, Haushalt, Plan einstellen werden ohne Pro nicht
+  gelesen und nicht geschrieben, `essensplanRechnen` ignoriert gespeicherte
+  Pro Einstellungen) und im Coach (`NICHT_GESPEICHERT` mit Hinweis auf Pro,
+  die Essensfrage fällt auf den Tagesablauf zurück). Ein Test hält fest,
+  dass jede nur Pro Funktion im Pro Fenster steht.
+- **Planrechnung.** `essensplanAnpassen` arbeitet auf einer Kopie, prüft
+  Allergien und Kochzeit beim Tauschen, begrenzt handgesetzte Portionen auf
+  0,3 bis 3, wählt für stressige Tage abwechslungsreich und hält
+  Vorkochen Paare zusammen. Gibt es kein schnelles Gericht, sagt der Plan es.
+  Vorrat wird auf ganze Wörter geprüft, Stückzahlen runden auf, die
+  Tagesdifferenz rechnet über UTC (Zeitumstellung), Personen ohne Mahlzeit
+  essen nirgends mit.
+- **Chat ohne KI.** Wünsche, Fragen und Vorhaben tragen nichts ein
+  (`istFrageOderVorhaben`), "nicht gegessen" nimmt nichts zurück,
+  Korrekturen mit "es waren", "mach aus", "setz", Uhrzeiten im Satz werden
+  nicht zu Mengen, Belastung wird breiter erkannt, ein Training ohne Dauer
+  fragt nach ihr, "Bankdrücken 3x8 80 kg" behält die Übung. Zwei Angaben in
+  einem Satz ("Wasser getrunken und 3 Eier gegessen") werden beide
+  eingetragen, aber nur, wenn jeder Teil für sich etwas erkennt.
+- **Überschneidungen.** `ueberlappendeTermine` ignoriert Einträge von daevo
+  (ausser Trainings), als frei markierte Termine und Blöcke ab zwölf
+  Stunden, wie die Wache. Abgesagte ICS Termine (`STATUS:CANCELLED`) werden
+  gar nicht gelesen, `TRANSP:TRANSPARENT` setzt `frei`. Typografische
+  Anführungszeichen im Titel werden zu `'`, sonst blieb auf dem
+  Sperrbildschirm ein Titelrest stehen.
+
+Offen, bewusst: Trainings im Kalender mit Titeln wie "Training: Pull" werden
+von `bereichVon` nicht als Fitness erkannt und können doppelt im Briefing
+stehen; `mitteilungenAus.ueberschneidung` hat keinen Schalter in der
+Oberfläche; ein Konflikt, der erst nach 20 Uhr oder für heute entsteht, kommt
+nur als Bild und im Morgenbriefing, nicht als Mitteilung; im Morgen
+Check-in fehlt das "!" (der Zweig in `briefingHtml` ist tot); Apple Kalender
+liefert abgesagte Termine ungefiltert an die App; mehrere Absichten in einem
+Satz mit Aufgaben oder Fristen ("bis 15.12.", "in 3 Tagen") liest der
+Regelweg nicht; `window.print` auf dem iPhone und der ganze Swift Teil
+sind ungeprüft.
+
 ## Befehle
 
 ```bash
 npm install
-npm test           # 1658 Tests
+npm test           # 1721 Tests
 npm run serve:pwa  # Web App auf http://localhost:8080
 npm run dev        # API auf http://localhost:8787
 npm run build:pwa  # statische Ausgabe nach dist-pages

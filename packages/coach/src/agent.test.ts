@@ -1362,3 +1362,16 @@ test("Erinnerung mit ans und in einer Stunde wird angelegt", async () => {
   assert.equal(e?.uhrzeit, "11:00");
   assert.equal(erinnerungAus("Erinnere mich morgen um 8 fürs Dehnen", { tag: "2026-12-09", uhrzeit: "10:00" })?.text, "Dehnen");
 });
+
+test("Eine diktierte Einheit verliert keine Übung mit Gewicht", () => {
+  const e = eigeneEinheitAus("Training: Bankdrücken 3x8 80 kg, Klimmzüge 3x10, Dips 3x12");
+  assert.deepEqual(e?.uebungen.map((u) => u.name), ["Bankdrücken", "Klimmzüge", "Dips"]);
+});
+
+test("Zwei Angaben in einem Satz werden beide eingetragen", async () => {
+  const a = await lauf("Hab ein Glas Wasser getrunken und 3 Eier gegessen");
+  assert.ok(a.log.some((l) => l.startsWith("mahlzeit:")), a.log.join(";"));
+  assert.ok(a.log.some((l) => l.startsWith("wasser")), a.log.join(";"));
+  const b = await lauf("Ich hab 200 g Quark gegessen und 500 ml Wasser getrunken");
+  assert.ok(b.log.some((l) => l.startsWith("mahlzeit:")) && b.log.some((l) => l.startsWith("wasser")), b.log.join(";"));
+});

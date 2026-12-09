@@ -55,8 +55,10 @@ function zeitAmTag(tag: string, hhmm: string): number {
  * zwei Kalendern (gleicher Titel, gleicher Beginn) ist keine Überschneidung,
  * und wer direkt hintereinander liegt, überlappt nicht.
  */
-export function ueberlappendeTermine<T extends { titel: string; von: number; bis: number }>(termine: T[]): Array<[T, T]> {
-  const liste = [...termine].sort((x, y) => x.von - y.von);
+export function ueberlappendeTermine<T extends { titel: string; von: number; bis: number; daevo?: boolean; frei?: boolean }>(termine: T[]): Array<[T, T]> {
+  // Wie die Wache auf dem iPhone: Einträge von daevo selbst, als frei markierte
+  // und Blöcke ab zwölf Stunden (Dienst, Seminar, Dienstreise) zählen nicht.
+  const liste = termine.filter((t) => !(t.daevo && !/training/i.test(t.titel)) && !t.frei && t.bis - t.von < 12 * 3600000).sort((x, y) => x.von - y.von);
   const paare: Array<[T, T]> = [];
   for (let i = 0; i < liste.length; i++) {
     for (let j = i + 1; j < liste.length; j++) {
@@ -67,6 +69,11 @@ export function ueberlappendeTermine<T extends { titel: string; von: number; bis
     }
   }
   return paare;
+}
+
+/** Typografische Anführungszeichen im Titel würden die Textmuster der Mitteilung zerreissen. */
+function q(titel: string): string {
+  return titel.replace(/[„“”"]/g, "'");
 }
 
 function wochentag(tag: string): number {
@@ -173,9 +180,9 @@ export function vorausblick(p: {
       if (platz) {
         punkte.push({
           art: "training",
-          text: `Dein ${art} um ${s.startsAt} liegt ${tag} auf „${stoerer.titel}“. Frei wäre ${uhrzeit(platz.von)} `
+          text: `Dein ${art} um ${s.startsAt} liegt ${tag} auf „${q(stoerer.titel)}“. Frei wäre ${uhrzeit(platz.von)} `
             + `bis ${uhrzeit(platz.bis)}. Sag Bescheid, dann trage ich es dort ein.`,
-          kurz: `${art} liegt auf „${stoerer.titel}“`,
+          kurz: `${art} liegt auf „${q(stoerer.titel)}“`,
           tun: `Frei wäre ${uhrzeit(platz.von)} bis ${uhrzeit(platz.bis)}`,
         });
         continue;
@@ -187,7 +194,7 @@ export function vorausblick(p: {
       punkte.push({
         art: "training",
         text: kurzPlatz
-          ? `Für dein ${art} über ${s.minutes} Minuten ist ${tag} kein Platz, „${stoerer.titel}“ liegt um ${s.startsAt}. `
+          ? `Für dein ${art} über ${s.minutes} Minuten ist ${tag} kein Platz, „${q(stoerer.titel)}“ liegt um ${s.startsAt}. `
             + `Für ${kurz} Minuten wäre ${uhrzeit(kurzPlatz.von)} frei, nur Grundübungen, unter Training für heute.`
           : `Für dein ${art} ist ${tag} kein Platz, auch keine halbe Stunde. Plan es lieber bewusst auf einen anderen `
             + `Tag, statt es ${tag} ausfallen zu lassen.`,
@@ -207,9 +214,9 @@ export function vorausblick(p: {
     const mehr = ueber.length > 1 ? ` Dazu ${ueber.length - 1} weitere Überschneidung${ueber.length > 2 ? "en" : ""}.` : "";
     punkte.unshift({
       art: "ueberschneidung",
-      text: `${Tag} überschneiden sich „${a.titel}“ (${uhrzeit(a.von)} bis ${uhrzeit(a.bis)}) und „${b.titel}“ `
+      text: `${Tag} überschneiden sich „${q(a.titel)}“ (${uhrzeit(a.von)} bis ${uhrzeit(a.bis)}) und „${q(b.titel)}“ `
         + `(${uhrzeit(b.von)} bis ${uhrzeit(b.bis)}). Ist das gewollt? Sonst sag Bescheid, dann schiebe ich eines davon.${mehr}`,
-      kurz: `„${a.titel}“ und „${b.titel}“ überschneiden sich`,
+      kurz: `„${q(a.titel)}“ und „${q(b.titel)}“ überschneiden sich`,
       tun: "Eines verschieben oder bewusst lassen",
     });
   }
@@ -227,10 +234,10 @@ export function vorausblick(p: {
       text: erster.von < aufstehen
         ? (profile.wechselndeZeiten
           // Bei wechselnden Zeiten ist die Aufstehzeit im Profil eine Schätzung: "vor deiner Aufstehzeit" wäre eine Behauptung.
-          ? `${Tag} beginnt „${erster.titel}“ um ${uhrzeit(erster.von)}. Deine Zeiten wechseln, stell den Wecker passend dazu. `
-          : `${Tag} beginnt „${erster.titel}“ schon um ${uhrzeit(erster.von)}, vor deiner Aufstehzeit ${rand.wakeTime}. `)
+          ? `${Tag} beginnt „${q(erster.titel)}“ um ${uhrzeit(erster.von)}. Deine Zeiten wechseln, stell den Wecker passend dazu. `
+          : `${Tag} beginnt „${q(erster.titel)}“ schon um ${uhrzeit(erster.von)}, vor deiner Aufstehzeit ${rand.wakeTime}. `)
           + (heute ? "Iss unterwegs etwas mit Protein." : "Stell den Wecker früher und geh heute entsprechend früher ins Bett.")
-        : `${Tag} beginnt „${erster.titel}“ um ${uhrzeit(erster.von)}, eine Stunde nach dem Aufstehen. `
+        : `${Tag} beginnt „${q(erster.titel)}“ um ${uhrzeit(erster.von)}, eine Stunde nach dem Aufstehen. `
           + (heute ? "Frühstück zuerst, bevor das Handy dich hat." : "Leg Frühstück und Tasche heute Abend bereit."),
       kurz: `Start um ${uhrzeit(erster.von)}`,
       tun: erster.von < aufstehen

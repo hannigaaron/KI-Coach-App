@@ -1300,6 +1300,9 @@ export function eigeneEinheitAus(nachricht: string): { gruppen: string[]; uebung
     // "Stell mir folgendes zusammen: 3 Sätze Bankdrücken" und "Heute:
     // Bankdrücken 3x8". Was vor dem Doppelpunkt steht, ist der Auftrag.
     let text = stueck.replace(/^[^:]*:\s*/, "").replace(/^(?:und|noch|ich (?:mache|mach|will|möchte)|heute|machen wir|mach(?:e)?)\s+/i, "").trim();
+    // Ein Gewicht hinter den Sätzen ("Bankdrücken 3x8 80 kg") liess die Übung durchfallen und die Einheit ohne sie anlegen.
+    // Das Gewicht kennt die Einheit nicht, der Trainingsmodus füllt es vom letzten Mal.
+    text = text.replace(/\s+(?:mit\s+|bei\s+|@\s*)?\d+(?:[.,]\d+)?\s*(?:kg|kilo)\b/gi, "").trim();
     let superset: string | undefined;
     const ss = /\s*(?:,\s*)?(?:im\s+|als\s+)?super\s?(?:set|satz)\s+mit\s+(.+)$/i.exec(text);
     if (ss) { superset = ss[1]!.replace(/\s+(?:die|in der)\s+letzte.*$/i, "").trim(); text = text.slice(0, ss.index).trim(); }
@@ -1711,7 +1714,36 @@ export async function runOffline(
   { nachModellfehler = false }: { nachModellfehler?: boolean } = {},
 ): Promise<AgentReply> {
   const text = foldUmlauts(nachricht.toLowerCase());
+
   const ausgeführt: string[] = [];
+
+  // Zwei Dinge in einem Satz: "ein Glas Wasser getrunken und 3 Eier gegessen",
+  // "45 Minuten trainiert und 300 g Reis gegessen". Vorher verschwand der zweite
+  // Teil, und die Antwort meldete nur den ersten. Gesplittet wird nur, wenn
+  // jeder Teil für sich etwas tut; sonst läuft der Satz wie bisher.
+  if (!nachModellfehler && !/\?/.test(nachricht) && /\b(gegessen|getrunken|trainiert|gym|minuten)\b/.test(text)) {
+    const teile = nachricht.split(/\s+und\s+(?=(?:hab|habe|dann|noch|\d+|ein|eine|einen|zwei|drei)\b)/i);
+    if (teile.length === 2 && teile.every((t) => t.trim().length > 3)) {
+      const einzeln: AgentReply[] = [];
+      for (const t of teile) {
+        const log0: string[] = [];
+        // Probelauf ohne Wirkung: nur ob der Teil etwas erkennt.
+        const stumm = new Proxy({}, { get: (_z, n) => (typeof n === "string" && n !== "then" ? async () => { log0.push(n); return "ok"; } : undefined) }) as AgentActions;
+        const probe = await runOffline(t, stumm, false, { nachModellfehler: true });
+        if (!log0.length || /^Ohne KI verstehe ich/.test(probe.text)) { einzeln.length = 0; break; }
+        einzeln.push(probe);
+      }
+      if (einzeln.length === 2) {
+        const antworten: string[] = [];
+        for (const t of teile) {
+          const r = await runOffline(t, actions, false, { nachModellfehler: true });
+          antworten.push(r.text);
+          ausgeführt.push(...r.ausgeführt);
+        }
+        return { text: antworten.join("\n"), ausgeführt, source: "offline" };
+      }
+    }
+  }
 
   // Ein Bild ohne Modell auszuwerten geht nicht. Das ehrlich sagen, statt so
   // zu tun, als hätte man es gesehen.
