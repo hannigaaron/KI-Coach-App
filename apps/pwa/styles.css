@@ -5409,3 +5409,12 @@ button.ek-zuhause { flex: none; min-height: 0; padding: 6px 4px; border: 0; back
 .kz-konflikt span { display: inline-grid; place-items: center; width: 16px; height: 16px; flex: none; border-radius: 50%; background: var(--warn); color: #1a1405; font-size: 11px; font-weight: 800; }
 .kz-ueber .kz-karte { box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--warn) 70%, transparent); }
 .mg-konflikt { color: color-mix(in srgb, var(--warn) 55%, var(--text)); font-weight: 600; }
+
+/* Haushalt im Essensplan: wer mitisst. */
+.ep-haushalt { margin: var(--s-3) 0; }
+.ep-haushalt summary { cursor: pointer; font-weight: 600; padding: var(--s-2) 0; }
+.ep-person { display: grid; gap: var(--s-2); padding: var(--s-3) 0; border-top: 1px solid var(--line, rgba(127,127,127,.2)); }
+.ep-person input[type="text"], .ep-person select, .ep-person input[type="number"] { width: 100%; }
+.ep-faktor { display: grid; gap: 4px; font-size: var(--t-xs, 13px); color: var(--muted); }
+.ep-arten { display: flex; flex-wrap: wrap; gap: var(--s-3); font-size: var(--t-xs, 13px); }
+.ep-arten label { display: inline-flex; align-items: center; gap: 6px; }

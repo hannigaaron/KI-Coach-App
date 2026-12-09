@@ -3846,6 +3846,21 @@ der Plan wird gerechnet: ändert sich das Gewicht, passt er danach zu den neuen
 Angaben. "Zutaten in die Einkaufsliste" ersetzt Posten aus einem früheren
 Plan statt sie zu addieren, was im Vorrat liegt, kommt als zuhause hinein.
 
+### Wer mitisst
+
+`packages/core/src/haushalt.ts`, `settings.haushalt`, Block "Wer isst mit?" im
+Wochenplan. Der Plan bleibt auf den Nutzer gerechnet, seine Nährwerte ändern
+sich nie. Mitesser ändern die Mengen: je Person ein Faktor gegen seine Portion,
+gerechnet aus dem Richtwert ihres Bedarfs (`PORTION_STUFEN`, gerundet nach den
+Referenzwerten der DGE, eine Regel der App) durch sein Tagesziel, oder ein
+eigener Faktor von 0,2 bis 2. Je Person lässt sich wählen, bei welchen
+Mahlzeiten sie mitisst (Kita Kind ohne Mittag). `einkaufAus` multipliziert
+jedes Rezept mit `mahlzeitFaktor`, die Ergänzung (Shake, Quark) bleibt seine
+allein. Die Mahlzeit zeigt "Für alle zusammen" mit den Mengen, die
+Einkaufsliste die größeren Mengen mit "n Personen". Höchstens acht Personen.
+Noch offen vom Pro Ernährungsplan: der eigene Fragebogen mit Prüfung der
+Anamnese Antworten, der Monatsplan, das Bearbeiten im Plan und das PDF.
+
 ### Snacks, Vorlieben und fleischlose Tage
 
 Snacks im Plan kommen aus der Liste von Coach Aaron, `standard` am Rezept:

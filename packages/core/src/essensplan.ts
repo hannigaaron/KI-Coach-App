@@ -14,6 +14,7 @@
 import type { Zutat, ZutatKey } from "./rezepte-daten.js";
 import { REZEPTE, ZUTATEN, type Rezept } from "./rezepte-daten.js";
 import { type Ernaehrung, type Posten, type RezeptEmpfehlung, passung, rezeptArtFuer, rezeptEmpfehlungen, huelsenMalus, rezeptGesperrt, rezeptPortion } from "./rezepte.js";
+import { type Person, mahlzeitFaktor } from "./haushalt.js";
 import { type MahlzeitArt, type Rest, mahlzeitInfo, verteileRest } from "./verteilung.js";
 
 export interface EssensplanEingabe {
@@ -46,6 +47,8 @@ export interface EssensplanEingabe {
    * Trainingstag, und es gibt Zucker nirgends.
    */
   trainingstag?: (datum: string) => boolean;
+  /** Wer außer dir mitisst. Ändert nur Mengen zum Kochen und Einkaufen, nie deine Nährwerte. */
+  personen?: Person[];
 }
 
 export interface PlanMahlzeit {
@@ -89,6 +92,8 @@ export interface Essensplan {
   /** Mahlzeiten, für die kein Rezept passte. */
   luecken: Array<{ datum: string; art: MahlzeitArt }>;
   variante: number;
+  /** Die Personen, für die gekocht wird, ohne den Nutzer. */
+  personen: Person[];
 }
 
 const STANDARD_ARTEN: MahlzeitArt[] = ["fruehstueck", "mittagessen", "abendessen", "snack"];
@@ -350,7 +355,8 @@ export function essensplanBauen(e: EssensplanEingabe): Essensplan {
     );
   }
 
-  return { tage, einkauf: einkaufAus(tage, e.vorrat ?? []), hinweise, luecken, variante };
+  const personen = e.personen ?? [];
+  return { tage, einkauf: einkaufAus(tage, e.vorrat ?? [], personen), hinweise, luecken, variante, personen };
 }
 
 type Bewertung = { ergaenzung: Posten[]; faktor: number; fehler: number };
@@ -508,26 +514,36 @@ function zutatErlaubt(key: ZutatKey, e?: Ernaehrung): boolean {
  * aufgerundet: im Laden kauft niemand 245 Gramm, und abgerundet fehlt am
  * Sonntag der Rest.
  */
-export function einkaufAus(tage: PlanTag[], vorrat: string[] = []): EinkaufPosten[] {
+export function einkaufAus(tage: PlanTag[], vorrat: string[] = [], personen: Person[] = []): EinkaufPosten[] {
   const summe = new Map<ZutatKey, number>();
-  for (const t of tage) for (const p of [...t.mahlzeiten.flatMap((m) => m.empfehlung.posten), ...t.ergaenzung]) {
-    summe.set(p.key, (summe.get(p.key) ?? 0) + p.gramm);
+  for (const t of tage) {
+    // Das Tagesziel des Nutzers bestimmt, wie groß die Portion der anderen im Verhältnis ist.
+    for (const m of t.mahlzeiten) {
+      const f = mahlzeitFaktor(personen, m.art, t.ziel.kcal);
+      for (const p of m.empfehlung.posten) summe.set(p.key, (summe.get(p.key) ?? 0) + p.gramm * f);
+    }
+    // Die Ergänzung (Shake, Quark) ist für dich allein.
+    for (const p of t.ergaenzung) summe.set(p.key, (summe.get(p.key) ?? 0) + p.gramm);
   }
   const v = vorrat.map((x) => x.toLowerCase());
   return [...summe.entries()].map(([key, gramm]) => {
     const z: Zutat = ZUTATEN[key];
-    let menge: string;
-    if (z.stueckG) {
-      const n = Math.round(gramm / z.stueckG);
-      const [eins, viele] = z.stueckName ?? [z.name, z.name];
-      menge = `${n} ${n === 1 ? eins : viele}`;
-    } else {
-      menge = gramm >= 1000 ? `${(Math.ceil(gramm / 10) * 10 / 1000).toLocaleString("de-DE")} kg` : `${Math.ceil(gramm / 10) * 10} g`;
-    }
+    const menge = einkaufsMenge(key, gramm);
     const n = z.name.toLowerCase();
     const imVorrat = v.some((x) => x.length >= 3 && (n.includes(x) || x.includes(n.split(/[ ,]/)[0]!)));
-    return { key, name: z.name, gramm, menge, imVorrat };
+    return { key, name: z.name, gramm: Math.round(gramm), menge, imVorrat };
   }).sort((a, b) => a.name.localeCompare(b.name, "de"));
+}
+
+/** Menge zum Einkaufen oder Kochen: Stück ganz, sonst Gramm auf 10 aufgerundet, ab 1000 in kg. */
+export function einkaufsMenge(key: ZutatKey, gramm: number): string {
+  const z: Zutat = ZUTATEN[key];
+  if (z.stueckG) {
+    const n = Math.max(1, Math.round(gramm / z.stueckG));
+    const [eins, viele] = z.stueckName ?? [z.name, z.name];
+    return `${n} ${n === 1 ? eins : viele}`;
+  }
+  return gramm >= 1000 ? `${(Math.ceil(gramm / 10) * 10 / 1000).toLocaleString("de-DE")} kg` : `${Math.ceil(gramm / 10) * 10} g`;
 }
 
 /** Der Plan als Text, für den Coach und den Regelweg. */

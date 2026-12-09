@@ -1148,6 +1148,12 @@ try {
       <!-- Der Essensplan über sieben Tage, gerechnet in packages/core/src/essensplan.ts. -->
       <div id="rzWoche" hidden>
         <p class="sub" id="epZiel"></p>
+        <details class="ep-haushalt" id="epHaushalt">
+          <summary id="epHaushaltKopf">Wer isst mit?</summary>
+          <div id="epPersonen"></div>
+          <button type="button" id="epPersonNeu" class="ghost breit">Person hinzufügen</button>
+          <p class="fineprint">Der Plan bleibt auf dich gerechnet. Die Mengen zum Kochen und in der Einkaufsliste wachsen mit. Die Stufen sind Richtwerte nach den Energiereferenzwerten der DGE, den Faktor kannst du selbst setzen.</p>
+        </details>
         <div class="pills ep-tage" id="epTage" role="tablist" aria-label="Tag"></div>
         <div id="epTag"></div>
         <div class="ep-aktionen">

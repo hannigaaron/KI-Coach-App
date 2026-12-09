@@ -111,6 +111,7 @@ import {
   steigerung,
   essensplanBauen,
   essensplanText,
+  personenBereinigen,
 } from "@daevo/core";
 import { brain } from "./brain.js";
 import { nativHolen } from "./nativ.js";
@@ -2644,9 +2645,20 @@ export function essensplanRechnen({ neu = false, andere = false, heute = todayIs
   return essensplanBauen({
     ziel: ziel(stand.start), zielFuer: ziel, start: stand.start, variante: stand.variante || 0,
     ernaehrung: ernaehrungMitNotizen(profil), vorrat: store.getFridge(),
+    personen: haushaltLesen(),
     // Zucker nur ums Training: an Tagen mit Krafttraining oder Sport im Profil.
     trainingstag: (tag) => (profil.sessions || []).some((x) => x.weekday === new Date(`${tag}T12:00:00`).getDay()),
   });
+}
+
+/** Wer außer dem Nutzer mitisst. Steht in den Einstellungen und damit in der Sicherung. */
+export function haushaltLesen() {
+  return personenBereinigen(store.getSettings().haushalt);
+}
+
+export function haushaltSetzen(personen) {
+  store.setSettings({ ...store.getSettings(), haushalt: personenBereinigen(personen) });
+  return haushaltLesen();
 }
 
 /** Ein Tag des Essensplans als Text für den Coach und den Regelweg. */
@@ -2706,7 +2718,7 @@ export function essensplanEinkauf(plan) {
   for (const p of plan.einkauf) {
     liste.items.push({
       key: `plan-${p.key}`, name: p.name, menge: p.menge, kategorie: "sonstiges",
-      grund: "Für deinen Essensplan", stand: p.imVorrat ? "zuhause" : "offen", ausPlan: true,
+      grund: plan.personen?.length ? `Für deinen Essensplan, ${plan.personen.length + 1} Personen` : "Für deinen Essensplan", stand: p.imVorrat ? "zuhause" : "offen", ausPlan: true,
     });
   }
   store.setShoppingList(liste);
