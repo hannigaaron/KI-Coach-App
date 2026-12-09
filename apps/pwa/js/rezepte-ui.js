@@ -72,7 +72,7 @@ export function rezepteAnsicht({ wurzel, toast, beiEintrag, planFrei = () => tru
         <div class="pro-schloss">${symbol("schloss", { groesse: 22 })}</div>
         <span class="pro-chip">Pro</span>
         <h2>Dein Essensplan für die Woche</h2>
-        <p>Sieben Tage aus den Rezepten, gerechnet auf deine Kalorien und Makros, mit Abendessen zum Vorkochen und fertiger Einkaufsliste.</p>
+        <p>Woche oder Monat, gerechnet auf deine Kalorien und Makros, für dich oder die ganze Familie. Mit Einkaufsliste, stressigen Tagen und PDF für den Kühlschrank.</p>
         <button type="button" class="primary breit" data-ep-pro>Mit Pro freischalten</button>
       </div>`);
     }

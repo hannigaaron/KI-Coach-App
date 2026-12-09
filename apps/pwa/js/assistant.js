@@ -122,6 +122,7 @@ import { nativHolen } from "./nativ.js";
 import { KONFIG, istNativ } from "./konfig.js";
 import { kontoSicherstellen, kontoToken } from "./konto.js";
 import { kiErlaubt } from "./einwilligung.js";
+import { funktionFrei } from "./abo-funktionen.js";
 import { NACHTRAG_TAGE, tageZurueck } from "./exif.js";
 import { eigeneLebensmittel, eigenerPosten, eigenesIn, lebensmittelSpeichern, rezeptGrenze, rezeptSpeichern } from "./bibliothek.js";
 import { newId, nowTime, store, todayIso } from "./storage.js";
@@ -2774,8 +2775,7 @@ export function essensplanTagText(tag) {
 
 /** Ob der Coach den Plan zeigen darf, dieselbe Regel wie die Ansicht. */
 function essensplanFreiFuerCoach() {
-  if (!KONFIG.chatUrl) return true;
-  return ["pro", "test"].includes(store.getSettings().kontoStufe || "test");
+  return funktionFrei("essensplan_woche", store.getSettings(), KONFIG);
 }
 
 /**

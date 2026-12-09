@@ -13,6 +13,7 @@
  *
  * Kein `document`, kein `window`: das Modul läuft auch in den Tests.
  */
+import { nurPro } from "./abo-funktionen.js";
 import { KONFIG } from "./konfig.js";
 import { store } from "./storage.js";
 
@@ -155,16 +156,18 @@ export const ABO_STUFEN = [
       "Dein Coach, der mitdenkt, plant und mit dir redet",
       "Fotos von Teller, Etikett und Kühlschrank auswerten",
       "Rezepte aus deinem Vorrat, mit allen Makros",
+      "Trainingspläne, Trainingsmodus und Apple Watch",
       "Bis zu 250 Nachrichten an die KI im Monat",
       "Essen per Text und Sprache eintragen zählt nicht mit",
     ],
   },
   {
     id: "pro", name: "Pro", monatCent: 1999, jahrCent: 15999,
+    // Alles, was nur Pro hat, kommt aus der Tabelle in abo-funktionen.js.
     punkte: [
       "Alles aus Plus",
       "Bis zu 700 Nachrichten an die KI im Monat",
-      "Für viele Fotos, viel Diktat und lange Gespräche",
+      ...nurPro().map((f) => f.werbung),
     ],
   },
 ];

@@ -3846,6 +3846,19 @@ der Plan wird gerechnet: ändert sich das Gewicht, passt er danach zu den neuen
 Angaben. "Zutaten in die Einkaufsliste" ersetzt Posten aus einem früheren
 Plan statt sie zu addieren, was im Vorrat liegt, kommt als zuhause hinein.
 
+### Was zu welchem Abo gehört
+
+Eine Tabelle, `ABO_FUNKTIONEN` in `apps/pwa/js/abo-funktionen.js`, und eine
+Funktion, `funktionFrei`. Sperre (`essensplanFrei`, `proFrei`), Coach Werkzeug
+und die Haken im Abo Fenster folgen ihr, ein Test hält fest, dass jede nur Pro
+Funktion im Pro Fenster steht und nicht bei Plus. Plus: Coach (250 Nachrichten),
+Fotos, Rezepte, fünf eigene Rezepte, Trainingspläne mit Trainingsmodus und Uhr.
+Pro zusätzlich: 700 Nachrichten, eigene Rezepte ohne Grenze, Trainingsplan mit
+Anpassung nach acht Wochen und der ganze Ernährungsplan (Woche, Monat nach A
+und B, Plan einstellen, Familie, Bearbeiten, stressige Tage, PDF). Die
+Testphase zählt wie Pro. Ohne Abo ist die App gesperrt. Wer eine Funktion
+verschiebt, ändert eine Zeile dort. Eine unbekannte Kennung ist zu.
+
 ### Wer mitisst
 
 `packages/core/src/haushalt.ts`, `settings.haushalt`, Block "Wer isst mit?" im

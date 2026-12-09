@@ -1,3 +1,4 @@
+import { funktionFrei } from "./abo-funktionen.js";
 /**
  * Die Bibliothek im Mahlzeit Editor: zuletzt Gegessenes, die Nährwerttabelle
  * und eigene Rezepte.
@@ -147,7 +148,7 @@ export function rezeptGrenze(settings, konfig) {
  * nehmen soll. Ohne eigenen Server gibt es keine Grenze, wie bei den Rezepten.
  */
 export function essensplanFrei(settings, konfig) {
-  return proFrei(settings, konfig);
+  return funktionFrei("essensplan_woche", settings, konfig);
 }
 
 /**
@@ -158,8 +159,7 @@ export function essensplanFrei(settings, konfig) {
  * eigenen Server gibt es keine Stufen, dann ist alles offen.
  */
 export function proFrei(settings, konfig) {
-  if (!konfig?.chatUrl) return true;
-  return ["pro", "test"].includes(settings?.kontoStufe || "test");
+  return funktionFrei("training_anpassen", settings, konfig);
 }
 
 export function eigeneRezepte(settings) {
