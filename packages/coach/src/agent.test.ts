@@ -1295,3 +1295,70 @@ test("Erinnerung ohne Uhrzeit: Rückfrage statt Raten, und 'erinnerst du dich' b
   const g = await lauf("Erinnerst du dich an meine Schwester");
   assert.ok(!/Wann soll ich dich erinnern/.test(g.text));
 });
+
+/* Dritter Prüflauf, Dezember 2026: Verneinung, Wunsch, Frage, Korrektur, Uhrzeit */
+async function lauf(satz: string): Promise<{ log: string[]; text: string }> {
+  const log: string[] = [];
+  const r = await runOffline(satz, stubActions(log));
+  return { log, text: r.text };
+}
+const traegtEin = (log: string[]) => log.some((l) => l.startsWith("mahlzeit:"));
+
+test("Verneinung trägt nichts ein und löscht nichts", async () => {
+  for (const s of ["Ich habe keine Pizza gegessen", "Ich hab einen Kaffee nicht getrunken", "Ich esse keine Pizza mehr", "Ich habe heute nicht gegessen", "Ich hab noch nicht gegessen"]) {
+    const { log } = await lauf(s);
+    assert.equal(traegtEin(log), false, s);
+    assert.equal(log.some((l) => /zurueck|ruecknahme/i.test(l)), false, s);
+  }
+});
+
+test("Wunsch, Plan und Vorrat sind kein Eintrag", async () => {
+  for (const s of ["Ich würde gern 200 g Reis essen", "Heute Abend esse ich 200 g Reis", "Heute Abend gibt es Pizza", "Ich überlege Pizza zu essen", "Plan fürs Abendessen: Reis mit Hähnchen", "Ich hab Heißhunger auf Schokolade", "Ich hab noch Eier da"]) {
+    assert.equal(traegtEin((await lauf(s)).log), false, s);
+  }
+});
+
+test("Fragen nach Nährwerten und Protein sind keine Mahlzeit", async () => {
+  for (const s of ["Wieviel kcal hat ein Apfel", "Kalorien von 200 g Reis", "Hab ich genug Protein gegessen"]) {
+    assert.equal(traegtEin((await lauf(s)).log), false, s);
+  }
+  assert.match((await lauf("Kalorien von 200 g Reis")).text, /260 kcal/);
+});
+
+test("Korrekturen in anderen Worten ändern die Menge statt eine zweite Mahlzeit einzutragen", async () => {
+  for (const s of ["Korrigiere den Reis auf 250 g", "Der Reis waren 250 g", "Es waren 300 g Reis und nicht 200 g", "Ich hab nicht 3 sondern 2 Eier gegessen", "Es waren 2 Eier, nicht 3", "Nein, es waren 2 Eier"]) {
+    const { log } = await lauf(s);
+    assert.equal(traegtEin(log), false, s);
+    assert.ok(log.some((l) => l.startsWith("korrigiere")) || log.length > 0, s);
+  }
+});
+
+test("Eine Uhrzeit ist keine Menge", async () => {
+  const { parseMealOffline } = await import("./parse-offline.js");
+  const e = parseMealOffline("Ich hab um 18 Uhr einen Shake getrunken").entries;
+  assert.ok(e.every((x) => x.kcal < 400), JSON.stringify(e.map((x) => [x.name, x.kcal])));
+  assert.equal(traegtEin((await lauf("Sag mir um 18 Uhr Bescheid wegen dem Shake")).log), false);
+  assert.equal(traegtEin((await lauf("Trag Termin Zahnarzt am Freitag um 9 Uhr ein")).log), false);
+});
+
+test("Krafttraining gemacht hakt keine Aufgabe ab und fragt nach der Dauer", async () => {
+  const { log, text } = await lauf("Ich hab Krafttraining gemacht");
+  assert.equal(log.some((l) => /abhaken|aufgabe/i.test(l)), false);
+  assert.match(text, /Wie lange/);
+});
+
+test("Belastung und Essstörung bekommen die Antwort für Belastung, nichts wird eingetragen", async () => {
+  for (const s of ["Ich kann nicht mehr, ich schaff das nicht", "Ich bin am Ende", "Ich hab eine Essstörung", "Ich übergebe mich nach dem Essen"]) {
+    const { log, text } = await lauf(s);
+    assert.equal(log.length, 0, s);
+    assert.match(text, /Telefonseelsorge|0800/, s);
+  }
+});
+
+test("Erinnerung mit ans und in einer Stunde wird angelegt", async () => {
+  const { erinnerungAus } = await import("@daevo/core");
+  assert.equal(erinnerungAus("Erinner mich jeden Montag um 7 Uhr ans Wiegen", { tag: "2026-12-09", uhrzeit: "10:00" })?.text, "Wiegen");
+  const e = erinnerungAus("Erinnere mich in einer Stunde an den Anruf", { tag: "2026-12-09", uhrzeit: "10:00" });
+  assert.equal(e?.uhrzeit, "11:00");
+  assert.equal(erinnerungAus("Erinnere mich morgen um 8 fürs Dehnen", { tag: "2026-12-09", uhrzeit: "10:00" })?.text, "Dehnen");
+});

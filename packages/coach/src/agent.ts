@@ -1215,13 +1215,13 @@ function korrekturAus(text: string, nachricht: string): { posten?: string; neueM
   const richtigstellung = pattern("waren nur", "war nur", "waren blos", "nicht die ganze",
     "nicht die komplette", "nur ein", "nur eine", "nur zwei", "korrigier", "richtig waren",
     "eigentlich nur", "stattdessen", "war falsch", "und nicht", "nicht so viel",
-    "eigentlich", "waren es", "war es", "stimmt nicht", "sondern").test(text)
-    || /\bstatt \d/.test(text);
+    "eigentlich", "waren es", "war es", "stimmt nicht", "sondern", "es waren", "es war", "setz", "mach aus", "der \\w+ (war|waren)").test(text)
+    || /\bstatt \d/.test(text) || /\bnicht \d/.test(text) || /\b\d+ \w+,? nicht \d/.test(text);
   if (!richtigstellung) return null;
 
   // Löffel und Zahlwörter zählen mit. "Es war nur ein Teelöffel" ist im
   // Live-Test im Regelweg durchgefallen, weil nur Gramm und Stück galten.
-  const mengenRe = /(\d+(?:[.,]\d+)?|ein|eine|einen|zwei|drei|vier|fuenf)\s*(g|gramm|ml|stueck|st|teeloeffel|tl|essloeffel|el|scheiben?|portionen?)\b/g;
+  const mengenRe = /(\d+(?:[.,]\d+)?|ein|eine|einen|zwei|drei|vier|fuenf)\s*(g|gramm|ml|stueck|st|teeloeffel|tl|essloeffel|el|scheiben?|portionen?|eier|ei)\b/g;
   const alle = [...text.matchAll(mengenRe)];
   // "Statt 200 g waren es 300 g" und "nicht 200 sondern 300": die zweite Menge gilt.
   const menge = /\b(statt|sondern)\b/.test(text) ? alle[alle.length - 1] : alle[0];
@@ -1231,14 +1231,15 @@ function korrekturAus(text: string, nachricht: string): { posten?: string; neueM
 
   // Ein Bezug auf etwas, das schon dasteht. Ohne den ist es eine neue Mahlzeit.
   const bezug = pattern("eingetragen", "steht", "drin", "das war", "das waren", "davon", "eintrag", "das mit", "war falsch",
-    "eigentlich", "statt", "waren es", "war es", "stimmt nicht", "sondern", "der \\w+ (war|waren)").test(text);
+    "eigentlich", "statt", "waren es", "war es", "stimmt nicht", "sondern", "es waren", "es war", "korrigier", "setz", "mach aus", "nein", "der \\w+ (war|waren)").test(text)
+    || /\bnicht \d/.test(text);
   if (!bezug) return null;
 
   const einheit = menge[2]!;
   const umrechnen = !/^(g|gramm|ml)$/.test(einheit);
   const schoen: Record<string, string> = {
     teeloeffel: "Teelöffel", tl: "Teelöffel", essloeffel: "Esslöffel", el: "Esslöffel",
-    stueck: "Stück", st: "Stück", scheibe: "Scheibe", scheiben: "Scheiben", portion: "Portion", portionen: "Portionen",
+    ei: "Ei", eier: "Eier", stueck: "Stück", st: "Stück", scheibe: "Scheibe", scheiben: "Scheiben", portion: "Portion", portionen: "Portionen",
   };
   return { posten: nachricht, neueMenge: zahl, ...(umrechnen ? { mengeText: `${zahl} ${schoen[einheit] ?? einheit}` } : {}) };
 }
@@ -1386,7 +1387,9 @@ export function trainingHeuteAus(text: string, jetzt: Date = new Date()): { grup
 function ruecknahmeAus(text: string): { art?: string; suche?: string; tag?: string } | null {
   const ruecknahme = pattern("loesch", "loeschen", "entferne", "entfernen",
     "raus damit", "rueckgaengig", "war falsch", "stimmt nicht", "doch nicht gegessen",
-    "nicht gegessen", "falsch eingetragen", "doppelt drin", "steht doppelt").test(text)
+    "falsch eingetragen", "doppelt drin", "steht doppelt").test(text)
+    // "Das hab ich nicht gegessen" meint einen Eintrag, "ich habe nicht gegessen" nicht.
+    || /\b(das|den|die|dies\w*|der) (\w+ )?(hab|habe) ich (doch )?nicht (gegessen|getrunken)\b/.test(text)
     // "Nimm den Eintrag raus": zwischen Verb und Partikel steht das Objekt,
     // deshalb reicht eine feste Wortfolge nicht.
     || (pattern("nimm", "nehme", "mach", "mache").test(text) && pattern("raus", "weg").test(text))
@@ -1531,12 +1534,27 @@ export function mahlzeitAuftrag(roh: string): boolean {
  */
 export function istFrageOderVorhaben(roh: string): boolean {
   const t = foldUmlauts(String(roh ?? "").toLowerCase()).trim();
-  if (/^(kann|darf|soll|sollte|ist|sind|hat|haben|wie|was|welche\w*|wann|wo|warum|wieso|wer|gibt es)\b/.test(t)) return true;
+  if (/^(kann|darf|soll|sollte|ist|sind|hat|haben|wie|wieviel\w*|was|welche\w*|wann|wo|warum|wieso|wer|gibt es|gib|zeig|nenn|sag mir|hab ich|habe ich)\b/.test(t)) return true;
   if (/\berinner\w*\b/.test(t)) return true;
+  // Fragen nach Nährwerten und Rezepten ohne Fragezeichen: "Kalorien von 200 g Reis", "Kcal Pizza", "Rezept mit Hähnchen".
+  if (/^(kalorien|kcal|protein|eiweiss)\b/.test(t) || /\b(kalorien|kcal) (von|in|bei|hat|haben)\b/.test(t) || /\brezept\w*\b/.test(t)) return true;
+  // Eine Verneinung ist kein Eintrag: "keine Pizza gegessen", "Kaffee nicht getrunken", "esse keine Pizza mehr", "mag keinen Frischkaese".
+  // Ausnahmen: eine Korrektur ("nicht 200 sondern 300", "und nicht") und "nichts ausser einem Apfel".
+  if (/\b(kein|keine|keinen|keinem|keiner|nicht|nichts|nie|kaum)\b/.test(t)
+    && /\b(gegessen|getrunken|esse|essen|trinke|mag|moechte|verputzt|gefruehstueckt)\b/.test(t)
+    && !/\b(sondern|statt|und nicht|ausser)\b/.test(t) && !/\bnicht \d/.test(t)) return true;
   if (/\b(gegessen|getrunken|gefruehstueckt|verputzt|hatte|hab ich|habe ich)\b/.test(t) && !/\b\w+ (habe|hab) ich noch\b/.test(t)) return false;
-  return /\b(lust auf|hunger auf|appetit auf|ich brauche|ich braeuchte|ich muss|ich sollte|sollte mehr|kaufen|einkaufen|trinke gleich|trinke nachher|trinke spaeter|esse morgen|trinke morgen)\b/.test(t)
+  return /\b(lust auf|hunger auf|appetit auf|heisshunger|ich brauche|ich braeuchte|ich muss|ich sollte|sollte mehr|kaufen|einkaufen|trinke gleich|trinke nachher|trinke spaeter|esse morgen|trinke morgen)\b/.test(t)
+    // Wünsche, Pläne, Überlegungen: "würde gern", "hätte gern", "ich überlege", "ich könnte", "hoffentlich", "plan fürs Abendessen".
+    || /\b(wuerde|haette|koennte|ueberlege|ueberlegt|hoffentlich|vielleicht|eventuell)\b/.test(t)
+    || /^plan\b|\bplan fuer\w*|\bplan fuers\w*/.test(t)
+    // "Heute Abend esse ich", "heute Abend gibt es", "um 19 Uhr gibt es": ein Vorhaben, kein Eintrag.
+    || /\b(heute|morgen) (abend|mittag|nachmittag|frueh)\b.*\b(esse|trinke|gibt es|koche|mache)\b/.test(t)
+    || /\bgibt es\b/.test(t)
     || /(?<!heute )\bmorgen (esse|trinke|gibt|gehe|mache|koche)\b/.test(t)
-    || /\b\w+ (habe|hab) ich noch\b/.test(t);
+    || /\b\w+ (habe|hab) ich noch\b/.test(t)
+    // "Ich hab noch Eier da": Vorrat, nicht gegessen.
+    || /\b(hab|habe)\b.*\bnoch\b.*\b(da|zuhause|daheim)\b/.test(t);
 }
 
 export function istAbsicht(roh: string): boolean {
@@ -2087,7 +2105,7 @@ export async function runOffline(
   // und wer abhaken will, bekam sonst dieselbe Aufgabe ein zweites Mal.
   // "Hab die Steuer gemacht", "Rechnung bezahlt": ein Haken, wenn kein Essen und kein Training gemeint ist.
   const getanSatz = (/\b(hab|habe)\b.*\b(gemacht|bezahlt|geschrieben|geschickt|abgeschickt|gebucht)\b/.test(text) || /\bbin ich fertig\b/.test(text))
-    && !/\b(training|einheit|sport|gym|hausaufgabe\w*)\b/.test(text) && parseMealOffline(text).entries.length === 0;
+    && !/\b(\w*training|einheit|sport|gym|hiit|cardio|kniebeug\w*|bankdr\w*|klimmz\w*|saetze|sitze|\d+ ?x ?\d+|hausaufgabe\w*)\b/.test(text) && parseMealOffline(text).entries.length === 0;
   if (getanSatz || pattern("erledigt", "abhaken", "hake ab", "fertig mit", "hab ich gemacht", "ist durch").test(text)) {
     // Eine Verneinung hakt nichts ab: "Die Steuer ist noch nicht erledigt"
     // schloss vorher die Steuer, bei Todoist gleich dort. Gelesen wird je
@@ -2172,17 +2190,22 @@ export async function runOffline(
 
   // "Ich esse gleich Lachs" ist noch kein Eintrag. Eine Antwort, die das
   // sagt, ist besser als die allgemeine Hilfe.
-  if (istAbsicht(text) && /\b(gleich|nachher|spaeter|heute abend)\b/.test(text) && /\b(esse|essen|gibt es)\b/.test(text)) {
+  if ((istAbsicht(text) || (istFrageOderVorhaben(text) && !/\?\s*$/.test(text) && !/^(kann|darf|soll|sollte|ist|sind|wie|was|welche|wann|wo|warum|wieso|wer|gib|zeig|nenn|sag)\b/.test(text) && /\b(esse|essen|gibt es|wuerde|haette|ueberlege|plan\w*|heisshunger|lust auf)\b/.test(text) && parseMealOffline(text).entries.length > 0))
+    && /\b(gleich|nachher|spaeter|heute abend|gibt es|wuerde|haette|ueberlege|plan\w*|heisshunger|lust auf|esse)\b/.test(text) && /\b(esse|essen|gibt es|wuerde|haette|ueberlege|plan\w*|heisshunger|lust auf)\b/.test(text)) {
     return { text: "Guten Appetit. Sag mir danach, was und wie viel es war, dann trage ich es ein.", ausgeführt, source: "offline" };
   }
 
   // Eine Frage nach dem eigenen Tag und ein "nichts gegessen" enthalten das
   // Wort gegessen und trugen deshalb eine leere Mahlzeit ein.
-  if ((/\?\s*$/.test(text) || /^(was|wie ?viel\w*|welche\w*)\b/.test(text)) && /\b(gegessen|getrunken)\b/.test(text)) {
+  if ((/\?\s*$/.test(text) || /^(was|wie ?viel\w*|welche\w*|hab ich|habe ich)\b/.test(text)) && /\b(gegessen|getrunken)\b/.test(text)) {
     return { text: await actions.tagesstandAbrufen(), ausgeführt, source: "offline" };
   }
-  if (/\b(nichts|nix|noch nichts|gar nichts)\b(\s+\w+){0,2}\s+(gegessen|getrunken)\b/.test(text)) {
+  if (/\b(nichts|nix|noch nichts|gar nichts|noch nicht|nicht)\b(\s+\w+){0,2}\s+(gegessen|getrunken)\b/.test(text) && !/\b(ausser|sondern|statt)\b/.test(text) && !/\b(das|den|die|der) (\w+ )?(hab|habe) ich\b/.test(text)) {
     return { text: `Dann ist heute noch alles offen. ${await actions.tagesstandAbrufen()}`, ausgeführt, source: "offline" };
+  }
+  // "Keine Pizza gegessen", "Kaffee nicht getrunken": nichts eintragen, aber sagen, dass es verstanden ist.
+  if (/\b(kein|keine|keinen|keinem|keiner)\b/.test(text) && /\b(gegessen|getrunken|esse|trinke)\b/.test(text) && !/\bausser\b/.test(text)) {
+    return { text: "Alles klar, das trage ich nicht ein.", ausgeführt, source: "offline" };
   }
 
   // Eindeutige Wörter reichen für den Versuch. "hatte" allein nicht, es steht
@@ -2201,13 +2224,19 @@ export async function runOffline(
     && /\b(\d+|ein|eine|einen|zwei|drei|glas|tasse|becher|flasche|portion|stueck|scheibe|schuessel|teller|riegel|dose)\b/.test(text);
   // "Trag mein Gewicht ein: 84,2" ist keine Mahlzeit, auch wenn "trag ... ein" dasteht.
   const trageAnderes = /\btrag\w*\b/.test(text) && /\b(gewicht|kg|wiege|training|minuten|aufgabe|to ?do|todo|erinnerung|schlaf)\b/.test(text);
-  if (!istAbsicht(text) && !istFrageOderVorhaben(text) && !trageAnderes && (eindeutig || mitMenge)) {
+  const terminSatz = /\b(termin\w*|bescheid|treffe\w*|treffen|meeting\w*|besprechung|call|anruf\w*)\b/.test(text);
+  if (!istAbsicht(text) && !istFrageOderVorhaben(text) && !trageAnderes && !terminSatz && (eindeutig || mitMenge)) {
     const antwort = await actions.mahlzeitErfassen(nachricht);
     // "Eingetragen" steht nur dabei, wenn die Tabelle etwas erkannt hat.
     // Sonst stand unter "daraus konnte ich keine Mahlzeit lesen" der Vermerk
     // "Mahlzeit eingetragen", und beides zusammen ist ein Widerspruch.
     if (parseMealOffline(nachricht).entries.length > 0) ausgeführt.push("Mahlzeit eingetragen");
     return { text: antwort, ausgeführt, source: "offline" };
+  }
+
+  // "Ich hab Krafttraining gemacht": eingetragen wird nur mit Dauer, aber nachfragen statt zu schweigen.
+  if (/\b(hab|habe|war)\b/.test(text) && /\b(\w*training|gym|hiit|cardio|krafttraining)\b/.test(text) && /\b(gemacht|trainiert|hinter mir)\b/.test(text) && dauerAus(text) === null) {
+    return { text: "Stark. Wie lange hat es gedauert? Dann trage ich es ein.", ausgeführt, source: "offline" };
   }
 
   const gewicht = extractGewicht(text);
@@ -2551,8 +2580,19 @@ export function aufgabeMitFrist(satz: string, heute = new Date()): { text: strin
  */
 export function naehrwertFrage(satz: string): string | null {
   const text = foldUmlauts(satz.toLowerCase()).replace(/\?+\s*$/, "").trim();
-  const m = /\bwie ?viel\w*\s+(kalorien|kcal|protein|eiweiss|fett|kohlenhydrate|kh)\s+(?:hat|haben|hat ein\w*|stecken in|sind in|steckt in)\s+(.+)$/.exec(text);
+  // Auch ohne "wie viel": "Kalorien von 200 g Reis", "Kcal Pizza", "Kalorien in einem Apfel".
+  const kurz = /^(kalorien|kcal|protein|eiweiss|fett|kohlenhydrate)\s+(?:von|in|bei|im|vom)?\s*(.+)$/.exec(text);
+  const m = /\bwie ?viel\w*\s+(kalorien|kcal|protein|eiweiss|fett|kohlenhydrate|kh)\s+(?:hat|haben|hat ein\w*|stecken in|sind in|steckt in)\s+(.+)$/.exec(text)
+    ?? (kurz ? ([kurz[0], kurz[1], kurz[2]] as unknown as RegExpExecArray) : null);
   if (!m) return null;
+  if (kurz && !/\bwie ?viel\w*/.test(text)) {
+    const was0 = satz.replace(/\?+\s*$/, "").replace(/^\s*(kalorien|kcal|protein|eiwei(?:ß|ss)|fett|kohlenhydrate)\s+(?:von|in|bei|im|vom)?\s*/i, "").replace(/^(ein|eine|einen|einem|der|die|das|den)\s+/i, "").trim();
+    const roh0 = /^\d/.test(was0) ? was0 : `1 ${was0}`;
+    const t0 = parseMealOffline(roh0).entries;
+    if (t0.length === 0) return `${was0} steht nicht in meiner eingebauten Tabelle. Scann den Barcode oder fotografier das Etikett, dann habe ich die echten Werte.`;
+    const e0 = t0[0]!;
+    return `Laut meiner Tabelle: ${e0.quantity} ${e0.name} hat ${Math.round(e0.kcal)} kcal, ${Math.round(e0.proteinG)} g Protein, ${Math.round(e0.fatG)} g Fett und ${Math.round(e0.carbsG)} g Kohlenhydrate.`;
+  }
   // Der Name kommt aus dem Original, sonst stand "Big mac" da.
   const o = /\bwie ?viel\w*\s+(?:kalorien|kcal|protein|eiwei(?:ß|ss)|fett|kohlenhydrate|kh)\s+(?:hat|haben|hat ein\w*|stecken in|sind in|steckt in)\s+(.+?)\??\s*$/i.exec(satz);
   const was = (o?.[1] ?? m[2]!).replace(/^(ein|eine|einen|einem|der|die|das|den)\s+/i, "").trim();
@@ -2582,8 +2622,8 @@ function beschwerdeAus(text: string): string | null {
 }
 
 function belastet(text: string): boolean {
-  if (/\b(kann|will) nicht mehr( weiter| leben)?\s*[.!,]?\s*$|\bhasse (meinen|mein) \w+|\balles (ist )?(mir )?zu viel\b|\bkeine kraft mehr\b|\bhoffnungslos\b|\bueberfordert\b|\bangst vor (morgen|allem|dem leben)\b/.test(text)) return true;
-  return /\b(scham|schaem\w*|schuld\w*|kontrolle\w*( \w+){0,3} verloren|fressattacke\w*|essattacke\w*|heisshunger\w*attacke|hasse mich|wertlos|versag\w*|depress\w*|panik\w*|traurig|einsam\w*|sinnlos|nicht mehr leben|suizid\w*|umbringen|selbst verletz\w*|mag mich nicht|ekel\w* mich)\b/.test(text);
+  if (/\b(kann|will) (einfach |echt |wirklich |grad |gerade )?nicht mehr(?! (laufen|trainieren|gehen|essen|heben|stehen|sitzen|rennen|fahren|schlafen|tragen|spielen|atmen|sehen|hoeren|lesen))( weiter| leben)?|\bbin (total |echt |so |komplett )?am ende\b|\bkeinen sinn mehr\b|\bausgebrannt\b|\bburn ?out\b|\bhasse (meinen|mein) \w+|\balles (ist )?(mir )?zu viel\b|\bkeine kraft mehr\b|\bhoffnungslos\b|\bueberfordert\b|\bangst vor (morgen|allem|dem leben)\b/.test(text)) return true;
+  return /\b(scham|schaem\w*|schuld\w*|kontrolle\w*( \w+){0,3} verloren|fressattacke\w*|essattacke\w*|heisshunger\w*attacke|hasse mich|wertlos|versag\w*|depress\w*|panik\w*|traurig|einsam\w*|sinnlos|essstoerung\w*|bulimie|magersucht|anorexie|erbrech\w*|uebergebe mich|finger in den hals|fressanfall\w*|hungere\w*|angst (davor )?zuzunehmen|ueberfress\w*|fuehle mich (zu |so )?(fett|dick)|nicht mehr leben|suizid\w*|umbringen|selbst verletz\w*|mag mich nicht|ekel\w* mich)\b/.test(text);
 }
 
 /**

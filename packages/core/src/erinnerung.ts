@@ -198,7 +198,7 @@ export function erinnerungAus(satz: string, jetzt: { tag: string; uhrzeit: strin
   if (!/\berinner/.test(text)) return null;
   // Heute, morgen, übermorgen und "in 20 Minuten" sind einmalig. "Gleich"
   // und "später" haben keine Uhrzeit, dort fragt der Coach nach.
-  const einmalig = /\b(heute|morgen|uebermorgen|heute abend|in \d+ (minuten|min|stunden?))\b/.test(text)
+  const einmalig = /\b(heute|morgen|uebermorgen|heute abend|in (\d+|einer|eine|einem|zwei|drei|vier|fuenf|einer halben) (minuten|min|stunden?|stunde))\b/.test(text)
     && !/\bjeden morgen\b/.test(text);
   if (einmalig) return einmaligAus(roh, text, jetzt);
   if (/\b(gleich|spaeter)\b/.test(text)) return null;
@@ -222,7 +222,8 @@ export function erinnerungAus(satz: string, jetzt: { tag: string; uhrzeit: strin
 
   // Der Inhalt steht im Original hinter "an" oder "dass", nicht im
   // gefalteten Text, sonst stünde "Schilddruese" in der Mitteilung.
-  const inhalt = /\b(?:daran,?|an|dass ich|dass)\s+(.+)$/i.exec(roh.replace(/[.!?]+\s*$/, ""));
+  const rohOhne = roh.replace(/[.!?]+\s*$/, "");
+  const inhalt = /\b(?:daran,?|ans|an|dass ich|dass)\s+(.+)$/i.exec(rohOhne) ?? /\b(?:fuers|fürs|fuer|für)\s+(.+)$/i.exec(rohOhne);
   let was = (inhalt?.[1] ?? "").trim();
   was = was
     .replace(RELATIV_ROH, "")
@@ -249,9 +250,11 @@ export function erinnerungAus(satz: string, jetzt: { tag: string; uhrzeit: strin
 function einmaligAus(roh: string, text: string, jetzt: { tag: string; uhrzeit: string }): Omit<EigeneErinnerung, "id"> | null {
   let datum: string;
   let uhrzeit: string;
-  const inZeit = /\bin (\d+) (minuten|min|stunden?)\b/.exec(text);
+  const zahlwort: Record<string, number> = { einer: 1, eine: 1, einem: 1, zwei: 2, drei: 3, vier: 4, fuenf: 5, "einer halben": 0.5 };
+  const inZeit = /\bin (\d+|einer halben|einer|eine|einem|zwei|drei|vier|fuenf) (minuten|min|stunden?|stunde)\b/.exec(text);
   if (inZeit) {
-    const minuten = Number(inZeit[1]) * (/^st/.test(inZeit[2] ?? "") ? 60 : 1);
+    const anzahl = zahlwort[inZeit[1] ?? ""] ?? Number(inZeit[1]);
+    const minuten = Math.round(anzahl * (/^st/.test(inZeit[2] ?? "") ? 60 : 1));
     if (minuten < 1 || minuten > 24 * 60) return null;
     const [h = 0, m = 0] = jetzt.uhrzeit.split(":").map(Number);
     const ziel = h * 60 + m + minuten;
@@ -269,7 +272,8 @@ function einmaligAus(roh: string, text: string, jetzt: { tag: string; uhrzeit: s
     datum = tagPlus(jetzt.tag, versatz);
     if (versatz === 0 && uhrzeit <= jetzt.uhrzeit) return null;
   }
-  const inhalt = /\b(?:daran,?|an|dass ich|dass)\s+(.+)$/i.exec(roh.replace(/[.!?]+\s*$/, ""));
+  const rohOhne = roh.replace(/[.!?]+\s*$/, "");
+  const inhalt = /\b(?:daran,?|ans|an|dass ich|dass)\s+(.+)$/i.exec(rohOhne) ?? /\b(?:fuers|fürs|fuer|für)\s+(.+)$/i.exec(rohOhne);
   let was = (inhalt?.[1] ?? "")
     .replace(/\b(heute abend|heute|übermorgen|morgen|abends|morgens|nachmittags|am abend)\b/gi, "")
     .replace(/\bin \d+ (minuten|min|stunden?)\b/gi, "")
