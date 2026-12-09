@@ -1618,7 +1618,7 @@ export function tagesplanText(jetzt = Date.now()) {
   const { plan, zeiten } = tagesplan(jetzt);
   const zeilen = [zeitplanText(zeiten)];
   if (plan.morgen.length) zeilen.push(`Kann bis morgen warten: ${plan.morgen.map((a) => a.text).join(", ")}.`);
-  if (plan.spaeter.length) zeilen.push(`Ohne Frist und heute ohne Nutzen: ${plan.spaeter.map((a) => a.text).join(", ")}.`);
+  if (plan.spaeter.length) zeilen.push(`Kann warten: ${plan.spaeter.map((a) => a.text).join(", ")}.`);
   for (const b of plan.begruendung) zeilen.push(b);
   return zeilen.join("\n");
 }
@@ -1808,17 +1808,29 @@ export function aufgabeAnlegen({ text, minuten, faellig, wichtigkeit, warum, reg
 }
 
 /** Findet eine Aufgabe über Wortüberlappung. Genau wie im Gedächtnis. */
+// Wörter, die in jedem Satz über Aufgaben stehen und nichts über die Aufgabe sagen.
+const FUELLWOERTER = new Set(["ist", "sind", "war", "die", "der", "das", "den", "dem", "und", "aber", "noch", "nicht",
+  "erledigt", "fertig", "gemacht", "hab", "habe", "ich", "mit", "durch", "aufgabe", "aufgaben", "abhaken", "hake",
+  "bitte", "mal", "schon", "jetzt", "heute", "alles", "auch", "doch", "dann", "von", "vom", "zum", "zur"]);
+
+/**
+ * Findet die offene Aufgabe, die der Satz meint. Füllwörter zählen nicht, und
+ * bei Gleichstand wird keine gewählt: abhaken oder löschen auf Verdacht trifft
+ * im Zweifel die falsche, bei Todoist gleich dort.
+ */
 export function aufgabeFinden(text) {
-  const worte = foldUm(text).split(/\W+/).filter((w) => w.length > 2);
+  const worte = foldUm(text).split(/\W+/).filter((w) => w.length > 2 && !FUELLWOERTER.has(w));
   let bester = null;
   let beste = 0;
+  let gleichauf = false;
   for (const a of alleAufgaben()) {
     if (a.erledigt) continue;
     const ziel = foldUm(a.text);
     const treffer = worte.filter((w) => ziel.includes(w)).length;
-    if (treffer > beste) { beste = treffer; bester = a; }
+    if (treffer > beste) { beste = treffer; bester = a; gleichauf = false; }
+    else if (treffer === beste && treffer > 0) gleichauf = true;
   }
-  return beste > 0 ? bester : null;
+  return beste > 0 && !gleichauf ? bester : null;
 }
 
 /**
@@ -2475,9 +2487,10 @@ export function tagesbriefingFuer(artVorgabe = "morgen", jetzt = Date.now(), fue
   // Höchstens fünf Aufgaben stehen im Blick, und davon nur die wichtigsten
   // ganz oben. Alles darüber ist Priorität 2 oder wartet. Zwölf Aufgaben
   // "heute" schafft niemand, und die Liste wird dann gar nicht angefangen.
-  const nachRang = (x, y) => (y.punkte || 0) - (x.punkte || 0);
+  // Stufe vor Punkten: eine Stufe 1 verliert nie gegen eine Stufe 2, auch
+  // wenn die Aufgabe durch das Muster eine Stufe vorgerückt ist.
+  const nachRang = (x, y) => (x.stufe - y.stufe) || ((y.punkte || 0) - (x.punkte || 0));
   aufgaben.sort(nachRang);
-  for (const a of aufgaben.filter((x) => x.stufe === 1).slice(5)) { a.stufe = 2; a.grund = "Priorität 2"; }
   for (const a of aufgaben.splice(5)) warten.push({ id: a.id, text: a.text, grund: a.grund || "" });
 
   const status = standardsUebersicht();
@@ -3627,10 +3640,13 @@ export function buildActions({ onChange, anhaenge = [], anbieter = provider() } 
       }
 
       if (art === "aufgabe") {
+        // Nie die letzte auf Verdacht: ohne Namen wird gefragt, und "alle"
+        // löscht keine Aufgabe, weil ein Satz sonst die ganze Liste leert.
+        if (gesucht === "*alle") return "Alle Aufgaben lösche ich nicht auf einen Satz. Nenn mir die eine, die weg soll.";
+        if (!gesucht) return "Welche Aufgabe soll weg? Nenn mir den Namen.";
         const offen = store.getAufgaben().filter((x) => !x.erledigt);
-        const treffer = gesucht
-          ? offen.find((x) => x.text.toLowerCase().includes(gesucht))
-          : offen[offen.length - 1];
+        const treffer = aufgabeFinden(gesucht)
+          || offen.find((x) => x.text.toLowerCase().includes(gesucht));
         if (!treffer) return "Die Aufgabe finde ich nicht. Sag mir den Wortlaut.";
         store.setAufgaben(store.getAufgaben().filter((x) => x.id !== treffer.id));
         changed();

@@ -39,7 +39,11 @@ export function abendroutineBeginn(wachBis: number): number {
   return wachBis - ABENDROUTINE_VOR_SCHLAF_MIN * 60000;
 }
 
-const GELD = /\b(geld|euro|rechnung|steuer|steuern|zahlung|zahlen|ueberweis\w*|miete|kredit|mahnung|finanzamt|gehalt|lohn|versicherung|konto|bank|frist|rueckerstattung|erstattung|abschlag|nachzahlung)\b|€|\d\s?(eur|euro)\b|\d{3,}\s?(k\b|tsd)/;
+// Zusammengesetzte Wörter zählen ("Stromrechnung", "Steuererklärung"), darum
+// stehen die eindeutigen Stämme ohne Wortgrenze davor. Bewusst nicht drin:
+// "Zahlen" (Zahlen lernen), "Bank" (Bank streichen), "Konto" (Konto Yoga) und
+// "Frist" allein. Eine falsche Stufe 1 verdrängt eine echte.
+const GELD = /rechnung|steuer(?!ung)|versicherung|erstattung|nachzahlung|mahnung|finanzamt|ueberweis|bezahl|zahlung|\b(geld|euro|miete|kredit|gehalt|lohn|abschlag)|€|\d\s?(eur|euro)\b|\d{3,}\s?(k\b|tsd)/;
 
 function falte(s: string): string {
   return s.toLowerCase().replace(/ä/g, "ae").replace(/ö/g, "oe").replace(/ü/g, "ue").replace(/ß/g, "ss");

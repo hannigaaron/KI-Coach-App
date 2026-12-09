@@ -1415,6 +1415,16 @@ function ruecknahmeAus(text: string): { art?: string; suche?: string; tag?: stri
     const suche = getraenk?.[1] ?? parseMealOffline(text).entries[0]?.name ?? tageszeit;
     return { art, ...(suche ? { suche } : {}), ...(tag ? { tag } : {}) };
   }
+  if (art === "aufgabe") {
+    // Der Name der Aufgabe, nicht die letzte. "Lösch die Aufgabe Angebot
+    // schreiben" löschte vorher die zuletzt angelegte, und "lösch alle
+    // Aufgaben" genau eine. Ohne erkannten Namen fragt die App nach.
+    if (/\balle\b/.test(text)) return { art, suche: "*alle" };
+    const suche = text
+      .replace(/\b(loesch\w*|entfern\w*|streich\w*|nimm|nehme|raus|weg|bitte|mal|die|den|das|der|aufgaben?|von der liste|aus der liste|von heute|von morgen|noch|doch|nicht)\b/g, " ")
+      .replace(/[^a-z0-9 ]+/g, " ").replace(/\s+/g, " ").trim();
+    return { art, ...(suche ? { suche } : {}), ...(tag ? { tag } : {}) };
+  }
   return { art, ...(tag ? { tag } : {}) };
 }
 
@@ -1707,7 +1717,7 @@ export async function runOffline(
   const ruecknahme = ruecknahmeAus(text);
   if (ruecknahme) {
     const antwort = await actions.eintragZuruecknehmen(ruecknahme);
-    const erledigt = !/^(Dazu finde ich|Für heute steht|Für gestern steht|Für vorgestern steht|Am .* steht|Es gibt)/.test(antwort);
+    const erledigt = !/^(Dazu finde ich|Für heute steht|Für gestern steht|Für vorgestern steht|Am .* steht|Es gibt|Die Aufgabe finde ich nicht|Welche Aufgabe|Alle Aufgaben)/.test(antwort);
     return { text: antwort, ausgeführt: erledigt ? ["Eintrag zurückgenommen"] : [], source: "offline" };
   }
 
@@ -1812,7 +1822,10 @@ export async function runOffline(
   }
   // Nur echte Produktmarken loesen eine Suche aus, und nur wenn der Satz ein
   // einzelnes Produkt nennt. Eine Aufzaehlung ist eine Mahlzeit.
-  if (MARKEN.some((m) => enthaeltMarke(text, m)) && !istAufzaehlung(text)) {
+  // Ein Termin mit "Müller" ist kein Produkt von Müller: mit Terminwörtern im
+  // Satz kommt der Kalenderzweig weiter unten zum Zug.
+  if (MARKEN.some((m) => enthaeltMarke(text, m)) && !istAufzaehlung(text)
+    && !/\b(termin\w*|kunde|kundin|verschieb\w*|verleg\w*|absag\w*|kalender|meeting|call)\b/.test(text)) {
     const gramm = extractGramm(text);
     // Der Haendlername gehoert nicht in den Suchbegriff: "Skyr von Lidl"
     // findet weniger als "Skyr".
@@ -2030,7 +2043,19 @@ export async function runOffline(
   // Abhaken vor dem Anlegen. "Angebot geschrieben, erledigt" enthaelt beides,
   // und wer abhaken will, bekam sonst dieselbe Aufgabe ein zweites Mal.
   if (pattern("erledigt", "abhaken", "hake ab", "fertig mit", "hab ich gemacht", "ist durch").test(text)) {
-    const antwort = await actions.aufgabeAbhaken({ text: nachricht });
+    // Eine Verneinung hakt nichts ab: "Die Steuer ist noch nicht erledigt"
+    // schloss vorher die Steuer, bei Todoist gleich dort. Gelesen wird je
+    // Satzteil, und nur ein Teil ohne Verneinung zählt.
+    const teile = nachricht.split(/,|;|\baber\b|\bund\b/i).map((t) => t.trim()).filter(Boolean);
+    const verneint = (t: string) => /\b(nicht|kein|keine|keinen|nie|noch offen|noch nix|nichts)\b/.test(foldUmlauts(t.toLowerCase()));
+    const gesagt = (t: string) => pattern("erledigt", "abhaken", "hake ab", "fertig mit", "hab ich gemacht", "ist durch").test(foldUmlauts(t.toLowerCase()));
+    const positiv = teile.filter((t) => gesagt(t) && !verneint(t));
+    if (positiv.length === 0 && verneint(nachricht)) {
+      return { text: "Alles klar, die Aufgabe bleibt offen. Ich habe nichts abgehakt.", ausgeführt, source: "offline" };
+    }
+    // Im Satzteil ohne Verb steht oft der Name ("Angebot erledigt, Steuer noch nicht").
+    const quelle = positiv.length ? positiv.join(" ") : nachricht;
+    const antwort = await actions.aufgabeAbhaken({ text: quelle });
     const gefunden = !antwort.startsWith("Die Aufgabe finde ich nicht");
     return { text: antwort, ausgeführt: gefunden ? ["Aufgabe abgehakt"] : [], source: "offline" };
   }
@@ -2234,6 +2259,18 @@ export async function runOffline(
     return { text: await actions.widerspruechePruefen(), ausgeführt, source: "offline" };
   }
 
+  // "Setz Angebot schreiben auf Priorität 1" ändert nichts, wenn nur sortiert
+  // wird, und "Tag sortiert" darunter wäre ein Scheinerfolg.
+  if (/\b(setz\w*|mach\w*|stuf\w*|aender\w*)\b.*\b(priorit\w*|wichtiger|unwichtiger|dringend\w*)\b|\bpriorit\w*\s+(runter|hoch)\b/.test(text)
+    && !/\b(was|welche\w*)\b/.test(text)) {
+    return {
+      text: "Die Priorität einer Aufgabe ändere ich ohne KI nicht. Ich habe nichts geändert. Die Einstufung steht an jeder Aufgabe unter Dein Tag, ein Tipp darauf schaltet sie weiter.",
+      ausgeführt,
+      source: "offline",
+      unverstanden: true,
+    };
+  }
+
   if (pattern("was zuerst", "womit anfangen", "als naechstes", "als nächstes", "was jetzt", "priorit", "reihenfolge", "was mache ich (jetzt|zuerst)",
     "rest des tages", "schaffe ich heute", "was kann warten", "to do", "todo", "aufgabenliste").test(text)) {
     return { text: await actions.aufgabenPriorisieren(), ausgeführt: [...ausgeführt, "Tag sortiert"], source: "offline" };
@@ -2249,13 +2286,37 @@ export async function runOffline(
     }
   }
 
-  if (pattern("ich muss noch", "nicht vergessen zu", "steht noch an", "auf die liste", "erinnere mich daran",
-    "aufgabe").test(text)) {
+  // Das Wort "Aufgabe" allein legt nichts an: "Zu viele Aufgaben heute" und
+  // "Verschieb die Aufgabe Steuer auf morgen" erzeugten vorher neue Einträge.
+  // Eine Aufgabe ändern oder verschieben kann der Regelweg nicht, und das sagt
+  // er, statt ein Duplikat anzulegen.
+  const aufgabeAendern = /\b(verschieb\w*|verleg\w*|schieb\w*|aender\w*|setz\w*|mach\w*|stuf\w*|streich\w*|umbenenn\w*|hoch|runter|wichtiger|unwichtiger|dringend\w*)\b/.test(text)
+    && /\b(aufgabe\w*|priorit\w*)\b/.test(text);
+  if (aufgabeAendern || /\b(zu viele?|wie viele?|welche|wie lang\w*)\b.*\baufgabe/.test(text)) {
+    return {
+      text: aufgabeAendern
+        ? "Eine bestehende Aufgabe ändern oder verschieben kann ich ohne KI nicht. Ich habe nichts geändert. Verschieben geht auf Dein Tag über das Kalender-Zeichen an der Aufgabe."
+        : "Dazu brauche ich die KI. Ich habe nichts eingetragen. Welche Aufgaben heute dran sind, siehst du unter Dein Tag.",
+      ausgeführt,
+      source: "offline",
+      unverstanden: true,
+    };
+  }
+
+  const anlegen = /^\s*(eine? )?(neue )?aufgabe\s*[:,-]/.test(text) || /^\s*(neue aufgabe|leg( mir)? (eine? )?(neue )?aufgabe)\b/.test(text)
+    || pattern("ich muss noch", "nicht vergessen zu", "steht noch an", "auf die liste", "erinnere mich daran").test(text)
+    || /\bals aufgabe\b/.test(text);
+  if (anlegen && !/\?\s*$/.test(text.trim())) {
     const inhalt = nachricht
-      .replace(/^.*?(ich muss noch|nicht vergessen zu|steht noch an|auf die liste|erinnere mich daran|aufgabe)\s*,?\s*/i, "")
+      .replace(/^.*?(ich muss noch|nicht vergessen zu|steht noch an|auf die liste|erinnere mich daran)\s*,?\s*/i, "")
+      .replace(/^\s*(?:leg(?: mir)?\s+)?(?:eine?\s+)?(?:neue\s+)?aufgabe\s*(?:an)?\s*[:,-]?\s*/i, "")
+      .replace(/\s+als aufgabe\s*(an)?\s*$/i, "")
+      .replace(/^[\s:,-]+/, "")
       .trim();
     if (inhalt.length >= 3) {
-      const antwort = await actions.aufgabeAnlegen({ text: inhalt });
+      // Frist und Dauer liest dieselbe Funktion wie bei "ich muss".
+      const auftrag = aufgabeMitFrist(`ich muss ${inhalt}`) ?? { text: inhalt };
+      const antwort = await actions.aufgabeAnlegen(auftrag);
       return { text: antwort, ausgeführt: ["Aufgabe angelegt"], source: "offline" };
     }
   }

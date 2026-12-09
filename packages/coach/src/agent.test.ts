@@ -1198,3 +1198,45 @@ test("wer nach einem Wert fragt, bekommt diesen Wert und nicht den ganzen Tag", 
   assert.equal((await runOffline("wie weit bin ich heute", a)).text, stand);
   assert.equal((await runOffline("wie viel Protein und Kalorien fehlen noch", a)).text, stand);
 });
+
+test("Aufgaben im Chat: nichts Falsches löschen, abhaken oder anlegen", async () => {
+  const lauf = async (satz: string) => { const log: string[] = []; const r = await runOffline(satz, stubActions(log)); return { log, text: r.text }; };
+
+  // Löschen mit Namen, nie die letzte auf Verdacht
+  assert.deepEqual((await lauf("Lösch die Aufgabe Angebot schreiben")).log, ["zurueck:aufgabe:angebot schreiben"]);
+  assert.deepEqual((await lauf("Lösch alle Aufgaben")).log, ["zurueck:aufgabe:*alle"]);
+
+  // Verneinung hakt nichts ab
+  for (const satz of ["Die Steuer ist noch nicht erledigt", "Hab ich noch nicht erledigt, Steuer"]) {
+    const r = await lauf(satz);
+    assert.deepEqual(r.log, [], satz);
+    assert.match(r.text, /nichts abgehakt/);
+  }
+  const gemischt = await lauf("Das Angebot ist erledigt, aber die Steuer noch nicht");
+  assert.equal(gemischt.log.length, 1);
+  assert.match(gemischt.log[0]!, /abhaken:.*Angebot/);
+  assert.ok(!/steuer/i.test(gemischt.log[0]!));
+  assert.deepEqual((await lauf("Rechnung ist erledigt")).log, ["abhaken:Rechnung ist erledigt"]);
+
+  // Termin mit Müller ist kein Produkt
+  for (const satz of ["Verschieb den Termin mit Müller auf Freitag 14 Uhr", "Lösch den Termin mit Kunde Müller", "Termin mit Müller absagen"]) {
+    const r = await lauf(satz);
+    assert.ok(!r.log.some((z) => z.startsWith("produkt")), `${satz}: ${r.log.join(",")}`);
+  }
+
+  // Das Wort Aufgabe legt nichts an
+  for (const satz of ["Zu viele Aufgaben heute", "Wie viele Aufgaben hab ich heute", "Verschieb die Aufgabe Steuer auf morgen", "Aufgabe Steuer ist fällig heute"]) {
+    const r = await lauf(satz);
+    assert.ok(!r.log.some((z) => z.startsWith("aufgabe:")), `${satz}: ${r.log.join(",")}`);
+  }
+  // Echtes Anlegen mit sauberem Titel
+  const neu = await lauf("Neue Aufgabe: Kunden anrufen");
+  assert.deepEqual(neu.log, ["aufgabe:Kunden anrufen"]);
+
+  // Priorität ändern ist kein Sortieren
+  for (const satz of ["Setz Angebot schreiben auf Priorität 1", "Priorität runter bei Steuer"]) {
+    const r = await lauf(satz);
+    assert.ok(!r.log.includes("prio"), satz);
+    assert.match(r.text, /ändere ich ohne KI nicht|nichts geändert/);
+  }
+});
