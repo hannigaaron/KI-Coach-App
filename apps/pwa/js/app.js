@@ -8195,6 +8195,7 @@ function mitteilungsBereicheZeigen() {
     `<button type="button" class="mb-chip${wahl.includes(b.id) ? " on" : ""}" data-mb="${b.id}" aria-pressed="${wahl.includes(b.id)}">${escapeHtml(b.titel)}</button>`).join("");
   $("mbAlle").checked = !!s.mitteilungenAlle;
   $("mbTitel").checked = !!s.mitteilungenMitTitel;
+  $("mbUeber").checked = !(s.mitteilungenAus || {}).ueberschneidung;
   $("mbZaehler").textContent = s.mitteilungenAlle || !wahl.length
     ? (s.mitteilungenAlle ? "Du bekommst alle Erinnerungen." : "Noch kein Bereich gewählt. Bis dahin kommen nur deine eigenen Erinnerungen und der Kalender.")
     : `${wahl.length} von ${MAX_BEREICHE} Bereichen gewählt. Nur dazu schickt daevo Erinnerungen.`;
@@ -8210,6 +8211,11 @@ $("mbListe").addEventListener("click", (event) => {
   mitteilungsBereicheZeigen();
   mitteilungenNativ();
   pushBereicheSenden();
+});
+$("mbUeber").addEventListener("change", () => {
+  const s = store.getSettings();
+  store.setSettings({ ...s, mitteilungenAus: { ...(s.mitteilungenAus || {}), ueberschneidung: !$("mbUeber").checked } });
+  mitteilungenNativ();
 });
 $("mbAlle").addEventListener("change", () => {
   store.setSettings({ ...store.getSettings(), mitteilungenAlle: $("mbAlle").checked });

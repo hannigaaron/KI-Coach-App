@@ -81,7 +81,7 @@ export function appleTermine(roh) {
       ...(t.kalenderQuelle ? { kalenderQuelle: String(t.kalenderQuelle) } : {}),
       // Zum Schreiben, `kalender-schreiben.js`. Fehlen sie, ist der Termin
       // nur lesbar, etwa aus einer älteren Hülle.
-      ...(t.eid ? { eid: String(t.eid), daevo: t.daevo === true, schreibbar: t.schreibbar === true } : {}),
+      ...(t.eid ? { eid: String(t.eid), daevo: t.daevo === true, ...(t.frei === true ? { frei: true } : {}), schreibbar: t.schreibbar === true } : {}),
     }));
 }
 

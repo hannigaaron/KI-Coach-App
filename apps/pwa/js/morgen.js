@@ -267,9 +267,14 @@ export function briefingHtml(b) {
     : "";
   const abschnitt = (a) => `<h3 class="mg-titel">${esc(a.titel)}</h3>`
     + (a.zeilen.length > 1 ? `<ul class="mg-liste">${a.zeilen.map((z) => `<li>${esc(z)}</li>`).join("")}</ul>` : `<p class="mg-warum">${esc(a.zeilen[0] || "")}</p>`);
+  // Mit der sortierten Ansicht stand der Hinweis auf Überschneidungen nirgends.
+  const konflikte = (b.punkte || []).filter((p) => p.konflikt?.length && p.art !== "essen");
+  const konfliktZeile = sortiert && konflikte.length
+    ? `<p class="mg-konflikt-zeile">! ${konflikte.slice(0, 3).map((p) => `${esc(p.titel)} überschneidet sich mit ${esc(p.konflikt.join(", "))}`).join(". ")}</p>`
+    : "";
   return `<div class="mg-ergebnis mg-tag">`
     + (fokus ? `<div class="mg-fokus"><span>Fokus heute</span><p>${esc(fokus.zeilen.join(" "))}</p></div>` : "")
-    + sortiert + leiste + rest.map(abschnitt).join("") + `</div>`;
+    + konfliktZeile + sortiert + leiste + rest.map(abschnitt).join("") + `</div>`;
 }
 
 /* ---------- Oberfläche ---------- */

@@ -5481,3 +5481,5 @@ button.ek-zuhause { flex: none; min-height: 0; padding: 6px 4px; border: 0; back
   box-shadow: none;
 }
 [data-ea]:focus-visible, [data-ep-art]:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+
+.mg-konflikt-zeile { margin: var(--s-3) 0; font-size: var(--t-sm); color: var(--warn); }

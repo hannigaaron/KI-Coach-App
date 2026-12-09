@@ -173,7 +173,7 @@ public class KalenderPlugin: CAPPlugin, CAPBridgedPlugin {
         // EventKit sucht höchstens vier Jahre am Stück, das Fenster der App
         // liegt mit 150 Tagen weit darunter.
         let suche = speicher.predicateForEvents(withStart: von, end: bis, calendars: nil)
-        let liste: [[String: Any]] = speicher.events(matching: suche).map { e in
+        let liste: [[String: Any]] = speicher.events(matching: suche).filter { $0.status != .canceled }.map { e in
             [
                 "uid": "\(e.calendarItemIdentifier)-\(Int(e.startDate.timeIntervalSince1970))",
                 "titel": e.title ?? "Termin",
@@ -188,6 +188,7 @@ public class KalenderPlugin: CAPPlugin, CAPBridgedPlugin {
                 "kalenderQuelle": e.calendar?.source?.title ?? "",
                 "eid": e.eventIdentifier ?? "",
                 "daevo": e.url?.scheme == "daevo",
+                "frei": e.availability == .free,
                 "schreibbar": e.calendar?.allowsContentModifications ?? false,
             ]
         }

@@ -2579,6 +2579,19 @@ export function aufgabeMitFrist(satz: string, heute = new Date()): { text: strin
     const ziel = tage.indexOf(tag[1]!);
     d.setDate(d.getDate() + ((ziel - d.getDay() + 7) % 7 || 7));
     faellig = iso(d);
+  } else if (/\bbis (?:heute|ende des tages)\b/.test(text)) {
+    faellig = iso(heute);
+  } else if (/\bin (\d{1,2}|einem|zwei|drei|vier|fuenf|einer) (tag(?:en)?|woche|wochen)\b/.test(text)) {
+    const m = /\bin (\d{1,2}|einem|zwei|drei|vier|fuenf|einer) (tag(?:en)?|woche|wochen)\b/.exec(text)!;
+    const z = ({ einem: 1, einer: 1, zwei: 2, drei: 3, vier: 4, fuenf: 5 } as Record<string, number>)[m[1]!] ?? Number(m[1]);
+    const d = new Date(heute); d.setDate(d.getDate() + z * (m[2]!.startsWith("woche") ? 7 : 1)); faellig = iso(d);
+  } else if (/\b(?:bis|am|zum)\s+(\d{1,2})\.\s?(\d{1,2})\.?(?:\s?(\d{2,4}))?/.test(text)) {
+    const m = /\b(?:bis|am|zum)\s+(\d{1,2})\.\s?(\d{1,2})\.?(?:\s?(\d{2,4}))?/.exec(text)!;
+    let j = m[3] ? Number(m[3]) : heute.getFullYear();
+    if (j < 100) j += 2000;
+    const d = new Date(j, Number(m[2]) - 1, Number(m[1]));
+    if (!m[3] && d.getTime() < new Date(heute.getFullYear(), heute.getMonth(), heute.getDate()).getTime()) d.setFullYear(j + 1);
+    if (!Number.isNaN(d.getTime()) && d.getMonth() === Number(m[2]) - 1) faellig = iso(d);
   } else if (/\b(bis )?uebermorgen\b/.test(text)) {
     const d = new Date(heute); d.setDate(d.getDate() + 2); faellig = iso(d);
   } else if (/\b(bis )?morgen\b/.test(text)) {
@@ -2592,9 +2605,12 @@ export function aufgabeMitFrist(satz: string, heute = new Date()): { text: strin
     minuten = Math.round(/^(stunde|stunden|std|h)$/.test(dauer[2]!) ? zahl * 60 : zahl);
   }
   rest = rest
-    .replace(/\s*,?\s*(das|es|dauert|braucht|so|etwa|ungefähr|ca\.?)\b.*$/i, "")
+    .replace(/(?<=\S)\s*,?\s*(das|es|dauert|braucht|so|etwa|ungefähr|ca\.?)\b.*$/i, "")
     .replace(/\b(bis|am)\s+(sonntag|montag|dienstag|mittwoch|donnerstag|freitag|samstag|morgen|übermorgen)\b\s*/i, "")
     .replace(/\b(bis\s+)?(morgen|übermorgen)\b\s*/i, "")
+    .replace(/\bbis (?:heute|ende des tages)\b\s*/i, "")
+    .replace(/\bin (?:\d{1,2}|einem|einer|zwei|drei|vier|fünf) (?:tagen?|wochen?)\b\s*/i, "")
+    .replace(/\b(?:bis|am|zum)\s+\d{1,2}\.\s?\d{1,2}\.?(?:\s?\d{2,4})?\s*/i, "")
     .trim();
   if (rest.length < 3) return null;
   const titel = rest.charAt(0).toUpperCase() + rest.slice(1);

@@ -1375,3 +1375,19 @@ test("Zwei Angaben in einem Satz werden beide eingetragen", async () => {
   const b = await lauf("Ich hab 200 g Quark gegessen und 500 ml Wasser getrunken");
   assert.ok(b.log.some((l) => l.startsWith("mahlzeit:")) && b.log.some((l) => l.startsWith("wasser")), b.log.join(";"));
 });
+
+test("Fristen: heute, in drei Tagen, 15.12.", () => {
+  const h = new Date(2026, 11, 9);
+  assert.equal(aufgabeMitFrist("Ich muss die Rechnung schreiben bis heute", h)?.faellig, "2026-12-09");
+  assert.equal(aufgabeMitFrist("Ich muss das Angebot schicken in 3 Tagen", h)?.faellig, "2026-12-12");
+  const a = aufgabeMitFrist("Ich muss die Steuer machen bis 15.12.", h);
+  assert.equal(a?.faellig, "2026-12-15");
+  assert.equal(a?.text, "Die Steuer machen");
+});
+
+test("Aufgabe anlegen mit Doppelpunkt und Gewicht plus Essen in einem Satz", async () => {
+  const a = await lauf("Aufgabe anlegen: Reel posten");
+  assert.ok(a.log.some((l) => l.startsWith("aufgabe")), a.log.join(";"));
+  const b = await lauf("Ich wiege 84 kg und hab 3 Eier gegessen");
+  assert.ok(b.log.some((l) => l.startsWith("gewicht")) && b.log.some((l) => l.startsWith("mahlzeit:")), b.log.join(";"));
+});

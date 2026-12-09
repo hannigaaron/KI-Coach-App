@@ -1313,22 +1313,28 @@ Oberfläche, Überschneidungen). Behoben:
   Anführungszeichen im Titel werden zu `'`, sonst blieb auf dem
   Sperrbildschirm ein Titelrest stehen.
 
-Offen, bewusst: Trainings im Kalender mit Titeln wie "Training: Pull" werden
-von `bereichVon` nicht als Fitness erkannt und können doppelt im Briefing
-stehen; `mitteilungenAus.ueberschneidung` hat keinen Schalter in der
-Oberfläche; ein Konflikt, der erst nach 20 Uhr oder für heute entsteht, kommt
-nur als Bild und im Morgenbriefing, nicht als Mitteilung; im Morgen
-Check-in fehlt das "!" (der Zweig in `briefingHtml` ist tot); Apple Kalender
-liefert abgesagte Termine ungefiltert an die App; mehrere Absichten in einem
-Satz mit Aufgaben oder Fristen ("bis 15.12.", "in 3 Tagen") liest der
-Regelweg nicht; `window.print` auf dem iPhone und der ganze Swift Teil
-sind ungeprüft.
+Danach nachgezogen: Fristen "bis heute", "in 3 Tagen" und "bis 15.12." liest
+`aufgabeMitFrist` (und eine Aufgabe, die mit "das" beginnt, verschwindet nicht
+mehr). Titel wie "Training: Pull", "Ganzkörper B" oder "Push" zählen im Balance
+Board als Fitness, `Personal Training` und Kundentermine bleiben Arbeit. Im
+Morgen Check-in steht bei sortierter Ansicht eine Zeile "! X überschneidet
+sich mit Y". Unter Benachrichtigungen schaltet "Am Abend davor auf
+überschneidende Termine hinweisen" die Meldung ab,
+`mitteilungenAus.ueberschneidung`. `KalenderPlugin.termine` lässt abgesagte
+Termine weg und meldet `frei` (Swift nicht kompiliert).
+
+Offen, bewusst: ein Konflikt, der erst nach 20 Uhr oder für heute entsteht,
+kommt nur als Bild und im Morgenbriefing, nicht als Mitteilung (dafür bräuchte
+es Fernpush); mehrere Absichten in einem Satz mit Aufgaben ("Aufgabe und
+Essen") läuft weiter über die KI; die Serife in den Alternativen unter
+"Anderes Gericht" und der Umbruch von "kcal" bei 320 Pixeln; `window.print`
+auf dem iPhone und der ganze Swift Teil sind ungeprüft.
 
 ## Befehle
 
 ```bash
 npm install
-npm test           # 1721 Tests
+npm test           # 1723 Tests
 npm run serve:pwa  # Web App auf http://localhost:8080
 npm run dev        # API auf http://localhost:8787
 npm run build:pwa  # statische Ausgabe nach dist-pages
