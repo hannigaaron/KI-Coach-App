@@ -111,6 +111,10 @@ import {
   steigerung,
   essensplanBauen,
   essensplanText,
+  essensplanAnpassen,
+  essensplanMonat,
+  REZEPTE as REZEPTE_ALLE,
+  aenderungsSchluessel,
   personenBereinigen,
 } from "@daevo/core";
 import { brain } from "./brain.js";
@@ -2630,26 +2634,61 @@ export function rezeptVorschlaege({ art, jetzt = new Date() } = {}) {
  * statt mit denen vom Montag. Ein Plan, der älter als sechs Tage ist, beginnt
  * neu ab heute.
  */
-export function essensplanRechnen({ neu = false, andere = false, heute = todayIso() } = {}) {
+export function essensplanRechnen({ neu = false, andere = false, monat, heute = todayIso() } = {}) {
   const s = store.getSettings();
   let stand = s.essensplan;
+  const istMonat = monat ?? stand?.monat === true;
   const alt = stand?.start ? (Date.parse(`${heute}T12:00:00`) - Date.parse(`${stand.start}T12:00:00`)) / 86400000 : Infinity;
-  if (neu || !stand || alt < 0 || alt > 6) stand = { start: heute, variante: 0 };
-  if (andere) stand = { ...stand, variante: (stand.variante || 0) + 1 };
-  if (stand !== s.essensplan) store.setSettings({ ...store.getSettings(), essensplan: stand });
+  const zuAlt = alt < 0 || alt > (istMonat ? 27 : 6);
+  // Neu, anderer Plan oder anderer Zeitraum: die eigenen Änderungen gehören zum alten Plan und fallen weg.
+  if (neu || !stand || zuAlt || andere || istMonat !== (stand.monat === true)) {
+    stand = { start: neu || !stand || zuAlt || istMonat !== (stand.monat === true) ? heute : stand.start, variante: andere ? ((stand?.variante || 0) + 1) : (neu || !stand || zuAlt ? 0 : stand.variante || 0), monat: istMonat };
+  }
+  if (JSON.stringify(stand) !== JSON.stringify(s.essensplan)) store.setSettings({ ...store.getSettings(), essensplan: stand });
   const profil = store.getProfile() || {};
   const ziel = (tag) => {
     const t = dayNumbers(tag).targets;
     return { kcal: t.kcal, proteinG: t.proteinG, fatG: t.fatG, carbsG: t.carbsG };
   };
-  return essensplanBauen({
+  const eingabe = {
     ziel: ziel(stand.start), zielFuer: ziel, start: stand.start, variante: stand.variante || 0,
     ernaehrung: ernaehrungMitNotizen(profil), vorrat: store.getFridge(),
     personen: haushaltLesen(),
     ...planWunschFuerKern(),
     // Zucker nur ums Training: an Tagen mit Krafttraining oder Sport im Profil.
     trainingstag: (tag) => (profil.sessions || []).some((x) => x.weekday === new Date(`${tag}T12:00:00`).getDay()),
-  });
+  };
+  const plan = istMonat ? essensplanMonat(eingabe) : essensplanBauen(eingabe);
+  return essensplanAnpassen(plan, stand.aenderungen || {}, { vorrat: eingabe.vorrat });
+}
+
+/** Ändert eine Mahlzeit im Plan: anderes Gericht oder Portion. `null` setzt sie zurück. */
+export function essensplanAendern(datum, art, aenderung) {
+  const s = store.getSettings();
+  if (!s.essensplan) essensplanRechnen();
+  const stand = store.getSettings().essensplan;
+  const alle = { ...(stand.aenderungen || {}) };
+  const k = aenderungsSchluessel(datum, art);
+  if (aenderung === null) delete alle[k];
+  else alle[k] = { ...(alle[k] || {}), ...aenderung };
+  store.setSettings({ ...store.getSettings(), essensplan: { ...stand, aenderungen: alle } });
+  return essensplanRechnen();
+}
+
+/** Die gespeicherten eigenen Änderungen am Plan, für die Anzeige. */
+export function essensplanAenderungenLesen() {
+  return store.getSettings().essensplan?.aenderungen || {};
+}
+
+/** Andere Gerichte für genau diese Mahlzeit, gerechnet auf ihr Ziel, nach Passung. Höchstens acht. */
+export function essensplanAlternativen(datum, art) {
+  const plan = essensplanRechnen();
+  const m = plan.tage.find((t) => t.datum === datum)?.mahlzeiten.find((x) => x.art === art);
+  if (!m) return [];
+  const w = planWunschLesen();
+  const rezepte = REZEPTE_ALLE.filter((r) => r.art === "snack" || !w.maxMinuten || r.minuten <= w.maxMinuten);
+  const { empfehlungen } = rezeptEmpfehlungen({ ziel: m.empfehlung.ziel, art, ernaehrung: ernaehrungMitNotizen(store.getProfile() || {}), vorrat: store.getFridge(), rezepte });
+  return empfehlungen.filter((x) => x.rezept.id !== m.empfehlung.rezept.id).slice(0, 8);
 }
 
 const PLAN_ARTEN = ["fruehstueck", "mittagessen", "abendessen", "snack"];

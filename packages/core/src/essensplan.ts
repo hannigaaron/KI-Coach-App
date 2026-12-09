@@ -62,6 +62,8 @@ export interface PlanMahlzeit {
    * heisst, es steht vom Vortag im Kühlschrank.
    */
   vorkochen?: "doppelt" | "vorgekocht";
+  /** Der Nutzer hat Gericht oder Portion selbst geändert. */
+  geaendert?: boolean;
 }
 
 export interface PlanTag {
@@ -580,4 +582,96 @@ function tagPlus(iso: string, n: number): string {
   const d = new Date(`${iso}T12:00:00Z`);
   d.setUTCDate(d.getUTCDate() + n);
   return d.toISOString().slice(0, 10);
+}
+
+
+/** Eine eigene Änderung an einer Mahlzeit: anderes Gericht und/oder Portion. */
+export interface Aenderung { rezeptId?: string; faktor?: number }
+/** Schlüssel: "JJJJ-MM-TT|mittagessen". */
+export type Aenderungen = Record<string, Aenderung>;
+
+export const aenderungsSchluessel = (datum: string, art: string) => `${datum}|${art}`;
+
+const FAKTOR_GRENZE = { min: 0.5, max: 1.5 };
+
+function gerundet(w: Werte): Werte {
+  return { kcal: Math.round(w.kcal), proteinG: Math.round(w.proteinG), fatG: Math.round(w.fatG), carbsG: Math.round(w.carbsG) };
+}
+
+/**
+ * Legt die eigenen Änderungen über den gerechneten Plan. Gespeichert werden
+ * nur die Änderungen, nicht der Plan: ändert sich ein Gewicht, rechnet der
+ * Rest neu, und was der Nutzer festgelegt hat, bleibt stehen. Nährwerte
+ * kommen auch hier aus den Zutaten (`rezeptPortion`). Passt ein getauschtes
+ * Gericht nicht mehr zu einem Doppelt-Kochen-Paar, fällt die Markierung bei
+ * beiden Tagen weg: wer tauscht, kocht an diesem Abend nicht doppelt.
+ */
+export function essensplanAnpassen(
+  plan: Essensplan,
+  aenderungen: Aenderungen = {},
+  optionen: { vorrat?: string[]; rezepte?: Rezept[] } = {},
+): Essensplan {
+  if (!Object.keys(aenderungen).length) return plan;
+  const rezepte = optionen.rezepte ?? REZEPTE;
+  const tage: PlanTag[] = plan.tage.map((t) => {
+    const mahlzeiten = t.mahlzeiten.map((m): PlanMahlzeit => {
+      const a = aenderungen[aenderungsSchluessel(t.datum, m.art)];
+      if (!a) return m;
+      let emp = m.empfehlung;
+      const neu = a.rezeptId && a.rezeptId !== emp.rezept.id ? rezepte.find((r) => r.id === a.rezeptId) : undefined;
+      if (neu) {
+        const { faktor, posten } = rezeptPortion(neu, emp.ziel.kcal);
+        const summe = gerundet(summeAus(posten));
+        emp = { rezept: neu, faktor, posten, summe, ziel: emp.ziel, passung: passung(summe, emp.ziel), imVorrat: [] };
+      }
+      const f = Number(a.faktor);
+      if (Number.isFinite(f) && f > 0 && f !== 1) {
+        const g = Math.min(FAKTOR_GRENZE.max, Math.max(FAKTOR_GRENZE.min, f));
+        const { faktor, posten } = rezeptPortion(emp.rezept, emp.summe.kcal * g);
+        const summe = gerundet(summeAus(posten));
+        emp = { ...emp, faktor, posten, summe, passung: passung(summe, emp.ziel) };
+      }
+      return { ...m, empfehlung: emp, geaendert: true };
+    });
+    return { ...t, mahlzeiten };
+  });
+  // Paare prüfen: doppelt gekocht gilt nur, wenn der nächste Abend dasselbe Gericht trägt.
+  const abend = (i: number) => tage[i]?.mahlzeiten.find((m) => m.art === "abendessen");
+  for (let i = 0; i < tage.length; i++) {
+    const heute = abend(i);
+    if (heute?.vorkochen === "doppelt") {
+      const morgen = abend(i + 1);
+      if (!morgen || morgen.vorkochen !== "vorgekocht" || morgen.empfehlung.rezept.id !== heute.empfehlung.rezept.id) {
+        delete heute.vorkochen;
+        if (morgen?.vorkochen === "vorgekocht") delete morgen.vorkochen;
+      }
+    } else if (heute?.vorkochen === "vorgekocht") {
+      const gestern = abend(i - 1);
+      if (!gestern || gestern.vorkochen !== "doppelt") delete heute.vorkochen;
+    }
+  }
+  for (const t of tage) {
+    t.summe = gerundet(summeAus([...t.mahlzeiten.flatMap((m) => m.empfehlung.posten), ...t.ergaenzung]));
+    t.passung = passung(t.summe, t.ziel);
+  }
+  return { ...plan, tage, einkauf: einkaufAus(tage, optionen.vorrat ?? [], plan.personen) };
+}
+
+/**
+ * Ein Monat: vier Wochen hintereinander, jede mit eigener Variante, damit
+ * nicht jede Woche dieselben Gerichte trägt. Jede Woche ist ein eigener Plan
+ * mit eigenen Paaren zum Vorkochen. Die Einkaufsliste zählt alles zusammen.
+ */
+export function essensplanMonat(e: EssensplanEingabe, wochen = 4): Essensplan {
+  const teile = Array.from({ length: wochen }, (_, w) =>
+    essensplanBauen({ ...e, start: tagPlus(e.start, w * 7), tage: 7, variante: (e.variante ?? 0) * wochen + w }));
+  const tage = teile.flatMap((t) => t.tage);
+  return {
+    tage,
+    einkauf: einkaufAus(tage, e.vorrat ?? [], e.personen ?? []),
+    hinweise: [...new Set(teile.flatMap((t) => t.hinweise))],
+    luecken: teile.flatMap((t) => t.luecken),
+    variante: e.variante ?? 0,
+    personen: e.personen ?? [],
+  };
 }

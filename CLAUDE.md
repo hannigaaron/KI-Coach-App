@@ -3865,8 +3865,19 @@ Allergien, Unverträglichkeiten, Ausschlüsse, Abneigungen, Geräte und Schritte
 gehen ins Profil und gelten damit auch für Rezepte und Coach, die Wahl der
 Mahlzeiten, die längste Kochzeit (`maxMinuten`, gilt nicht für Snacks) und das
 Vorkochen in `settings.planWunsch`. Bei Erkrankungen verweist der Block auf
-Ärztin oder Arzt. Noch offen vom Pro Ernährungsplan: der Monatsplan, das
-Bearbeiten im Plan (tauschen, Mengen) und das PDF zum Drucken.
+Ärztin oder Arzt.
+
+Monat: `essensplanMonat` im Kern baut vier Wochenpläne hintereinander, jede mit
+eigener Variante und eigenen Vorkochen Paaren, die Einkaufsliste zählt alles.
+Bearbeiten: `essensplanAnpassen` legt `settings.essensplan.aenderungen`
+(Schlüssel `Datum|Mahlzeit`, Gericht und/oder Portion 0,5 bis 1,5) über den
+gerechneten Plan, Nährwerte weiter aus den Zutaten. Gespeichert wird nur die
+Änderung. Wer am Abend eines Vorkochen Paars tauscht, nimmt die Markierung bei
+beiden Tagen weg. Neu rechnen, anderer Plan oder anderer Zeitraum verwirft die
+Änderungen. Drucken: `plan-druck.js` baut Übersicht, Einkaufsliste zum
+Abhaken und jedes Rezept, `window.print()` zeigt nur `#druck` (A4 quer). Im
+Browser als PDF geprüft, auf dem iPhone und in der Capacitor Hülle nicht: ob
+`window.print` dort einen Druck oder Teilen Dialog öffnet, ist offen.
 
 ### Snacks, Vorlieben und fleischlose Tage
 

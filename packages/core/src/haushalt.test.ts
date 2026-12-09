@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { essensplanBauen } from "./essensplan.js";
+import { aenderungsSchluessel, essensplanAnpassen, essensplanBauen, essensplanMonat } from "./essensplan.js";
+import { REZEPTE } from "./rezepte-daten.js";
 import { mahlzeitFaktor, personFaktor, personenBereinigen, type Person } from "./haushalt.js";
 
 const ZIEL = { kcal: 3000, proteinG: 175, fatG: 85, carbsG: 380 };
@@ -50,4 +51,43 @@ test("Zeitgrenze und Mahlzeitenwahl wirken im Plan, Snacks bleiben von der Zeit 
     assert.deepEqual([...new Set(t.mahlzeiten.map((m) => m.art))].sort(), ["abendessen", "fruehstueck"]);
     for (const m of t.mahlzeiten) assert.ok(m.empfehlung.rezept.minuten <= 20, `${m.empfehlung.rezept.name} ${m.empfehlung.rezept.minuten}`);
   }
+});
+
+test("Monat: 28 Tage, vier Wochen mit Abwechslung, Einkauf zählt alles", () => {
+  const m = essensplanMonat({ ziel: ZIEL, start: START });
+  assert.equal(m.tage.length, 28);
+  assert.equal(m.tage[27]!.datum, "2026-11-29");
+  const einmal = essensplanBauen({ ziel: ZIEL, start: START });
+  const ids = (p: typeof m) => new Set(p.tage.flatMap((t) => t.mahlzeiten.map((x) => x.empfehlung.rezept.id)));
+  assert.ok(ids(m).size > ids(einmal).size, `${ids(m).size} gegen ${ids(einmal).size}`);
+  assert.ok(m.einkauf.reduce((s, x) => s + x.gramm, 0) > 3 * einmal.einkauf.reduce((s, x) => s + x.gramm, 0));
+});
+
+test("Tauschen und Portion ändern rechnet Tag und Einkauf neu, Nährwerte aus den Zutaten", () => {
+  const plan = essensplanBauen({ ziel: ZIEL, start: START });
+  const tag = plan.tage[2]!;
+  const mittag = tag.mahlzeiten.find((x) => x.art === "mittagessen")!;
+  const anderes = REZEPTE.find((r) => r.art === mittag.empfehlung.rezept.art && r.id !== mittag.empfehlung.rezept.id)!;
+  const neu = essensplanAnpassen(plan, { [aenderungsSchluessel(tag.datum, "mittagessen")]: { rezeptId: anderes.id } });
+  const m2 = neu.tage[2]!.mahlzeiten.find((x) => x.art === "mittagessen")!;
+  assert.equal(m2.empfehlung.rezept.id, anderes.id);
+  assert.equal(m2.geaendert, true);
+  const sum = neu.tage[2]!.mahlzeiten.flatMap((x) => x.empfehlung.posten).concat(neu.tage[2]!.ergaenzung).reduce((s, p) => s + p.kcal, 0);
+  assert.equal(neu.tage[2]!.summe.kcal, Math.round(sum));
+  // Andere Tage bleiben unberührt.
+  assert.deepEqual(neu.tage[0], plan.tage[0]);
+  // Kleinere Portion: weniger kcal, auch im Einkauf.
+  const klein = essensplanAnpassen(plan, { [aenderungsSchluessel(tag.datum, "mittagessen")]: { faktor: 0.7 } });
+  assert.ok(klein.tage[2]!.mahlzeiten.find((x) => x.art === "mittagessen")!.empfehlung.summe.kcal < mittag.empfehlung.summe.kcal);
+  // Ohne Änderungen ist es derselbe Plan.
+  assert.equal(essensplanAnpassen(plan, {}), plan);
+});
+
+test("Tausch am Abend eines Vorkochen-Paars nimmt die Markierung bei beiden Tagen weg", () => {
+  const plan = essensplanBauen({ ziel: ZIEL, start: START });
+  const i = plan.tage.findIndex((t) => t.mahlzeiten.some((m) => m.vorkochen === "doppelt"));
+  assert.ok(i >= 0);
+  const anderes = REZEPTE.find((r) => r.art === "hauptmahlzeit" && r.id !== plan.tage[i]!.mahlzeiten.find((m) => m.art === "abendessen")!.empfehlung.rezept.id)!;
+  const neu = essensplanAnpassen(plan, { [aenderungsSchluessel(plan.tage[i]!.datum, "abendessen")]: { rezeptId: anderes.id } });
+  for (const k of [i, i + 1]) assert.equal(neu.tage[k]!.mahlzeiten.find((m) => m.art === "abendessen")!.vorkochen, undefined);
 });

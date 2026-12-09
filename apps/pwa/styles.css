@@ -5426,3 +5426,42 @@ button.ek-zuhause { flex: none; min-height: 0; padding: 6px 4px; border: 0; back
 .ea-gruppe { border: 0; padding: 0; margin: var(--s-3) 0; display: flex; flex-wrap: wrap; gap: var(--s-2) var(--s-4); font-size: var(--t-sm, 14px); }
 .ea-gruppe legend { width: 100%; padding: 0; font-weight: 600; margin-bottom: var(--s-1, 4px); }
 .ea-gruppe label { display: inline-flex; align-items: center; gap: 6px; }
+
+/* Plan bearbeiten */
+.ep-bearbeiten { display: flex; flex-wrap: wrap; gap: var(--s-2); margin: var(--s-3) 0; }
+.ep-alternativen { list-style: none; margin: 0 0 var(--s-3); padding: 0; display: grid; gap: var(--s-2); }
+.ep-alternativen button { width: 100%; text-align: left; display: grid; gap: 2px; padding: var(--s-3); border-radius: 14px; background: var(--flaeche); box-shadow: var(--haarlinie); }
+.ep-alternativen small { color: var(--muted); }
+
+/* Druck: nur der Plan, hell auf Papier, A4 quer. */
+#druck { display: none; }
+@media print {
+  @page { size: A4 landscape; margin: 12mm; }
+  body.druckt > *:not(#druck) { display: none !important; }
+  body.druckt #druck { display: block !important; color: #000; background: #fff; font: 11px/1.4 system-ui, sans-serif; }
+  body.druckt { background: #fff !important; }
+  .pd-seite { page-break-after: always; }
+  .pd-seite h1 { font-size: 22px; margin: 0 0 2mm; }
+  .pd-seite h2 { font-size: 18px; margin: 0 0 4mm; }
+  .pd-unter { margin: 0 0 4mm; color: #444; }
+  .pd-tabelle { width: 100%; border-collapse: collapse; table-layout: fixed; margin-bottom: 6mm; page-break-inside: avoid; }
+  .pd-tabelle caption { text-align: left; font-weight: 700; padding: 2mm 0; }
+  .pd-tabelle th, .pd-tabelle td { border: 1px solid #999; padding: 2mm; vertical-align: top; overflow-wrap: anywhere; }
+  .pd-tabelle th { background: #eee; text-align: left; font-weight: 600; }
+  .pd-tabelle small { display: block; color: #555; margin-top: 1mm; }
+  .pd-summe td { background: #f6f6f6; }
+  .pd-fuss { color: #555; font-size: 9px; }
+  .pd-einkauf { list-style: none; padding: 0; margin: 0; columns: 3; column-gap: 8mm; }
+  .pd-einkauf li { break-inside: avoid; padding: 1.5mm 0; border-bottom: 1px solid #ddd; display: flex; gap: 3mm; align-items: baseline; }
+  .pd-einkauf b { margin-left: auto; }
+  .pd-einkauf small { color: #666; }
+  .pd-box { width: 3mm; height: 3mm; border: 1px solid #000; flex: none; }
+  .pd-rezept { break-inside: avoid; margin-bottom: 6mm; }
+  .pd-rezept h3 { font-size: 14px; margin: 0 0 1mm; }
+  .pd-rezept p { margin: 0 0 2mm; color: #444; }
+  .pd-rezept ul { list-style: none; padding: 0; margin: 0 0 2mm; }
+  .pd-rezept li { display: flex; gap: 3mm; }
+  .pd-rezept li b { margin-left: auto; }
+  .pd-rezept li i { color: #444; min-width: 28mm; text-align: right; }
+  .pd-rezept ol { margin: 0; padding-left: 5mm; }
+}
