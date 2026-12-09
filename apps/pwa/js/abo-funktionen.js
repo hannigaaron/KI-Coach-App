@@ -26,9 +26,9 @@ export const ABO_FUNKTIONEN = [
   { id: "plan_druck", name: "Plan als PDF drucken", plus: false, pro: true, werbung: "Plan als PDF für den Kühlschrank" },
 ];
 
-/** Funktionen, die nur Pro hat. Daraus entstehen die Haken im Abo Fenster. */
+/** Funktionen mit Werbetext für Pro: was nur Pro hat und was bei Pro mehr ist. Daraus entstehen die Haken im Abo Fenster. */
 export function nurPro() {
-  return ABO_FUNKTIONEN.filter((f) => f.pro && !f.plus);
+  return ABO_FUNKTIONEN.filter((f) => f.pro && f.werbung);
 }
 
 /**

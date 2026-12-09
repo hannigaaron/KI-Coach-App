@@ -42,8 +42,8 @@ test("der ganze Ernährungsplan ist Pro: Woche, Monat, Einstellen, Familie, Bear
 test("das Abo Fenster nennt jede Pro Funktion, und Plus nennt keine davon", () => {
   const pro = ABO_STUFEN.find((s) => s.id === "pro").punkte.join("\n");
   const plus = ABO_STUFEN.find((s) => s.id === "plus").punkte.join("\n");
+  for (const f of ABO_FUNKTIONEN.filter((x) => x.pro && !x.plus)) assert.ok(f.werbung, `${f.id} braucht einen Werbetext`);
   for (const f of nurPro()) {
-    assert.ok(f.werbung, `${f.id} braucht einen Werbetext`);
     assert.ok(pro.includes(f.werbung), f.id);
     assert.ok(!plus.includes(f.werbung), f.id);
   }

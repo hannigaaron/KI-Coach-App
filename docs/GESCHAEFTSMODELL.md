@@ -37,10 +37,17 @@ Grund zu existieren. Dein Vorteil liegt woanders:
 
 ## Vorgeschlagene Stufen
 
-- Gratis: Erfassung per Text, Tagesziele, drei Erinnerungen pro Tag.
-- Premium, 12 bis 19 Euro im Monat: Spracheingabe, Kühlschrankvorschläge,
-  Apple Health Anbindung, alle Erinnerungen, Wochenauswertung.
-- Coaching, 99 Euro und mehr: Premium plus Betreuung durch dich.
+Stand Dezember 2026, eine Tabelle im Code, `ABO_FUNKTIONEN` in
+`apps/pwa/js/abo-funktionen.js`. Es gibt keine Gratisstufe: sieben Tage
+Testphase mit allem, danach ist die App gesperrt.
+
+- Plus, 11,99 Euro im Monat oder 99,99 im Jahr: Coach mit bis zu 250
+  Nachrichten, Fotos, Rezepte, fünf eigene Rezepte, Trainingspläne.
+- Pro, 19,99 Euro im Monat oder 159,99 im Jahr: alles aus Plus, bis zu 700
+  Nachrichten, eigene Rezepte ohne Grenze, Trainingsplan mit Anpassung nach
+  acht Wochen und der ganze Ernährungsplan (Woche, Monat, Familie, Bearbeiten,
+  stressige Tage, PDF).
+- Coaching mit Betreuung durch dich bleibt ein eigenes Angebot ausserhalb der App.
 
 Die Preisspanne ist eine Setzung, kein Ergebnis einer Marktanalyse. Teste sie an
 zwanzig deiner Kunden, bevor du dich festlegst.

@@ -82,7 +82,8 @@ test("Stressiger Tag: Gerichte bis 15 Minuten, Snacks und Aufgewärmtes bleiben,
   const mit = essensplanAnpassen(plan, { [aenderungsSchluessel(d, "stress")]: { stress: true }, [aenderungsSchluessel(d, m0.art)]: { rezeptId: eigen.id } });
   assert.equal(mit.tage[i]!.mahlzeiten.find((m) => m.art === m0.art)!.empfehlung.rezept.id, eigen.id);
   // Die anderen Tage bleiben.
-  assert.deepEqual(neu.tage.filter((_, k) => k !== i), plan.tage.filter((_, k) => k !== i));
+  // Der Tag danach darf mitwandern: ein Vorkochen Paar bleibt zusammen.
+  assert.deepEqual(neu.tage.filter((_, k) => k !== i && k !== i + 1), plan.tage.filter((_, k) => k !== i && k !== i + 1));
 });
 
 test("Monat: 28 Tage, Einkauf zählt alles", () => {
@@ -120,4 +121,60 @@ test("Tausch am Abend eines Vorkochen-Paars nimmt die Markierung bei beiden Tage
   const anderes = REZEPTE.find((r) => r.art === "hauptmahlzeit" && r.id !== plan.tage[i]!.mahlzeiten.find((m) => m.art === "abendessen")!.empfehlung.rezept.id)!;
   const neu = essensplanAnpassen(plan, { [aenderungsSchluessel(plan.tage[i]!.datum, "abendessen")]: { rezeptId: anderes.id } });
   for (const k of [i, i + 1]) assert.equal(neu.tage[k]!.mahlzeiten.find((m) => m.art === "abendessen")!.vorkochen, undefined);
+});
+
+test("Ein gespeicherter Tausch fliegt raus, wenn das Gericht inzwischen gesperrt ist", () => {
+  const plan = essensplanBauen({ ziel: ZIEL, start: START });
+  const m = plan.tage[2]!.mahlzeiten.find((x) => x.art === "mittagessen")!;
+  const mitSoja = REZEPTE.find((r) => r.art === m.empfehlung.rezept.art && r.zutaten.some((z) => z.z === "sojasauce"))!;
+  assert.ok(mitSoja);
+  const key = aenderungsSchluessel(plan.tage[2]!.datum, "mittagessen");
+  const ohne = essensplanAnpassen(plan, { [key]: { rezeptId: mitSoja.id } }, { ernaehrung: { allergien: ["Soja"] } });
+  assert.notEqual(ohne.tage[2]!.mahlzeiten.find((x) => x.art === "mittagessen")!.empfehlung.rezept.id, mitSoja.id);
+  const mit = essensplanAnpassen(plan, { [key]: { rezeptId: mitSoja.id } }, { ernaehrung: {} });
+  assert.equal(mit.tage[2]!.mahlzeiten.find((x) => x.art === "mittagessen")!.empfehlung.rezept.id, mitSoja.id);
+});
+
+test("Kleiner und Größer wirken auch an der Grenze der Empfehlung", () => {
+  const plan = essensplanBauen({ ziel: { kcal: 1500, proteinG: 110, fatG: 50, carbsG: 170 }, start: START });
+  const k = aenderungsSchluessel(plan.tage[0]!.datum, "mittagessen");
+  const alt = plan.tage[0]!.mahlzeiten.find((x) => x.art === "mittagessen")!.empfehlung.summe.kcal;
+  const klein = essensplanAnpassen(plan, { [k]: { faktor: 0.5 } }).tage[0]!.mahlzeiten.find((x) => x.art === "mittagessen")!.empfehlung.summe.kcal;
+  assert.ok(klein < alt * 0.65, `${klein} gegen ${alt}`);
+});
+
+test("Vorrat Reis macht aus Eiern keinen Vorrat, ganze Wörter zählen", () => {
+  const plan = essensplanBauen({ ziel: ZIEL, start: START, vorrat: ["Reis"] });
+  const ei = plan.einkauf.find((x) => x.key === ("ei" as never));
+  if (ei) assert.equal(ei.imVorrat, false);
+  const reis = plan.einkauf.find((x) => x.name.toLowerCase().startsWith("reis"));
+  if (reis) assert.equal(reis.imVorrat, true);
+});
+
+test("Eine ganze stressige Woche ist nicht jeden Tag dasselbe Mittagessen", () => {
+  const plan = essensplanBauen({ ziel: ZIEL, start: START });
+  const a: Record<string, { stress: boolean }> = {};
+  for (const t of plan.tage) a[aenderungsSchluessel(t.datum, "stress")] = { stress: true };
+  const neu = essensplanAnpassen(plan, a);
+  const mittag = neu.tage.map((t) => t.mahlzeiten.find((m) => m.art === "mittagessen")?.empfehlung.rezept.id);
+  assert.ok(new Set(mittag).size >= 3, mittag.join(","));
+});
+
+test("Stress bei einem Vorkochen Paar: beide Abende bleiben ein Paar mit demselben schnellen Gericht", () => {
+  const plan = essensplanBauen({ ziel: ZIEL, start: START });
+  const i = plan.tage.findIndex((t) => t.mahlzeiten.some((m) => m.vorkochen === "doppelt" && m.empfehlung.rezept.minuten > 15));
+  if (i < 0) return;
+  const neu = essensplanAnpassen(plan, { [aenderungsSchluessel(plan.tage[i]!.datum, "stress")]: { stress: true } });
+  const heute = neu.tage[i]!.mahlzeiten.find((m) => m.art === "abendessen")!;
+  const morgen = neu.tage[i + 1]!.mahlzeiten.find((m) => m.art === "abendessen")!;
+  assert.equal(heute.empfehlung.rezept.id, morgen.empfehlung.rezept.id);
+  assert.equal(heute.vorkochen, "doppelt");
+  assert.equal(morgen.vorkochen, "vorgekocht");
+});
+
+test("Anpassen verändert den übergebenen Plan nicht", () => {
+  const plan = essensplanBauen({ ziel: ZIEL, start: START });
+  const vorher = JSON.stringify(plan);
+  essensplanAnpassen(plan, { [aenderungsSchluessel(plan.tage[0]!.datum, "stress")]: { stress: true } });
+  assert.equal(JSON.stringify(plan), vorher);
 });

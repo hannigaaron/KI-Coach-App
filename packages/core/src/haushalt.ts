@@ -83,8 +83,9 @@ export function personenBereinigen(roh: unknown): Person[] {
     const f = Number(o.faktor);
     if (Number.isFinite(f) && f > 0) p.faktor = Math.round(Math.min(FAKTOR_MAX, Math.max(FAKTOR_MIN, f)) * 20) / 20;
     if (Array.isArray(o.arten)) {
+      // Keine Mahlzeit angehakt heisst: isst nirgends mit, nicht überall.
       const a = ARTEN.filter((m) => (o.arten as unknown[]).includes(m));
-      if (a.length && a.length < ARTEN.length) p.arten = a;
+      if (a.length < ARTEN.length) p.arten = a;
     }
     aus.push(p);
     if (aus.length >= MAX_PERSONEN) break;

@@ -66,6 +66,11 @@ export function rezepteAnsicht({ wurzel, toast, beiEintrag, planFrei = () => tru
     // bekäme, und wer es nicht sieht, will es auch nicht.
     const gesperrt = !planFrei();
     el("rzWoche").classList.toggle("pro-gesperrt", gesperrt);
+    // Nicht nur verschwommen: nichts im gesperrten Plan nimmt Tastatur oder Hilfstechnik an.
+    for (const kind of el("rzWoche").children) {
+      if (kind.classList.contains("pro-schleier")) continue;
+      if (gesperrt) kind.setAttribute("inert", ""); else kind.removeAttribute("inert");
+    }
     el("rzWoche").querySelector(".pro-schleier")?.remove();
     if (gesperrt) {
       el("rzWoche").insertAdjacentHTML("beforeend", `<div class="pro-schleier">
@@ -394,6 +399,7 @@ export function rezepteAnsicht({ wurzel, toast, beiEintrag, planFrei = () => tru
   wurzel.addEventListener("change", (event) => {
     const zeile = event.target.closest?.(".ep-person");
     if (!zeile) return;
+    if (!planFrei()) return proOeffnen();
     // Eine neue Stufe gilt, bis jemand den Faktor selbst setzt.
     if (event.target.matches("[data-ep-stufe]")) zeile.querySelector("[data-ep-faktor]").value = "";
     haushaltSpeichern();
@@ -401,6 +407,8 @@ export function rezepteAnsicht({ wurzel, toast, beiEintrag, planFrei = () => tru
     zeichnen();
   });
   wurzel.addEventListener("click", (event) => {
+    // Alles im Wochenplan ausser dem Knopf zum Freischalten gehört zu Pro.
+    if (!planFrei() && event.target.closest("#rzWoche") && !event.target.closest("[data-ep-pro]")) { event.preventDefault(); return proOeffnen(); }
     const zeit = event.target.closest("[data-ep-zeit]");
     if (zeit) {
       zustand.plan = essensplanRechnen({ monat: zeit.dataset.epZeit === "monat" });

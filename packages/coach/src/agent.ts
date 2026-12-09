@@ -1775,7 +1775,9 @@ export async function runOffline(
     if (tagesfrage.art === "essen") {
       // Mit Essensplan wie überall sonst daraus, ohne ihn die Mahlzeiten nach dem Kalender.
       if (actions.essensplanAbrufen && diff >= 0 && diff <= 6) {
-        return { text: mahlzeitAusPlan(await actions.essensplanAbrufen({ inTagen: diff }), nachricht), ausgeführt, source: "offline" };
+        const plan = await actions.essensplanAbrufen({ inTagen: diff });
+        // Der Plan gehört zu Pro. Ohne ihn bekommt die Frage nach dem Essen die Mahlzeiten nach dem Kalender, nicht die Sperre.
+        if (!plan.startsWith(NICHT_GESPEICHERT)) return { text: mahlzeitAusPlan(plan, nachricht), ausgeführt, source: "offline" };
       }
       return { text: await actions.tagesablaufPlanen({ tag: tagesfrage.tag }), ausgeführt, source: "offline" };
     }

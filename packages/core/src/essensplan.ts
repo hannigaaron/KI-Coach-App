@@ -13,7 +13,7 @@
  */
 import type { Zutat, ZutatKey } from "./rezepte-daten.js";
 import { REZEPTE, ZUTATEN, type Rezept } from "./rezepte-daten.js";
-import { type Ernaehrung, type Posten, type RezeptEmpfehlung, passung, rezeptArtFuer, rezeptEmpfehlungen, huelsenMalus, rezeptGesperrt, rezeptPortion } from "./rezepte.js";
+import { type Ernaehrung, type Posten, type RezeptEmpfehlung, passung, rezeptArtFuer, rezeptEmpfehlungen, huelsenMalus, rezeptGesperrt, rezeptPortion, vorratTrifft } from "./rezepte.js";
 import { type Person, mahlzeitFaktor } from "./haushalt.js";
 import { type MahlzeitArt, type Rest, mahlzeitInfo, verteileRest } from "./verteilung.js";
 
@@ -538,8 +538,7 @@ export function einkaufAus(tage: PlanTag[], vorrat: string[] = [], personen: Per
   return [...summe.entries()].map(([key, gramm]) => {
     const z: Zutat = ZUTATEN[key];
     const menge = einkaufsMenge(key, gramm);
-    const n = z.name.toLowerCase();
-    const imVorrat = v.some((x) => x.length >= 3 && (n.includes(x) || x.includes(n.split(/[ ,]/)[0]!)));
+    const imVorrat = v.some((x) => vorratTrifft(z.name, x));
     return { key, name: z.name, gramm: Math.round(gramm), menge, imVorrat };
   }).sort((a, b) => a.name.localeCompare(b.name, "de"));
 }
@@ -548,7 +547,7 @@ export function einkaufAus(tage: PlanTag[], vorrat: string[] = [], personen: Per
 export function einkaufsMenge(key: ZutatKey, gramm: number): string {
   const z: Zutat = ZUTATEN[key];
   if (z.stueckG) {
-    const n = Math.max(1, Math.round(gramm / z.stueckG));
+    const n = Math.max(1, Math.ceil(gramm / z.stueckG - 0.05));
     const [eins, viele] = z.stueckName ?? [z.name, z.name];
     return `${n} ${n === 1 ? eins : viele}`;
   }
@@ -616,49 +615,78 @@ function gerundet(w: Werte): Werte {
 export function essensplanAnpassen(
   plan: Essensplan,
   aenderungen: Aenderungen = {},
-  optionen: { vorrat?: string[]; rezepte?: Rezept[]; ernaehrung?: Ernaehrung } = {},
+  optionen: { vorrat?: string[]; rezepte?: Rezept[]; ernaehrung?: Ernaehrung; maxMinuten?: number } = {},
 ): Essensplan {
   if (!Object.keys(aenderungen).length) return plan;
   const rezepte = optionen.rezepte ?? REZEPTE;
-  const tage: PlanTag[] = plan.tage.map((t) => {
-    const mahlzeiten = t.mahlzeiten.map((m): PlanMahlzeit => {
+  const maxMin = optionen.maxMinuten && optionen.maxMinuten > 0 ? optionen.maxMinuten : Infinity;
+  // Ein gespeicherter Tausch muss zu den heutigen Angaben passen: wer nach dem
+  // Tausch eine Allergie einträgt, soll das Gericht nicht behalten.
+  const erlaubt = (r: Rezept) => !rezeptGesperrt(r, optionen.ernaehrung) && (r.art === "snack" || r.minuten <= maxMin);
+  // Die Eingabe bleibt unberührt: Kopien der Mahlzeiten.
+  const kopie = plan.tage.map((t) => ({ ...t, mahlzeiten: t.mahlzeiten.map((m) => ({ ...m })) }));
+  const nutzung = new Map<string, number>();
+  const schnell = rezepte.filter((r) => r.minuten <= STRESS_MINUTEN && erlaubt(r));
+  /** Das Gericht, das ein Doppelt-Kochen-Tag für den nächsten Abend vorgibt. */
+  const paarErsatz = new Map<string, Rezept>();
+  let ohneErsatz = 0;
+  let stressMahlzeiten = 0;
+
+  const tage: PlanTag[] = kopie.map((t, tagIndex) => {
+    let mahlzeiten = t.mahlzeiten.map((m): PlanMahlzeit => {
       const a = aenderungen[aenderungsSchluessel(t.datum, m.art)];
-      if (!a) return m;
       let emp = m.empfehlung;
-      const neu = a.rezeptId && a.rezeptId !== emp.rezept.id ? rezepte.find((r) => r.id === a.rezeptId) : undefined;
+      const eigenesGericht = a?.rezeptId && a.rezeptId !== emp.rezept.id ? rezepte.find((r) => r.id === a.rezeptId) : undefined;
+      const vorgabe = !a ? paarErsatz.get(`${t.datum}|${m.art}`) : undefined;
+      const neu = eigenesGericht && erlaubt(eigenesGericht) ? eigenesGericht : vorgabe;
+      let geaendert = false;
       if (neu) {
         const { faktor, posten } = rezeptPortion(neu, emp.ziel.kcal);
         const summe = gerundet(summeAus(posten));
         emp = { rezept: neu, faktor, posten, summe, ziel: emp.ziel, passung: passung(summe, emp.ziel), imVorrat: [] };
+        geaendert = Boolean(eigenesGericht && neu === eigenesGericht);
       }
-      const f = Number(a.faktor);
+      const f = Number(a?.faktor);
       if (Number.isFinite(f) && f > 0 && f !== 1) {
         const g = Math.min(FAKTOR_GRENZE.max, Math.max(FAKTOR_GRENZE.min, f));
-        const { faktor, posten } = rezeptPortion(emp.rezept, emp.summe.kcal * g);
+        // Von Hand gewählte Portion: weiter als bei der Empfehlung, sonst wirkt "Kleiner" nicht.
+        const { faktor, posten } = rezeptPortion(emp.rezept, emp.summe.kcal * g, { min: 0.3, max: 3 });
         const summe = gerundet(summeAus(posten));
         emp = { ...emp, faktor, posten, summe, passung: passung(summe, emp.ziel) };
+        geaendert = true;
       }
-      return { ...m, empfehlung: emp, geaendert: true };
+      return neu || geaendert ? { ...m, empfehlung: emp, ...(geaendert ? { geaendert: true } : {}) } : m;
     });
-    // Stressiger Tag: jedes Gericht über 15 Minuten, das der Nutzer nicht selbst
-    // gewählt hat und das nicht vom Vortag aufgewärmt wird, wird durch das
-    // beste schnelle Gericht für dieselbe Mahlzeit ersetzt. Snacks bleiben.
+
     const stress = aenderungen[aenderungsSchluessel(t.datum, "stress")]?.stress === true;
     if (!stress) return { ...t, mahlzeiten };
+    // Stressiger Tag: jedes Gericht über 15 Minuten, das der Nutzer nicht
+    // selbst gewählt hat und das nicht vom Vortag aufgewärmt wird, wird
+    // durch ein schnelles für dieselbe Mahlzeit ersetzt. Snacks bleiben.
+    // Unter den passenden kommt das, das in diesem Plan am seltensten
+    // steht: eine ganze stressige Woche ist sonst jeden Tag dasselbe.
     const belegt = new Set(mahlzeiten.map((m) => m.empfehlung.rezept.id));
-    const schnell = rezepte.filter((r) => r.minuten <= STRESS_MINUTEN);
-    const ersetzt = mahlzeiten.map((m): PlanMahlzeit => {
+    const gestern = new Set((kopie[tagIndex - 1]?.mahlzeiten ?? []).map((m) => m.empfehlung.rezept.id));
+    mahlzeiten = mahlzeiten.map((m): PlanMahlzeit => {
+      if (m.art === "snack" || m.vorkochen === "vorgekocht") return m;
+      stressMahlzeiten++;
       const eigen = aenderungen[aenderungsSchluessel(t.datum, m.art)]?.rezeptId;
-      if (eigen || m.vorkochen === "vorgekocht" || m.art === "snack" || m.empfehlung.rezept.minuten <= STRESS_MINUTEN) return m;
+      if (eigen || m.empfehlung.rezept.minuten <= STRESS_MINUTEN) return m;
       const { empfehlungen } = rezeptEmpfehlungen({ ziel: m.empfehlung.ziel, art: m.art, ernaehrung: optionen.ernaehrung, vorrat: optionen.vorrat, rezepte: schnell });
-      const ersatz = empfehlungen.find((x) => !belegt.has(x.rezept.id));
-      if (!ersatz) return m;
+      const frei = empfehlungen.filter((x) => !belegt.has(x.rezept.id));
+      const ohneGestern = frei.filter((x) => !gestern.has(x.rezept.id));
+      const kandidaten = ohneGestern.length ? ohneGestern : frei;
+      const ersatz = kandidaten.slice().sort((x, y) => (nutzung.get(x.rezept.id) ?? 0) - (nutzung.get(y.rezept.id) ?? 0))[0];
+      if (!ersatz) { ohneErsatz++; return m; }
       belegt.add(ersatz.rezept.id);
-      const { vorkochen: _v, ...rest } = m;
-      return { ...rest, empfehlung: ersatz, stressErsatz: true };
+      nutzung.set(ersatz.rezept.id, (nutzung.get(ersatz.rezept.id) ?? 0) + 1);
+      // Kochte dieser Abend für zwei Tage, bekommt auch der nächste das schnelle Gericht, das Paar bleibt.
+      if (m.vorkochen === "doppelt" && kopie[tagIndex + 1]) paarErsatz.set(`${kopie[tagIndex + 1]!.datum}|${m.art}`, ersatz.rezept);
+      return { ...m, empfehlung: ersatz, stressErsatz: true };
     });
-    return { ...t, mahlzeiten: ersetzt, stress: true };
+    return { ...t, mahlzeiten, stress: true };
   });
+
   // Paare prüfen: doppelt gekocht gilt nur, wenn der nächste Abend dasselbe Gericht trägt.
   const abend = (i: number) => tage[i]?.mahlzeiten.find((m) => m.art === "abendessen");
   for (let i = 0; i < tage.length; i++) {
@@ -678,7 +706,11 @@ export function essensplanAnpassen(
     t.summe = gerundet(summeAus([...t.mahlzeiten.flatMap((m) => m.empfehlung.posten), ...t.ergaenzung]));
     t.passung = passung(t.summe, t.ziel);
   }
-  return { ...plan, tage, einkauf: einkaufAus(tage, optionen.vorrat ?? [], plan.personen) };
+  const hinweise = [...plan.hinweise];
+  if (ohneErsatz > 0) {
+    hinweise.push(`An stressigen Tagen blieben ${ohneErsatz} von ${stressMahlzeiten} Mahlzeiten länger als ${STRESS_MINUTEN} Minuten: zu deinen Angaben passt dafür kein schnelleres Gericht.`);
+  }
+  return { ...plan, tage, hinweise, einkauf: einkaufAus(tage, optionen.vorrat ?? [], plan.personen) };
 }
 
 /**
@@ -693,7 +725,10 @@ export function essensplanMonat(e: EssensplanEingabe, wochen = 4): Essensplan {
     essensplanBauen({ ...e, start: tagPlus(e.start, w * 7), tage: 7, variante: basis + (w % 2) }));
   const tage = teile.flatMap((t) => t.tage);
   const hinweise = [...new Set(teile.flatMap((t) => t.hinweise))];
-  hinweise.push("Woche A und Woche B wechseln sich ab: A, B, A, B. So kaufst und planst du nur zwei Wochen.");
+  const ids = (w: number) => teile[w]!.tage.map((t) => t.mahlzeiten.map((m) => m.empfehlung.rezept.id).join("+")).join("|");
+  hinweise.push(teile.length > 1 && ids(0) === ids(1)
+    ? "Zu deinen Angaben passen so wenige Gerichte, dass Woche A und Woche B gleich ausfallen. Der Monat wiederholt dieselbe Woche."
+    : "Woche A und Woche B wechseln sich ab: A, B, A, B. So kaufst und planst du nur zwei Wochen.");
   return {
     tage,
     einkauf: einkaufAus(tage, e.vorrat ?? [], e.personen ?? []),

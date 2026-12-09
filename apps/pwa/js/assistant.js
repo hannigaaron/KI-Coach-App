@@ -2638,8 +2638,12 @@ export function rezeptVorschlaege({ art, jetzt = new Date() } = {}) {
 export function essensplanRechnen({ neu = false, andere = false, monat, heute = todayIso() } = {}) {
   const s = store.getSettings();
   let stand = s.essensplan;
-  const istMonat = monat ?? stand?.monat === true;
-  const alt = stand?.start ? (Date.parse(`${heute}T12:00:00`) - Date.parse(`${stand.start}T12:00:00`)) / 86400000 : Infinity;
+  // Pro Funktionen gelten nur mit Pro: Monat, eigene Änderungen, stressige Tage und Mitesser werden ohne
+  // Berechtigung nicht gerechnet, auch wenn sie in den Einstellungen stehen (Sicherung, alter Stand, Abo abgelaufen).
+  const darf = (id) => funktionFrei(id, s, KONFIG);
+  const istMonat = darf("essensplan_monat") && (monat ?? stand?.monat === true);
+  // Über UTC gerechnet: zwischen zwei Ortszeiten liegt über die Zeitumstellung eine Stunde mehr oder weniger, und der Plan sprang am letzten Tag zurück.
+  const alt = stand?.start ? Math.round((Date.parse(`${heute}T00:00:00Z`) - Date.parse(`${stand.start}T00:00:00Z`)) / 86400000) : Infinity;
   const zuAlt = alt < 0 || alt > (istMonat ? 27 : 6);
   // Neu, anderer Plan oder anderer Zeitraum: die eigenen Änderungen gehören zum alten Plan und fallen weg.
   if (neu || !stand || zuAlt || andere || istMonat !== (stand.monat === true)) {
@@ -2654,17 +2658,24 @@ export function essensplanRechnen({ neu = false, andere = false, monat, heute = 
   const eingabe = {
     ziel: ziel(stand.start), zielFuer: ziel, start: stand.start, variante: stand.variante || 0,
     ernaehrung: ernaehrungMitNotizen(profil), vorrat: store.getFridge(),
-    personen: haushaltLesen(),
-    ...planWunschFuerKern(),
+    personen: darf("haushalt") ? haushaltLesen() : [],
+    ...(darf("plan_einstellen") ? planWunschFuerKern() : {}),
     // Zucker nur ums Training: an Tagen mit Krafttraining oder Sport im Profil.
     trainingstag: (tag) => (profil.sessions || []).some((x) => x.weekday === new Date(`${tag}T12:00:00`).getDay()),
   };
   const plan = istMonat ? essensplanMonat(eingabe) : essensplanBauen(eingabe);
-  return essensplanAnpassen(plan, stand.aenderungen || {}, { vorrat: eingabe.vorrat, ernaehrung: eingabe.ernaehrung });
+  const alle = stand.aenderungen || {};
+  const erlaubt = {};
+  for (const [k, v] of Object.entries(alle)) {
+    const stress = k.endsWith("|stress");
+    if (stress ? darf("stress_tage") : darf("plan_bearbeiten")) erlaubt[k] = v;
+  }
+  return essensplanAnpassen(plan, erlaubt, { vorrat: eingabe.vorrat, ernaehrung: eingabe.ernaehrung, maxMinuten: eingabe.maxMinuten });
 }
 
 /** Ändert eine Mahlzeit im Plan: anderes Gericht oder Portion. `null` setzt sie zurück. */
 export function essensplanAendern(datum, art, aenderung) {
+  if (!funktionFrei("plan_bearbeiten", store.getSettings(), KONFIG)) return essensplanRechnen();
   const s = store.getSettings();
   if (!s.essensplan) essensplanRechnen();
   const stand = store.getSettings().essensplan;
@@ -2678,6 +2689,7 @@ export function essensplanAendern(datum, art, aenderung) {
 
 /** Stressiger Tag an oder aus, für einen oder mehrere Tage. Gehört zu Pro wie der ganze Plan. */
 export function essensplanStress(daten, an) {
+  if (!funktionFrei("stress_tage", store.getSettings(), KONFIG)) return essensplanRechnen();
   const s = store.getSettings();
   if (!s.essensplan) essensplanRechnen();
   const stand = store.getSettings().essensplan;
@@ -2697,13 +2709,15 @@ export function essensplanAenderungenLesen() {
 
 /** Andere Gerichte für genau diese Mahlzeit, gerechnet auf ihr Ziel, nach Passung. Höchstens acht. */
 export function essensplanAlternativen(datum, art) {
+  if (!funktionFrei("plan_bearbeiten", store.getSettings(), KONFIG)) return [];
   const plan = essensplanRechnen();
   const m = plan.tage.find((t) => t.datum === datum)?.mahlzeiten.find((x) => x.art === art);
   if (!m) return [];
   const w = planWunschLesen();
   const rezepte = REZEPTE_ALLE.filter((r) => r.art === "snack" || !w.maxMinuten || r.minuten <= w.maxMinuten);
   const { empfehlungen } = rezeptEmpfehlungen({ ziel: m.empfehlung.ziel, art, ernaehrung: ernaehrungMitNotizen(store.getProfile() || {}), vorrat: store.getFridge(), rezepte });
-  return empfehlungen.filter((x) => x.rezept.id !== m.empfehlung.rezept.id).slice(0, 8);
+  const amTag = new Set(plan.tage.find((t) => t.datum === datum).mahlzeiten.map((x) => x.empfehlung.rezept.id));
+  return empfehlungen.filter((x) => !amTag.has(x.rezept.id)).slice(0, 8);
 }
 
 const PLAN_ARTEN = ["fruehstueck", "mittagessen", "abendessen", "snack"];
@@ -2728,6 +2742,7 @@ function planWunschFuerKern() {
  * hier überprüfbar und änderbar. Der Plan rechnet danach neu.
  */
 export function planAngabenSetzen({ form, allergien, unvertraeglichkeiten, ausschluesse, geraete, meiden, dailySteps, arten, maxMinuten, vorkochen }) {
+  if (!funktionFrei("plan_einstellen", store.getSettings(), KONFIG)) return planWunschLesen();
   const profil = store.getProfile();
   if (profil) {
     const e = profil.ernaehrung || {};
@@ -2755,6 +2770,7 @@ export function haushaltLesen() {
 }
 
 export function haushaltSetzen(personen) {
+  if (!funktionFrei("haushalt", store.getSettings(), KONFIG)) return [];
   store.setSettings({ ...store.getSettings(), haushalt: personenBereinigen(personen) });
   return haushaltLesen();
 }
@@ -2809,6 +2825,7 @@ function tagPlusIso(iso, n) {
  * "zuhause" hinein, damit es sichtbar bleibt und nicht gekauft wird.
  */
 export function essensplanEinkauf(plan) {
+  if (!funktionFrei("essensplan_woche", store.getSettings(), KONFIG)) return 0;
   const alt = store.getShoppingList();
   const liste = alt ?? { tage: 7, items: [], hinweis: "", gemieden: [], erstelltAm: new Date().toISOString() };
   liste.items = liste.items.filter((i) => !i.ausPlan);
@@ -4482,7 +4499,7 @@ export function buildActions({ onChange, anhaenge = [], anbieter = provider() } 
     },
     async essensplanAbrufen({ inTagen = 0 } = {}) {
       if (!essensplanFreiFuerCoach()) {
-        return "NICHT_GESPEICHERT: Der Essensplan für die Woche gehört zu Pro. Einzelne Rezepte passend zum Rest des Tages gibt es unter Rezepte.";
+        return `${NICHT_GESPEICHERT} Der Essensplan für die Woche gehört zu Pro. Einzelne Rezepte passend zum Rest des Tages gibt es unter Rezepte.`;
       }
       const plan = essensplanRechnen();
       const tag = plan.tage.find((t) => t.datum === tagPlusIso(todayIso(), inTagen));

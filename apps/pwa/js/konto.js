@@ -157,6 +157,7 @@ export const ABO_STUFEN = [
       "Fotos von Teller, Etikett und Kühlschrank auswerten",
       "Rezepte aus deinem Vorrat, mit allen Makros",
       "Trainingspläne, Trainingsmodus und Apple Watch",
+      "Bis zu fünf eigene Rezepte",
       "Bis zu 250 Nachrichten an die KI im Monat",
       "Essen per Text und Sprache eintragen zählt nicht mit",
     ],
