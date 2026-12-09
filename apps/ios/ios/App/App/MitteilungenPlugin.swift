@@ -40,6 +40,13 @@ final class MitteilungenZentrale: NSObject, UNUserNotificationCenterDelegate {
             UNNotificationAction(identifier: "umplanen", title: "Training verschieben", options: []),
             UNNotificationAction(identifier: "kalender_oeffnen", title: "Kalender öffnen", options: [.foreground]),
         ], intentIdentifiers: [], options: [])
+        // Zwei gewöhnliche Termine überschneiden sich: bewusst oder nicht?
+        // "Passt so" tut nichts, "Anpassen" öffnet daevo mit der Frage, was
+        // wohin soll.
+        let termine = UNNotificationCategory(identifier: "termine", actions: [
+            UNNotificationAction(identifier: "passt", title: "Passt so", options: []),
+            UNNotificationAction(identifier: "anpassen", title: "Anpassen", options: [.foreground]),
+        ], intentIdentifiers: [], options: [])
         // Trinken ohne die App: ein Tipp, und das Wasser steht im Tag. Auf der
         // Uhr zeigt watchOS dieselben Knöpfe.
         let trinken = UNNotificationCategory(identifier: "trinken", actions: [
@@ -60,7 +67,7 @@ final class MitteilungenZentrale: NSObject, UNUserNotificationCenterDelegate {
             UNTextInputNotificationAction(identifier: "antworten", title: "Antworten", options: [],
                                           textInputButtonTitle: "Senden", textInputPlaceholder: "Deine Antwort"),
         ], intentIdentifiers: [], options: [])
-        center.setNotificationCategories([luecke, kalender, frage, trinken, essen])
+        center.setNotificationCategories([luecke, kalender, termine, frage, trinken, essen])
     }
 
     // Auch bei offener App zeigen. Sonst geht die Erinnerung ans Runterfahren

@@ -7903,6 +7903,7 @@ async function mitteilungenNativ() {
         // "Kalender öffnen" heissen für die App nichts tun.
         if (await aktionAusMitteilung(eintrag)) continue;
         if (eintrag?.art === "kalender") continue;
+        if (eintrag?.art === "termine") { termineAnpassen(eintrag); continue; }
         if (antwortVerarbeiten(eintrag, { store, brain })) toast("Antwort übernommen");
       } catch (e) {
         // Eine Antwort, die scheitert, darf die übrigen nicht verlieren.
@@ -7977,12 +7978,33 @@ window.daevoMitteilungAntworten = async () => {
   for (const eintrag of antworten) {
     if (eintrag?.text) await mitteilungAntworten(eintrag);
     else if (await aktionAusMitteilung(eintrag)) continue;
+    else if (eintrag?.art === "termine") termineAnpassen(eintrag);
     else if (antwortVerarbeiten(eintrag, { store, brain })) refreshAll();
   }
   // "abholen" leert auch den Tipp auf eine Mitteilung. Ohne das ging er hier
   // verloren, und die App blieb beim Start.
   geoeffnetOeffnen(geoeffnet);
 };
+
+/**
+ * Zwei gewöhnliche Termine überschneiden sich. "Passt so" tut nichts. Bei
+ * "Anpassen" stellt daevo die Frage im Gespräch, die Antwort des Nutzers ist
+ * dann die Bestätigung, einen der Termine zu verschieben.
+ */
+function termineAnpassen(eintrag) {
+  if (eintrag?.aktion !== "anpassen") return;
+  const fakten = String(eintrag.frageText || "").replace(/\s*Ist das bewusst so gewollt\? Oder soll ich das anpassen\?\s*$/, "");
+  const chat = store.getChat();
+  chat.push({
+    role: "assistant",
+    text: `${eintrag.frage || "Zwei Termine überschneiden sich"}. ${fakten}\n\nWelchen Termin soll ich verschieben, und wohin?`,
+    at: new Date().toISOString(),
+  });
+  store.setChat(chat);
+  gespraechNachziehen();
+  showView("assistant");
+  renderTranscript();
+}
 
 /**
  * Ein Knopf an einer Mitteilung, der etwas tut: Wasser dazu oder das Training

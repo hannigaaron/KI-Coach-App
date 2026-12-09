@@ -1099,11 +1099,15 @@ davon nur die wichtigsten in Stufe 1, der Rest ist Priorität 2 oder wartet
 (`tagesbriefingFuer`). Im Betrieb standen zwölf auf heute. Zweitens: eine
 Mahlzeit liegt nie auf einem Termin. Ist ihr Fenster belegt, sucht
 `tagesessen` eine Stunde um den Wunsch nach einer Lücke, sonst steht sie
-vor dem Termin und ist zum Mitnehmen. Drittens: die Kalenderwache meldet nur
-Trainings, `KalenderWache` filtert über "training" im Titel. Zwei Termine,
-die sich berühren, sind keine Trainingsfrage, und "Training verschieben"
-passte dort nicht. Die Mitteilung nennt Training und Störer mit Uhrzeiten.
-Swift nicht kompiliert.
+vor dem Termin und ist zum Mitnehmen. Drittens: "Training verschieben" gibt es nur
+für Trainings von daevo (`KalenderWache`, Titel mit "training" und
+`daevo://termin`). Zwei gewöhnliche Termine, die sich überschneiden, meldet
+die Wache auch, mit Kategorie `termine`: "Ist das bewusst so gewollt? Oder
+soll ich das anpassen?" und den Knöpfen "Passt so" (nichts tun) und
+"Anpassen" (öffnet daevo, `termineAnpassen` in `app.js` stellt die Frage im
+Chat, die Antwort ist die Bestätigung für `kalender_termin`). Geburtstage,
+SLEEP Marker und derselbe Termin in zwei Kalendern zählen nicht. Swift nicht
+kompiliert.
 
 Kalender, `apps/pwa/js/kalender-zeitleiste.js`: sieben Tage zum Antippen,
 darunter "5 h verplant · frei 15:45 bis 22:45" und eine Zeitleiste mit

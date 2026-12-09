@@ -315,10 +315,9 @@ final class KalenderWache {
         let jetzt = Date()
         let praedikat = speicher.predicateForEvents(withStart: jetzt, end: jetzt.addingTimeInterval(3 * 86_400), calendars: nil)
         let termine = speicher.events(matching: praedikat).filter { !$0.isAllDay && $0.availability != .free }
-        // Nur Trainings. daevo schreibt auch Termine, um die der Nutzer bat,
-        // Mahlzeiten und Erinnerungen in den Kalender: zwei Termine, die sich
-        // berühren, sind keine Trainingsfrage, und "Training verschieben"
-        // wäre dort sinnlos.
+        // "Training verschieben" gibt es nur für Trainings von daevo. Andere
+        // Überschneidungen bekommen weiter unten die Frage Passt so oder
+        // Anpassen.
         let eigene = termine.filter { $0.url?.scheme == "daevo" && ($0.title ?? "").localizedCaseInsensitiveContains("training") }
         let andere = termine.filter { $0.url?.scheme != "daevo" }
 
@@ -340,8 +339,50 @@ final class KalenderWache {
             melden(training: e, stoerer: stoerer, eid: eid)
             meldungen += 1
         }
+        // Zwei gewöhnliche Termine, die sich überschneiden. Das kann Absicht
+        // sein (zwei Kalender, ein Termin zur Info), deshalb fragt daevo und
+        // ändert nichts von selbst. Ein Training von daevo ist oben schon dran.
+        let gewoehnlich = termine.filter { e in
+            let titel = (e.title ?? "").lowercased()
+            let geburtstag = e.calendar?.type == .birthday
+            let marker = titel.contains("sleep") || titel.contains("schlafenszeit")
+            return !geburtstag && !marker && !(e.url?.scheme == "daevo")
+        }.sorted { $0.startDate < $1.startDate }
+        outer: for (i, a) in gewoehnlich.enumerated() {
+            for b in gewoehnlich[(i + 1)...] {
+                if b.startDate >= a.endDate { break }
+                guard meldungen < 2 else { break outer }
+                guard let ida = a.eventIdentifier, let idb = b.eventIdentifier else { continue }
+                // Derselbe Termin in zwei Kalendern (gleicher Titel, gleiche Zeit)
+                // ist ein Duplikat und keine Überschneidung.
+                if a.title == b.title && a.startDate == b.startDate && a.endDate == b.endDate { continue }
+                let schluessel = "termine|\(ida)|\(idb)|\(Int(a.startDate.timeIntervalSince1970))"
+                if gemeldet[schluessel] != nil { continue }
+                gemeldet[schluessel] = jetzt.timeIntervalSince1970
+                meldenTermine(a, b, eid: ida)
+                meldungen += 1
+            }
+        }
         defaults.set(gemeldet, forKey: Self.gemeldetSchluessel)
         fertig()
+    }
+
+    private func meldenTermine(_ a: EKEvent, _ b: EKEvent, eid: String) {
+        let tag = DateFormatter()
+        tag.locale = Locale(identifier: "de_DE")
+        tag.dateFormat = "EEE"
+        let uhr = DateFormatter()
+        uhr.locale = Locale(identifier: "de_DE")
+        uhr.dateFormat = "HH:mm"
+        let na = a.title ?? "Termin"
+        let nb = b.title ?? "Termin"
+        let inhalt = UNMutableNotificationContent()
+        inhalt.title = "\u{201E}\(na)\u{201C} und \u{201E}\(nb)\u{201C} überschneiden sich"
+        inhalt.body = "\(tag.string(from: a.startDate)): \(uhr.string(from: a.startDate)) bis \(uhr.string(from: a.endDate)) und \(uhr.string(from: b.startDate)) bis \(uhr.string(from: b.endDate)). Ist das bewusst so gewollt? Oder soll ich das anpassen?"
+        inhalt.sound = .default
+        inhalt.categoryIdentifier = "termine"
+        inhalt.userInfo = ["art": "termine", "eid": eid, "von": a.startDate.timeIntervalSince1970 * 1000]
+        UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: "daevo.termine.\(eid.hashValue)", content: inhalt, trigger: nil))
     }
 
     private func melden(training: EKEvent, stoerer: EKEvent, eid: String) {
