@@ -5483,3 +5483,5 @@ button.ek-zuhause { flex: none; min-height: 0; padding: 6px 4px; border: 0; back
 [data-ea]:focus-visible, [data-ep-art]:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
 
 .mg-konflikt-zeile { margin: var(--s-3) 0; font-size: var(--t-sm); color: var(--warn); }
+@media (max-width: 340px) { .ep-wert span { font-size: 10px; letter-spacing: -0.01em; } }
+.ep-alternativen button, .ep-alternativen button b, .ep-alternativen button small { font-family: var(--schrift-text, inherit); }
