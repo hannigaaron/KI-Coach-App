@@ -320,7 +320,10 @@ test("ein Impuls kommt nur, wenn das Passende noch nicht eingetragen ist", async
   const eintrag = { name: "Quark", amount: "250 g", kcal: 170, proteinG: 30, fatG: 1, carbsG: 10 };
   store.addMeal(HEUTE, { id: "m1", at: "07:30", entries: [eintrag] });
   store.addMeal(HEUTE, { id: "m2", at: "13:00", entries: [eintrag] });
-  const d = store.getDay(HEUTE); d.waterMl = 500; store.setDay(HEUTE, d);
+  // Ein Glas am Morgen beantwortet die Frage um 11 Uhr nicht: unter einem Viertel des Ziels kommt sie weiter.
+  const d = store.getDay(HEUTE); d.waterMl = 250; store.setDay(HEUTE, d);
+  assert.ok(arten().includes("trinken"), "250 ml sind zu wenig, die Erinnerung bleibt");
+  d.waterMl = 1500; store.setDay(HEUTE, d);
   store.setSettings({ ...store.getSettings(), impulsBeantwortet: { stress: HEUTE } });
   const rest = arten();
   for (const art of ["protein", "shake", "trinken", "stress"]) assert.ok(!rest.includes(art), art);
@@ -402,4 +405,20 @@ test("Eine Aufzeichnung in passender Länge wird nicht hochgerechnet", () => {
   const neu = healthEinfangen(store, HEUTE, store.getDay(HEUTE).trainings.at(-1));
   assert.equal(neu.kcal, 300);
   assert.equal(neu.kcalHochgerechnet, undefined);
+});
+
+test("Abend nach Mitternacht fällt auf den nächsten Tag, nach einem belastenden Gespräch bleibt nur Ruhiges", async () => {
+  frisch();
+  const { mitteilungsPlan } = await import("./mitteilungen.js");
+  store.setProfile({ ...store.getProfile(), wakeTime: "09:00", sleepTime: "01:30" });
+  store.setSettings({ ...store.getSettings(), mitteilungenAlle: true });
+  const plan = mitteilungsPlan({ store, jetzt: { tag: HEUTE, uhrzeit: "08:00" } });
+  const abend = plan.find((m) => m.art === "runterfahren" && m.id === `runterfahren-${HEUTE}`);
+  assert.ok(abend, "Abendroutine für heute fehlt");
+  assert.equal(abend.uhrzeit, "00:00");
+  assert.ok(abend.tag > HEUTE, "00:00 gehört zum nächsten Kalendertag");
+  store.setSettings({ ...store.getSettings(), belastetBis: Date.now() + 3600e3 });
+  const still = mitteilungsPlan({ store, jetzt: { tag: HEUTE, uhrzeit: "08:00" } });
+  const erlaubt = new Set(["eigene", "nachfrage", "runterfahren", "kalender", "morgen", "antwort"]);
+  assert.ok(still.length > 0 && still.every((m) => erlaubt.has(m.art)), still.map((m) => m.art).join(","));
 });

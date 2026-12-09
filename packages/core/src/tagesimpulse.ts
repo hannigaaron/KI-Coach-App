@@ -272,6 +272,8 @@ export interface ImpulsLage {
   /** Uhrzeiten HH:MM der eingetragenen Mahlzeiten des Tages. */
   mahlzeiten: string[];
   wasserMl: number;
+  /** Tagesziel Wasser. Mit Ziel zählt "getrunken" erst ab einem Viertel davon. */
+  wasserZielMl?: number;
   /** Arten der Check-ins des Tages, etwa "midday". */
   checkins: string[];
   /** Impulse, die heute schon beantwortet sind. */
@@ -292,11 +294,25 @@ export function impulsNoetig(art: ImpulsArt, lage: ImpulsLage): boolean {
   switch (art) {
     // Die erste Mahlzeit steht schon da: die Frage danach ist beantwortet.
     case "protein": return lage.mahlzeiten.length === 0;
-    case "trinken": return !(lage.wasserMl > 0);
+    // Ein Schluck Wasser um 8 beantwortet die Frage um 11 nicht: ab einem
+    // Viertel des Tagesziels ist sie erledigt.
+    case "trinken": return lage.wasserZielMl ? lage.wasserMl < lage.wasserZielMl * 0.25 : !(lage.wasserMl > 0);
     case "energie": return !lage.checkins.includes("midday") && !lage.beantwortet.includes("energie");
     // "Mittagessen ausgefallen?" nur, wenn ab 11 Uhr nichts eingetragen ist.
     case "shake": return !lage.mahlzeiten.some((at) => stunde(at) >= 11);
     case "stress": return !lage.beantwortet.includes("stress");
     case "pause": return !lage.beantwortet.includes("pause");
   }
+}
+
+/** Die Arten, die heute schon erledigt sind. Der Push Worker lässt sie aus. */
+export function erledigteImpulse(lage: ImpulsLage): ImpulsArt[] {
+  return (["protein", "trinken", "shake", "energie", "stress", "pause"] as ImpulsArt[]).filter((a) => !impulsNoetig(a, lage));
+}
+
+/** Nur bekannte Arten, höchstens sechs. Kommt vom Gerät und wird bereinigt. */
+export function impulsArtenBereinigen(arten: unknown): ImpulsArt[] {
+  if (!Array.isArray(arten)) return [];
+  const bekannt = new Set(["protein", "trinken", "shake", "energie", "stress", "pause"]);
+  return [...new Set(arten.filter((a): a is ImpulsArt => typeof a === "string" && bekannt.has(a)))].slice(0, 6);
 }

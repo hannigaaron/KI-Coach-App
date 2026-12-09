@@ -13,7 +13,7 @@
  *
  * Kein `document`, kein `window`: das Modul läuft auch in den Tests.
  */
-import { ABEND_VORLAUF_MIN, CHECKIN_BOEGEN, abendplan, stundenText, LUECKE_UHRZEIT, NACHFRAGE_UHRZEIT, erinnerungAmTag, erinnerungUhrzeit, impulseFuerTag, impulsNoetig, morgenUhrzeit, rueckblickArt, nachfrageNoetig, schlafenszeitAusKalender, tagesrandFuer, wochentagVon } from "@daevo/core";
+import { ABEND_VORLAUF_MIN, CHECKIN_BOEGEN, abendplan, stundenText, LUECKE_UHRZEIT, nachfrageUhrzeit, erinnerungAmTag, erinnerungUhrzeit, impulseFuerTag, impulsNoetig, erledigteImpulse, waterTargetMl, morgenUhrzeit, rueckblickArt, nachfrageNoetig, schlafenszeitAusKalender, tagesrandFuer, wochentagVon } from "@daevo/core";
 
 /**
  * Aufsteh und Schlafenszeit eines Tages für die Mitteilungen. Was der Nutzer
@@ -174,7 +174,15 @@ export function mitteilungsPlan({ store, jetzt, luecke = null, vorausblicke = []
         // Eine Frage bekommt "Antworten": auf der Uhr und am Sperrbildschirm
         // tippt oder diktiert man die Antwort, ohne die App zu öffnen. Ohne
         // das stand auf der Uhr nur "Schließen" unter der Frage.
-        plan.push({ id: `impuls-${impuls.art}-${tag}`, tag, uhrzeit: impuls.at, titel: impuls.titel, text: impuls.text, art: impuls.art, ...(KATEGORIE_IMPULS[impuls.art] ? { kategorie: KATEGORIE_IMPULS[impuls.art] } : impuls.frage ? { kategorie: "frage" } : {}) });
+        // Die festen Uhrzeiten gelten für einen Tag, der um 7 beginnt. Wer
+        // 2 Stunden oder mehr davon abweicht (Nachtschicht), bekommt sie
+        // um denselben Abstand verschoben, sonst kommt "Mittagessen
+        // ausgefallen?" mitten im Schlaf oder gar nicht.
+        const versatz = profil ? minuten(tagesrandFuer(profil, tag).wakeTime) - 420 : 0;
+        const verschoben = Math.abs(versatz) >= 120 ? minuten(impuls.at) + versatz : minuten(impuls.at);
+        const impulsTag = verschoben >= 1440 ? tagPlus(tag, 1) : tag;
+        const impulsZeit = uhrzeitAus(verschoben);
+        plan.push({ id: `impuls-${impuls.art}-${tag}`, tag: impulsTag, uhrzeit: impulsZeit, titel: impuls.titel, text: impuls.text, art: impuls.art, ...(KATEGORIE_IMPULS[impuls.art] ? { kategorie: KATEGORIE_IMPULS[impuls.art] } : impuls.frage ? { kategorie: "frage" } : {}) });
       }
     }
     if (!aus.morgen && profil) {
@@ -185,7 +193,7 @@ export function mitteilungsPlan({ store, jetzt, luecke = null, vorausblicke = []
       const heuteMorgen = i === 0 ? (store.getDay(tag).checkins || []).filter((c) => c.kind === "morning" && c.morgen).pop() : null;
       if (heuteMorgen && !heuteMorgen.nachgefragt && nachfrageNoetig(heuteMorgen.morgen)) {
         plan.push({
-          id: `nachfrage-${tag}`, tag, uhrzeit: NACHFRAGE_UHRZEIT,
+          id: `nachfrage-${tag}`, tag, uhrzeit: nachfrageUhrzeit(tagesrandFuer(profil, tag).wakeTime),
           titel: "Wie geht es dir jetzt?", text: "Davon hängt ab, ob heute Training dran ist. Eine Zahl reicht.", art: "nachfrage",
         });
       }
@@ -229,10 +237,17 @@ export function mitteilungsPlan({ store, jetzt, luecke = null, vorausblicke = []
       // nur zwei Sätze, und für Lüften, Supplements und Lesen war es da zu spät.
       const { sleepTime } = randMitKalender(profil, tag, termine);
       const p = abendplan(sleepTime, randMitKalender(profil, tagPlus(tag, 1), termine).wakeTime);
+      // Liegt die Schlafenszeit nach Mitternacht (kleiner als die Aufstehzeit),
+      // gehört der Abend noch zu diesem Tag und die Mitteilung kann auf den
+      // nächsten Kalendertag fallen: 01:30 Schlafen, 90 Minuten davor, ist 00:00.
+      const wakeMin = minuten(randMitKalender(profil, tag, termine).wakeTime);
+      let abs = minuten(sleepTime) - ABEND_VORLAUF_MIN;
+      if (minuten(sleepTime) <= wakeMin) abs += 1440;
+      const rollt = abs >= 1440;
       plan.push({
         id: `runterfahren-${tag}`,
-        tag,
-        uhrzeit: uhrzeitAus(minuten(sleepTime) - ABEND_VORLAUF_MIN),
+        tag: rollt ? tagPlus(tag, 1) : tag,
+        uhrzeit: uhrzeitAus(rollt ? abs - 1440 : abs),
         titel: "Dein Abend",
         text: `Um ${p.schritte[0].uhrzeit} Handy weg, um ${sleepTime} schlafen. Das sind ${stundenText(p.schlafMinuten)} bis zu deinem Wecker.`,
         art: "runterfahren",
@@ -273,6 +288,14 @@ export function mitteilungsPlan({ store, jetzt, luecke = null, vorausblicke = []
   if (profil && ruhephase(store, jetzt.tag)) {
     const still = new Set(["luecke", "shake", "energie", "stress", "pause"]);
     for (let i = plan.length - 1; i >= 0; i--) if (plan[i].tag === jetzt.tag && still.has(plan[i].art)) plan.splice(i, 1);
+  }
+
+  // Nach einem belastenden Gespräch (Modus psyche, `belastetBis`) kommen
+  // nur Mitteilungen, die nie stören. Ein Eiweiss Impuls oder eine Frage nach
+  // dem Training einen Abend nach einem Gespräch über Scham wäre Lärm.
+  if ((store.getSettings()?.belastetBis ?? 0) > Date.now()) {
+    const bleibt = new Set(["eigene", "nachfrage", "runterfahren", "kalender", "morgen", "antwort"]);
+    for (let i = plan.length - 1; i >= 0; i--) if (!bleibt.has(plan[i].art)) plan.splice(i, 1);
   }
 
   // Nichts ausser einer selbst gesetzten Erinnerung kommt ausserhalb der
@@ -377,9 +400,15 @@ export function impulsLage(store, tag) {
   return {
     mahlzeiten: (d.meals || []).filter((m) => (m.entries || []).length).map((m) => String(m.at || "")),
     wasserMl: Number(d.waterMl) || 0,
+    wasserZielMl: store.getProfile() ? waterTargetMl(store.getProfile()) : undefined,
     checkins: (d.checkins || []).map((c) => c.kind),
     beantwortet: Object.keys(beantwortet).filter((art) => beantwortet[art] === tag),
   };
+}
+
+/** Welche Impulse heute schon erledigt sind. Geht an den Push Worker, damit er sie auslässt. */
+export function erledigtHeute(store, tag) {
+  return { tag, arten: erledigteImpulse(impulsLage(store, tag)) };
 }
 
 /** Plant alles neu bei iOS. Gibt die Zahl der geplanten Mitteilungen zurück. */

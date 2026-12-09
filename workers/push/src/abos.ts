@@ -1,4 +1,4 @@
-import { bereicheBereinigen } from "@daevo/core";
+import { bereicheBereinigen, impulsArtenBereinigen, type ImpulsArt } from "@daevo/core";
 import type { KVNamespace } from "./umgebung.js";
 
 /**
@@ -15,6 +15,8 @@ export interface Abo {
   keys: { p256dh: string; auth: string };
   /** Bereiche aus dem Fragebogen. Leer oder fehlend heisst: alle Impulse. */
   bereiche?: string[];
+  /** Impulse, die an diesem Tag schon beantwortet oder eingetragen sind. Das Gerät meldet sie, der Worker lässt sie aus. */
+  erledigt?: { tag: string; arten: ImpulsArt[] };
 }
 
 const PRAEFIX = "abo:";
@@ -70,7 +72,13 @@ export async function aboSpeichern(kv: KVNamespace, abo: Abo): Promise<{ neu: bo
   }
   // Die Wahl kommt vom Gerät und wird bereinigt: nur bekannte Bereiche, höchstens fünf.
   const bereiche = bereicheBereinigen(abo.bereiche);
-  await kv.put(PRAEFIX + id, JSON.stringify({ endpoint: abo.endpoint, keys: abo.keys, ...(bereiche.length ? { bereiche } : {}) }));
+  const arten = impulsArtenBereinigen(abo.erledigt?.arten);
+  const tagOk = typeof abo.erledigt?.tag === "string" && /^\d{4}-\d{2}-\d{2}$/.test(abo.erledigt.tag);
+  await kv.put(PRAEFIX + id, JSON.stringify({
+    endpoint: abo.endpoint, keys: abo.keys,
+    ...(bereiche.length ? { bereiche } : {}),
+    ...(tagOk && arten.length ? { erledigt: { tag: abo.erledigt!.tag, arten } } : {}),
+  }));
   return { neu: !vorhanden, id };
 }
 

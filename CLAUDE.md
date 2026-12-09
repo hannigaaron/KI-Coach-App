@@ -1160,11 +1160,41 @@ hat die Fehler zur Behebung freigegeben. Was daraus geworden ist:
   dazwischengekommen?" statt "Woran hat es gelegen?", die Nachfrage erinnert
   nicht an den schlechten Morgen. Eiweiß mit ß.
 
-Offen aus dem Test, bewusst nicht angefasst: "Dein Abend" bei Schlaf nach
-Mitternacht an einem Tag mit abweichender Zeit, die 12:30 Nachfrage bei
-Wechselzeiten, "Deine Nacht ist da" und der Morgen Check-in dicht
-hintereinander, Termintitel auf dem Sperrbildschirm, keine Ruhe nach einem
-belastenden Gespräch, die Impulse des Web Push Workers kennen keine Einträge.
+Danach nachgezogen, vorher bewusst offen:
+
+- **Abend nach Mitternacht.** Liegt die Schlafenszeit vor der Aufstehzeit
+  (01:30 bei Aufstehen um 9), fällt "Dein Abend" auf 00:00 des nächsten
+  Kalendertags, `mitteilungsPlan`.
+- **Nachfrage.** `nachfrageUhrzeit` und `nachfrageBis` in `morgencheck.ts`:
+  12:30, frühestens fünfeinhalb Stunden nach dem Aufstehen, bis 20 Uhr oder
+  drei Stunden nach der Frage. Der Text im Ergebnis nennt dieselbe Zeit.
+- **Nacht und Morgen.** `SchlafWache` meldet "Deine Nacht ist da" nicht, wenn
+  eine Mitteilung der Art `morgen` in den letzten oder nächsten zwei Stunden
+  liegt, `morgenNah`. Swift nicht kompiliert.
+- **Termintitel.** Ab Werk steht kein Termintitel in Mitteilungen
+  (`settings.mitteilungenMitTitel`, Schalter unter Benachrichtigungen):
+  der Blick auf morgen ersetzt „Titel“ durch "ein Termin", die Wache sagt
+  "Zwei Termine überschneiden sich" und nennt nur Zeiten. Die Wache liest den
+  Schalter aus UserDefaults, `titelSchluessel`, gesetzt über `wachePruefen`.
+- **Ruhe nach schwerem Gespräch.** Erkennt `denktiefe` den Modus psyche,
+  setzt `send` `settings.belastetBis` auf 24 Stunden später. Bis dahin plant
+  `mitteilungsPlan` nur eigene Erinnerungen, Nachfrage, Abend, Kalender, Morgen.
+- **Web Push kennt Einträge.** Das Abo trägt `erledigt` mit Tag und Arten
+  (`erledigteImpulse`, `erledigtHeute`), die App meldet es gebündelt nach
+  fünf Sekunden über `/abo`, der Worker lässt diese Arten aus. Der Worker
+  speichert nur Tag und bekannte Arten, keine Zahlen. Die Datenschutzerklärung
+  nennt das Abo bereits mit Auswahl der Bereiche.
+- **Trinken** gilt ab einem Viertel des Tagesziels als beantwortet, nicht
+  schon ab dem ersten Schluck, `wasserZielMl` in `ImpulsLage`.
+- **Nachtschicht.** Weicht die Aufstehzeit um 2 Stunden oder mehr von 7 Uhr
+  ab, rücken die festen Impulse um denselben Abstand, mit Wechsel auf den
+  nächsten Tag, wenn nötig.
+- **Wechselnde Zeiten.** Der Hinweis auf einen frühen Termin behauptet dann
+  keine Aufstehzeit.
+
+Weiter offen: der Swift Teil ist nirgends kompiliert, nichts lief auf einem
+Gerät, und die Impulse des Web Push Workers gelten nur für Geräte, die nach
+dieser Änderung neu gemeldet haben.
 
 Kalender, `apps/pwa/js/kalender-zeitleiste.js`: sieben Tage zum Antippen,
 darunter "5 h verplant · frei 15:45 bis 22:45" und eine Zeitleiste mit

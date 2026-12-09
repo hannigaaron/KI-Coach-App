@@ -520,3 +520,14 @@ test("das Abo trägt die gewählten Bereiche, bereinigt", async () => {
   const [zwei] = await alleAbos(kv);
   assert.equal(zwei?.abo.bereiche, undefined);
 });
+
+test("Ein Abo trägt, was heute erledigt ist, und nur bekannte Arten", async () => {
+  const kv = kvAttrappe();
+  await aboSpeichern(kv, { ...ABO, erledigt: { tag: "2026-12-09", arten: ["trinken", "unsinn" as never, "protein"] } });
+  const [eins] = await alleAbos(kv);
+  assert.deepEqual(eins!.abo.erledigt, { tag: "2026-12-09", arten: ["trinken", "protein"] });
+  // Ein kaputtes Datum wird nicht gespeichert.
+  await aboSpeichern(kv, { ...ABO, erledigt: { tag: "morgen", arten: ["trinken"] } });
+  const [zwei] = await alleAbos(kv);
+  assert.equal(zwei!.abo.erledigt, undefined);
+});

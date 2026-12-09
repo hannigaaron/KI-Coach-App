@@ -94,3 +94,12 @@ test("ein Geburtstag um 00:00 ist kein Termin und kein früher Start", () => {
 test("ein echter früher Termin meldet sich weiter, auch wenn er vor dem Aufstehen liegt", () => {
   assert.match(vorausblickText(blick([t("05:30", "06:30", "Flug")])), /Wecker/);
 });
+
+test("Früher Termin bei wechselnden Zeiten behauptet keine Aufstehzeit", () => {
+  const fest = blick([t("05:30", "06:30", "Frühdienst")]);
+  assert.match(fest!.punkte.find((p) => p.art === "frueh")!.text, /vor deiner Aufstehzeit/);
+  const wechselnd = blick([t("05:30", "06:30", "Frühdienst")], { ...PROFIL, wechselndeZeiten: true });
+  const text = wechselnd!.punkte.find((p) => p.art === "frueh")!.text;
+  assert.doesNotMatch(text, /Aufstehzeit/);
+  assert.match(text, /Zeiten wechseln/);
+});

@@ -1405,7 +1405,10 @@ export function vorausblickePlan(heute = todayIso(), tage = 3) {
   for (let i = 0; i < tage; i++) {
     const abend = tagPlusIso(heute, i);
     const b = tagesbriefingFuer("abend", Date.now(), tagPlusIso(abend, 1));
-    if (b?.kurz && b.hatInhalt) plan.push({ tag: abend, uhrzeit: vorausblickUhrzeit(profile, abend), titel: b.titel, text: b.kurz });
+    // Termintitel stehen sonst auf dem Sperrbildschirm. Ab Werk ohne.
+    const mitTitel = store.getSettings().mitteilungenMitTitel === true;
+    const ohneTitel = (t) => (mitTitel ? t : String(t).replace(/„[^“]*“/g, "ein Termin"));
+    if (b?.kurz && b.hatInhalt) plan.push({ tag: abend, uhrzeit: vorausblickUhrzeit(profile, abend), titel: b.titel, text: ohneTitel(b.kurz) });
   }
   return plan;
 }
@@ -4868,6 +4871,10 @@ export async function ask(nachricht, { onChange, anhaenge = [], onStrom } = {}) 
   // Kontext: an der Antwortqualität wird nicht gespart.
   const modus = denktiefe(nachricht, anhaenge.length > 0).modus;
   const knapp = modus === "erfassen";
+  // Nach einem belastenden Gespräch kommen 24 Stunden lang nur Mitteilungen,
+  // die nie stören: eigene Erinnerungen, Kalender, Abend, Morgen. Kein
+  // Eiweiss Impuls und keine Trainingsfrage kurz nach einem Gespräch über Scham.
+  if (modus === "psyche") store.setSettings({ ...store.getSettings(), belastetBis: Date.now() + 24 * 3600 * 1000 });
 
   // Ohne Konto antwortet der eigene Server nicht. Scheiterte das Anlegen beim
   // Start, etwa ohne Netz, wird es hier nachgeholt.

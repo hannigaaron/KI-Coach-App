@@ -88,7 +88,7 @@ import { antwortAufFrage, trainingErkannt } from "./training-erkannt.js";
 import { abosAbgleichen, kaufenNativ, startAnlass } from "./kauf.js";
 import { anmeldeWege, anmeldenApple, anmeldenGoogleNativ, anmeldungSenden, anmeldungText } from "./anmeldung.js";
 import { aboEntfernen, aboHinzufuegen, APPLE_QUELLE, appleKalenderTrennen, appleKalenderVerbinden, kalenderAbgleichen, kalenderAbos } from "./kalender-sync.js";
-import { MITTEILUNG_ZIEL, mitteilungenPlanen } from "./mitteilungen.js";
+import { MITTEILUNG_ZIEL, erledigtHeute, mitteilungenPlanen } from "./mitteilungen.js";
 import { MAX_BEREICHE, bereicheWaehlen, wirksameBereiche } from "./mitteilungs-bereiche.js";
 import { BEREICHE as FOKUS_BEREICHE } from "./anamnese.js";
 import { berechtigungenFragen, berechtigungenOffen, berechtigungenText, kontenText } from "./berechtigungen.js";
@@ -6198,7 +6198,7 @@ async function kalenderStill() {
       // Überschneidungen sofort melden, nicht erst, wenn iOS die Wache weckt.
       // Mit der Kalenderwahl der App, damit die Wache denselben Kalender liest.
       const ue = store.getSettings().kalenderUebersicht;
-      nativAufruf("Kalender", "wachePruefen", { haupt: ue?.haupt?.schluss || "", alle: store.getSettings().kalenderAlle === true }).catch(() => {});
+      nativAufruf("Kalender", "wachePruefen", { haupt: ue?.haupt?.schluss || "", alle: store.getSettings().kalenderAlle === true, titel: store.getSettings().mitteilungenMitTitel === true }).catch(() => {});
     }
     if (!r.uebersprungen && r.ergebnisse.some((e) => e.anzahl !== undefined)) {
       refreshAll();
@@ -8050,7 +8050,17 @@ async function mitteilungenNeuPlanen() {
  */
 // eslint-disable-next-line no-var
 var planTimer = 0;
+// Meldet dem Push Worker, welche Impulse heute schon erledigt sind, damit er
+// sie nicht mehr schickt. Gebündelt, und nur mit Web Push in diesem Browser.
+var pushErledigtTimer = 0;
+function pushErledigtSpaeter() {
+  if (istNativ()) return;
+  clearTimeout(pushErledigtTimer);
+  pushErledigtTimer = setTimeout(() => pushBereicheSenden(), 5000);
+}
+
 function planSpaeter() {
+  pushErledigtSpaeter();
   // Nicht rechteOffen lesen: das ist ein let, und refreshAll läuft beim Start
   // vor seiner Zeile. Das wäre ein ReferenceError und eine schwarze App.
   if (!istNativ() || !store.getSettings().mitteilungenGefragt) return;
@@ -8184,6 +8194,7 @@ function mitteilungsBereicheZeigen() {
   $("mbListe").innerHTML = FOKUS_BEREICHE.map((b) =>
     `<button type="button" class="mb-chip${wahl.includes(b.id) ? " on" : ""}" data-mb="${b.id}" aria-pressed="${wahl.includes(b.id)}">${escapeHtml(b.titel)}</button>`).join("");
   $("mbAlle").checked = !!s.mitteilungenAlle;
+  $("mbTitel").checked = !!s.mitteilungenMitTitel;
   $("mbZaehler").textContent = s.mitteilungenAlle || !wahl.length
     ? (s.mitteilungenAlle ? "Du bekommst alle Erinnerungen." : "Noch kein Bereich gewählt. Bis dahin kommen nur deine eigenen Erinnerungen und der Kalender.")
     : `${wahl.length} von ${MAX_BEREICHE} Bereichen gewählt. Nur dazu schickt daevo Erinnerungen.`;
@@ -8205,6 +8216,13 @@ $("mbAlle").addEventListener("change", () => {
   mitteilungsBereicheZeigen();
   mitteilungenNativ();
   pushBereicheSenden();
+});
+
+// Termintitel stehen auf dem Sperrbildschirm, den andere sehen. Ab Werk aus.
+$("mbTitel").addEventListener("change", () => {
+  store.setSettings({ ...store.getSettings(), mitteilungenMitTitel: $("mbTitel").checked });
+  mitteilungenNativ();
+  if (istNativ()) nativAufruf("Kalender", "wachePruefen", { titel: $("mbTitel").checked }).catch(() => {});
 });
 
 $("erWann").addEventListener("change", () => {
@@ -8507,7 +8525,7 @@ async function renderPush() {
 
 function pushEinstellungen() {
   const settings = store.getSettings();
-  return { worker: settings.pushWorker || "", wort: settings.pushWort || "", bereiche: wirksameBereiche(settings) };
+  return { worker: settings.pushWorker || "", wort: settings.pushWort || "", bereiche: wirksameBereiche(settings), erledigt: erledigtHeute(store, todayIso()) };
 }
 
 function pushFelderSichern() {

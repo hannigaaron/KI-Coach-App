@@ -118,6 +118,7 @@ public class KalenderPlugin: CAPPlugin, CAPBridgedPlugin {
         let defaults = UserDefaults.standard
         if call.hasOption("haupt") { defaults.set(call.getString("haupt") ?? "", forKey: KalenderWache.hauptSchluessel) }
         if call.hasOption("alle") { defaults.set(call.getBool("alle") ?? false, forKey: KalenderWache.alleSchluessel) }
+        if call.hasOption("titel") { defaults.set(call.getBool("titel") ?? false, forKey: KalenderWache.titelSchluessel) }
         KalenderWache.shared.pruefen { call.resolve() }
     }
 
@@ -286,6 +287,8 @@ final class KalenderWache {
     private static let gemeldetSchluessel = "daevo.kalender.gemeldet"
     static let hauptSchluessel = "daevo.wache.haupt"
     static let alleSchluessel = "daevo.wache.alle"
+    /// Ob Termintitel in Mitteilungen stehen dürfen. Ab Werk nicht: der Sperrbildschirm ist für andere sichtbar.
+    static let titelSchluessel = "daevo.wache.titel"
     /// Wiederkehrende Termine, bei denen der Nutzer "Passt so" gesagt hat.
     static let passtSchluessel = "daevo.kalender.passt"
     private let speicher = EKEventStore()
@@ -419,10 +422,11 @@ final class KalenderWache {
         let uhr = DateFormatter()
         uhr.locale = Locale(identifier: "de_DE")
         uhr.dateFormat = "HH:mm"
-        let na = a.title ?? "Termin"
-        let nb = b.title ?? "Termin"
+        let mitTitel = UserDefaults.standard.bool(forKey: Self.titelSchluessel)
+        let na = mitTitel ? (a.title ?? "Termin") : "Termin"
+        let nb = mitTitel ? (b.title ?? "Termin") : "Termin"
         let inhalt = UNMutableNotificationContent()
-        inhalt.title = "\u{201E}\(na)\u{201C} und \u{201E}\(nb)\u{201C} überschneiden sich"
+        inhalt.title = mitTitel ? "\u{201E}\(na)\u{201C} und \u{201E}\(nb)\u{201C} überschneiden sich" : "Zwei Termine überschneiden sich"
         inhalt.body = "\(tag.string(from: a.startDate)): \(uhr.string(from: a.startDate)) bis \(uhr.string(from: a.endDate)) und \(uhr.string(from: b.startDate)) bis \(uhr.string(from: b.endDate)). Ist das bewusst so gewollt? Oder soll ich das anpassen?"
         inhalt.sound = .default
         inhalt.categoryIdentifier = "termine"
@@ -447,7 +451,7 @@ final class KalenderWache {
         uhr.locale = Locale(identifier: "de_DE")
         uhr.dateFormat = "HH:mm"
         let name = training.title ?? "Training"
-        let anderer = stoerer.title ?? "ein Termin"
+        let anderer = UserDefaults.standard.bool(forKey: Self.titelSchluessel) ? (stoerer.title ?? "ein Termin") : "ein Termin"
         inhalt.title = "\(name) überschneidet sich mit \u{201E}\(anderer)\u{201C}"
         inhalt.body = "\(zeit.string(from: training.startDate)) bis \(uhr.string(from: training.endDate)) trifft \u{201E}\(anderer)\u{201C} von \(uhr.string(from: stoerer.startDate)) bis \(uhr.string(from: stoerer.endDate)). Soll ich das Training auf den nächsten freien Platz legen?"
         inhalt.sound = .default

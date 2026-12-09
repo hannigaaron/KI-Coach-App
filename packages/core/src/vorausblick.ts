@@ -189,7 +189,10 @@ export function vorausblick(p: {
     punkte.push({
       art: "frueh",
       text: erster.von < aufstehen
-        ? `${Tag} beginnt „${erster.titel}“ schon um ${uhrzeit(erster.von)}, vor deiner Aufstehzeit ${rand.wakeTime}. `
+        ? (profile.wechselndeZeiten
+          // Bei wechselnden Zeiten ist die Aufstehzeit im Profil eine Schätzung: "vor deiner Aufstehzeit" wäre eine Behauptung.
+          ? `${Tag} beginnt „${erster.titel}“ um ${uhrzeit(erster.von)}. Deine Zeiten wechseln, stell den Wecker passend dazu. `
+          : `${Tag} beginnt „${erster.titel}“ schon um ${uhrzeit(erster.von)}, vor deiner Aufstehzeit ${rand.wakeTime}. `)
           + (heute ? "Iss unterwegs etwas mit Protein." : "Stell den Wecker früher und geh heute entsprechend früher ins Bett.")
         : `${Tag} beginnt „${erster.titel}“ um ${uhrzeit(erster.von)}, eine Stunde nach dem Aufstehen. `
           + (heute ? "Frühstück zuerst, bevor das Handy dich hat." : "Leg Frühstück und Tasche heute Abend bereit."),

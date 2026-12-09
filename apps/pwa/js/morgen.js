@@ -17,7 +17,7 @@
  */
 import { sortiertHtml, sortiertGezeigt } from "./sortierung.js";
 import {
-  bereichVon, MORGEN_FRAGEN, BELASTBARKEIT_NAME, PHASE_NAME, SYMPTOM_NAME, zyklusEmpfehlung, zyklusStand, NACHFRAGE_UHRZEIT, morgenAuswerten, morgenUhrzeit, morgenVollstaendig, nachfrageAuswerten, nachfrageNoetig, tagesrandFuer,
+  bereichVon, MORGEN_FRAGEN, BELASTBARKEIT_NAME, PHASE_NAME, SYMPTOM_NAME, zyklusEmpfehlung, zyklusStand, nachfrageUhrzeit, nachfrageBis, morgenAuswerten, morgenUhrzeit, morgenVollstaendig, nachfrageAuswerten, nachfrageNoetig, tagesrandFuer,
 } from "@daevo/core";
 import { newId, nowTime } from "./storage.js";
 import { bestellteEinheit, planEinheitFuer } from "./vorhaben.js";
@@ -117,9 +117,6 @@ export function morgenFaellig(store, jetzt) {
   return min(jetzt.uhrzeit) >= min(ab) && min(jetzt.uhrzeit) < min(MORGEN_BIS);
 }
 
-/** Bis zu dieser Uhrzeit wird mittags nachgefragt. Abends ist die Frage nach dem Training vorbei. */
-export const NACHFRAGE_BIS = "20:00";
-
 /**
  * Ob mittags nachgefragt werden soll: morgens Fitheit 1 oder 2, noch nicht
  * nachgefragt, nach 12:30 und vor 20 Uhr, und heute noch nicht von selbst
@@ -129,7 +126,8 @@ export function nachfrageFaellig(store, jetzt) {
   const c = morgenVonHeute(store, jetzt.tag);
   if (!c || c.nachgefragt || !nachfrageNoetig(c.morgen)) return false;
   if (store.getSettings().nachfrageAngeboten === jetzt.tag) return false;
-  return min(jetzt.uhrzeit) >= min(NACHFRAGE_UHRZEIT) && min(jetzt.uhrzeit) < min(NACHFRAGE_BIS);
+  const wake = tagesrandFuer(store.getProfile(), jetzt.tag).wakeTime;
+  return min(jetzt.uhrzeit) >= min(nachfrageUhrzeit(wake)) && min(jetzt.uhrzeit) < min(nachfrageBis(wake));
 }
 
 function eingabe(store, tag, antworten) {
@@ -139,6 +137,7 @@ function eingabe(store, tag, antworten) {
     antworten,
     schlafMinuten: Number.isFinite(Number(gesundheit?.schlafMinuten)) && gesundheit?.schlafMinuten !== null ? Number(gesundheit.schlafMinuten) : null,
     schlafenszeit: profil ? tagesrandFuer(profil, tag).sleepTime : null,
+    aufstehen: profil ? tagesrandFuer(profil, tag).wakeTime : null,
     training: trainingHeute(store, tag),
   };
 }
