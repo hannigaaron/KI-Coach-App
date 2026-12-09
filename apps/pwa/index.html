@@ -1148,6 +1148,12 @@ try {
       <!-- Der Essensplan über sieben Tage, gerechnet in packages/core/src/essensplan.ts. -->
       <div id="rzWoche" hidden>
         <p class="sub" id="epZiel"></p>
+        <details class="ep-haushalt" id="epAngaben">
+          <summary>Plan einstellen</summary>
+          <div id="epAngabenForm"></div>
+          <button type="button" id="epAngabenSpeichern" class="primary breit">Plan neu rechnen</button>
+          <p class="fineprint">Das sind deine Antworten aus dem Fragebogen. Was du hier änderst, gilt auch für Rezepte und den Coach. Bei Essstörung, Schwangerschaft, Diabetes oder anderen Erkrankungen gehört ein Plan zu Ärztin, Arzt oder Ernährungsberatung.</p>
+        </details>
         <details class="ep-haushalt" id="epHaushalt">
           <summary id="epHaushaltKopf">Wer isst mit?</summary>
           <div id="epPersonen"></div>

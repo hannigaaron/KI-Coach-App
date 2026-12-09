@@ -2646,9 +2646,53 @@ export function essensplanRechnen({ neu = false, andere = false, heute = todayIs
     ziel: ziel(stand.start), zielFuer: ziel, start: stand.start, variante: stand.variante || 0,
     ernaehrung: ernaehrungMitNotizen(profil), vorrat: store.getFridge(),
     personen: haushaltLesen(),
+    ...planWunschFuerKern(),
     // Zucker nur ums Training: an Tagen mit Krafttraining oder Sport im Profil.
     trainingstag: (tag) => (profil.sessions || []).some((x) => x.weekday === new Date(`${tag}T12:00:00`).getDay()),
   });
+}
+
+const PLAN_ARTEN = ["fruehstueck", "mittagessen", "abendessen", "snack"];
+
+/** Was der Nutzer für den Essensplan eingestellt hat. Ohne Angabe: alle vier Mahlzeiten, keine Zeitgrenze, Abendessen vorkochen. */
+export function planWunschLesen() {
+  const w = store.getSettings().planWunsch || {};
+  const arten = Array.isArray(w.arten) ? PLAN_ARTEN.filter((a) => w.arten.includes(a)) : PLAN_ARTEN;
+  const maxMinuten = [20, 30, 45].includes(Number(w.maxMinuten)) ? Number(w.maxMinuten) : 0;
+  return { arten: arten.length ? arten : PLAN_ARTEN, maxMinuten, vorkochen: w.vorkochen !== false };
+}
+
+function planWunschFuerKern() {
+  const w = planWunschLesen();
+  return { arten: w.arten, maxMinuten: w.maxMinuten || undefined, vorkochen: w.vorkochen };
+}
+
+/**
+ * Speichert die Angaben aus "Plan einstellen". Ernährungsform, Allergien,
+ * Ausschlüsse, Geräte und Schritte gehören zum Profil und gelten damit auch
+ * für Rezepte und Coach: es ist dieselbe Antwort wie im Fragebogen, nur
+ * hier überprüfbar und änderbar. Der Plan rechnet danach neu.
+ */
+export function planAngabenSetzen({ form, allergien, unvertraeglichkeiten, ausschluesse, geraete, meiden, dailySteps, arten, maxMinuten, vorkochen }) {
+  const profil = store.getProfile();
+  if (profil) {
+    const e = profil.ernaehrung || {};
+    const liste = (x, alt) => (Array.isArray(x) ? x.map((t) => String(t).trim()).filter(Boolean).slice(0, 40) : alt || []);
+    const schritte = Number(dailySteps);
+    store.setProfile({
+      ...profil,
+      ...(Number.isFinite(schritte) && schritte >= 1000 && schritte <= 40000 ? { dailySteps: Math.round(schritte) } : {}),
+      ernaehrung: {
+        ...e,
+        form: ["omnivor", "flexitarisch", "vegetarisch", "pescetarisch", "vegan"].includes(form) ? form : e.form,
+        allergien: liste(allergien, e.allergien), unvertraeglichkeiten: liste(unvertraeglichkeiten, e.unvertraeglichkeiten),
+        ausschluesse: liste(ausschluesse, e.ausschluesse), geraete: liste(geraete, e.geraete),
+        meiden: typeof meiden === "string" ? meiden.split(/[,;\n]/).map((t) => t.trim()).filter(Boolean).slice(0, 30) : e.meiden,
+      },
+    });
+  }
+  store.setSettings({ ...store.getSettings(), planWunsch: { arten, maxMinuten, vorkochen } });
+  return planWunschLesen();
 }
 
 /** Wer außer dem Nutzer mitisst. Steht in den Einstellungen und damit in der Sicherung. */

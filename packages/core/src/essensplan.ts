@@ -47,6 +47,8 @@ export interface EssensplanEingabe {
    * Trainingstag, und es gibt Zucker nirgends.
    */
   trainingstag?: (datum: string) => boolean;
+  /** Längste Zubereitungszeit eines Gerichts in Minuten. Fehlt es: keine Grenze. Gilt nicht für Snacks. */
+  maxMinuten?: number;
   /** Wer außer dir mitisst. Ändert nur Mengen zum Kochen und Einkaufen, nie deine Nährwerte. */
   personen?: Person[];
 }
@@ -167,7 +169,8 @@ export function essensplanBauen(e: EssensplanEingabe): Essensplan {
   // Snacks aus der Liste von Coach Aaron, sobald genug davon zu den Angaben
   // passen. Vorher kamen Hummus, Hüttenkäse und Apfel mit Erdnussbutter mit
   // derselben Chance wie der Shake.
-  const alle = e.rezepte ?? REZEPTE;
+  const maxMin = e.maxMinuten && e.maxMinuten > 0 ? e.maxMinuten : Infinity;
+  const alle = (e.rezepte ?? REZEPTE).filter((r) => r.art === "snack" || r.minuten <= maxMin);
   const standardSnacks = alle.filter((r) => r.art === "snack" && r.standard && !r.zucker && !rezeptGesperrt(r, e.ernaehrung));
   // Die übrigen bleiben als Reserve und zahlen dafür in der Bewertung. Ganz
   // ohne sie lag ein Tag der Diät 7 Prozent über dem Ziel, weil kein Snack

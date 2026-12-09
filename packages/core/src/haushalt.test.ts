@@ -43,3 +43,11 @@ test("Mitesser ändern nur die Einkaufsmengen, nie deine Nährwerte", () => {
   assert.ok(verhaeltnis > 2 && verhaeltnis < 2.25, String(verhaeltnis));
   assert.equal(familie.personen.length, 2);
 });
+
+test("Zeitgrenze und Mahlzeitenwahl wirken im Plan, Snacks bleiben von der Zeit unberührt", () => {
+  const schnell = essensplanBauen({ ziel: ZIEL, start: START, maxMinuten: 20, arten: ["fruehstueck", "abendessen"] });
+  for (const t of schnell.tage) {
+    assert.deepEqual([...new Set(t.mahlzeiten.map((m) => m.art))].sort(), ["abendessen", "fruehstueck"]);
+    for (const m of t.mahlzeiten) assert.ok(m.empfehlung.rezept.minuten <= 20, `${m.empfehlung.rezept.name} ${m.empfehlung.rezept.minuten}`);
+  }
+});

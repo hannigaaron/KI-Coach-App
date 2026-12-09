@@ -3851,15 +3851,22 @@ Plan statt sie zu addieren, was im Vorrat liegt, kommt als zuhause hinein.
 `packages/core/src/haushalt.ts`, `settings.haushalt`, Block "Wer isst mit?" im
 Wochenplan. Der Plan bleibt auf den Nutzer gerechnet, seine Nährwerte ändern
 sich nie. Mitesser ändern die Mengen: je Person ein Faktor gegen seine Portion,
-gerechnet aus dem Richtwert ihres Bedarfs (`PORTION_STUFEN`, gerundet nach den
+gerechnet aus dem Richtwert ihres Bedarfs (`STUFEN`, gerundet nach den
 Referenzwerten der DGE, eine Regel der App) durch sein Tagesziel, oder ein
 eigener Faktor von 0,2 bis 2. Je Person lässt sich wählen, bei welchen
 Mahlzeiten sie mitisst (Kita Kind ohne Mittag). `einkaufAus` multipliziert
 jedes Rezept mit `mahlzeitFaktor`, die Ergänzung (Shake, Quark) bleibt seine
 allein. Die Mahlzeit zeigt "Für alle zusammen" mit den Mengen, die
 Einkaufsliste die größeren Mengen mit "n Personen". Höchstens acht Personen.
-Noch offen vom Pro Ernährungsplan: der eigene Fragebogen mit Prüfung der
-Anamnese Antworten, der Monatsplan, das Bearbeiten im Plan und das PDF.
+
+"Plan einstellen" über dem Haushalt zeigt die Antworten aus dem Fragebogen zum
+Prüfen und Ändern, `planAngabenSetzen` in `assistant.js`: Ernährungsform,
+Allergien, Unverträglichkeiten, Ausschlüsse, Abneigungen, Geräte und Schritte
+gehen ins Profil und gelten damit auch für Rezepte und Coach, die Wahl der
+Mahlzeiten, die längste Kochzeit (`maxMinuten`, gilt nicht für Snacks) und das
+Vorkochen in `settings.planWunsch`. Bei Erkrankungen verweist der Block auf
+Ärztin oder Arzt. Noch offen vom Pro Ernährungsplan: der Monatsplan, das
+Bearbeiten im Plan (tauschen, Mengen) und das PDF zum Drucken.
 
 ### Snacks, Vorlieben und fleischlose Tage
 

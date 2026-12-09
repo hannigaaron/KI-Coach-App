@@ -9,8 +9,9 @@
  * Rechenkern. Diese Datei rechnet nichts, sie zeigt nur.
  */
 import { MAHLZEITEN, STUFEN, ZUTATEN, einkaufsMenge, haushaltText, mahlzeitFaktor, personFaktor, eiweissHinweis, mengenSchritt, passung, postenMenge, postenSumme, postenTauschen, tauschOptionen } from "@daevo/core";
-import { essensplanEinkauf, essensplanRechnen, haushaltLesen, haushaltSetzen, rezeptEintragen, rezeptVorschlaege } from "./assistant.js";
-import { todayIso } from "./storage.js";
+import { essensplanEinkauf, essensplanRechnen, haushaltLesen, haushaltSetzen, planAngabenSetzen, planWunschLesen, rezeptEintragen, rezeptVorschlaege } from "./assistant.js";
+import { todayIso, store } from "./storage.js";
+import { ALLERGENE_EU, AUSSCHLUESSE, GERAETE, UNVERTRAEGLICHKEITEN } from "./anamnese.js";
 import { symbol } from "./symbole.js";
 
 const escapeHtml = (text) =>
@@ -80,6 +81,7 @@ export function rezepteAnsicht({ wurzel, toast, beiEintrag, planFrei = () => tru
     const tag = plan.tage[zustand.tag];
     const z = plan.tage[0].ziel;
     if (!el("epHaushalt").open) haushaltZeichnen(z.kcal);
+    if (!el("epAngaben").open) angabenZeichnen();
     el("epZiel").textContent = `Gerechnet auf ${zahl(z.kcal)} kcal und ${z.proteinG} g Protein am Tag, an Trainingstagen auf dein höheres Ziel.`;
 
     const heute = todayIso();
@@ -159,6 +161,42 @@ export function rezepteAnsicht({ wurzel, toast, beiEintrag, planFrei = () => tru
     if (f <= 1) return "";
     const zeilen = m.empfehlung.posten.map((p) => `<li><span>${escapeHtml(p.name)}</span><b>${escapeHtml(einkaufsMenge(p.key, p.gramm * f))}</b></li>`).join("");
     return `<h3 class="section-title">Für alle zusammen, ${String(f).replace(".", ",")} Portionen</h3><ul class="rz-zutaten">${zeilen}</ul>`;
+  }
+
+  const FORMEN = [["omnivor", "Ich esse alles"], ["flexitarisch", "Flexitarisch"], ["vegetarisch", "Vegetarisch"], ["pescetarisch", "Pescetarisch"], ["vegan", "Vegan"]];
+  const haken = (name, liste, optionen) => optionen.map((o) => `<label><input type="checkbox" data-ea="${name}" value="${escapeHtml(o)}"${liste.includes(o) ? " checked" : ""}> ${escapeHtml(o)}</label>`).join("");
+
+  /** "Plan einstellen": die Antworten aus dem Fragebogen, zum Prüfen und Ändern. */
+  function angabenZeichnen() {
+    const profil = store.getProfile() || {};
+    const e = profil.ernaehrung || {};
+    const w = planWunschLesen();
+    el("epAngabenForm").innerHTML = `
+      <label class="ea-feld">Ernährungsform
+        <select data-ea-form>${FORMEN.map(([id, name]) => `<option value="${id}"${id === (e.form || "omnivor") ? " selected" : ""}>${name}</option>`).join("")}</select></label>
+      <fieldset class="ea-gruppe"><legend>Allergien</legend>${haken("allergien", e.allergien || [], ALLERGENE_EU)}</fieldset>
+      <fieldset class="ea-gruppe"><legend>Unverträglichkeiten</legend>${haken("unvertraeglichkeiten", e.unvertraeglichkeiten || [], UNVERTRAEGLICHKEITEN)}</fieldset>
+      <fieldset class="ea-gruppe"><legend>Ausschlüsse</legend>${haken("ausschluesse", e.ausschluesse || [], AUSSCHLUESSE)}</fieldset>
+      <label class="ea-feld">Das mag ich nicht
+        <input type="text" data-ea-meiden maxlength="300" placeholder="Pilze, Koriander" value="${escapeHtml((e.meiden || []).join(", "))}"></label>
+      <fieldset class="ea-gruppe"><legend>Mahlzeiten am Tag</legend>${ART_WAHL.map(([id, name]) => `<label><input type="checkbox" data-ea="arten" value="${id}"${w.arten.includes(id) ? " checked" : ""}> ${name}</label>`).join("")}</fieldset>
+      <label class="ea-feld">Wie lange darf Kochen dauern?
+        <select data-ea-minuten>${[[0, "Egal"], [20, "Bis 20 Minuten"], [30, "Bis 30 Minuten"], [45, "Bis 45 Minuten"]].map(([m, n]) => `<option value="${m}"${m === w.maxMinuten ? " selected" : ""}>${n}</option>`).join("")}</select></label>
+      <label class="ea-feld ea-zeile"><input type="checkbox" data-ea-vorkochen${w.vorkochen ? " checked" : ""}> Abendessen zwei Tage hintereinander, einmal kochen</label>
+      <fieldset class="ea-gruppe"><legend>Küchengeräte (nichts gewählt: alles möglich)</legend>${haken("geraete", e.geraete || [], GERAETE)}</fieldset>
+      <label class="ea-feld">Schritte pro Tag im Schnitt
+        <input type="number" inputmode="numeric" min="1000" max="40000" step="500" data-ea-schritte value="${Number(profil.dailySteps) || ""}"></label>`;
+  }
+
+  function angabenLesen() {
+    const gewaehlt = (n) => [...el("epAngabenForm").querySelectorAll(`[data-ea="${n}"]`)].filter((c) => c.checked).map((c) => c.value);
+    const f = el("epAngabenForm");
+    return {
+      form: f.querySelector("[data-ea-form]").value, allergien: gewaehlt("allergien"), unvertraeglichkeiten: gewaehlt("unvertraeglichkeiten"),
+      ausschluesse: gewaehlt("ausschluesse"), geraete: gewaehlt("geraete"), meiden: f.querySelector("[data-ea-meiden]").value,
+      dailySteps: f.querySelector("[data-ea-schritte]").value, arten: gewaehlt("arten"),
+      maxMinuten: Number(f.querySelector("[data-ea-minuten]").value), vorkochen: f.querySelector("[data-ea-vorkochen]").checked,
+    };
   }
 
   const ART_WAHL = [["fruehstueck", "Frühstück"], ["mittagessen", "Mittag"], ["abendessen", "Abend"], ["snack", "Snack"]];
@@ -336,6 +374,16 @@ export function rezepteAnsicht({ wurzel, toast, beiEintrag, planFrei = () => tru
     zeichnen();
   });
   wurzel.addEventListener("click", (event) => {
+    if (event.target.closest("#epAngabenSpeichern")) {
+      const a = angabenLesen();
+      if (!a.arten.length) return toast("Wähle mindestens eine Mahlzeit.");
+      planAngabenSetzen(a);
+      zustand.plan = essensplanRechnen({ neu: true });
+      zustand.offen = -1;
+      el("epAngaben").open = false;
+      toast("Plan neu gerechnet, mit deinen Angaben.");
+      return zeichnen();
+    }
     if (event.target.closest("#epPersonNeu")) {
       haushaltSetzen([...haushaltLesen(), { name: "Person", stufe: "erw" }]);
       zustand.plan = essensplanRechnen();

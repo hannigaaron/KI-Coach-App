@@ -5418,3 +5418,11 @@ button.ek-zuhause { flex: none; min-height: 0; padding: 6px 4px; border: 0; back
 .ep-faktor { display: grid; gap: 4px; font-size: var(--t-xs, 13px); color: var(--muted); }
 .ep-arten { display: flex; flex-wrap: wrap; gap: var(--s-3); font-size: var(--t-xs, 13px); }
 .ep-arten label { display: inline-flex; align-items: center; gap: 6px; }
+
+/* Plan einstellen: die Fragebogen-Antworten zum Prüfen. */
+.ea-feld { display: grid; gap: 4px; margin: var(--s-3) 0; font-size: var(--t-sm, 14px); }
+.ea-feld input[type="text"], .ea-feld input[type="number"], .ea-feld select { width: 100%; }
+.ea-zeile { display: flex; align-items: center; gap: var(--s-2); }
+.ea-gruppe { border: 0; padding: 0; margin: var(--s-3) 0; display: flex; flex-wrap: wrap; gap: var(--s-2) var(--s-4); font-size: var(--t-sm, 14px); }
+.ea-gruppe legend { width: 100%; padding: 0; font-weight: 600; margin-bottom: var(--s-1, 4px); }
+.ea-gruppe label { display: inline-flex; align-items: center; gap: 6px; }
