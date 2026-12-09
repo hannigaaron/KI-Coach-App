@@ -10,8 +10,11 @@ test("jeder Bereich aus dem Bogen hat Mitteilungsarten, bis zu fünf wählbar", 
   assert.equal(bereicheWaehlen({}, ids).mitteilungsBereiche.length, 5);
 });
 
-test("ohne Wahl kommt alles, mit Wahl nur das Gewählte", () => {
-  assert.equal(mitteilungErlaubt({}, "trinken"), true);
+test("ohne Wahl kommt nur Selbstangestossenes, mit Wahl nur das Gewählte", () => {
+  assert.equal(mitteilungErlaubt({}, "trinken"), false);
+  assert.equal(mitteilungErlaubt({}, "protein"), false);
+  assert.equal(mitteilungErlaubt({}, "eigene"), true);
+  assert.equal(mitteilungErlaubt({}, "kalender"), true);
   const s = bereicheWaehlen({}, ["trinken", "schlaf"]);
   assert.equal(mitteilungErlaubt(s, "trinken"), true);
   assert.equal(mitteilungErlaubt(s, "runterfahren"), true);

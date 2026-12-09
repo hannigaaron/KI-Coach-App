@@ -32,13 +32,21 @@ export function randMitKalender(profil, tag, termine = []) {
   return ausKalender ? { ...rand, sleepTime: ausKalender } : rand;
 }
 import { mitteilungErlaubt } from "./mitteilungs-bereiche.js";
-import { lueckeAusSpeicher, lueckeGefragtMerken, trainingsTageAusQuellen } from "./luecke.js";
+import { lueckeAusSpeicher, lueckeFuerTag, lueckeGefragtMerken, ruhephase, trainingsTageAusQuellen } from "./luecke.js";
 
 export const MAX_GEPLANT = 60;
 
-// Eigene Erinnerungen zuerst, dann die zwei, die etwas über diesen Nutzer
-// wissen: der Blick auf morgen und die Lücke. Die Impulse sind für alle gleich.
-const rang = (m) => (m.art === "eigene" ? 3 : m.art === "vorausblick" || m.art === "rueckblick" ? 2 : m.art === "luecke" ? 1 : 0);
+// Wer wie wichtig ist, wenn gekürzt oder entzerrt werden muss. Eigene
+// Erinnerungen und die Nachfrage nach einem schwachen Morgen gehen immer vor,
+// dann die zwei, die etwas über diesen Nutzer wissen (Lücke, Abend), dann
+// Check-ins und Rückblicke, zuletzt die Impulse, die für alle gleich sind.
+const RANG = { eigene: 9, nachfrage: 9, luecke: 6, runterfahren: 5, morgen: 5, wochencheck: 4, rueckblick: 4, vorausblick: 4,
+  protein: 3, trinken: 3, shake: 2, energie: 2, stress: 2, pause: 2 };
+const rang = (m) => RANG[m.art] ?? 1;
+/** Mehr als so viele Mitteilungen am Tag liest niemand, ausser den eigenen Erinnerungen. */
+export const MAX_JE_TAG = 6;
+/** So viele Minuten liegen mindestens zwischen zwei Mitteilungen. */
+export const MIN_ABSTAND_MIN = 25;
 const TAGE_VORAUS = 7;
 
 function tagPlus(tag, n) {
@@ -103,6 +111,44 @@ export function minutenBis(jetzt, ziel) {
   return Math.round((zeit(ziel.tag, ziel.uhrzeit) - zeit(jetzt.tag, jetzt.uhrzeit)) / 60000);
 }
 
+/**
+ * Höchstens MAX_JE_TAG Mitteilungen am Tag, und zwischen zwei Mitteilungen
+ * mindestens MIN_ABSTAND_MIN Minuten. Eigene Erinnerungen und die Nachfrage
+ * zählen nicht mit und bleiben, wie sie sind. Im Betrieb kamen am Mittwoch um
+ * 18 Uhr der Stress-Impuls, der Check-in und die Lücke zur selben Minute, und
+ * ein normaler Tag hatte neun. Wer so viel bekommt, liest keine mehr.
+ *
+ * Fällt eine Mitteilung auf die Zeit einer wichtigeren, rückt sie in
+ * Schritten nach hinten, solange sie vor `spaetestens` liegt, sonst fällt sie weg.
+ */
+export function entzerren(liste, spaetestens = () => 1380) {
+  const nachTag = new Map();
+  for (const m of liste) nachTag.set(m.tag, [...(nachTag.get(m.tag) || []), m]);
+  const aus = [];
+  for (const [tag, tagListe] of nachTag) {
+    const fest = tagListe.filter((m) => m.art === "eigene" || m.art === "nachfrage");
+    const rest = tagListe.filter((m) => m.art !== "eigene" && m.art !== "nachfrage")
+      .sort((a, b) => rang(b) - rang(a) || minuten(a.uhrzeit) - minuten(b.uhrzeit))
+      .slice(0, MAX_JE_TAG);
+    const belegt = fest.map((m) => minuten(m.uhrzeit));
+    const behalten = [];
+    for (const m of rest) {
+      const t0 = minuten(m.uhrzeit);
+      let gesetzt = null;
+      for (let schritt = 0; schritt < 4 && gesetzt === null; schritt++) {
+        const t = t0 + schritt * MIN_ABSTAND_MIN;
+        if (t > spaetestens(tag)) break;
+        if (belegt.every((b) => Math.abs(b - t) >= MIN_ABSTAND_MIN)) gesetzt = t;
+      }
+      if (gesetzt === null) continue;
+      belegt.push(gesetzt);
+      behalten.push(gesetzt === t0 ? m : { ...m, uhrzeit: uhrzeitAus(gesetzt) });
+    }
+    aus.push(...fest, ...behalten);
+  }
+  return aus;
+}
+
 export function mitteilungsPlan({ store, jetzt, luecke = null, vorausblicke = [] }) {
   const profil = store.getProfile();
   const aus = store.getSettings().mitteilungenAus || {};
@@ -140,7 +186,7 @@ export function mitteilungsPlan({ store, jetzt, luecke = null, vorausblicke = []
       if (heuteMorgen && !heuteMorgen.nachgefragt && nachfrageNoetig(heuteMorgen.morgen)) {
         plan.push({
           id: `nachfrage-${tag}`, tag, uhrzeit: NACHFRAGE_UHRZEIT,
-          titel: "Wie geht es dir jetzt?", text: "Heute Morgen ging es dir nicht gut. Davon hängt ab, ob du heute trainierst.", art: "nachfrage",
+          titel: "Wie geht es dir jetzt?", text: "Davon hängt ab, ob heute Training dran ist. Eine Zahl reicht.", art: "nachfrage",
         });
       }
       if (!gemacht) {
@@ -215,8 +261,18 @@ export function mitteilungsPlan({ store, jetzt, luecke = null, vorausblicke = []
   }
 
   if (luecke) {
-    const tag = minuten(jetzt.uhrzeit) < minuten(LUECKE_UHRZEIT) ? jetzt.tag : tagPlus(jetzt.tag, 1);
+    // Der Zustelltag steht an der Lücke selbst: neu berechnet, wanderte sie
+    // bei jedem Öffnen nach 18 Uhr auf den nächsten Tag.
+    const tag = luecke.tag ?? (minuten(jetzt.uhrzeit) < minuten(LUECKE_UHRZEIT) ? jetzt.tag : tagPlus(jetzt.tag, 1));
     plan.push({ id: `luecke-${tag}`, tag, uhrzeit: LUECKE_UHRZEIT, titel: luecke.titel, text: luecke.text, art: "luecke", kategorie: "luecke" });
+  }
+
+  // An einem Ruhetag (Training im Morgen Check-in gestrichen) kommen heute nur
+  // das Trinken, der Abend, eigene Erinnerungen und die Nachfrage. Shake,
+  // Energie, Stress und die Frage nach dem Training sind dann Lärm.
+  if (profil && ruhephase(store, jetzt.tag)) {
+    const still = new Set(["luecke", "shake", "energie", "stress", "pause"]);
+    for (let i = plan.length - 1; i >= 0; i--) if (plan[i].tag === jetzt.tag && still.has(plan[i].art)) plan.splice(i, 1);
   }
 
   // Nichts ausser einer selbst gesetzten Erinnerung kommt ausserhalb der
@@ -229,13 +285,28 @@ export function mitteilungsPlan({ store, jetzt, luecke = null, vorausblicke = []
     let bis = minuten(rand.sleepTime);
     if (bis <= von) bis += 1440;
     const t = minuten(m.uhrzeit);
-    return (t >= von && t <= bis) || (t + 1440 >= von && t + 1440 <= bis);
+    // Das Ende gehört nicht mehr dazu: um die Schlafenszeit kommt nichts.
+    if ((t >= von && t < bis) || (t + 1440 >= von && t + 1440 < bis)) return true;
+    // Nach Mitternacht gehört die Zeit noch zum Wachfenster des Vortags.
+    const vortag = randMitKalender(profil, tagPlus(m.tag, -1), termine);
+    const vVon = minuten(vortag.wakeTime);
+    let vBis = minuten(vortag.sleepTime);
+    if (vBis <= vVon) vBis += 1440;
+    return t + 1440 >= vVon && t + 1440 < vBis;
   };
 
   const einstellungen = store.getSettings();
-  return plan
+  const spaetestens = (tag) => {
+    if (!profil) return 1380;
+    const rand = randMitKalender(profil, tag, termine);
+    const von = minuten(rand.wakeTime);
+    let bis = minuten(rand.sleepTime);
+    if (bis <= von) bis += 1440;
+    return bis - 60;
+  };
+  return entzerren(plan
     .filter((m) => mitteilungErlaubt(einstellungen, m.art))
-    .filter(imWachfenster)
+    .filter(imWachfenster), spaetestens)
     .filter((m) => m.tag > jetzt.tag || minuten(m.uhrzeit) > minuten(jetzt.uhrzeit))
     .sort((a, b) => `${a.tag} ${a.uhrzeit}`.localeCompare(`${b.tag} ${b.uhrzeit}`))
     // Wenn gekürzt werden muss, gehen eigene Erinnerungen vor, dann die
@@ -248,26 +319,48 @@ export function mitteilungsPlan({ store, jetzt, luecke = null, vorausblicke = []
 }
 
 /**
- * Die Lücke für den Plan. Einmal gefunden, bleibt sie im Plan, bis ihr Tag
- * vorbei ist oder wieder trainiert wurde. Ohne das fiele sie beim nächsten
+ * Die Lücke für den Plan. Einmal gefunden, bleibt sie im Plan, bis sie
+ * zugestellt ist oder wieder trainiert wurde. Ohne das fiele sie beim nächsten
  * Öffnen am selben Tag heraus, denn dann gilt sie als schon gefragt.
+ *
+ * Ist die Uhrzeit der Frage vorbei, ist sie zugestellt und wird nicht noch
+ * einmal geplant. Vorher blieb sie bis gestern gültig und rutschte bei jedem
+ * Öffnen nach 18 Uhr auf den nächsten Abend: drei Tage hintereinander, obwohl
+ * die Regel sagt, nie an zwei Tagen kurz hintereinander. Der Zustelltag steht
+ * an der Lücke, und bei einem späteren Tag zählt der Titel einen Tag mehr.
  */
-export function lueckeFuerPlan(store, heute) {
-  const neu = lueckeAusSpeicher(store, heute);
-  if (neu) {
-    lueckeGefragtMerken(store, heute);
-    store.setSettings({ ...store.getSettings(), lueckeGeplant: { tag: heute, titel: neu.titel, text: neu.text } });
-    return neu;
+export function lueckeFuerPlan(store, heute, uhrzeit = "00:00") {
+  // Wer krank ist oder das Training gestrichen hat, wird nicht gefragt.
+  if (ruhephase(store, heute)) {
+    if (store.getSettings().lueckeGeplant) store.setSettings({ ...store.getSettings(), lueckeGeplant: null });
+    return null;
   }
   const geplant = store.getSettings().lueckeGeplant;
-  if (!geplant || geplant.tag < tagPlus(heute, -1)) return null;
-  // Seit dem Planen trainiert, in der App, in Health oder im Kalender? Dann
-  // ist die Frage erledigt.
-  const weitere = new Set(trainingsTageAusQuellen(store, heute));
-  for (let t = geplant.tag; t <= heute; t = tagPlus(t, 1)) {
-    if ((store.getDay(t).trainings || []).length || weitere.has(t)) return null;
+  if (geplant) {
+    const zugestellt = geplant.tag < heute || (geplant.tag === heute && minuten(uhrzeit) >= minuten(LUECKE_UHRZEIT));
+    // Seit dem Planen trainiert, in der App, in Health oder im Kalender? Dann
+    // ist die Frage erledigt.
+    const weitere = new Set(trainingsTageAusQuellen(store, heute));
+    let trainiert = false;
+    for (let t = geplant.seit || geplant.tag; t <= heute; t = tagPlus(t, 1)) {
+      if ((store.getDay(t).trainings || []).length || weitere.has(t)) { trainiert = true; break; }
+    }
+    if (zugestellt || trainiert) {
+      store.setSettings({ ...store.getSettings(), lueckeGeplant: null });
+      if (trainiert) return null;
+    } else {
+      return geplant;
+    }
   }
-  return geplant;
+  const neu = lueckeAusSpeicher(store, heute);
+  if (!neu) return null;
+  const tag = minuten(uhrzeit) < minuten(LUECKE_UHRZEIT) ? heute : tagPlus(heute, 1);
+  const einheiten = store.getProfile()?.sessions?.length ?? 0;
+  const lueckeTag = lueckeFuerTag(neu, tag === heute ? 0 : 1, einheiten);
+  lueckeGefragtMerken(store, tag);
+  const gemerkt = { tag, seit: heute, tageOhne: lueckeTag.tageOhne, titel: lueckeTag.titel, text: lueckeTag.text };
+  store.setSettings({ ...store.getSettings(), lueckeGeplant: gemerkt });
+  return gemerkt;
 }
 
 /** Was heute schon eingetragen ist, für `impulsNoetig`. */
@@ -296,7 +389,7 @@ export async function mitteilungenPlanen({ aufruf, store, jetzt, vorausblicke = 
     const { erlaubt } = await aufruf("Mitteilungen", "berechtigen");
     store.setSettings({ ...store.getSettings(), mitteilungenGefragt: true, mitteilungenErlaubt: Boolean(erlaubt) });
   }
-  const plan = mitteilungsPlan({ store, jetzt, luecke: lueckeFuerPlan(store, jetzt.tag), vorausblicke });
+  const plan = mitteilungsPlan({ store, jetzt, luecke: lueckeFuerPlan(store, jetzt.tag, jetzt.uhrzeit), vorausblicke });
   await aufruf("Mitteilungen", "planen", { eintraege: plan });
   return plan.length;
 }

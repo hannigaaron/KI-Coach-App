@@ -45,6 +45,8 @@ export interface TagesBriefing {
   titel: string;
   /** Ein bis zwei Sätze für den Sperrbildschirm. */
   kurz: string;
+  /** Hat der Tag etwas zu sagen: Termine, etwas Vorzubereiten oder einen Geburtstag? Sonst keine Mitteilung. */
+  hatInhalt: boolean;
   abschnitte: BriefingAbschnitt[];
   /** Alles als Text, für Chat und Teilen. */
   text: string;
@@ -457,9 +459,17 @@ export function tagesbriefing(roh: BriefingEingaben): TagesBriefing {
   // Die Mitteilung: abends das, was heute Abend zu tun ist, morgens der Tag
   // in einer Zeile und der Fokus.
   const titel = morgens ? `Dein Tag, ${e.datum}` : (e.vorausblick?.titel ?? `Morgen, ${e.datum}`);
+  const gebSatz = !morgens && geb.length
+    ? `Morgen hat ${geb.length === 1 ? geb[0] : `${geb.slice(0, -1).join(", ")} und ${geb[geb.length - 1]}`} Geburtstag.`
+    : null;
   const kurz = morgens
     ? [kopf || null, fokusSatz].filter(Boolean).join(" ")
-    : (achtung[0] ?? [kopf || null, `Fokus: ${fokusSatz}`].filter(Boolean).join(" "));
+    : (achtung[0] ?? gebSatz ?? [kopf || null, `Fokus: ${fokusSatz}`].filter(Boolean).join(" "));
+  // Hat der Abend überhaupt etwas zu sagen? Ohne Termine, ohne Vorbereitung
+  // und ohne Geburtstag ist "Dein längster freier Block ist 07:00 bis 23:00"
+  // keine Mitteilung, sondern Lärm, und wer sie jeden Abend bekommt, liest
+  // keine mehr.
+  const hatInhalt = Boolean(achtung[0]) || geb.length > 0 || (e.ablauf?.termine?.length ?? 0) > 0;
 
   const text = [
     morgens ? ((e.stunde === undefined || e.stunde < 11) ? `Guten Morgen. ${e.datum}.` : `Dein Tag, ${e.datum}.`) : (nurEinTag ? `Dein Blick auf morgen, ${e.datum}.` : `Dein Blick auf ${tagWort}.`),
@@ -467,7 +477,7 @@ export function tagesbriefing(roh: BriefingEingaben): TagesBriefing {
   ].join("\n");
 
   const folien = briefingFolien(e, { tagWort, feierabend: grenze.feierabend, tagTermine, kopf });
-  return { art: e.art, titel, kurz, abschnitte, text, punkte: briefingPunkte(e), reihenfolge: reihenfolgeBauen(e, grenze.feierabend), musterHinweis: roh.musterHinweis ?? null, folien };
+  return { art: e.art, titel, kurz, hatInhalt, abschnitte, text, punkte: briefingPunkte(e), reihenfolge: reihenfolgeBauen(e, grenze.feierabend), musterHinweis: roh.musterHinweis ?? null, folien };
 }
 
 function amTag(tag: string, hhmm: string): number | null {

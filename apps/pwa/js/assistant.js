@@ -1405,7 +1405,7 @@ export function vorausblickePlan(heute = todayIso(), tage = 3) {
   for (let i = 0; i < tage; i++) {
     const abend = tagPlusIso(heute, i);
     const b = tagesbriefingFuer("abend", Date.now(), tagPlusIso(abend, 1));
-    if (b?.kurz) plan.push({ tag: abend, uhrzeit: vorausblickUhrzeit(profile, abend), titel: b.titel, text: b.kurz });
+    if (b?.kurz && b.hatInhalt) plan.push({ tag: abend, uhrzeit: vorausblickUhrzeit(profile, abend), titel: b.titel, text: b.kurz });
   }
   return plan;
 }

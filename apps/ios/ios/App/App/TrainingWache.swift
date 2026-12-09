@@ -47,7 +47,9 @@ final class TrainingWache {
             let eigene = Bundle.main.bundleIdentifier ?? "de.daevo"
             for w in (proben as? [HKWorkout]) ?? [] {
                 let id = w.uuid.uuidString
-                if gemeldet.contains(id) || w.duration < 300 { continue }
+                // Unter 15 Minuten ist es ein Spaziergang und kein Training, auf das
+                // "Mega stark" passt. Eingetragen wird es beim Öffnen trotzdem.
+                if gemeldet.contains(id) || w.duration < 900 { continue }
                 if w.sourceRevision.source.bundleIdentifier.hasPrefix(eigene) { gemeldet.append(id); continue }
                 gemeldet.append(id)
                 let minuten = Int((w.duration / 60).rounded())
@@ -66,6 +68,18 @@ final class TrainingWache {
                 inhalt.userInfo = ["art": "training"]
                 let anfrage = UNNotificationRequest(identifier: "daevo.training.\(id)", content: inhalt, trigger: nil)
                 UNUserNotificationCenter.current().add(anfrage)
+                // Wer heute trainiert hat, bekommt um 18 Uhr nicht die Frage nach
+                // der Trainingslücke. Die geplante Mitteilung von heute wird
+                // zurückgenommen, die App plant beim Öffnen ohnehin neu.
+                UNUserNotificationCenter.current().getPendingNotificationRequests { offen in
+                    let heute = Calendar.current
+                    let ids = offen.filter { r in
+                        guard (r.content.userInfo["art"] as? String) == "luecke",
+                              let wann = (r.trigger as? UNCalendarNotificationTrigger)?.nextTriggerDate() else { return false }
+                        return heute.isDateInToday(wann)
+                    }.map(\.identifier)
+                    if !ids.isEmpty { UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: ids) }
+                }
             }
             defaults.set(Array(gemeldet.suffix(50)), forKey: self.gemeldetSchluessel)
             fertig()

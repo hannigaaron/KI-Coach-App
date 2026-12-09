@@ -8185,7 +8185,7 @@ function mitteilungsBereicheZeigen() {
     `<button type="button" class="mb-chip${wahl.includes(b.id) ? " on" : ""}" data-mb="${b.id}" aria-pressed="${wahl.includes(b.id)}">${escapeHtml(b.titel)}</button>`).join("");
   $("mbAlle").checked = !!s.mitteilungenAlle;
   $("mbZaehler").textContent = s.mitteilungenAlle || !wahl.length
-    ? "Du bekommst alle Erinnerungen."
+    ? (s.mitteilungenAlle ? "Du bekommst alle Erinnerungen." : "Noch kein Bereich gewählt. Bis dahin kommen nur deine eigenen Erinnerungen und der Kalender.")
     : `${wahl.length} von ${MAX_BEREICHE} Bereichen gewählt. Nur dazu schickt daevo Erinnerungen.`;
 }
 $("mbListe").addEventListener("click", (event) => {

@@ -13,6 +13,13 @@ class SpeicherAttrappe {
 globalThis.localStorage = new SpeicherAttrappe();
 
 const { store } = await import("./storage.js");
+// Diese Tests prüfen den Plan selbst. Ohne Wahl kommen nur selbst angestossene
+// Mitteilungen, deshalb gilt hier "Alle Erinnerungen": der Test ruft setProfile
+// auf, bevor er den Plan liest. Tests, die auf leeren Speicher prüfen, rufen es nicht.
+{
+  const profilSetzen = store.setProfile.bind(store);
+  store.setProfile = (p) => { profilSetzen(p); store.setSettings({ ...store.getSettings(), mitteilungenAlle: true }); };
+}
 const { healthEinfangen, healthkitAbgleichen, healthkitSchreiben, workoutsSchreiben } = await import("./healthkit.js");
 const { brauchtWiederherstellung, schnappschuss } = await import("./nativ.js");
 

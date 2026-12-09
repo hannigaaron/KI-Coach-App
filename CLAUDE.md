@@ -1109,6 +1109,63 @@ Chat, die Antwort ist die Bestätigung für `kalender_termin`). Geburtstage,
 SLEEP Marker und derselbe Termin in zwei Kalendern zählen nicht. Swift nicht
 kompiliert.
 
+### Nach dem Test mit fünf Prüfern, Dezember 2026
+
+Fünf Prüfer haben die Fassung gegen Szenarien laufen lassen, und der Nutzer
+hat die Fehler zur Behebung freigegeben. Was daraus geworden ist:
+
+- **Eine Rangfolge.** `aufgabenRang` in `aufgaben.ts` ist jetzt die Stufe aus
+  `aufgabeStufe` (Stufe 1 vor 2 vor 3, darin die Punkte). Vorher wählte
+  `priorisiere` die fünf für heute nach Wichtigkeit und Frist, und erst danach
+  wurden Stufen vergeben: eine Rechnung mit Wichtigkeit 1 verlor gegen fünf
+  mittlere Aufgaben und stand unter "kann warten". Passt eine Aufgabe nicht in
+  die Zeit, darf keine unwichtigere ihren Platz nehmen. Gleicher Rang: Dauer,
+  Alter, Text, damit die Eingabereihenfolge nichts ändert.
+- **Wortlisten** (`UMSATZ`, `GELD`): zusammengesetzte Wörter zählen
+  (Stromrechnung, Kundenangebot, Steuererklärung), Zufallstreffer nicht (Zahlen
+  lernen, Bank im Garten, Konto Yoga, Vertrag kündigen, Steuerung).
+- **Chat ohne KI.** Löschen einer Aufgabe nimmt den genannten Namen, nie die
+  letzte, und fragt ohne Namen nach. Eine Verneinung hakt nichts ab, gelesen
+  wird je Satzteil. "Müller" mit einem Terminwort ist kein Produkt. Das Wort
+  "Aufgabe" legt nur nach "Neue Aufgabe:" oder ähnlich an, mit Frist und
+  Dauer über `aufgabeMitFrist`. Eine Aufgabe ändern, verschieben oder
+  umpriorisieren kann der Regelweg nicht und sagt das, statt Erfolg zu melden.
+- **Mahlzeiten.** Zum Mitnehmen wird gegen die freien Lücken gerechnet und
+  nicht gegen den einen Termin, der den Wunsch belegt, nie vor dem Aufstehen
+  und nie auf einer anderen Mahlzeit. Ein Training so früh, dass davor noch
+  geschlafen wird, bekommt keine Mahlzeit davor, das Frühstück ist dann das
+  Essen danach. `amTag` setzt die Ortszeit, damit die Zeitumstellung nichts
+  verschiebt. Ein Test würfelt 600 Tage je an drei Datumsangaben.
+- **Überlappung zweier Termine.** Kennung aus dem Merkschlüssel statt aus
+  `hashValue`, die Wache liest denselben Kalender wie die App (`haupt` und
+  `alle` kommen mit `wachePruefen`), abgelehnte und abgesagte Termine,
+  Geburtstage und Einträge über zwölf Stunden zählen nicht, nachts (vor 7 und
+  ab 22 Uhr) kommt nichts und wird nichts als gemeldet vermerkt. "Passt so"
+  gilt bei Serien für die ganze Serie. "Anpassen" liest den Kalender neu
+  (`termineFragen`), sagt "hat sich erledigt", wenn die Überschneidung weg ist,
+  und stellt sonst die Frage mit beiden Terminen samt Datum. Swift nicht
+  kompiliert.
+- **Mitteilungen.** Höchstens sechs je Tag und mindestens 25 Minuten
+  Abstand, `entzerren` in `mitteilungen.js`, nach Rang (Lücke, Abend, Morgen vor
+  Check-ins und Impulsen); eigene Erinnerungen und die Nachfrage zählen nicht
+  mit. Die Trainingslücke wird für ihren Zustelltag geplant und nach der
+  Zustellung nicht wieder für morgen, an einem Ruhetag (Training gestrichen,
+  oder "krank" geantwortet) kommt keine Lücke und kein Shake, Energie, Stress
+  oder Pause. Eine heute geplante Lücke nimmt die `TrainingWache` zurück, wenn
+  ein Training in Health erscheint. Der Abend davor kommt nur mit Termin,
+  Vorbereitung oder Geburtstag, `hatInhalt` am Briefing. Das Wachfenster endet
+  vor der Schlafenszeit. "Mega stark" gibt es ab 15 Minuten.
+- **Ton.** Keine Befehle und keine Frage nach dem Warum: "Magst du ein Glas
+  Wasser trinken?" statt "Wird Zeit, was zu trinken", "Was ist
+  dazwischengekommen?" statt "Woran hat es gelegen?", die Nachfrage erinnert
+  nicht an den schlechten Morgen. Eiweiß mit ß.
+
+Offen aus dem Test, bewusst nicht angefasst: "Dein Abend" bei Schlaf nach
+Mitternacht an einem Tag mit abweichender Zeit, die 12:30 Nachfrage bei
+Wechselzeiten, "Deine Nacht ist da" und der Morgen Check-in dicht
+hintereinander, Termintitel auf dem Sperrbildschirm, keine Ruhe nach einem
+belastenden Gespräch, die Impulse des Web Push Workers kennen keine Einträge.
+
 Kalender, `apps/pwa/js/kalender-zeitleiste.js`: sieben Tage zum Antippen,
 darunter "5 h verplant · frei 15:45 bis 22:45" und eine Zeitleiste mit
 Terminen, Essen (Foto, Kalorien, Austauschen als Zeichen), Aufgaben zum
@@ -2018,8 +2075,10 @@ deren Art zu einem gewählten Bereich gehört, `BEREICH_ARTEN`. Eigene
 Erinnerungen, die Nachfrage nach einem schwachen Morgen sowie Kalender und
 Antworten kommen immer, `IMMER`. Wer mehr will, ändert die Wahl im Profil
 unter Benachrichtigungen oder wählt "Alle Erinnerungen", `mitteilungenAlle`.
-Ohne gespeicherte Wahl, etwa bei älteren Installationen, kommt alles wie
-bisher. Die Zuordnung steht im Kern, `packages/core/src/mitteilungsbereiche.ts`,
+Ohne gespeicherte Wahl und ohne "Alle Erinnerungen" kommen nur eigene
+Erinnerungen, die Nachfrage, Kalender und Antworten: wer den Bogen vor der
+Auswahl ausgefüllt hatte, bekam sonst neun Mitteilungen am Tag zu Themen, die
+er nie gewählt hat. Die Zuordnung steht im Kern, `packages/core/src/mitteilungsbereiche.ts`,
 und ist eine Regel der App. Auch der Worker filtert danach: das Abo trägt
 `bereiche`, `pushAnmelden` schickt sie mit, und ändert jemand die Wahl im
 Profil, meldet `pushBereicheSenden` das Abo neu an. `verschicke` überspringt

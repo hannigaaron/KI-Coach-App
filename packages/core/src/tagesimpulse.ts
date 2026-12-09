@@ -48,9 +48,9 @@ const SLOTS: Slot[] = [
     titel: "Eiweiß zuerst",
     frage: false,
     texte: [
-      "Denk daran, in jede Mahlzeit eine Eiweissquelle einzubauen.",
-      "Erste Mahlzeit heute: steht da eine Eiweissquelle drin?",
-      "Bau in jede Mahlzeit heute eine Eiweissquelle ein. Quark, Eier, Fleisch, Fisch, Hülsenfrüchte.",
+      "Ist in deiner ersten Mahlzeit heute eine Eiweißquelle dabei?",
+      "Quark, Eier, Fleisch, Fisch oder Hülsenfrüchte reichen als Start in den Tag.",
+      "Eine Eiweißquelle pro Mahlzeit: Wie sieht deine erste heute aus?",
     ],
   },
   {
@@ -59,9 +59,9 @@ const SLOTS: Slot[] = [
     titel: "Trinken",
     frage: false,
     texte: [
-      "Wird Zeit, was zu trinken.",
-      "Flasche leer oder voll? Trink jetzt einen halben Liter.",
-      "Zwischendurch trinken. Das kostet dich zehn Sekunden.",
+      "Magst du ein Glas Wasser trinken?",
+      "Wie viel hast du heute schon getrunken? Ein halber Liter ist schnell erledigt.",
+      "Ein Glas Wasser zwischendurch dauert zehn Sekunden.",
     ],
   },
   {
@@ -80,9 +80,9 @@ const SLOTS: Slot[] = [
     titel: "Nachlegen",
     frage: false,
     texte: [
-      "Falls dein Mittagessen ausfallen musste oder keine Eiweissquelle drin war, nimm jetzt einen Shake.",
-      "Mittagessen ausgefallen oder ohne Eiweiß? Dann jetzt ein Shake, damit der Tag nicht kippt.",
-      "Prüf kurz dein Protein für heute. Fehlt was, geht ein Shake schneller als eine Mahlzeit.",
+      "Falls das Mittagessen ausgefallen ist oder kein Eiweiß dabei war: ein Shake geht schnell.",
+      "Fehlt dir heute noch Protein? Ein Shake ist die schnellste Mahlzeit.",
+      "Schau kurz auf dein Protein für heute. Fehlt etwas, geht ein Shake schneller als eine Mahlzeit.",
     ],
   },
   {
@@ -103,7 +103,7 @@ const SLOTS: Slot[] = [
     texte: [
       "Hast du dir heute schon fünf Minuten nur für dich genommen?",
       "Fünf Minuten ohne Handy und ohne To-do. Hattest du die heute?",
-      "Hast du heute irgendwann runtergefahren, oder lief der Tag durch?",
+      "Gab es heute einen ruhigen Moment nur für dich?",
     ],
   },
 ];
