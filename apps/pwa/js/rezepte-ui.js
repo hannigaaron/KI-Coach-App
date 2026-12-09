@@ -135,7 +135,7 @@ export function rezepteAnsicht({ wurzel, toast, beiEintrag, planFrei = () => tru
             </span>
           </button>
           ${offen ? `<div class="ep-detail">
-            ${m.vorkochen === "doppelt" ? zusammenHtml(m, plan.tage[zustand.tag + 1]) : ""}
+            ${m.vorkochen === "doppelt" ? zusammenHtml(m, plan.tage[zustand.tag + 1], plan.personen ? mahlzeitFaktor(plan.personen, m.art, zt.kcal) : 1) : ""}
             ${m.vorkochen === "vorgekocht" ? '<p class="sub">Vom Vortag aufwärmen. Die Menge unten ist deine Portion für heute.</p>' : ""}
             <ul class="rz-zutaten">${e.posten.map((p) => `<li><span>${escapeHtml(p.name)}</span><b>${escapeHtml(p.menge)}</b></li>`).join("")}</ul>
             ${fuerAlleHtml(m, plan.personen, zt.kcal)}
@@ -156,16 +156,17 @@ export function rezepteAnsicht({ wurzel, toast, beiEintrag, planFrei = () => tru
    * Tage sind einzeln gerechnet, an einem Trainingstag ist die zweite grösser.
    * Wer vorkocht, will eine Zahl je Zutat und nicht zwei zum Addieren.
    */
-  function zusammenHtml(m, morgen) {
+  function zusammenHtml(m, morgen, faktor = 1) {
     const zweite = morgen?.mahlzeiten.find((x) => x.art === m.art && x.empfehlung.rezept.id === m.empfehlung.rezept.id);
     if (!zweite) return "";
     const summe = new Map();
     for (const p of [...m.empfehlung.posten, ...zweite.empfehlung.posten]) {
       const alt = summe.get(p.key);
-      summe.set(p.key, { name: p.name, gramm: (alt?.gramm ?? 0) + p.gramm, stueck: p.menge.endsWith(" g") ? null : p.menge, n: (alt?.n ?? 0) + (Number.parseInt(p.menge, 10) || 0) });
+      summe.set(p.key, { key: p.key, name: p.name, gramm: (alt?.gramm ?? 0) + p.gramm, stueck: p.menge.endsWith(" g") ? null : p.menge, n: (alt?.n ?? 0) + (Number.parseInt(p.menge, 10) || 0) });
     }
     const zeilen = [...summe.values()].map((z) => {
-      const menge = z.stueck ? `${z.n} ${z.stueck.replace(/^\d+\s*/, "")}` : `${z.gramm} g`;
+      // Mit Mitessern wächst der Topf wie die Einkaufsliste, sonst widersprechen sich beide.
+      const menge = faktor > 1 ? einkaufsMenge(z.key, z.gramm * faktor) : z.stueck ? `${z.n} ${z.stueck.replace(/^\d+\s*/, "")}` : `${z.gramm} g`;
       return `<li><span>${escapeHtml(z.name)}</span><b>${escapeHtml(menge)}</b></li>`;
     }).join("");
     return `<p class="sub">Koch heute für zwei Tage. Morgen gibt es das Gericht noch einmal. So viel kommt zusammen in den Topf:</p>
@@ -403,7 +404,10 @@ export function rezepteAnsicht({ wurzel, toast, beiEintrag, planFrei = () => tru
     // Eine neue Stufe gilt, bis jemand den Faktor selbst setzt.
     if (event.target.matches("[data-ep-stufe]")) zeile.querySelector("[data-ep-faktor]").value = "";
     haushaltSpeichern();
-    haushaltZeichnen(kcalEigen());
+    // Nur eine neue Stufe verändert den Faktor im Feld. Sonst bliebe nach dem
+    // Verlassen eines Felds der Fokus nicht, wo der Nutzer hintippt.
+    if (event.target.matches("[data-ep-stufe]")) haushaltZeichnen(kcalEigen());
+    else el("epHaushaltKopf").textContent = haushaltLesen().length ? `Wer isst mit? ${haushaltText(haushaltLesen())}` : "Wer isst mit? Nur du";
     zeichnen();
   });
   wurzel.addEventListener("click", (event) => {
@@ -467,7 +471,7 @@ export function rezepteAnsicht({ wurzel, toast, beiEintrag, planFrei = () => tru
       zustand.plan = essensplanRechnen({ neu: true });
       zustand.offen = -1;
       el("epAngaben").open = false;
-      toast("Plan neu gerechnet, mit deinen Angaben.");
+      toast("Plan neu gerechnet. Einzelne Änderungen und stressige Tage sind dabei zurückgesetzt.");
       return zeichnen();
     }
     if (event.target.closest("#epPersonNeu")) {
