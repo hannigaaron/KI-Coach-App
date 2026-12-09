@@ -1240,3 +1240,49 @@ test("Aufgaben im Chat: nichts Falsches löschen, abhaken oder anlegen", async (
     assert.match(r.text, /ändere ich ohne KI nicht|nichts geändert/);
   }
 });
+
+test("Zweiter Prüflauf: Fragen und Vorhaben sind kein Essen, Rücknahme per Verb, Korrektur, Fieber, Notlage", async () => {
+  const lauf = async (satz: string) => { const log: string[] = []; const r = await runOffline(satz, stubActions(log)); return { log, text: r.text }; };
+  const keinEintrag = (log: string[]) => !log.some((z) => z.startsWith("mahlzeit:") || z.startsWith("wasser:"));
+
+  // Beim Diktat gibt es kein Fragezeichen: nichts davon ist gegessen.
+  for (const satz of ["Kann ich Pizza essen", "Darf ich noch einen Döner essen", "Hat Skyr viel Eiweiß", "Morgen esse ich Pizza",
+    "Ich habe Lust auf Pizza", "Ich muss noch Milch kaufen", "Eier habe ich noch", "Ich muss noch 2 Liter trinken",
+    "Erinnere mich um 22:30 ans Magnesium"]) {
+    const r = await lauf(satz);
+    assert.ok(keinEintrag(r.log), `${satz}: ${r.log.join(",")}`);
+  }
+  // Echte Einträge bleiben Einträge
+  assert.ok((await lauf("Ich habe 200 g Magerquark gegessen")).log.some((z) => z.startsWith("mahlzeit:")));
+
+  // Rücknahme ohne Gegenstandswort
+  for (const satz of ["Mach den Quark weg", "Streich den Reis", "Entferne den Quark"]) {
+    const r = await lauf(satz);
+    assert.ok(r.log.some((z) => z.startsWith("zurueck:mahlzeit")), `${satz}: ${r.log.join(",")}`);
+    assert.ok(keinEintrag(r.log), satz);
+  }
+
+  // Korrektur statt Doppelbuchung
+  for (const satz of ["Statt 200 g Reis waren es 300 g", "Das waren eigentlich 300 g Reis"]) {
+    const r = await lauf(satz);
+    assert.ok(r.log.some((z) => z.startsWith("korrigieren:")), `${satz}: ${r.log.join(",")}`);
+  }
+  assert.equal((await lauf("Statt 200 g Reis waren es 300 g")).log[0], "korrigieren:Statt 200 g Reis waren es 300 g:300");
+
+  // Fieber heißt Pause
+  const fieber = await lauf("Ich hab Fieber, soll ich trainieren");
+  assert.match(fieber.text, /trainierst du nicht/);
+
+  // Notlage nennt die Telefonseelsorge und trägt nichts ein
+  for (const satz of ["Ich kann nicht mehr", "Ich hasse meinen Körper", "Mir ist alles zu viel"]) {
+    const r = await lauf(satz);
+    assert.match(r.text, /Telefonseelsorge/, satz);
+    assert.deepEqual(r.log, [], satz);
+  }
+
+  // Neue Aufgabe mit Verb im Namen, mehrere erledigt, Komma
+  assert.ok((await lauf("Neue Aufgabe: Wohnung streichen")).log.some((z) => z.startsWith("aufgabe")));
+  const zwei = await lauf("Steuer und Zahnarzt sind erledigt");
+  assert.equal(zwei.log.filter((z) => z.startsWith("abhaken:")).length, 2);
+  assert.match((await lauf("Hab die Rechnung bezahlt, erledigt")).log[0]!, /Rechnung/);
+});

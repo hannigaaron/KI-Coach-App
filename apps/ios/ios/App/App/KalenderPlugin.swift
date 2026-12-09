@@ -405,13 +405,18 @@ final class KalenderWache {
         if e.calendar?.type == .birthday { return false }
         if e.attendees?.contains(where: { $0.isCurrentUser && $0.participantStatus == .declined }) == true { return false }
         let titel = (e.title ?? "").lowercased()
-        for wort in ["geburtstag", "feiertag", "jahrestag", "namenstag", "schlafenszeit"] where titel.contains(wort) { return false }
+        if titel.contains("schlafenszeit") { return false }
         if titel.range(of: "\\bsleep\\b", options: .regularExpression) != nil { return false }
         let dauer = e.endDate.timeIntervalSince(e.startDate)
         let k = Calendar.current
         let mitternacht = k.component(.hour, from: e.startDate) == 0 && k.component(.minute, from: e.startDate) == 0
-        if dauer >= 24 * 3600 { return false }
-        if mitternacht && (dauer >= 12 * 3600 || dauer == 0) { return false }
+        // Gedenktage nur um 00:00 und als ganzes Wort, wie `gedenkArt` im Kern:
+        // "Geburtstagsfeier bei Max" um 19:00 ist ein Termin.
+        if mitternacht, titel.range(of: "\\b(geburtstag|feiertag|jahrestag|namenstag)\\b", options: .regularExpression) != nil { return false }
+        // Ein Block über zwölf Stunden (Messe, Schicht, Urlaub) belegt keine
+        // einzelne Zeit, sonst überschneidet er fast jeden Termin.
+        if dauer >= 12 * 3600 { return false }
+        if mitternacht && dauer == 0 { return false }
         return true
     }
 
@@ -426,7 +431,7 @@ final class KalenderWache {
         let na = mitTitel ? (a.title ?? "Termin") : "Termin"
         let nb = mitTitel ? (b.title ?? "Termin") : "Termin"
         let inhalt = UNMutableNotificationContent()
-        inhalt.title = mitTitel ? "\u{201E}\(na)\u{201C} und \u{201E}\(nb)\u{201C} überschneiden sich" : "Zwei Termine überschneiden sich"
+        inhalt.title = mitTitel ? "\u{201E}\(na)\u{201C} und \u{201E}\(nb)\u{201C} überschneiden sich" : "Zwei Termine überschneiden sich (\(tag.string(from: a.startDate)) \(uhr.string(from: a.startDate)))"
         inhalt.body = "\(tag.string(from: a.startDate)): \(uhr.string(from: a.startDate)) bis \(uhr.string(from: a.endDate)) und \(uhr.string(from: b.startDate)) bis \(uhr.string(from: b.endDate)). Ist das bewusst so gewollt? Oder soll ich das anpassen?"
         inhalt.sound = .default
         inhalt.categoryIdentifier = "termine"
@@ -452,8 +457,10 @@ final class KalenderWache {
         uhr.dateFormat = "HH:mm"
         let name = training.title ?? "Training"
         let anderer = UserDefaults.standard.bool(forKey: Self.titelSchluessel) ? (stoerer.title ?? "ein Termin") : "ein Termin"
-        inhalt.title = "\(name) überschneidet sich mit \u{201E}\(anderer)\u{201C}"
-        inhalt.body = "\(zeit.string(from: training.startDate)) bis \(uhr.string(from: training.endDate)) trifft \u{201E}\(anderer)\u{201C} von \(uhr.string(from: stoerer.startDate)) bis \(uhr.string(from: stoerer.endDate)). Soll ich das Training auf den nächsten freien Platz legen?"
+        let mitTitel = UserDefaults.standard.bool(forKey: Self.titelSchluessel)
+        let wen = mitTitel ? "\u{201E}\(anderer)\u{201C}" : "einem Termin"
+        inhalt.title = "\(name) überschneidet sich mit \(wen)"
+        inhalt.body = "\(zeit.string(from: training.startDate)) bis \(uhr.string(from: training.endDate)) trifft \(wen) von \(uhr.string(from: stoerer.startDate)) bis \(uhr.string(from: stoerer.endDate)). Soll ich das Training auf den nächsten freien Platz legen?"
         inhalt.sound = .default
         inhalt.categoryIdentifier = "kalender"
         // Welcher Kalender: Google, wenn das Training dort liegt. Danach öffnet
@@ -461,7 +468,7 @@ final class KalenderWache {
         let quelle = (training.calendar?.source?.title ?? "").lowercased()
         let google = quelle.contains("google") || quelle.contains("gmail")
         inhalt.userInfo = ["art": "kalender", "eid": eid, "von": training.startDate.timeIntervalSince1970 * 1000, "google": google]
-        let anfrage = UNNotificationRequest(identifier: "daevo.kalender.\(eid.hashValue)", content: inhalt, trigger: nil)
+        let anfrage = UNNotificationRequest(identifier: "daevo.kalender.\(eid.unicodeScalars.map { String($0.value, radix: 16) }.joined().suffix(40))", content: inhalt, trigger: nil)
         UNUserNotificationCenter.current().add(anfrage)
     }
 }
