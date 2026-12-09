@@ -125,3 +125,15 @@ test("eine gewählte Mahlzeit steht mit ihren Werten im Plan, der Rest wird um s
   const gegessen = plan([], { gegessen: [{ at: "19:10", kcal: 800, proteinG: 50, fatG: 20, carbsG: 100 }], gewaehlt: [{ art: "abendessen", name: "Brot", posten: [brot] }] });
   assert.ok(!gegessen.mahlzeiten.some((m) => m.gewaehlt));
 });
+
+test("Mittagessen liegt nie auf einem Termin, sondern in der Lücke davor", () => {
+  // Wunschzeit 12:30 ist belegt, davor ist eine Stunde frei.
+  const p = plan([t("12:30", "13:30", "Kundentermin"), t("13:30", "15:00", "Call")]);
+  const mittag = p.mahlzeiten.find((m) => m.art === "mittagessen")!;
+  const um = mittag.um;
+  for (const termin of [["12:30", "13:30"], ["13:30", "15:00"]]) {
+    const von = new Date(`${TAG}T${termin[0]}:00`).getTime();
+    const bis = new Date(`${TAG}T${termin[1]}:00`).getTime();
+    assert.ok(um < von || um >= bis, `Mittagessen um ${uhrzeit(um)} liegt auf ${termin.join(" bis ")}`);
+  }
+});

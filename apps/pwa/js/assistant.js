@@ -2446,7 +2446,7 @@ export function tagesbriefingFuer(artVorgabe = "morgen", jetzt = Date.now(), fue
     // "Frist heute" hiesse im Blick auf morgen den falschen Tag. Gemeint ist
     // der Tag des Briefings, also steht er da.
     const grund = tag !== heute && e.grund === "Frist heute" ? `Frist ${tagWort(tag, heute)}` : e.grund;
-    return hoch ? { stufe: hoch.stufe, grund: hoch.grund } : { stufe: e.stufe, grund };
+    return hoch ? { stufe: hoch.stufe, grund: hoch.grund, punkte: e.punkte } : { stufe: e.stufe, grund, punkte: e.punkte };
   };
   if (tag === heute) {
     const { plan, zeiten } = tagesplan(jetzt);
@@ -2471,6 +2471,14 @@ export function tagesbriefingFuer(artVorgabe = "morgen", jetzt = Date.now(), fue
     warten = (plan?.spaeter || []).filter((a) => !ids.has(a.id ?? a.text))
       .map((a) => ({ id: a.id, text: a.text, grund: a.faellig ? `fällig ${datumKurz(a.faellig)}` : "" }));
   }
+
+  // Höchstens fünf Aufgaben stehen im Blick, und davon nur die wichtigsten
+  // ganz oben. Alles darüber ist Priorität 2 oder wartet. Zwölf Aufgaben
+  // "heute" schafft niemand, und die Liste wird dann gar nicht angefangen.
+  const nachRang = (x, y) => (y.punkte || 0) - (x.punkte || 0);
+  aufgaben.sort(nachRang);
+  for (const a of aufgaben.filter((x) => x.stufe === 1).slice(5)) { a.stufe = 2; a.grund = "Priorität 2"; }
+  for (const a of aufgaben.splice(5)) warten.push({ id: a.id, text: a.text, grund: a.grund || "" });
 
   const status = standardsUebersicht();
   const h = dayNumbers(heute);

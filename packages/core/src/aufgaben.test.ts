@@ -131,3 +131,13 @@ test("Fristen stehen als Wort da und nicht als Datenbankzeile", () => {
   assert.equal(fristWort("2026-10-30", "2026-11-03"), "überfällig seit 30. Okt.");
   assert.equal(fristWort("2026-11-12", "2026-11-03"), "fällig 12. Nov.");
 });
+
+test("höchstens fünf Aufgaben stehen auf heute, der Rest wartet", async () => {
+  const { priorisiere, MAX_HEUTE } = await import("./aufgaben.js");
+  const aufgaben = Array.from({ length: 12 }, (_, i) => ({
+    id: `a${i}`, text: `Aufgabe ${i}`, minuten: 20, wichtigkeit: 2 as const, faellig: null, erstellt: "2026-11-01", erledigt: false,
+  }));
+  const plan = priorisiere({ aufgaben: aufgaben as never, tag: "2026-12-09", freieMinuten: 600, bereitsGearbeitet: 0 });
+  assert.equal(plan.heute.length, MAX_HEUTE);
+  assert.equal(plan.heute.length + plan.morgen.length + plan.spaeter.length, 12);
+});

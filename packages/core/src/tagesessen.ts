@@ -339,9 +339,24 @@ export function tagesessen(p: {
           : davor ? `nach „${davor.titel}“`
           : Math.abs(platz - wunsch) > 30 * 60000 ? "die nächste freie Lücke im Kalender" : "frei im Kalender");
     } else {
-      um = Math.min(Math.max(wunsch, von), bis);
-      mitnehmen = true;
-      grund = `zwischen ${uhrzeit(amTag(a.tag, f.von))} und ${uhrzeit(bis)} ist kein Platz von ${dauer} Minuten. Bereite es vor und iss unterwegs`;
+      // Eine Mahlzeit liegt nie auf einem Termin. Erst eine Stunde um den
+      // Wunsch herum nach einer Lücke suchen, früher oder später essen ist
+      // besser als nie. Im Betrieb stand das Mittagessen um 12:30 neben einem
+      // Termin um 12:30. Ein langer Block wie ein Lehrgang bleibt zum Mitnehmen.
+      const weit = platzImFenster(frei, Math.max(wunsch - 60 * 60000, p.jetzt ?? 0), wunsch + 60 * 60000, wunsch, dauer);
+      if (weit !== null) {
+        um = weit;
+        grund = `zwischen ${uhrzeit(amTag(a.tag, f.von))} und ${uhrzeit(bis)} ist kein Platz, deshalb ${weit < wunsch ? "früher" : "später"}`;
+      } else {
+        // Auch dort nichts frei: direkt vor den Termin legen, der den Wunsch
+        // belegt, zum Mitnehmen. Nie mitten in den Termin.
+        const alles = [...a.termine.map((x) => ({ von: x.von, bis: x.bis })), ...trainings];
+        const blocker = alles.filter((x) => x.von <= wunsch && x.bis > wunsch).sort((x, y) => x.von - y.von)[0];
+        const vorher = blocker ? Math.floor((blocker.von - dauer * 60000) / 300000) * 300000 : wunsch;
+        um = Math.max(vorher, p.jetzt ?? 0);
+        mitnehmen = true;
+        grund = `zwischen ${uhrzeit(amTag(a.tag, f.von))} und ${uhrzeit(bis)} ist kein Platz von ${dauer} Minuten. Bereite es vor und iss unterwegs`;
+      }
     }
 
     const ergebnis = rezeptEmpfehlungen({

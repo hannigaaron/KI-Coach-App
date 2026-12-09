@@ -60,6 +60,13 @@ export interface Plan {
 /** Ab hier gilt der Tag als voll. Als Regel gesetzt, nicht gemessen. */
 export const ARBEITSGRENZE_MINUTEN = 600;
 
+/**
+ * Mehr Aufgaben schafft ein Tag nicht. Im Betrieb standen zwölf auf heute,
+ * und eine Liste, die niemand abarbeiten kann, wird nicht angefangen. Der Rest
+ * wartet sichtbar auf morgen oder später. Eine Regel der App.
+ */
+export const MAX_HEUTE = 5;
+
 export interface PlanEingabe {
   aufgaben: Aufgabe[];
   /** Heute, JJJJ-MM-TT. */
@@ -121,7 +128,7 @@ export function priorisiere(eingabe: PlanEingabe): Plan {
       continue;
     }
     const ueberfaellig = a.faellig ? a.faellig <= eingabe.tag : false;
-    if (belegt + a.minuten <= budget) {
+    if (heute.length < MAX_HEUTE && belegt + a.minuten <= budget) {
       heute.push(a);
       belegt += a.minuten;
       continue;

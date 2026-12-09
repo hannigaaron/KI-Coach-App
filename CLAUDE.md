@@ -1093,6 +1093,18 @@ Auswertung zeigt drei Zeilen je Befund, ein Tipp klappt auf. Mahlzeiten
 klappt "Wie ging es dir danach" und die Wahl von Mahlzeiten und Vorrat zu.
 Browser geprüft, nicht auf dem Gerät.
 
+Drei Regeln des Nutzers vom Dezember 2026. Erstens: höchstens fünf Aufgaben
+auf heute, `MAX_HEUTE` in `aufgaben.ts`, im Blick höchstens fünf Punkte und
+davon nur die wichtigsten in Stufe 1, der Rest ist Priorität 2 oder wartet
+(`tagesbriefingFuer`). Im Betrieb standen zwölf auf heute. Zweitens: eine
+Mahlzeit liegt nie auf einem Termin. Ist ihr Fenster belegt, sucht
+`tagesessen` eine Stunde um den Wunsch nach einer Lücke, sonst steht sie
+vor dem Termin und ist zum Mitnehmen. Drittens: die Kalenderwache meldet nur
+Trainings, `KalenderWache` filtert über "training" im Titel. Zwei Termine,
+die sich berühren, sind keine Trainingsfrage, und "Training verschieben"
+passte dort nicht. Die Mitteilung nennt Training und Störer mit Uhrzeiten.
+Swift nicht kompiliert.
+
 Kalender, `apps/pwa/js/kalender-zeitleiste.js`: sieben Tage zum Antippen,
 darunter "5 h verplant · frei 15:45 bis 22:45" und eine Zeitleiste mit
 Terminen, Essen (Foto, Kalorien, Austauschen als Zeichen), Aufgaben zum

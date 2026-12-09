@@ -315,7 +315,11 @@ final class KalenderWache {
         let jetzt = Date()
         let praedikat = speicher.predicateForEvents(withStart: jetzt, end: jetzt.addingTimeInterval(3 * 86_400), calendars: nil)
         let termine = speicher.events(matching: praedikat).filter { !$0.isAllDay && $0.availability != .free }
-        let eigene = termine.filter { $0.url?.scheme == "daevo" }
+        // Nur Trainings. daevo schreibt auch Termine, um die der Nutzer bat,
+        // Mahlzeiten und Erinnerungen in den Kalender: zwei Termine, die sich
+        // berühren, sind keine Trainingsfrage, und "Training verschieben"
+        // wäre dort sinnlos.
+        let eigene = termine.filter { $0.url?.scheme == "daevo" && ($0.title ?? "").localizedCaseInsensitiveContains("training") }
         let andere = termine.filter { $0.url?.scheme != "daevo" }
 
         let defaults = UserDefaults.standard
@@ -345,8 +349,13 @@ final class KalenderWache {
         zeit.locale = Locale(identifier: "de_DE")
         zeit.dateFormat = "EEE HH:mm"
         let inhalt = UNMutableNotificationContent()
-        inhalt.title = "\(training.title ?? "Training") überschneidet sich"
-        inhalt.body = "\(zeit.string(from: training.startDate)) liegt auch \u{201E}\(stoerer.title ?? "ein Termin")\u{201C}. Ist das so gewollt? Ich kann dein Training auf den nächsten freien Platz verschieben."
+        let uhr = DateFormatter()
+        uhr.locale = Locale(identifier: "de_DE")
+        uhr.dateFormat = "HH:mm"
+        let name = training.title ?? "Training"
+        let anderer = stoerer.title ?? "ein Termin"
+        inhalt.title = "\(name) überschneidet sich mit \u{201E}\(anderer)\u{201C}"
+        inhalt.body = "\(zeit.string(from: training.startDate)) bis \(uhr.string(from: training.endDate)) trifft \u{201E}\(anderer)\u{201C} von \(uhr.string(from: stoerer.startDate)) bis \(uhr.string(from: stoerer.endDate)). Soll ich das Training auf den nächsten freien Platz legen?"
         inhalt.sound = .default
         inhalt.categoryIdentifier = "kalender"
         // Welcher Kalender: Google, wenn das Training dort liegt. Danach öffnet
