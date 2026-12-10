@@ -13,7 +13,8 @@ body { font-family: "Satoshi", system-ui, -apple-system, "Segoe UI", sans-serif;
 #buch .fb { flex: 1; width: 100%; }
 
 .marke { display: flex; align-items: center; gap: 12px; margin: 0 0 20px; }
-.marke img { width: 40px; height: 40px; border-radius: 11px; display: block; }
+/* Das Logoblau liest sich nur auf dunklem Grund (Kontrast 12 zu 1), deshalb sitzt die Marke auf einer dunklen Kachel, in beiden Modi. */
+.marke img { width: 64px; height: 40px; padding: 9px 11px; box-sizing: border-box; object-fit: contain; border-radius: 12px; background: #0e1116; display: block; }
 .marke b { display: block; font-size: 16px; line-height: 1.1; font-weight: 800; letter-spacing: -0.01em; }
 .marke small { display: block; margin-top: 2px; font-size: 13px; color: var(--fb-leise, #556270); }
 

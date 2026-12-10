@@ -1465,7 +1465,7 @@ Drei Teile aus einer Quelle:
   Der Stand liegt in `settings.familienbuch` und ist damit in der Sicherung.
   Die Farben kommen über einen Block am Ende von `styles.css`.
 - `apps/buch` ist die eigene App für 1:1 Coaching Kunden unter der Marke
-  Personal Coach Aaron: offener Link, kein Konto, kein Server, Stand im
+  Personal Coach Aaron (Logo von der Website): offener Link, kein Konto, kein Server, Stand im
   `localStorage`, Service Worker für den Supermarkt ohne Netz,
   Installhinweis für iOS. `npm run build:buch` baut nach `dist-buch`,
   `npm run deploy:buch` veröffentlicht auf Cloudflare Pages (Projekt
@@ -1474,11 +1474,14 @@ Drei Teile aus einer Quelle:
   beim Bauen aus `apps/pwa/rechtliches` übernommen, es gibt keine zweite Kopie
   der Anschrift.
 
-Offen: `apps/buch/brand/logo.svg` und die Icons sind ein Platzhalter, das
-Originallogo liegt nicht im Repository. In der Datenschutzerklärung fehlt der
-Hosting Anbieter. Zehn der 51 Rezepte haben kein Foto und zeigen einen
-Buchstaben. Nicht geprüft: iPhone, Teilen Dialog, Wachhalten des Bildschirms
-im Kochmodus (Safari kann es erst ab iOS 16.4). Im Browser geprüft: Filter,
+Offen: der Hosting Anbieter in der Datenschutzerklärung von `apps/buch`. Alle 51 Rezepte tragen ein
+Foto, die letzten zehn sind im Dezember 2026 für daevo erzeugt (Higgsfield,
+GPT Image 2.6, `quality: high`, zwei Fotos des Bestands als Stilvorlage, je
+ein Versuch). Eine Suche nach freien Fotos auf Openverse brachte nichts
+Passendes. Das Logo in `apps/buch/brand/logo-mark.png` stammt von der
+Website, die Icons sind daraus auf dunklem Grund gerendert. Der Link unter
+den Rezepten ist die Calendly Buchung des Erstgesprächs. Nicht geprüft: iPhone, Teilen Dialog, Wachhalten des
+Bildschirms im Kochmodus (Safari kann es erst ab iOS 16.4). Im Browser geprüft: Filter,
 Suche, Detail, Personenzahl, Woche füllen, Einkauf abhaken, Favoriten,
 Kochmodus, Neuladen, beide Farbmodi bei 390 Pixeln, kein seitlicher Überlauf.
 

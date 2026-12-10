@@ -81,4 +81,3 @@ console.log(`dist-buch gebaut, ${BUCH.length} Rezepte, ${fotos} Fotos.`);
 if (/url:\s*""/.test(config)) console.warn("Hinweis: coaching.url in apps/buch/config.js ist leer, das Buch zeigt dann kein Angebot.");
 const offen = (await readFile(join(out, "rechtliches/datenschutz.html"), "utf8")).match(/class="offen"/g)?.length ?? 0;
 if (offen) console.warn(`Achtung, ${offen} offene Stelle in der Datenschutzerklärung, vor dem Start ausfüllen.`);
-console.warn("Hinweis: apps/buch/brand/logo.svg ist ein Platzhalter. Das Originallogo ersetzen.");

@@ -29,7 +29,7 @@ function toast(text) {
 
 const esc = (t) => String(t).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
-const kopf = `<div class="marke"><img src="./brand/logo.svg" alt="" width="40" height="40">
+const kopf = `<div class="marke"><img src="./brand/logo-mark.png" alt="" width="64" height="40">
   <div><b>${esc(KONFIG.name)}</b><small>${esc(KONFIG.buch)}</small></div></div>`;
 
 const wurzel = document.createElement("div");

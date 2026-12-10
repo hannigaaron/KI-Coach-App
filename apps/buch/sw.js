@@ -4,8 +4,8 @@
  * was die Seite anfragt. `CACHE` hochzählen, wenn sich etwas ändert, sonst
  * bleibt die alte Fassung stehen.
  */
-const CACHE = "familienbuch-v1";
-const KERN = ["./", "./index.html", "./app.js", "./config.js", "./buch.css", "./familienbuch.css", "./js/familienbuch.js", "./lib/core/index.js", "./manifest.webmanifest", "./brand/logo.svg"];
+const CACHE = "familienbuch-v2";
+const KERN = ["./", "./index.html", "./app.js", "./config.js", "./buch.css", "./familienbuch.css", "./js/familienbuch.js", "./lib/core/index.js", "./manifest.webmanifest", "./brand/logo-mark.png"];
 
 self.addEventListener("install", (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(KERN)).then(() => self.skipWaiting()));
