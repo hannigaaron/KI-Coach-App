@@ -228,9 +228,15 @@ test("bei Scham und Schuld bleibt die volle Länge, die Tiefe ist mittel und auf
 test("eine gespeicherte Einstellung aus der alten Fassung gilt weiter", () => {
   // Vorher war es ein Wahrheitswert. Aus false darf nicht plötzlich schnell
   // werden, sonst läuft die App nach einem Update auf Sparflamme.
-  const t = { effort: "medium", maxTokens: 4096, modus: "coaching" } as const;
+  const t = { effort: "medium", maxTokens: 4096, modus: "planung" } as const;
   assert.equal(tiefeAnheben(t, false).effort, "medium");
   assert.equal(tiefeAnheben(t, true).effort, "high");
+});
+
+test("Fachfragen denken in der Voreinstellung niedrig, gründlich hebt sie an", () => {
+  const t = { effort: "medium", maxTokens: 4096, modus: "coaching" } as const;
+  assert.equal(tiefeAnheben(t, "normal").effort, "low");
+  assert.equal(tiefeAnheben(t, "gruendlich").effort, "high");
 });
 
 test("Planung läuft auf Sonnet, ausser bei gründlich, Psyche bleibt auf Opus", () => {

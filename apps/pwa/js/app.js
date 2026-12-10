@@ -99,7 +99,7 @@ import { einheitenAnwenden, einheitenMerken, anteilAmZiel, eigeneLebensmittel, e
 import { abschlussDaten, abschlussHtml, storyTeilen } from "./abschluss.js";
 import { UEBUNGEN } from "./uebungen-daten.js";
 import { sortiertHtml, sortiertGezeigt } from "./sortierung.js";
-import { kachelStand, tagebuchHtml, wocheEnergie, wocheHtml } from "./checkin-ansicht.js";
+import { karteHtml, kachelStand, tagebuchHtml, wocheEnergie, wocheHtml } from "./checkin-ansicht.js";
 import { gruppieren, profilUnter, profilZeilen, uebersichtHtml } from "./profil-ansicht.js";
 import { tageLeisteHtml, tagZeile, zeitleisteHtml } from "./kalender-zeitleiste.js";
 import { bewegungStarten, wischenZumLoeschen, zahlenZaehlen, zeileRaus } from "./bewegung.js";
@@ -3094,7 +3094,9 @@ function renderWcVerlauf() {
     const wann = new Date(`${b.tag}T12:00:00`).toLocaleDateString("de-DE", { weekday: "short", day: "numeric", month: "long" });
     const fragen = bogen.fragen.filter((f) => { const v = b.werte[f.id]; return v !== undefined && v !== "" && !(Array.isArray(v) && !v.length); });
     const antworten = fragen.map((f) => `<div class="wc-tb-paar"><dt>${escapeHtml(f.text)}</dt><dd>${escapeHtml(wcWertText(f, b.werte[f.id]))}</dd></div>`).join("");
-    const daevo = b.antwort
+    const daevo = b.karte
+      ? `<div class="wc-tb-daevo"><p class="wc-tb-von">daevo</p>${karteHtml(b.karte)}</div>`
+      : b.antwort
       ? `<div class="wc-tb-daevo"><p class="wc-tb-von">daevo</p><div class="msg-text">${chatHtml(b.antwort)}</div></div>`
       : "";
     return `<li class="wc-tb"><details><summary><span><b>${escapeHtml(wann)}</b><small>${escapeHtml(bogen.titel)}</small></span><span class="meta">${fragen.length} von ${bogen.fragen.length}${b.antwort ? ", mit Antwort" : ""}</span></summary><dl>${antworten}</dl>${daevo}</details></li>`;
@@ -4873,12 +4875,14 @@ $("btnCheckin").addEventListener("click", async () => {
   knopf.disabled = true;
   knopf.textContent = "daevo liest";
   feld.hidden = false;
+  feld.className = "feedback";
   feld.textContent = "Gespeichert. Ich schaue mir das an.";
   try {
-    const text = await aktionen.tagesCheckinAuswerten({ tag, at });
-    if (text) {
-      feld.textContent = text;
-      store.checkinTagAntwortSetzen(tag, at, text);
+    const r = await aktionen.tagesCheckinKarte({ tag, at });
+    if (r) {
+      feld.className = "ck-feld";
+      feld.innerHTML = karteHtml(r.karte);
+      store.checkinTagAntwortSetzen(tag, at, r.text, r.karte);
     } else {
       feld.textContent = "Gespeichert. Eine Antwort von daevo gibt es mit KI, dein Eintrag steht im Tagebuch.";
     }
@@ -6447,11 +6451,17 @@ $("btnWcSpeichern").addEventListener("click", async () => {
   knopf.textContent = "daevo liest";
   const feld = $("wcAuswertung");
   feld.hidden = false;
+  feld.className = "feedback";
   feld.textContent = "Ich schaue mir das an.";
   try {
-    const text = await buildActions({ onChange: refreshAll }).checkinAuswerten({ bogen: wcBogen.id });
-    feld.textContent = text;
-    store.checkinAntwortSetzen(eintrag.tag, eintrag.bogen, text);
+    const r = await buildActions({ onChange: refreshAll }).checkinKarteFuer({ bogen: wcBogen.id });
+    if (r) {
+      feld.className = "ck-feld";
+      feld.innerHTML = karteHtml(r.karte);
+      store.checkinAntwortSetzen(eintrag.tag, eintrag.bogen, r.text, r.karte);
+    } else {
+      feld.textContent = "Gespeichert. Eine Antwort von daevo gibt es mit KI, dein Eintrag steht im Tagebuch.";
+    }
   } catch (error) {
     feld.textContent = `Gespeichert. Die Auswertung hat nicht geklappt: ${error.message}`;
   } finally {

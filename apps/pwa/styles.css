@@ -5485,3 +5485,21 @@ button.ek-zuhause { flex: none; min-height: 0; padding: 6px 4px; border: 0; back
 .mg-konflikt-zeile { margin: var(--s-3) 0; font-size: var(--t-sm); color: var(--warn); }
 @media (max-width: 340px) { .ep-wert span { font-size: 10px; letter-spacing: -0.01em; } }
 .ep-alternativen button, .ep-alternativen button b, .ep-alternativen button small { font-family: var(--schrift-text, inherit); }
+
+/* Antwort von daevo auf einen Check-in: eine Karte statt eines Absatzes */
+.ck-feld { margin-top: var(--s-4); }
+.ck-karte { display: grid; gap: var(--s-4); padding: var(--s-4); border-radius: 22px; background: var(--flaeche); box-shadow: var(--haarlinie); }
+.ck-kern { margin: 0; font-family: var(--schrift-akzent); font-size: var(--t-xl); line-height: 1.25; color: var(--text); }
+.ck-punkte { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--s-3); }
+.ck-punkt { display: grid; grid-template-columns: 10px 1fr auto; align-items: center; gap: var(--s-3); }
+.ck-pkt { width: 10px; height: 10px; border-radius: 50%; background: var(--warn); }
+.ck-punkt[data-urteil="gut"] .ck-pkt { background: var(--good); }
+.ck-punkt[data-urteil="schwach"] .ck-pkt { background: var(--bad); }
+.ck-text { display: grid; gap: 2px; min-width: 0; }
+.ck-text b { font-weight: 600; font-size: var(--t-md); }
+.ck-text small { color: var(--muted); font-size: var(--t-sm); line-height: 1.35; }
+.ck-wert { font-size: var(--t-sm); color: var(--muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.ck-schritt { display: grid; gap: 4px; padding: var(--s-3) var(--s-4); border-radius: 16px; background: color-mix(in srgb, var(--accent) 14%, transparent); }
+.ck-schritt span { font-size: var(--t-2xs); letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+.ck-schritt p { margin: 0; font-size: var(--t-md); line-height: 1.35; }
+:root[data-theme="light"] .ck-schritt { background: color-mix(in srgb, var(--brand-deep, #1e7fa8) 12%, transparent); }

@@ -76,11 +76,27 @@ export function tagMarken(checkins) {
   return m;
 }
 
+/**
+ * Die Antwort von daevo auf einen Check-in als Karte: ein Satz gross, darunter
+ * höchstens drei Zeilen mit Punkt in der Farbe des Urteils, unten der eine
+ * Schritt. Der Aufbau kommt vom Modell, die Wörter hier sind alle escaped.
+ */
+export function karteHtml(k) {
+  if (!k || typeof k !== "object" || !k.kern) return "";
+  const punkte = (Array.isArray(k.punkte) ? k.punkte : []).slice(0, 3).map((p) =>
+    `<li class="ck-punkt" data-urteil="${["gut", "schwach"].includes(p.urteil) ? p.urteil : "mittel"}"><span class="ck-pkt" aria-hidden="true"></span>`
+    + `<span class="ck-text"><b>${esc(p.titel)}</b><small>${esc(p.satz)}</small></span>`
+    + (p.wert ? `<span class="ck-wert">${esc(p.wert)}</span>` : "") + `</li>`).join("");
+  return `<div class="ck-karte"><p class="ck-kern">${esc(k.kern)}</p>`
+    + (punkte ? `<ul class="ck-punkte">${punkte}</ul>` : "")
+    + (k.schritt ? `<div class="ck-schritt"><span>Dein Schritt</span><p>${esc(k.schritt)}</p></div>` : "") + `</div>`;
+}
+
 /** Ein Satz unter den Marken: die eigene Notiz, sonst der Anfang der Antwort von daevo. */
 export function tagSatz(checkins) {
   const notiz = checkins.map((c) => c.note).find((n) => n && n !== "Check-in ohne Notiz");
   if (notiz) return { art: "notiz", text: notiz.length > 70 ? `${notiz.slice(0, 68)}…` : notiz };
-  const antwort = checkins.map((c) => c.antwort).find(Boolean);
+  const antwort = checkins.map((c) => c.karte?.kern || c.antwort).find(Boolean);
   if (!antwort) return null;
   const erster = String(antwort).replace(/\*\*/g, "").split(/(?<=[.!?])\s/)[0].trim();
   return { art: "daevo", text: erster.length > 70 ? `${erster.slice(0, 68)}…` : erster };
@@ -105,7 +121,8 @@ export function tagebuchHtml(tage, antwortHtml = esc) {
         ...werte.map(([n, w]) => `<div class="wc-tb-paar"><dt>${esc(n)}</dt><dd>${esc(String(w))}${n === "Morgenwert" ? " von 100" : " von 10"}</dd></div>`),
         ...(notiz ? [`<div class="wc-tb-paar"><dt>Notiz</dt><dd>${esc(notiz)}</dd></div>`] : []),
       ].join("");
-      const daevo = c.antwort ? `<div class="wc-tb-daevo"><p class="wc-tb-von">daevo</p><div class="msg-text">${antwortHtml(c.antwort)}</div></div>` : "";
+      const daevo = c.karte ? `<div class="wc-tb-daevo"><p class="wc-tb-von">daevo</p>${karteHtml(c.karte)}</div>`
+        : c.antwort ? `<div class="wc-tb-daevo"><p class="wc-tb-von">daevo</p><div class="msg-text">${antwortHtml(c.antwort)}</div></div>` : "";
       return `<section class="ci-einzeln"><h3>${esc(ART(c))}${c.at ? `, ${esc(c.at)}` : ""}</h3><dl>${paare}</dl>${daevo}</section>`;
     }).join("");
     return `<li class="ci-tag"><details><summary>`
