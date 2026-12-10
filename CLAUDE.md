@@ -1469,7 +1469,7 @@ Drei Teile aus einer Quelle:
   `localStorage`, Service Worker für den Supermarkt ohne Netz,
   Installhinweis für iOS. `npm run build:buch` baut nach `dist-buch`,
   `npm run deploy:buch` veröffentlicht auf Cloudflare Pages (Projekt
-  `familienbuch`). Einstellbar ist nur `apps/buch/config.js`, vor allem
+  `familienbuch`), jeder Push auf `main` zusätzlich unter `/buch/` auf GitHub Pages. Einstellbar ist nur `apps/buch/config.js`, vor allem
   `coaching.url`: leer heisst, das Buch zeigt kein Angebot. Das Impressum wird
   beim Bauen aus `apps/pwa/rechtliches` übernommen, es gibt keine zweite Kopie
   der Anschrift.
@@ -1511,6 +1511,14 @@ seitliches Scrollen, ausser in Streifen zum Wischen. Stand: kein Überlauf.
 Jeder Push auf `main` baut und veröffentlicht die Web App über GitHub Pages.
 Der Ablauf steht in `.github/workflows/pages.yml`. Ist ein Test rot, wird nichts
 veröffentlicht. Adresse: https://hannigaaron.github.io/KI-Coach-App/
+
+Das Familienbuch für Coaching Kunden liegt im selben Lauf als Unterordner:
+https://hannigaaron.github.io/KI-Coach-App/buch/ (`build:buch`, dann `dist-buch`
+nach `dist-pages/buch`). Es teilt damit die Adresse, und damit den Speicher des
+Browsers, mit der Entwicklerfassung von daevo. Das Buch liest und schreibt nur
+den Schlüssel `familienbuch.stand`. Für einen eigenen Speicher und eine eigene
+Adresse gibt es `npm run deploy:buch` (Cloudflare Pages). Der Service Worker des
+Buchs hat den Bereich `/buch/` und ist damit enger als der von daevo.
 
 ## Kalender
 
