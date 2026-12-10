@@ -4097,7 +4097,7 @@ button, .chip, .pill {
   font-family: var(--schrift-akzent); font-weight: 400; letter-spacing: 0.005em;
   font-synthesis: none;
 }
-button:not(.seg-btn):not([role="tab"]):not(.bib-knopf):not(.balken-zeile):not(.icon-btn):not(.tr-masse):not(.pl-verlauf-knopf):not([data-water]):not(.rz-mini):not([data-rz-neu]):not([data-rz-weg]):not([data-rz-zurueck]):not(.regen-chip):not(.kr-kopf-tag):not(.kr-zelle) { font-size: 1.15em; }
+button:not(.seg-btn):not([role="tab"]):not(.bib-knopf):not(.balken-zeile):not(.icon-btn):not(.tr-masse):not(.pl-verlauf-knopf):not([data-water]):not(.rz-mini):not([data-rz-neu]):not([data-rz-weg]):not([data-rz-zurueck]):not(.regen-chip):not(.kr-kopf-tag):not(.kr-zelle):not(.fb button) { font-size: 1.15em; }
 .menu-zeile b, .menu-kachel b, .erfassen-titel, .weg-titel { font-family: var(--schrift-akzent); font-weight: 400; font-size: 1.1em; }
 .seg-btn, [role="tab"], .bib-knopf, .bib-knopf *, .pl-verlauf-knopf, .pl-verlauf-knopf *, .pl-tausch .ue-tab, .tr-ersatz b, .balken-zeile, .balken-zeile *, .tr-masse,
 button small, button .erfassen-sub, button .me-werte, button .me-werte *,
@@ -5586,3 +5586,20 @@ button.kr-zelle { display: grid; grid-template-rows: auto 1fr; justify-items: ce
 /* Entscheidungen im Chat als Knöpfe */
 .msg-optionen { margin-top: var(--s-3); }
 .msg-optionen button { min-height: 40px; }
+
+/* Familienbuch in daevo: die Farben der App statt der Vorgaben von Personal Coach Aaron. */
+[data-view="familienbuch"] .fb {
+  --fb-bg: transparent;
+  --fb-flaeche: var(--panel);
+  --fb-text: var(--text);
+  --fb-leise: var(--muted);
+  --fb-linie: var(--border);
+  --fb-akzent: var(--accent);
+  --fb-auf-akzent: var(--on-accent);
+  --fb-tint: var(--panel-2);
+  --fb-schrift: inherit;
+  min-height: 0;
+}
+[data-view="familienbuch"] .fb-seite { padding-top: 4px; }
+[data-view="familienbuch"] .fb-kopf h1 { font-size: var(--t-2xl, 26px); }
+[data-view="familienbuch"] .fb-blatt, [data-view="familienbuch"] .fb-koch { --fb-bg: var(--bg); background: var(--bg); }

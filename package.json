@@ -22,7 +22,10 @@
     "serve:pwa": "npm run build:pwa && node scripts/serve-pages.mjs",
     "build:demo": "npm run build && node scripts/build-pwa.mjs --demo",
     "deploy:demo": "npm run build:demo && npx wrangler pages deploy dist-demo --project-name daevo --branch main",
-    "ios": "npm --prefix apps/ios install && npm --prefix apps/ios run sync && npm --prefix apps/ios run open"
+    "ios": "npm --prefix apps/ios install && npm --prefix apps/ios run sync && npm --prefix apps/ios run open",
+    "build:buch": "npm run build && node scripts/build-buch.mjs",
+    "serve:buch": "npm run build:buch && python3 -m http.server 8130 --directory dist-buch",
+    "deploy:buch": "npm run build:buch && npx wrangler pages deploy dist-buch --project-name familienbuch --branch main"
   },
   "devDependencies": {
     "typescript": "^5.6.3",

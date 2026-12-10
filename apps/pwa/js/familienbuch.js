@@ -1,0 +1,351 @@
+/**
+ * Die Ansicht des Familienbuchs, geteilt von daevo und der eigenen App für
+ * Coaching Kunden.
+ *
+ * Eine Quelle für beide: sonst läuft jede Korrektur zweimal und nach drei
+ * Wochen sind es zwei verschiedene Bücher. Die Ansicht kennt weder die Marke
+ * noch den Speicher. Beides kommt vom Gastgeber:
+ *
+ *   lesen()          gibt den gespeicherten Stand zurück (oder null)
+ *   schreiben(stand) speichert ihn
+ *   bild(id)         Adresse des Fotos oder null
+ *   coaching         { url, text } oder null, dann steht kein Angebot da
+ *   toast(text)      kurze Meldung
+ *
+ * Gerechnet wird im Kern (`@daevo/core`, `familienbuch.ts`). Diese Datei
+ * zeichnet und trägt Eingaben zurück, mehr nicht.
+ */
+import {
+  BUCH, FAMILIEN_FILTER, WOCHE_TAGE, buchEinkauf, buchFiltern, buchRezept, buchZutaten,
+  portionenFaktor, standBereinigen, wocheFuellen, PERSONEN_MAX,
+} from "@daevo/core";
+
+const esc = (t) => String(t).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
+// Zeichen: Linien in einer Stärke mit runden Enden, wie in der übrigen App.
+const SVG = (inhalt, groesse = 20) =>
+  `<svg viewBox="0 0 24 24" width="${groesse}" height="${groesse}" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${inhalt}</svg>`;
+const Z = {
+  herz: (voll) => `<svg viewBox="0 0 24 24" width="20" height="20" fill="${voll ? "currentColor" : "none"}" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/></svg>`,
+  uhr: SVG('<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>', 15),
+  zurueck: SVG('<path d="M15 5l-7 7 7 7"/>'),
+  zu: SVG('<path d="M6 6l12 12M18 6L6 18"/>'),
+  plus: SVG('<path d="M12 5v14M5 12h14"/>'),
+  minus: SVG('<path d="M5 12h14"/>'),
+  haken: SVG('<path d="M5 12.5l4.5 4.5L19 7.5"/>', 16),
+  buch: SVG('<path d="M5 4.5h10a3 3 0 0 1 3 3V20H8a3 3 0 0 1-3-3V4.5z"/><path d="M8 17h10"/>', 22),
+  woche: SVG('<rect x="4" y="5.5" width="16" height="14" rx="3"/><path d="M4 10h16M9 3.5v4M15 3.5v4"/>', 22),
+  korb: SVG('<path d="M4 9h16l-1.6 9.5a2 2 0 0 1-2 1.5H7.6a2 2 0 0 1-2-1.5L4 9z"/><path d="M8.5 9l2.5-4.5M15.5 9L13 4.5"/>', 22),
+  teilen: SVG('<path d="M12 15V4M8 8l4-4 4 4M5 13v5a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-5"/>', 18),
+  topf: SVG('<path d="M5 10h14v6a4 4 0 0 1-4 4H9a4 4 0 0 1-4-4v-6zM3 10h18M9 6.5c0-1.5 1.5-1.5 1.5-3M14 6.5c0-1.5 1.5-1.5 1.5-3"/>', 18),
+};
+
+const TABS = [
+  { id: "rezepte", name: "Rezepte", z: Z.buch },
+  { id: "woche", name: "Woche", z: Z.woche },
+  { id: "einkauf", name: "Einkauf", z: Z.korb },
+  { id: "favoriten", name: "Favoriten", z: Z.herz(false) },
+];
+
+export function familienbuchStarten({ wurzel, lesen, schreiben, bild = () => null, coaching = null, toast = () => {}, kopf = "" }) {
+  let stand = standBereinigen(lesen());
+  const z = { tab: "rezepte", filter: "alle", suche: "", detail: null, koch: null, wahlTag: null, wahlSuche: "", wahl: false, planId: null };
+  let wake = null;
+
+  const sichern = () => schreiben(stand);
+  const istFavorit = (id) => stand.favoriten.includes(id);
+  const personenText = () => {
+    const { erwachsene: e, kinder: k } = stand.tisch;
+    return `${e} ${e === 1 ? "Erwachsener" : "Erwachsene"}${k ? `, ${k} ${k === 1 ? "Kind" : "Kinder"}` : ""}`;
+  };
+
+  wurzel.classList.add("fb");
+  wurzel.innerHTML = `
+    <div class="fb-seite" id="fbSeite"></div>
+    <nav class="fb-tabs" id="fbTabs" aria-label="Familienbuch">${TABS.map((t) =>
+      `<button type="button" data-fb-tab="${t.id}">${t.z}<span>${t.name}</span></button>`).join("")}</nav>
+    <div class="fb-blatt" id="fbBlatt" hidden></div>
+    <div class="fb-koch" id="fbKoch" hidden></div>`;
+  const seite = wurzel.querySelector("#fbSeite");
+  const tabs = wurzel.querySelector("#fbTabs");
+  const blatt = wurzel.querySelector("#fbBlatt");
+  const kochen = wurzel.querySelector("#fbKoch");
+
+  // ---------- Bausteine ----------
+
+  function karte(r) {
+    const url = bild(r.id);
+    const foto = url && r.foto
+      ? `<img src="${esc(url)}" alt="" loading="lazy" decoding="async">`
+      : `<span class="fb-platz">${esc(r.name.slice(0, 1))}</span>`;
+    return `<article class="fb-karte">
+      <button type="button" class="fb-karte-tipp" data-fb-offen="${r.id}" aria-label="${esc(r.name)} öffnen">
+        <span class="fb-bild">${foto}</span>
+        <span class="fb-karte-text"><b>${esc(r.name)}</b><small>${Z.uhr}${r.minuten} Min</small></span>
+      </button>
+      <button type="button" class="fb-herz ${istFavorit(r.id) ? "an" : ""}" data-fb-herz="${r.id}" aria-pressed="${istFavorit(r.id)}" aria-label="${istFavorit(r.id) ? "Favorit entfernen" : "Als Favorit merken"}">${Z.herz(istFavorit(r.id))}</button>
+    </article>`;
+  }
+
+  function stepper(wert, name, min, max, art) {
+    return `<div class="fb-stepper"><span>${name}</span>
+      <button type="button" data-fb-tisch="${art}:-1" aria-label="${name} weniger" ${wert <= min ? "disabled" : ""}>${Z.minus}</button>
+      <output aria-live="polite">${wert}</output>
+      <button type="button" data-fb-tisch="${art}:1" aria-label="${name} mehr" ${wert >= max ? "disabled" : ""}>${Z.plus}</button></div>`;
+  }
+  const tischHtml = () => `<div class="fb-tisch">
+    ${stepper(stand.tisch.erwachsene, "Erwachsene", 1, PERSONEN_MAX - stand.tisch.kinder, "erwachsene")}
+    ${stepper(stand.tisch.kinder, "Kinder", 0, PERSONEN_MAX - stand.tisch.erwachsene, "kinder")}</div>`;
+
+  // ---------- Seiten ----------
+
+  function rezepteSeite() {
+    const liste = buchFiltern(z.filter, z.suche);
+    return `${kopf}
+      <header class="fb-kopf"><h1>Was kommt heute auf den Tisch?</h1>
+        <p>${BUCH.length} Gerichte. Ein Topf, alle satt.</p></header>
+      <div class="fb-suche"><input type="search" id="fbSuche" placeholder="Gericht suchen" value="${esc(z.suche)}" autocomplete="off" enterkeyhint="search" aria-label="Gericht suchen"></div>
+      <div class="fb-chips" role="group" aria-label="Filter">${FAMILIEN_FILTER.map((f) =>
+        `<button type="button" class="${z.filter === f.id ? "on" : ""}" data-fb-filter="${f.id}" aria-pressed="${z.filter === f.id}">${f.name}</button>`).join("")}</div>
+      <div class="fb-raster" id="fbRaster">${listeHtml(liste)}</div>
+      ${coachingHtml()}`;
+  }
+  const listeHtml = (liste) => liste.length ? liste.map(karte).join("") : `<p class="fb-leer">Dazu gibt es nichts. Probier einen anderen Filter.</p>`;
+
+  function coachingHtml() {
+    if (!coaching?.url) return "";
+    return `<section class="fb-coach"><h2>${esc(coaching.titel || "Deine Portion ist individuell")}</h2>
+      <p>${esc(coaching.text || "Wie viel du isst, hängt von deinem Ziel ab. Im Coaching rechne ich das für dich aus.")}</p>
+      <a class="fb-knopf" href="${esc(coaching.url)}" target="_blank" rel="noopener">${esc(coaching.knopf || "Gespräch anfragen")}</a></section>`;
+  }
+
+  function wocheSeite() {
+    const zeilen = stand.woche.map((id, i) => {
+      const r = id ? buchRezept(id) : null;
+      if (!r) return `<li class="fb-tag leer"><span class="fb-tagname">${WOCHE_TAGE[i]}</span>
+        <button type="button" class="fb-wahl" data-fb-wahl="${i}">${Z.plus}<span>Gericht wählen</span></button></li>`;
+      const url = bild(r.id);
+      return `<li class="fb-tag"><span class="fb-tagname">${WOCHE_TAGE[i]}</span>
+        <button type="button" class="fb-tag-gericht" data-fb-offen="${r.id}">
+          <span class="fb-mini">${url && r.foto ? `<img src="${esc(url)}" alt="" loading="lazy">` : `<span class="fb-platz">${esc(r.name.slice(0, 1))}</span>`}</span>
+          <span><b>${esc(r.name)}</b><small>${r.minuten} Min</small></span></button>
+        <button type="button" class="fb-raus" data-fb-raus="${i}" aria-label="${WOCHE_TAGE[i]} leeren">${Z.zu}</button></li>`;
+    }).join("");
+    const gesetzt = stand.woche.filter(Boolean).length;
+    return `<header class="fb-kopf"><h1>Dein Wochenplan</h1><p>Ein Gericht je Abend. Tippen füllt die Woche.</p></header>
+      <section class="fb-block"><h2>Wer isst mit?</h2>${tischHtml()}<p class="fb-hinweis">Ein Kind zählt als 0,6 Portionen. Das ist ein Richtwert.</p></section>
+      <div class="fb-aktionen">
+        <button type="button" class="fb-knopf" data-fb-fuellen>Automatisch füllen</button>
+        <button type="button" class="fb-knopf leise" data-fb-leeren ${gesetzt ? "" : "disabled"}>Leeren</button></div>
+      <ul class="fb-woche">${zeilen}</ul>
+      <button type="button" class="fb-knopf voll" data-fb-tab="einkauf" ${gesetzt ? "" : "disabled"}>Zur Einkaufsliste</button>`;
+  }
+
+  function einkaufSeite() {
+    const liste = buchEinkauf(stand.woche, stand.tisch);
+    if (!liste.length) {
+      return `<header class="fb-kopf"><h1>Einkaufsliste</h1></header>
+        <p class="fb-leer">Die Liste füllt sich, sobald im Wochenplan Gerichte stehen.</p>
+        <button type="button" class="fb-knopf voll" data-fb-tab="woche">Zum Wochenplan</button>`;
+    }
+    const offen = liste.filter((x) => !stand.gekauft.includes(x.key));
+    const erledigt = liste.filter((x) => stand.gekauft.includes(x.key));
+    const zeile = (x) => `<li><label class="fb-zeile ${stand.gekauft.includes(x.key) ? "fertig" : ""}">
+      <input type="checkbox" data-fb-kauf="${x.key}" ${stand.gekauft.includes(x.key) ? "checked" : ""}>
+      <span class="fb-box">${Z.haken}</span><span class="fb-name">${esc(x.name)}</span><span class="fb-menge">${esc(x.menge)}</span></label></li>`;
+    return `<header class="fb-kopf"><h1>Einkaufsliste</h1><p>Für ${esc(personenText())}, ${stand.woche.filter(Boolean).length} Gerichte.</p></header>
+      <ul class="fb-einkauf">${offen.map(zeile).join("")}</ul>
+      ${erledigt.length ? `<h2 class="fb-unter">Im Korb</h2><ul class="fb-einkauf">${erledigt.map(zeile).join("")}</ul>` : ""}
+      <div class="fb-aktionen">
+        <button type="button" class="fb-knopf" data-fb-teilen>${Z.teilen}Liste teilen</button>
+        <button type="button" class="fb-knopf leise" data-fb-zuruecksetzen ${erledigt.length ? "" : "disabled"}>Haken löschen</button></div>`;
+  }
+
+  function favoritenSeite() {
+    const liste = stand.favoriten.map(buchRezept).filter(Boolean);
+    return `<header class="fb-kopf"><h1>Deine Favoriten</h1><p>Was bei euch gut ankommt, merkst du dir mit dem Herz.</p></header>
+      ${liste.length ? `<div class="fb-raster">${liste.map(karte).join("")}</div>` : `<p class="fb-leer">Noch nichts gemerkt. Tipp bei einem Gericht auf das Herz.</p>`}`;
+  }
+
+  // ---------- Detail, Wahl, Kochmodus ----------
+
+  function detailHtml(r) {
+    const posten = buchZutaten(r, stand.tisch);
+    const url = bild(r.id);
+    return `<div class="fb-detail" role="dialog" aria-modal="true" aria-label="${esc(r.name)}">
+      <div class="fb-detail-kopf">
+        <button type="button" class="fb-rund" data-fb-zu aria-label="Schließen">${Z.zurueck}</button>
+        <button type="button" class="fb-rund fb-herz ${istFavorit(r.id) ? "an" : ""}" data-fb-herz="${r.id}" aria-pressed="${istFavorit(r.id)}" aria-label="Favorit">${Z.herz(istFavorit(r.id))}</button></div>
+      ${url && r.foto ? `<div class="fb-held"><img src="${esc(url)}" alt=""></div>` : ""}
+      <div class="fb-detail-inhalt">
+        <h2>${esc(r.name)}</h2>
+        <p class="fb-meta">${Z.uhr}${r.minuten} Min${r.geraete.length ? `, ${esc(r.geraete.join(" oder "))}` : ""}</p>
+        <section class="fb-block"><h3>Für wen?</h3>${tischHtml()}</section>
+        <section class="fb-block"><h3>Zutaten</h3>
+          <ul class="fb-zutaten">${posten.map((p) => `<li><span>${esc(p.name)}</span><b>${esc(p.menge)}</b></li>`).join("")}</ul></section>
+        <section class="fb-block"><h3>So geht's</h3>
+          <ol class="fb-schritte">${r.schritte.map((s) => `<li>${esc(s)}</li>`).join("")}</ol></section>
+        <div class="fb-aktionen">
+          <button type="button" class="fb-knopf voll" data-fb-koch="${r.id}">${Z.topf}Kochmodus</button>
+          <button type="button" class="fb-knopf" data-fb-planen="${r.id}">In die Woche</button></div>
+      </div></div>`;
+  }
+
+  function wahlHtml() {
+    const tag = z.wahlTag;
+    const liste = buchFiltern("alle", z.wahlSuche).filter((r) => r.art === "hauptmahlzeit");
+    return `<div class="fb-detail fb-wahlblatt" role="dialog" aria-modal="true" aria-label="Gericht wählen">
+      <div class="fb-detail-kopf"><button type="button" class="fb-rund" data-fb-zu aria-label="Schließen">${Z.zurueck}</button>
+        <b class="fb-detail-titel">${tag == null ? "Welcher Tag?" : WOCHE_TAGE[tag]}</b></div>
+      <div class="fb-detail-inhalt">
+        ${tag == null ? `<ul class="fb-tagwahl">${WOCHE_TAGE.map((n, i) => `<li><button type="button" data-fb-tagwahl="${i}">${n}${stand.woche[i] ? `<small>${esc(buchRezept(stand.woche[i])?.name ?? "")}</small>` : ""}</button></li>`).join("")}</ul>`
+        : `<div class="fb-suche"><input type="search" id="fbWahlSuche" placeholder="Gericht suchen" value="${esc(z.wahlSuche)}" autocomplete="off" aria-label="Gericht suchen"></div>
+           <ul class="fb-liste" id="fbWahlListe">${wahlListe(liste)}</ul>`}
+      </div></div>`;
+  }
+  const wahlListe = (liste) => liste.map((r) => `<li><button type="button" data-fb-setzen="${r.id}"><b>${esc(r.name)}</b><small>${r.minuten} Min</small></button></li>`).join("");
+
+  function kochHtml() {
+    const r = buchRezept(z.koch.id);
+    const n = r.schritte.length, i = z.koch.i;
+    const zutaten = buchZutaten(r, stand.tisch);
+    return `<div class="fb-koch-kopf"><button type="button" class="fb-rund" data-fb-kochende aria-label="Kochmodus beenden">${Z.zu}</button>
+        <span>${esc(r.name)}</span></div>
+      <div class="fb-koch-balken" aria-hidden="true">${r.schritte.map((_, k) => `<i class="${k <= i ? "an" : ""}"></i>`).join("")}</div>
+      <div class="fb-koch-inhalt">
+        <p class="fb-koch-zaehler">Schritt ${i + 1} von ${n}</p>
+        <p class="fb-koch-text">${esc(r.schritte[i])}</p>
+        ${i === 0 ? `<details class="fb-koch-zutaten"><summary>Zutaten für ${esc(personenText())}</summary><ul>${zutaten.map((p) => `<li>${esc(p.menge)} ${esc(p.name)}</li>`).join("")}</ul></details>` : ""}
+      </div>
+      <div class="fb-koch-knoepfe">
+        <button type="button" class="fb-knopf leise" data-fb-schritt="-1" ${i === 0 ? "disabled" : ""}>Zurück</button>
+        ${i < n - 1 ? `<button type="button" class="fb-knopf voll" data-fb-schritt="1">Weiter</button>` : `<button type="button" class="fb-knopf voll" data-fb-kochende>Guten Appetit</button>`}
+      </div>`;
+  }
+
+  async function wachhalten(an) {
+    try {
+      if (an && "wakeLock" in navigator) wake = await navigator.wakeLock.request("screen");
+      else if (!an && wake) { await wake.release(); wake = null; }
+    } catch { /* Ohne Wachhalten geht der Bildschirm irgendwann aus, das Rezept bleibt benutzbar. */ }
+  }
+
+  // ---------- Zeichnen ----------
+
+  function zeichnen() {
+    for (const b of tabs.querySelectorAll("[data-fb-tab]")) {
+      const an = b.dataset.fbTab === z.tab;
+      b.classList.toggle("on", an);
+      b.setAttribute("aria-current", an ? "page" : "false");
+    }
+    seite.innerHTML = { rezepte: rezepteSeite, woche: wocheSeite, einkauf: einkaufSeite, favoriten: favoritenSeite }[z.tab]();
+    blattZeichnen();
+  }
+  function blattZeichnen() {
+    if (z.wahl) blatt.innerHTML = wahlHtml();
+    else if (z.detail) blatt.innerHTML = detailHtml(buchRezept(z.detail));
+    blatt.hidden = !(z.wahl || z.detail);
+    document.documentElement.classList.toggle("fb-offen", !blatt.hidden || !kochen.hidden);
+  }
+  function kochZeichnen() {
+    kochen.hidden = !z.koch;
+    if (z.koch) kochen.innerHTML = kochHtml();
+    document.documentElement.classList.toggle("fb-offen", !blatt.hidden || !kochen.hidden);
+  }
+
+  function aendern(fn) { fn(); sichern(); zeichnen(); }
+
+  // ---------- Eingaben ----------
+
+  wurzel.addEventListener("click", async (ev) => {
+    const a = (sel) => ev.target.closest(sel);
+    let t;
+    if ((t = a("[data-fb-tab]")) && t.dataset.fbTab) { z.tab = t.dataset.fbTab; z.detail = null; z.wahl = false; zeichnen(); seite.scrollTop = 0; window.scrollTo?.(0, 0); return; }
+    if ((t = a("[data-fb-herz]"))) {
+      const id = t.dataset.fbHerz;
+      aendern(() => { stand.favoriten = istFavorit(id) ? stand.favoriten.filter((x) => x !== id) : [id, ...stand.favoriten]; });
+      return;
+    }
+    if ((t = a("[data-fb-offen]"))) { z.detail = t.dataset.fbOffen; z.wahl = false; blattZeichnen(); blatt.scrollTop = 0; return; }
+    if (a("[data-fb-zu]")) {
+      // Aus der Tageswahl geht es zurück zum Gericht, erst danach zur Liste.
+      if (z.wahl) { z.wahl = false; z.wahlTag = null; z.planId = null; } else z.detail = null;
+      blattZeichnen(); return;
+    }
+    if ((t = a("[data-fb-filter]"))) { z.filter = t.dataset.fbFilter; zeichnen(); return; }
+    if ((t = a("[data-fb-tisch]"))) {
+      const [art, d] = t.dataset.fbTisch.split(":");
+      aendern(() => { stand.tisch = { ...stand.tisch, [art]: stand.tisch[art] + Number(d) }; });
+      return;
+    }
+    if (a("[data-fb-fuellen]")) { aendern(() => { stand.woche = wocheFuellen(stand.woche, "alle", Date.now() & 0xffff); stand.gekauft = []; }); toast("Woche gefüllt"); return; }
+    if (a("[data-fb-leeren]")) { aendern(() => { stand.woche = Array(7).fill(null); stand.gekauft = []; }); return; }
+    if ((t = a("[data-fb-raus]"))) { aendern(() => { stand.woche[Number(t.dataset.fbRaus)] = null; }); return; }
+    if ((t = a("[data-fb-wahl]"))) { z.wahl = true; z.wahlTag = Number(t.dataset.fbWahl); z.wahlSuche = ""; z.detail = null; blattZeichnen(); return; }
+    if ((t = a("[data-fb-planen]"))) { z.planId = t.dataset.fbPlanen; z.wahl = true; z.wahlTag = null; blattZeichnen(); return; }
+    if ((t = a("[data-fb-tagwahl]"))) {
+      const tag = Number(t.dataset.fbTagwahl);
+      if (z.planId) {
+        const id = z.planId; z.planId = null; z.wahl = false; z.detail = null; z.wahlTag = null;
+        aendern(() => { stand.woche[tag] = id; stand.gekauft = []; });
+        toast(`${buchRezept(id).name} steht am ${WOCHE_TAGE[tag]}`);
+      }
+      return;
+    }
+    if ((t = a("[data-fb-setzen]"))) {
+      const id = t.dataset.fbSetzen, tag = z.wahlTag;
+      z.wahl = false; z.wahlTag = null;
+      aendern(() => { stand.woche[tag] = id; stand.gekauft = []; });
+      return;
+    }
+    if (a("[data-fb-zuruecksetzen]")) { aendern(() => { stand.gekauft = []; }); return; }
+    if (a("[data-fb-teilen]")) {
+      const text = ["Einkaufsliste", ...buchEinkauf(stand.woche, stand.tisch).filter((x) => !stand.gekauft.includes(x.key)).map((x) => `${x.menge} ${x.name}`)].join("\n");
+      try {
+        if (navigator.share) await navigator.share({ text });
+        else { await navigator.clipboard.writeText(text); toast("Liste kopiert"); }
+      } catch { /* Abbruch im Teilen Dialog ist kein Fehler. */ }
+      return;
+    }
+    if ((t = a("[data-fb-koch]"))) { z.koch = { id: t.dataset.fbKoch, i: 0 }; kochZeichnen(); wachhalten(true); return; }
+    if ((t = a("[data-fb-schritt]"))) {
+      const n = buchRezept(z.koch.id).schritte.length;
+      z.koch.i = Math.min(n - 1, Math.max(0, z.koch.i + Number(t.dataset.fbSchritt)));
+      kochZeichnen(); return;
+    }
+    if (a("[data-fb-kochende]")) { z.koch = null; kochZeichnen(); wachhalten(false); return; }
+  });
+
+  wurzel.addEventListener("change", (ev) => {
+    const k = ev.target.closest("[data-fb-kauf]");
+    if (!k) return;
+    const key = k.dataset.fbKauf;
+    aendern(() => { stand.gekauft = k.checked ? [...stand.gekauft, key] : stand.gekauft.filter((x) => x !== key); });
+  });
+
+  // Die Suche zeichnet nur die Liste neu, sonst verliert das Feld nach jedem Buchstaben den Fokus.
+  wurzel.addEventListener("input", (ev) => {
+    if (ev.target.id === "fbSuche") {
+      z.suche = ev.target.value;
+      wurzel.querySelector("#fbRaster").innerHTML = listeHtml(buchFiltern(z.filter, z.suche));
+    } else if (ev.target.id === "fbWahlSuche") {
+      z.wahlSuche = ev.target.value;
+      wurzel.querySelector("#fbWahlListe").innerHTML = wahlListe(buchFiltern("alle", z.wahlSuche).filter((r) => r.art === "hauptmahlzeit"));
+    }
+  });
+
+  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && z.koch) wachhalten(true); });
+  zeichnen();
+
+  return {
+    zeichnen,
+    neuLesen() { stand = standBereinigen(lesen()); zeichnen(); },
+    /** Für den Gastgeber: ein offenes Blatt oder den Kochmodus zuerst schliessen. Gibt zurück, ob etwas zu war. */
+    zurueck() {
+      if (z.koch) { z.koch = null; kochZeichnen(); wachhalten(false); return true; }
+      if (z.wahl) { z.wahl = false; z.planId = null; z.wahlTag = null; blattZeichnen(); return true; }
+      if (z.detail) { z.detail = null; blattZeichnen(); return true; }
+      return false;
+    },
+  };
+}

@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Familienbuch · Personal Coach Aaron</title>
+<meta name="description" content="Familiengerichte, Wochenplan und Einkaufsliste. Ein Topf, alle satt.">
+<meta name="theme-color" content="#f5f9fb" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0e1116" media="(prefers-color-scheme: dark)">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Familienbuch">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="icon" type="image/svg+xml" href="./brand/logo.svg">
+<link rel="apple-touch-icon" href="./icons/icon-180.png">
+<link rel="stylesheet" href="./familienbuch.css">
+<link rel="stylesheet" href="./buch.css">
+<script type="importmap">
+{ "imports": { "@daevo/core": "./lib/core/index.js" } }
+</script>
+</head>
+<body>
+<div id="installhinweis" hidden></div>
+<main id="buch" aria-live="polite"></main>
+<div id="toast" role="status" aria-live="polite" hidden></div>
+<footer class="fuss"><a href="./rechtliches/impressum.html">Impressum</a><a href="./rechtliches/datenschutz.html">Datenschutz</a></footer>
+<noscript><p style="padding:24px;font:16px system-ui">Das Familienbuch braucht JavaScript.</p></noscript>
+<script type="module" src="./app.js"></script>
+</body>
+</html>

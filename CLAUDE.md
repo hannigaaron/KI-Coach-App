@@ -1436,15 +1436,62 @@ schickt den Text als Nachricht des Nutzers. Nachrichten tragen `optionen` auch
 fest (Trainingsfrage). Ein blosses "Ja" im Regelweg trägt nichts ein.
 Im Browser nicht gerendert geprüft, nur die Logik getestet.
 
+## Das Familienbuch
+
+Rezepte für alle am Tisch: Filter (Kinder-Hits, bis 20 Minuten, Pizza und
+Wraps, aus dem Ofen, Nudeln, Klassiker, Mexiko und Asien, süß), Suche, Detail
+mit Zutaten für den eigenen Tisch, Kochmodus (ein Schritt auf einmal, grosse
+Schrift, Bildschirm bleibt an), Wochenplan mit Automatik, Einkaufsliste zum
+Abhaken und Teilen, Favoriten. Die Idee stammt von einer Vorlage im Netz,
+gelesen wurde nur ihr Text. Texte, Aufbau, Zahlen und Gestaltung sind eigen,
+und die Zahlen der Vorlage (Klientinnen, Bewertungen) stehen nirgends.
+
+Drei Teile aus einer Quelle:
+
+- `packages/core/src/familienbuch.ts` rechnet. `BUCH` sind alle Hauptgerichte
+  aus `REZEPTE` plus vier süsse Frühstücke und zwei Rührei Frühstücke, kein
+  zweiter Rezeptbestand. Die Tags (`KINDER`, `NUDELN` und so weiter) sind von
+  Hand gesetzt, `schnell` und `ofen` kommen aus den Daten des Rezepts. Ein Kind
+  zählt 0,6 Portionen (`KIND_FAKTOR`), eine Regel der App und keine Studie. Eine
+  Portion im Rezept ist eine Erwachsenenportion. `wocheFuellen` ist
+  deterministisch über einen Startwert, behält gesetzte Tage, wiederholt kein
+  Gericht und stellt nicht zwei Nudel, Pizza oder Welt Gerichte nebeneinander.
+- `apps/pwa/js/familienbuch.js` und `apps/pwa/familienbuch.css` zeichnen. Die
+  Ansicht kennt weder Marke noch Speicher: `lesen`, `schreiben`, `bild`,
+  `coaching` und `kopf` kommen vom Gastgeber. Alle Farben laufen über `--fb-*`.
+  Die Knöpfe setzen ihren Grundzustand über `:where(.fb)`, sonst verbiegt das
+  Stylesheet von daevo (Innenabstand, Serife, 1,15 em) die Leiste.
+- In daevo steht sie unter Ernährung, Familienbuch (`data-view="familienbuch"`).
+  Der Stand liegt in `settings.familienbuch` und ist damit in der Sicherung.
+  Die Farben kommen über einen Block am Ende von `styles.css`.
+- `apps/buch` ist die eigene App für 1:1 Coaching Kunden unter der Marke
+  Personal Coach Aaron: offener Link, kein Konto, kein Server, Stand im
+  `localStorage`, Service Worker für den Supermarkt ohne Netz,
+  Installhinweis für iOS. `npm run build:buch` baut nach `dist-buch`,
+  `npm run deploy:buch` veröffentlicht auf Cloudflare Pages (Projekt
+  `familienbuch`). Einstellbar ist nur `apps/buch/config.js`, vor allem
+  `coaching.url`: leer heisst, das Buch zeigt kein Angebot. Das Impressum wird
+  beim Bauen aus `apps/pwa/rechtliches` übernommen, es gibt keine zweite Kopie
+  der Anschrift.
+
+Offen: `apps/buch/brand/logo.svg` und die Icons sind ein Platzhalter, das
+Originallogo liegt nicht im Repository. In der Datenschutzerklärung fehlt der
+Hosting Anbieter. Zehn der 51 Rezepte haben kein Foto und zeigen einen
+Buchstaben. Nicht geprüft: iPhone, Teilen Dialog, Wachhalten des Bildschirms
+im Kochmodus (Safari kann es erst ab iOS 16.4). Im Browser geprüft: Filter,
+Suche, Detail, Personenzahl, Woche füllen, Einkauf abhaken, Favoriten,
+Kochmodus, Neuladen, beide Farbmodi bei 390 Pixeln, kein seitlicher Überlauf.
+
 ## Befehle
 
 ```bash
 npm install
-npm test           # 1744 Tests
+npm test           # 1755 Tests
 npm run serve:pwa  # Web App auf http://localhost:8080
 npm run dev        # API auf http://localhost:8787
 npm run build:pwa  # statische Ausgabe nach dist-pages
 npm run build:demo # Fassung für Nutzer nach dist-demo
+npm run build:buch # Familienbuch als eigene App nach dist-buch
 ```
 
 ## Breiten und Store Bilder

@@ -76,6 +76,7 @@ import {
 import { SetupFlow } from "./setup-ui.js";
 import { einfuehrungStarten } from "./einfuehrung.js";
 import { rezepteAnsicht } from "./rezepte-ui.js";
+import { familienbuchStarten } from "./familienbuch.js";
 import { symbol } from "./symbole.js";
 import { NATIV_PUSH, gesundheitHolen, postfachHolen, pushAbmelden, pushAbo, pushAnmelden, pushLage, pushProbe } from "./push.js";
 import { kodierungReparieren, newId, nowTime, store, todayIso } from "./storage.js";
@@ -1057,7 +1058,7 @@ document.addEventListener("visibilitychange", () => {
  * jemand später hinzufügt, bekommt damit einen vernünftigen Übergang, ohne
  * dass er daran denken muss.
  */
-const ANSICHT_TIEFE = ["assistant", "gespraeche", "heute", "essen", "rezepte", "tag", "balance", "bereitschaft", "schlaf", "zyklus", "checkin", "wochencheck", "bericht", "profil", "reflexion"];
+const ANSICHT_TIEFE = ["assistant", "gespraeche", "heute", "essen", "rezepte", "familienbuch", "tag", "balance", "bereitschaft", "schlaf", "zyklus", "checkin", "wochencheck", "bericht", "profil", "reflexion"];
 
 let letzteAnsicht = "assistant";
 
@@ -1099,6 +1100,7 @@ function showView(name) {
   if (name === "reflexion") renderMemories();
   if (name === "einkauf") renderEinkauf();
   if (name === "rezepte") rezepte.zeichnen();
+  if (name === "familienbuch") familienbuch.neuLesen();
   // Der Health Abschnitt steht auf der Kalenderseite. Ohne den Aufruf hier
   // blieb sein Stand leer, solange man nicht vorher im Profil war.
   if (name === "kalender") { renderKalender(); healthStandZeigen(); }
@@ -3687,6 +3689,19 @@ const rezepte = rezepteAnsicht({
   proOeffnen: () => aboOeffnen({ marke: "Pro", titel: "Dein Essensplan für die Woche", empfohlen: "pro",
     text: "Sieben Tage aus den Rezepten, gerechnet auf deine Kalorien und Makros, mit Abendessen zum Vorkochen und fertiger Einkaufsliste." }),
   inKalender: (plan) => essensplanInKalender(plan),
+});
+
+/**
+ * Das Familienbuch. Der Stand liegt in `settings.familienbuch` und ist damit
+ * in der Sicherung. Er hat nichts mit dem Essensplan der Ernährung zu tun: das
+ * Buch plant für den Tisch, der Essensplan für dein Ziel.
+ */
+const familienbuch = familienbuchStarten({
+  wurzel: $("fbWurzel"),
+  lesen: () => store.getSettings().familienbuch ?? null,
+  schreiben: (stand) => store.setSettings({ ...store.getSettings(), familienbuch: stand }),
+  bild: (id) => `img/rezepte/${encodeURIComponent(id)}.jpg`,
+  toast,
 });
 
 /**
