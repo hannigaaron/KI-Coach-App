@@ -102,6 +102,8 @@ import { sortiertHtml, sortiertGezeigt } from "./sortierung.js";
 import { karteHtml, kachelStand, tagebuchHtml, wocheEnergie, wocheHtml } from "./checkin-ansicht.js";
 import { gruppieren, profilUnter, profilZeilen, uebersichtHtml } from "./profil-ansicht.js";
 import { tageLeisteHtml, tagZeile, zeitleisteHtml } from "./kalender-zeitleiste.js";
+import { kalenderUiStarten } from "./kalender-ui.js";
+import { todoistOeffnen } from "./kalender-bearbeiten.js";
 import { bewegungStarten, wischenZumLoeschen, zahlenZaehlen, zeileRaus } from "./bewegung.js";
 import { einwilligungOffen, einwilligungSetzen, einwilligungText, kiErlaubt } from "./einwilligung.js";
 import { ABO_STUFEN, ABO_TAKTE, aboPreis, ersparnisProzent, aboAnlass, aboAnlassLeer, aboLeiste, aboLink, kontoLoeschen, kontoSicherstellen, kontoStand, kontoText, sperreFuer } from "./konto.js";
@@ -5478,6 +5480,7 @@ function tauschOeffnen(knopf, tag) {
  * Standards. Dorthin schliesst die Präsentation.
  */
 function briefingAnpassen(art, zeile, steuerung) {
+  if (art === "todoist") { todoistOeffnen(); return; }
   if (art === "essen" && zeile) { steuerung.anhalten(true); bsaOeffnen(zeile); return; }
   if (art === "fokus") { steuerung.anhalten(true); bsfOeffnen(); return; }
   const ziel = { tag: "kalender", achtung: "kalender", tun: "tag", untergrenze: "standards", rueckblick: "heute" }[art];
@@ -5774,6 +5777,9 @@ $("btnKalAlle").addEventListener("click", async () => {
   refreshAll();
 });
 
+/** Die Kalenderansicht mit Raster, kalender-ui.js. Wird nach dem Aufbau der Seite angelegt. */
+let kalenderUi = null;
+
 function renderKalender() {
   renderTodoist();
   $("kalTag").value = kalenderTag;
@@ -5807,7 +5813,7 @@ function renderKalender() {
       const wann = stand
         ? (todayIso(stand) === todayIso() ? `heute ${uhrzeit(stand.getTime())}` : stand.toLocaleDateString("de-DE"))
         : "";
-      const art = q.art === "apple" ? "gleicht sich ab, vom iPhone" : q.art === "abo" ? "gleicht sich ab, Abo" : "einmalig eingelesen";
+      const art = q.art === "apple" ? "gleicht sich ab, vom iPhone" : q.art === "abo" ? "gleicht sich ab, Abo" : q.art === "lokal" ? "nur in daevo" : "einmalig eingelesen";
       li.innerHTML =
         `<div class="li-main"><div class="li-title">${escapeHtml(q.name)}</div>` +
         `<div class="li-sub">${q.anzahl} Termine, Stand ${escapeHtml(wann)} · <span class="kal-art">${art}</span></div></div>`;
@@ -5859,6 +5865,7 @@ function renderKalender() {
     seite: "",
   })), "Noch keine Einheit, die sich regelmässig wiederholt.");
   $("btnPlanUebernehmen").hidden = vorschlag.length === 0;
+  kalenderUi?.zeichnen({ behalten: true });
 }
 
 $("btnPlanUebernehmen").addEventListener("click", () => {
@@ -5886,6 +5893,11 @@ function zeitleisteZeichnen(a = ablaufFuer(kalenderTag)) {
     tausch: (p, zeit) => tauschKnopf(p.mahlzeit, p.titel, p.kcal, zeit).replace("Austauschen</button>", '<span class="kz-tausch-text">Austauschen</span></button>'),
   });
 }
+$("btnTodoistTag").addEventListener("click", () => { todoistOeffnen(); });
+kalenderUi = kalenderUiStarten({
+  heute: todayIso, toast, toastAktion, spueren,
+  nachAenderung: () => { renderKalender(); refreshAll(); },
+});
 $("kalTage").addEventListener("click", (ev) => {
   const k = ev.target.closest("[data-kal-tag]");
   if (!k) return;

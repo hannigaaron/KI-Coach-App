@@ -1,4 +1,5 @@
 import Foundation
+import UIKit
 import EventKit
 import Capacitor
 import BackgroundTasks
@@ -14,7 +15,7 @@ import UserNotifications
 /// Zurück gehen Titel, Ort, Beginn und Ende in Millisekunden, damit die App
 /// dieselbe Form wie beim iCal Import hat.
 ///
-/// Schreiben kann das Plugin auch: anlegen, verschieben, löschen. Was daevo
+/// Schreiben kann das Plugin auch: anlegen, verschieben, ändern, löschen. Was daevo
 /// anlegt, trägt die Adresse `daevo://termin`. Daran erkennt die App ihre
 /// eigenen Termine, und nur die verschiebt sie ohne Rückfrage. Ein fremder
 /// Termin wird nur geändert, wenn die App ausdrücklich `bestaetigt` schickt,
@@ -33,6 +34,8 @@ public class KalenderPlugin: CAPPlugin, CAPBridgedPlugin {
         CAPPluginMethod(name: "anlegen", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "verschieben", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "loeschen", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "aendern", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "appOeffnen", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "konten", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "schreibKalender", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "wachePruefen", returnType: CAPPluginReturnPromise),
@@ -219,6 +222,7 @@ public class KalenderPlugin: CAPPlugin, CAPBridgedPlugin {
         e.startDate = Date(timeIntervalSince1970: von / 1000)
         e.endDate = Date(timeIntervalSince1970: bis / 1000)
         e.notes = call.getString("notiz") ?? "Eingetragen von daevo."
+        if let ort = call.getString("ort"), !ort.isEmpty { e.location = ort }
         e.url = KalenderPlugin.markierung
         do {
             try speicher.save(e, span: .thisEvent, commit: true)
@@ -249,13 +253,60 @@ public class KalenderPlugin: CAPPlugin, CAPBridgedPlugin {
         }
     }
 
+    /// Titel, Ort und Zeit eines Termins ändern, aus der Kalenderansicht der
+    /// App. Dort hat der Nutzer den Termin selbst angetippt und geändert, das
+    /// ist das Ja: `bestaetigt` gilt wie beim Verschieben. Nur dieses eine
+    /// Vorkommen, auch bei einer Serie.
+    @objc func aendern(_ call: CAPPluginCall) {
+        guard darfLesen() else { call.reject("Kein Zugriff auf den Kalender."); return }
+        guard let eid = call.getString("eid"), let alt = call.getDouble("alt") else {
+            call.reject("Der Termin fehlt."); return
+        }
+        guard let e = vorkommen(eid, beginn: alt) else { call.reject("Den Termin gibt es nicht mehr."); return }
+        if e.url?.scheme != "daevo" && call.getBool("bestaetigt") != true {
+            call.reject("Fremder Termin, nur mit Bestätigung."); return
+        }
+        guard e.calendar?.allowsContentModifications == true else { call.reject("Dieser Kalender ist nur lesbar."); return }
+        if let titel = call.getString("titel"), !titel.isEmpty { e.title = titel }
+        if call.hasOption("ort") { e.location = call.getString("ort") ?? "" }
+        if let von = call.getDouble("von"), let bis = call.getDouble("bis"), bis > von {
+            e.startDate = Date(timeIntervalSince1970: von / 1000)
+            e.endDate = Date(timeIntervalSince1970: bis / 1000)
+        }
+        do {
+            try speicher.save(e, span: .thisEvent, commit: true)
+            call.resolve(["eid": e.eventIdentifier ?? eid])
+        } catch {
+            call.reject("Ändern ging nicht: \(error.localizedDescription)")
+        }
+    }
+
+    /// Öffnet eine andere App über ihre Adresse, etwa Todoist. Ist sie nicht
+    /// installiert, geht es mit der Ersatzadresse im Browser weiter.
+    @objc func appOeffnen(_ call: CAPPluginCall) {
+        guard let text = call.getString("adresse"), let url = URL(string: text) else {
+            call.reject("Adresse fehlt."); return
+        }
+        let ersatz = call.getString("ersatz").flatMap { URL(string: $0) }
+        DispatchQueue.main.async {
+            UIApplication.shared.open(url, options: [:]) { ok in
+                if !ok, let e = ersatz { UIApplication.shared.open(e, options: [:], completionHandler: nil) }
+                call.resolve(["ok": ok])
+            }
+        }
+    }
+
     @objc func loeschen(_ call: CAPPluginCall) {
         guard darfLesen() else { call.reject("Kein Zugriff auf den Kalender."); return }
         guard let eid = call.getString("eid"), let alt = call.getDouble("alt"),
               let e = vorkommen(eid, beginn: alt) else { call.reject("Den Termin gibt es nicht mehr."); return }
-        // Löschen nur bei eigenen Terminen. Einen fremden Termin zu löschen
-        // bietet daevo gar nicht an, auch nicht mit Bestätigung.
-        guard e.url?.scheme == "daevo" else { call.reject("daevo löscht nur Termine, die es selbst angelegt hat."); return }
+        // Von sich aus löscht daevo nur eigene Termine. Einen fremden löscht es
+        // nur, wenn der Nutzer ihn in der Kalenderansicht selbst entfernt und
+        // die App `bestaetigt` schickt.
+        guard e.url?.scheme == "daevo" || call.getBool("bestaetigt") == true else {
+            call.reject("daevo löscht nur Termine, die es selbst angelegt hat."); return
+        }
+        guard e.calendar?.allowsContentModifications == true else { call.reject("Dieser Kalender ist nur lesbar."); return }
         do {
             try speicher.remove(e, span: .thisEvent, commit: true)
             call.resolve(["ok": true])
