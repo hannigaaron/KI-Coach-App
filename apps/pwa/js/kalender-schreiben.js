@@ -215,6 +215,9 @@ async function terminLoeschen(t) {
   if (!t.daevo) {
     return `${NICHT_GESPEICHERT} \u201e${t.titel}\u201c hat nicht daevo eingetragen, und fremde Termine lösche ich nicht. Verschieben kann ich ihn, wenn du sagst wohin.`;
   }
+  if (!/training|gym|studio|workout|ganzkörper|ganzkoerper|oberkörper|oberkoerper|unterkörper|unterkoerper|push|pull|beine|volleyball|laufen|cardio|mobility/i.test(String(t.titel || "")) || bereichVon(String(t.titel || "")) === "karriere") {
+    return `${NICHT_GESPEICHERT} \u201e${t.titel}\u201c sieht nicht nach einem Training aus, deshalb lösche ich ihn nicht.`;
+  }
   if (!kannSchreiben()) return `${NICHT_GESPEICHERT} ${NUR_IPHONE}`;
   try {
     await nativAufruf("Kalender", "loeschen", { eid: t.eid, alt: t.von });

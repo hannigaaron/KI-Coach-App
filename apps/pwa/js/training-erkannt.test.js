@@ -47,3 +47,15 @@ test("nach Krafttraining fragt daevo nach Übungen und Gewichten, sonst nicht", 
   assert.equal(ball.uebungenFrage, false);
   assert.doesNotMatch(ball.text, /Übungen/);
 });
+
+test("eine lange Nachricht ist keine eindeutige Antwort", () => {
+  const lang = "Hab Training vorgezogen. Wenn du merkst dass sich Training mit Terminen im Kalender überschneidet dann immer mir Bescheid geben in Zukunft und fragen ob du es ändern sollst";
+  assert.equal(antwortAufFrage(lang), null);
+});
+
+test("ein Kundentermin mit falschem daevo Flag gilt nicht als geplantes Training", () => {
+  const heute = "2026-12-10";
+  const von = new Date(`${heute}T14:00:00`).getTime();
+  const termine = [{ titel: "Martina Call", von, bis: von + 3600000, daevo: true, eid: "x" }];
+  assert.equal(nochGeplant({ heute, abMinute: 0, termine }).length, 0);
+});

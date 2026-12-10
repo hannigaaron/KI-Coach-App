@@ -1397,11 +1397,24 @@ Zu tun im Briefing und über der Aufgabenliste auf Dein Tag,
 `todoistOeffnen`. Auf dem iPhone öffnet `todoist://` die App, ohne App geht es
 über die Webseite weiter, im Browser sofort die Webseite.
 
+### Ein Kundentermin wurde als Training gelöscht, Dezember 2026
+
+Auf "Hast du das vorgezogen?" antwortete der Nutzer mit einer langen Nachricht
+samt Regel für die Zukunft, `antwortAufFrage` las daran nur "vorgezogen", und
+daevo nahm "Martina Call um 14:00" aus dem Kalender. Jetzt: `antwortAufFrage`
+wertet nur Antworten bis acht Wörter aus, alles Längere geht an den Coach.
+`nochGeplant` zählt einen Termin nur als Training, wenn der Titel danach
+aussieht (`TRAININGSTITEL`), das Flag von daevo allein reicht nicht, und
+`terminLoeschen` löscht nichts, dessen Titel nicht nach Training aussieht oder
+als Karriere gilt. Ungeklärt: warum der Termin überhaupt das Flag trug, das
+hängt am Kalendereintrag auf dem Gerät. Ob er wirklich gelöscht wurde, ist
+dort nachzusehen. Swift unverändert, nichts auf dem Gerät geprüft.
+
 ## Befehle
 
 ```bash
 npm install
-npm test           # 1740 Tests
+npm test           # 1742 Tests
 npm run serve:pwa  # Web App auf http://localhost:8080
 npm run dev        # API auf http://localhost:8787
 npm run build:pwa  # statische Ausgabe nach dist-pages
