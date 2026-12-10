@@ -78,7 +78,15 @@ function listeHtml(punkte) {
 // des Strömens.
 const MARKE = /\s*\[\[([^\]]*)\]\]\s*$/;
 const MARKE_OFFEN = /\s*\[\[[^\]]*$/;
-const JANEIN_ANFANG = /^(soll|sollen|willst|möchtest|moechtest|magst|darf|kann|kannst|hast|hat|ist|sind|war|waren|passt|stimmt|trage|trägst|lege|verschiebe|lösche|loesche|wäre|waere|würdest|wuerdest|brauchst|bist|gibt|reicht|geht|klappt|machen|nehme|nimmst)\b/i;
+// Eine geschlossene Frage beginnt im Deutschen mit dem Verb, eine offene mit
+// einem Fragewort. Daran hängt, ob Ja und Nein als Antwort taugen. "Ab wann"
+// und "Um wie viel Uhr" tragen das Fragewort an zweiter oder dritter Stelle.
+const FRAGEWORT = /^(wie|was|wann|wo|wohin|woher|warum|wieso|weshalb|welche[rnms]?|wer|wen|wem|wessen|womit|wofür|wofuer|woran|worauf|wovon|wozu|wieviel|wieviele|wieweit|inwiefern)$/i;
+
+function istOffeneFrage(frage) {
+  const woerter = frage.toLowerCase().replace(/[?,.!]/g, " ").split(/\s+/).filter(Boolean).slice(0, 3);
+  return woerter.some((w) => FRAGEWORT.test(w));
+}
 
 export function ohneMarke(text) {
   return String(text ?? "").replace(MARKE, "").replace(MARKE_OFFEN, "");
@@ -95,15 +103,17 @@ export function optionenAus(text) {
   }
   const sauber = ohneMarke(roh).trim();
   if (!sauber.endsWith("?")) return { text: sauber, optionen: [] };
-  // Der letzte Satz ist die Frage. Zwei Fragen am Ende ("A? B?") bekommen
-  // keine Knöpfe: welche gemeint ist, wüsste nur ein Mensch.
+  // Der letzte Satz ist die Frage, auf die gewartet wird. Davor gestellte
+  // Fragen im selben Absatz bekommen keine eigenen Knöpfe.
   const absaetze = sauber.split(/\n+/);
   const letzter = absaetze[absaetze.length - 1];
   const saetze = letzter.split(/(?<=[.!?])\s+/);
   const frage = saetze[saetze.length - 1].trim();
-  if ((letzter.match(/\?/g) || []).length > 1) return { text: sauber, optionen: [] };
-  if (frage.length > 170 || /\boder\b/i.test(frage)) return { text: sauber, optionen: [] };
-  if (!JANEIN_ANFANG.test(frage)) return { text: sauber, optionen: [] };
+  if (frage.length > 220) return { text: sauber, optionen: [] };
+  // Eine Wahl zwischen zwei Dingen ("A oder B?") lässt sich aus dem Satz nicht
+  // sauber in Knopftexte schneiden. Dafür setzt das Modell die Marke.
+  if (/\boder\b/i.test(frage)) return { text: sauber, optionen: [] };
+  if (istOffeneFrage(frage)) return { text: sauber, optionen: [] };
   return { text: sauber, optionen: [{ label: "Ja", text: "Ja" }, { label: "Nein", text: "Nein" }] };
 }
 

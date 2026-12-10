@@ -1426,9 +1426,12 @@ stehen.
 Entscheidungen stehen als Knöpfe unter der letzten Antwort, `optionenAus` in
 `chat-format.js`: das Modell hängt `[[Ja|Nein]]` oder `[[A|B]]` an (Persona),
 höchstens vier, die Marke wird für Anzeige und Vorlesen entfernt, auch eine
-halbe während des Strömens. Ohne Marke, etwa im Regelweg, bekommt eine Frage
-am Ende Ja und Nein, wenn sie mit einem Verb wie soll, willst, ist, hast
-beginnt, kein "oder" enthält und die einzige Frage im Absatz ist. Ein Tipp
+halbe während des Strömens. Ohne Marke, etwa im Regelweg, bekommt jede geschlossene Frage am Ende Ja und
+Nein: eine Frage ist geschlossen, wenn keines der ersten drei Wörter ein
+Fragewort ist (wie, was, wann, welche, ab wann, um wie viel). Nur die letzte
+Frage zählt. Fragen mit "oder" bekommen ohne Marke keine Knöpfe, ihre Optionen
+lassen sich aus dem Satz nicht sauber schneiden, dafür verlangt die Persona die
+Marke bei jeder geschlossenen Frage. Ein Tipp
 schickt den Text als Nachricht des Nutzers. Nachrichten tragen `optionen` auch
 fest (Trainingsfrage). Ein blosses "Ja" im Regelweg trägt nichts ein.
 Im Browser nicht gerendert geprüft, nur die Logik getestet.

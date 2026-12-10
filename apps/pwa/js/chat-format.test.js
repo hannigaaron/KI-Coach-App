@@ -49,7 +49,12 @@ test("Entscheidungen werden zu Knöpfen", async () => {
   assert.equal(optionenAus("Soll ich es morgen eintragen?").optionen.length, 2);
   assert.equal(optionenAus("Wie viel Reis war es?").optionen.length, 0);
   assert.equal(optionenAus("Soll ich das auf Dienstag oder Freitag legen?").optionen.length, 0);
-  assert.equal(optionenAus("Hast du Hunger? Soll ich etwas vorschlagen?").optionen.length, 0);
+  assert.equal(optionenAus("Hast du Hunger? Soll ich etwas vorschlagen?").optionen.length, 2);
+  assert.equal(optionenAus("Möchtest du das morgen früh machen?").optionen.length, 2);
+  assert.equal(optionenAus("Gehst du heute noch ins Studio?").optionen.length, 2);
+  assert.equal(optionenAus("Um wie viel Uhr trainierst du?").optionen.length, 0);
+  assert.equal(optionenAus("Ab wann passt es dir?").optionen.length, 0);
+  assert.equal(optionenAus("Welche Übung willst du tauschen?").optionen.length, 0);
   assert.ok(!chatHtml("Frage? [[Ja|Nein]]").includes("[["));
   assert.ok(!chatHtml("Frage? [[Ja|Ne").includes("[["));
   assert.ok(!chatSprechbar("Frage? [[Ja|Nein]]").includes("[["));
