@@ -14,3 +14,4 @@ dist-pages/
 # darf das Gerät nie verlassen.
 .push-geheim.json
 dist-demo/
+dist-buch/

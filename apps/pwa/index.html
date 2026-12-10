@@ -13,6 +13,7 @@
 <link rel="icon" href="./icons/icon-192.png" type="image/png">
 <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png">
 <link rel="stylesheet" href="./styles.css">
+<link rel="stylesheet" href="./familienbuch.css">
 <script>
 /*
   Das Thema wird vor dem ersten Bild gesetzt, sonst blitzt beim Start der
@@ -1217,6 +1218,12 @@ try {
     </div>
   </section>
 
+  <!-- Das Familienbuch: Rezepte für alle am Tisch, Wochenplan, Einkauf. Die Ansicht liegt in js/familienbuch.js und ist dieselbe wie in der eigenen App für Coaching Kunden. -->
+  <section class="view" data-view="familienbuch" hidden>
+    <header class="bar"><button class="icon-btn back" data-back aria-label="Zurück"><span class="chev"></span></button><h1>Familienbuch</h1><div class="bar-spacer"></div></header>
+    <div class="scroll"><div id="fbWurzel"></div></div>
+  </section>
+
   <section class="view" data-view="einkauf" hidden>
     <header class="bar"><button class="icon-btn back" data-back aria-label="Zurück"><span class="chev"></span></button><h1>Einkaufen</h1><div class="bar-spacer"></div></header>
     <div class="scroll">
@@ -2062,6 +2069,7 @@ try {
           <button class="menu-zeile" data-go="heute"><span class="menu-sym" data-sym="ring"></span><span><b>Heute</b><small>Kalorien, Makros, Wasser</small></span></button>
           <button class="menu-zeile" data-go="essen"><span class="menu-sym" data-sym="liste"></span><span><b>Mahlzeiten</b><small>Verlauf, Wochenschnitt, Rest aufteilen</small></span></button>
           <button class="menu-zeile" data-go="rezepte"><span class="menu-sym" data-sym="loeffel"></span><span><b>Rezepte</b><small>Passend zu deinem Rest und deinen Angaben</small></span></button>
+          <button class="menu-zeile" data-go="familienbuch"><span class="menu-sym" data-sym="liste"></span><span><b>Familienbuch</b><small>Gerichte für alle, Woche, Einkauf</small></span></button>
           <button class="menu-zeile" data-go="einkauf"><span class="menu-sym" data-sym="tasche"></span><span><b>Einkaufen</b><small>Liste aus deinen Zielen</small></span></button>
         </div>
       </section>

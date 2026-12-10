@@ -1,0 +1,204 @@
+/*
+ * Das Familienbuch. Geteilt von daevo und der eigenen App für Coaching Kunden.
+ *
+ * Alle Farben laufen über `--fb-*`. Der Gastgeber setzt sie, die Vorgaben hier
+ * sind die Marke von Personal Coach Aaron: Logoblau #96D8F0 nur auf dunklem
+ * Grund, auf hellem Grund das dunkle Blau #1E7FA8 (Kontrast 4.51 zu 1 mit
+ * Weiß, siehe docs/BRAND.md). In daevo überschreibt styles.css sie mit den
+ * Tokens der App.
+ */
+.fb {
+  --fb-bg: #f5f9fb;
+  --fb-flaeche: #ffffff;
+  --fb-text: #0b0d10;
+  --fb-leise: #556270;
+  --fb-linie: #dbe5eb;
+  --fb-akzent: #1e7fa8;        /* Knopf und Text auf hellem Grund */
+  --fb-auf-akzent: #ffffff;
+  --fb-schein: #96d8f0;        /* Flächen, nie als Text auf Weiß */
+  --fb-tint: #e8f5fb;
+  --fb-herz: #d6456b;
+  --fb-radius: 18px;
+  --fb-schrift: "Satoshi", system-ui, -apple-system, "Segoe UI", sans-serif;
+  color: var(--fb-text);
+  font-family: var(--fb-schrift);
+  max-width: 640px;
+  margin: 0 auto;
+  min-height: 100%;
+  display: flex;
+  flex-direction: column;
+  -webkit-text-size-adjust: 100%;
+}
+@media (prefers-color-scheme: dark) {
+  .fb.fb-auto {
+    --fb-bg: #0e1116;
+    --fb-flaeche: #151b23;
+    --fb-text: #f2f6f9;
+    --fb-leise: #9aa7b4;
+    --fb-linie: #26303b;
+    --fb-akzent: #96d8f0;
+    --fb-auf-akzent: #0b0d10;
+    --fb-tint: #17222b;
+    --fb-herz: #ff7a9c;
+  }
+}
+.fb *, .fb *::before, .fb *::after { box-sizing: border-box; }
+/*
+ * Grundzustand der Knöpfe. `:where` hält die Spezifität bei null, damit jede
+ * Klasse unten gewinnt und auch das Stylesheet von daevo, das Knöpfe mit
+ * Innenabstand, Rahmen und Serife vorbelegt, hier nichts verbiegt.
+ */
+:where(.fb) :is(button, input) { font: inherit; color: inherit; }
+:where(.fb) button { padding: 0; border: 0; border-radius: 0; background: none; letter-spacing: normal; word-break: normal; overflow-wrap: normal; hyphens: manual; }
+.fb button { cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.fb button:disabled { opacity: 0.4; cursor: default; }
+.fb :focus-visible { outline: 2px solid var(--fb-akzent); outline-offset: 2px; }
+.fb h1, .fb h2, .fb h3, .fb p, .fb ul, .fb ol { margin: 0; padding: 0; }
+.fb ul, .fb ol { list-style: none; }
+
+.fb-seite { flex: 1; padding: 20px 16px 28px; }
+.fb-kopf { margin-bottom: 18px; }
+.fb-kopf h1 { font-size: 28px; line-height: 1.12; letter-spacing: -0.02em; font-weight: 800; }
+.fb-kopf p { margin-top: 8px; color: var(--fb-leise); font-size: 16px; line-height: 1.4; }
+
+/* Suche und Filter */
+.fb-suche input {
+  width: 100%; height: 48px; padding: 0 16px; border-radius: 999px; border: 1px solid var(--fb-linie);
+  background: var(--fb-flaeche); font-size: 16px;
+}
+.fb-chips { display: flex; gap: 8px; overflow-x: auto; padding: 14px 0 4px; margin: 0 -16px; padding-left: 16px; padding-right: 16px; scrollbar-width: none; }
+.fb-chips::-webkit-scrollbar { display: none; }
+.fb-chips button {
+  flex: none; height: 38px; padding: 0 16px; border-radius: 999px; border: 1px solid var(--fb-linie);
+  background: var(--fb-flaeche); font-size: 15px; font-weight: 600; white-space: nowrap;
+}
+.fb-chips button.on { background: var(--fb-akzent); border-color: var(--fb-akzent); color: var(--fb-auf-akzent); }
+
+/* Karten */
+.fb-raster { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-top: 14px; }
+.fb-karte { position: relative; background: var(--fb-flaeche); border-radius: var(--fb-radius); overflow: hidden; box-shadow: 0 1px 0 var(--fb-linie), 0 8px 20px -14px rgba(11, 13, 16, 0.35); }
+.fb-karte-tipp { display: block; width: 100%; padding: 0; border: 0; background: none; text-align: left; }
+.fb-bild { display: block; aspect-ratio: 4 / 3; background: var(--fb-tint); overflow: hidden; }
+.fb-bild img, .fb-mini img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.fb-platz { display: grid; place-items: center; width: 100%; height: 100%; font-size: 34px; font-weight: 800; color: var(--fb-akzent); background: linear-gradient(135deg, var(--fb-tint), var(--fb-flaeche)); }
+.fb-karte-text { display: block; padding: 10px 12px 12px; }
+.fb-karte-text b { display: block; font-size: 15px; line-height: 1.25; font-weight: 700; min-height: 2.5em; overflow-wrap: anywhere; }
+.fb-karte-text small { display: flex; align-items: center; gap: 5px; margin-top: 6px; color: var(--fb-leise); font-size: 13px; }
+.fb-herz {
+  width: 44px; height: 44px; display: grid; place-items: center; border-radius: 50%; border: 0;
+  background: color-mix(in srgb, var(--fb-flaeche) 88%, transparent); color: var(--fb-text);
+}
+.fb-karte .fb-herz { position: absolute; top: 6px; right: 6px; }
+.fb-herz.an { color: var(--fb-herz); }
+.fb-leer { grid-column: 1 / -1; padding: 28px 8px; text-align: center; color: var(--fb-leise); line-height: 1.45; }
+
+/* Blöcke, Stepper */
+.fb-block { background: var(--fb-flaeche); border-radius: var(--fb-radius); padding: 16px; margin-bottom: 14px; }
+.fb-block h2, .fb-block h3 { font-size: 13px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--fb-leise); margin-bottom: 12px; font-weight: 700; }
+.fb-hinweis { margin-top: 10px; font-size: 13px; color: var(--fb-leise); line-height: 1.4; }
+.fb-tisch { display: grid; gap: 10px; }
+.fb-stepper { display: grid; grid-template-columns: 1fr 44px 36px 44px; align-items: center; gap: 4px; font-weight: 600; }
+.fb-stepper button { width: 44px; height: 44px; border-radius: 50%; border: 1px solid var(--fb-linie); background: var(--fb-bg); display: grid; place-items: center; }
+.fb-stepper output { text-align: center; font-size: 18px; font-weight: 800; }
+
+/* Knöpfe */
+.fb-knopf {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 48px; padding: 10px 20px;
+  border-radius: 999px; border: 1px solid var(--fb-linie); background: var(--fb-flaeche); font-weight: 700; font-size: 16px; text-decoration: none; color: var(--fb-text);
+}
+.fb-knopf.voll { background: var(--fb-akzent); border-color: var(--fb-akzent); color: var(--fb-auf-akzent); }
+.fb-knopf.leise { background: transparent; }
+.fb-aktionen { display: flex; flex-wrap: wrap; gap: 10px; margin: 14px 0; }
+.fb-aktionen .fb-knopf { flex: 1 1 140px; }
+.fb-seite > .fb-knopf.voll { width: 100%; }
+
+/* Woche */
+.fb-woche { display: grid; gap: 8px; margin-bottom: 16px; }
+.fb-tag { display: grid; grid-template-columns: 92px 1fr 44px; align-items: center; gap: 8px; background: var(--fb-flaeche); border-radius: 16px; padding: 8px 8px 8px 14px; min-height: 64px; }
+.fb-tag.leer { grid-template-columns: 92px 1fr; }
+.fb-tagname { font-weight: 800; font-size: 14px; }
+.fb-tag-gericht, .fb-wahl { display: flex; align-items: center; gap: 10px; border: 0; background: none; padding: 0; text-align: left; min-width: 0; }
+.fb-tag-gericht b { display: block; font-size: 15px; line-height: 1.2; overflow-wrap: anywhere; }
+.fb-tag-gericht small { color: var(--fb-leise); font-size: 13px; }
+.fb-mini { flex: none; width: 48px; height: 48px; border-radius: 12px; overflow: hidden; background: var(--fb-tint); }
+.fb-mini .fb-platz { font-size: 20px; }
+.fb-wahl { color: var(--fb-akzent); font-weight: 700; min-height: 44px; }
+.fb-raus { width: 44px; height: 44px; border: 0; background: none; color: var(--fb-leise); display: grid; place-items: center; }
+
+/* Einkauf */
+.fb-einkauf { background: var(--fb-flaeche); border-radius: var(--fb-radius); overflow: hidden; }
+.fb-einkauf li + li { border-top: 1px solid var(--fb-linie); }
+.fb-zeile { display: grid; grid-template-columns: 28px 1fr auto; align-items: center; gap: 12px; padding: 14px 16px; min-height: 52px; cursor: pointer; }
+.fb-zeile input { position: absolute; opacity: 0; pointer-events: none; }
+.fb-box { width: 24px; height: 24px; border-radius: 8px; border: 2px solid var(--fb-linie); display: grid; place-items: center; color: transparent; }
+.fb-zeile input:checked + .fb-box { background: var(--fb-akzent); border-color: var(--fb-akzent); color: var(--fb-auf-akzent); }
+.fb-zeile input:focus-visible + .fb-box { outline: 2px solid var(--fb-akzent); outline-offset: 2px; }
+.fb-name { font-weight: 600; overflow-wrap: anywhere; }
+.fb-menge { color: var(--fb-leise); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.fb-zeile.fertig .fb-name { text-decoration: line-through; color: var(--fb-leise); }
+.fb-unter { margin: 22px 4px 10px; font-size: 13px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--fb-leise); }
+
+/* Coaching Angebot */
+.fb-coach { margin-top: 28px; padding: 20px; border-radius: var(--fb-radius); background: var(--fb-tint); }
+.fb-coach h2 { font-size: 20px; line-height: 1.2; font-weight: 800; }
+.fb-coach p { margin: 8px 0 14px; color: var(--fb-leise); line-height: 1.45; }
+.fb-coach .fb-knopf { background: var(--fb-akzent); border-color: var(--fb-akzent); color: var(--fb-auf-akzent); }
+
+/* Tabs unten. Sticky statt fixed: die Leiste bleibt am Rand und überdeckt nichts, solange sie im Fluss steht. */
+.fb-tabs {
+  position: sticky; bottom: 0; z-index: 5; display: grid; grid-template-columns: repeat(4, 1fr);
+  background: color-mix(in srgb, var(--fb-flaeche) 94%, transparent); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+  border-top: 1px solid var(--fb-linie); padding-bottom: env(safe-area-inset-bottom);
+}
+.fb-tabs button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; min-height: 58px; border: 0; background: none; color: var(--fb-leise); font-size: 12px; font-weight: 700; }
+.fb-tabs button.on { color: var(--fb-akzent); }
+
+/* Detail, Wahl */
+.fb-blatt { position: fixed; inset: 0; z-index: 50; background: var(--fb-bg); overflow-y: auto; overscroll-behavior: contain; }
+.fb-blatt[hidden], .fb-koch[hidden] { display: none; }
+.fb-detail { max-width: 640px; margin: 0 auto; min-height: 100%; }
+.fb-detail-kopf { position: absolute; top: 0; left: 0; right: 0; z-index: 2; display: flex; justify-content: space-between; align-items: center; padding: max(12px, env(safe-area-inset-top)) 12px 0; max-width: 640px; margin: 0 auto; }
+.fb-wahlblatt .fb-detail-kopf { position: sticky; background: var(--fb-bg); padding-bottom: 8px; justify-content: flex-start; gap: 12px; }
+.fb-detail-titel { font-size: 18px; }
+.fb-rund { width: 44px; height: 44px; border-radius: 50%; border: 0; display: grid; place-items: center; background: color-mix(in srgb, var(--fb-flaeche) 90%, transparent); box-shadow: 0 2px 10px rgba(11, 13, 16, 0.18); color: var(--fb-text); }
+.fb-held { aspect-ratio: 4 / 3; background: var(--fb-tint); }
+.fb-held img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.fb-detail-inhalt { padding: 18px 16px calc(32px + env(safe-area-inset-bottom)); }
+.fb-wahlblatt .fb-detail-inhalt { padding-top: 6px; }
+.fb-detail h2 { font-size: 26px; line-height: 1.15; letter-spacing: -0.02em; font-weight: 800; }
+.fb-meta { display: flex; align-items: center; gap: 6px; margin: 8px 0 16px; color: var(--fb-leise); }
+.fb-zutaten li { display: flex; justify-content: space-between; gap: 16px; padding: 10px 0; }
+.fb-zutaten li + li { border-top: 1px solid var(--fb-linie); }
+.fb-zutaten b { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.fb-schritte { counter-reset: s; display: grid; gap: 14px; }
+.fb-schritte li { counter-increment: s; position: relative; padding-left: 40px; line-height: 1.5; }
+.fb-schritte li::before { content: counter(s); position: absolute; left: 0; top: -1px; width: 28px; height: 28px; border-radius: 50%; background: var(--fb-akzent); color: var(--fb-auf-akzent); display: grid; place-items: center; font-weight: 800; font-size: 14px; }
+.fb-liste li + li { border-top: 1px solid var(--fb-linie); }
+.fb-liste button, .fb-tagwahl button { width: 100%; display: flex; justify-content: space-between; align-items: center; gap: 12px; min-height: 56px; padding: 10px 4px; border: 0; background: none; text-align: left; font-weight: 700; }
+.fb-liste small, .fb-tagwahl small { color: var(--fb-leise); font-weight: 500; }
+.fb-tagwahl li + li { border-top: 1px solid var(--fb-linie); }
+.fb-wahlblatt .fb-suche { margin-bottom: 8px; }
+
+/* Kochmodus: grosse Schrift, ein Schritt auf einmal */
+.fb-koch { position: fixed; inset: 0; z-index: 60; display: flex; flex-direction: column; background: var(--fb-bg); padding: max(12px, env(safe-area-inset-top)) 16px max(16px, env(safe-area-inset-bottom)); }
+.fb-koch-kopf { display: flex; align-items: center; gap: 12px; font-weight: 700; }
+.fb-koch-kopf span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--fb-leise); }
+.fb-koch-balken { display: flex; gap: 4px; margin: 14px 0 0; }
+.fb-koch-balken i { flex: 1; height: 5px; border-radius: 3px; background: var(--fb-linie); }
+.fb-koch-balken i.an { background: var(--fb-akzent); }
+.fb-koch-inhalt { flex: 1; display: flex; flex-direction: column; justify-content: center; max-width: 640px; width: 100%; margin: 0 auto; overflow-y: auto; }
+.fb-koch-zaehler { color: var(--fb-akzent); font-weight: 800; font-size: 15px; letter-spacing: 0.04em; text-transform: uppercase; }
+.fb-koch-text { margin-top: 14px; font-size: clamp(26px, 7vw, 36px); line-height: 1.25; font-weight: 700; letter-spacing: -0.01em; }
+.fb-koch-zutaten { margin-top: 28px; background: var(--fb-flaeche); border-radius: 16px; padding: 14px 16px; }
+.fb-koch-zutaten summary { font-weight: 700; min-height: 32px; cursor: pointer; }
+.fb-koch-zutaten li { padding: 6px 0; }
+.fb-koch-knoepfe { display: grid; grid-template-columns: 1fr 2fr; gap: 10px; max-width: 640px; width: 100%; margin: 0 auto; }
+.fb-koch-knoepfe .fb-knopf { min-height: 60px; font-size: 18px; }
+
+html.fb-offen, html.fb-offen body { overflow: hidden; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .fb-blatt:not([hidden]), .fb-koch:not([hidden]) { animation: fb-ein 0.2s ease-out; }
+  @keyframes fb-ein { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
+}
+@media (min-width: 560px) { .fb-raster { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
