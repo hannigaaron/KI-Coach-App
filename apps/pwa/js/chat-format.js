@@ -71,9 +71,45 @@ function listeHtml(punkte) {
   return `<ul class="cl">${punkte.map((p) => `<li>${fett(p)}</li>`).join("")}</ul>`;
 }
 
+// Entscheidungen als Knöpfe. Das Modell hängt am Ende [[Ja|Nein]] oder
+// [[Option A|Option B]] an, und für den Regelweg und alles, was ohne Marke
+// kommt, erkennt `optionenAus` eine Ja Nein Frage am Satzende. Der Marke
+// wird für Anzeige und Vorlesen entfernt, auch eine noch unfertige während
+// des Strömens.
+const MARKE = /\s*\[\[([^\]]*)\]\]\s*$/;
+const MARKE_OFFEN = /\s*\[\[[^\]]*$/;
+const JANEIN_ANFANG = /^(soll|sollen|willst|möchtest|moechtest|magst|darf|kann|kannst|hast|hat|ist|sind|war|waren|passt|stimmt|trage|trägst|lege|verschiebe|lösche|loesche|wäre|waere|würdest|wuerdest|brauchst|bist|gibt|reicht|geht|klappt|machen|nehme|nimmst)\b/i;
+
+export function ohneMarke(text) {
+  return String(text ?? "").replace(MARKE, "").replace(MARKE_OFFEN, "");
+}
+
+/** Gibt Text ohne Marke und die Knöpfe zurück, höchstens vier, je höchstens 40 Zeichen. */
+export function optionenAus(text) {
+  const roh = String(text ?? "");
+  const m = MARKE.exec(roh);
+  if (m) {
+    const optionen = m[1].split("|").map((o) => o.trim()).filter((o) => o && o.length <= 40).slice(0, 4)
+      .map((o) => ({ label: o, text: o }));
+    return { text: ohneMarke(roh), optionen: optionen.length >= 2 ? optionen : [] };
+  }
+  const sauber = ohneMarke(roh).trim();
+  if (!sauber.endsWith("?")) return { text: sauber, optionen: [] };
+  // Der letzte Satz ist die Frage. Zwei Fragen am Ende ("A? B?") bekommen
+  // keine Knöpfe: welche gemeint ist, wüsste nur ein Mensch.
+  const absaetze = sauber.split(/\n+/);
+  const letzter = absaetze[absaetze.length - 1];
+  const saetze = letzter.split(/(?<=[.!?])\s+/);
+  const frage = saetze[saetze.length - 1].trim();
+  if ((letzter.match(/\?/g) || []).length > 1) return { text: sauber, optionen: [] };
+  if (frage.length > 170 || /\boder\b/i.test(frage)) return { text: sauber, optionen: [] };
+  if (!JANEIN_ANFANG.test(frage)) return { text: sauber, optionen: [] };
+  return { text: sauber, optionen: [{ label: "Ja", text: "Ja" }, { label: "Nein", text: "Nein" }] };
+}
+
 /** Text einer Antwort als HTML, mit Aufzählungen als Tabelle. */
 export function chatHtml(text) {
-  const zeilen = String(text ?? "").split("\n");
+  const zeilen = ohneMarke(text).split("\n");
   const teile = [];
   let absatz = [];
   const absatzFertig = () => {
@@ -107,7 +143,7 @@ export function chatHtml(text) {
 
 /** Für die Sprachausgabe: Tabellenzeilen als Sätze, ohne Striche. */
 export function chatSprechbar(text) {
-  return String(text ?? "").split("\n")
+  return ohneMarke(text).split("\n")
     .filter((z) => !TRENNER.test(z))
     .map((z) => z.replace(/\*\*/g, ""))
     .map((z) => (TABELLE.test(z) ? z.trim().replace(/^\||\|$/g, "").split("|").map((c) => c.trim()).filter(Boolean).join(", ") + "." : z))

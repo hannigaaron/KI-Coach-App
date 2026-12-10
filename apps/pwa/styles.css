@@ -5582,3 +5582,7 @@ button.kr-zelle { display: grid; grid-template-rows: auto 1fr; justify-items: ce
 .tag-kopf-zeile { display: flex; align-items: center; justify-content: space-between; gap: var(--s-3); }
 .tag-kopf-zeile .tag-kopf { margin: 0; }
 .kr-mini { min-height: 34px; padding: 4px 12px; font-size: var(--t-sm); white-space: nowrap; }
+
+/* Entscheidungen im Chat als Knöpfe */
+.msg-optionen { margin-top: var(--s-3); }
+.msg-optionen button { min-height: 40px; }

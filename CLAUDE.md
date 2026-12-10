@@ -1414,11 +1414,30 @@ die Persona trägt die Regel. Ungeklärt: warum der Termin überhaupt das Flag t
 hängt am Kalendereintrag auf dem Gerät. Ob er wirklich gelöscht wurde, ist
 dort nachzusehen. Swift unverändert, nichts auf dem Gerät geprüft.
 
+### Löschen nur auf Ansage, Entscheidungen als Knöpfe, Dezember 2026
+
+Regel des Nutzers: daevo löscht nur, was er sagt, ausser einem Training, das
+daevo selbst geplant hat. Auch dessen automatisches Entfernen aus dem
+Kalender (Einheit fällt im Profil weg) trifft nur Termine von daevo mit dem
+Titel "Training…". Hat der Nutzer ein Training vorgezogen, fragt daevo
+und löscht erst auf den Tipp "Ja, vorgezogen", "Nein, zweimal" lässt es
+stehen.
+
+Entscheidungen stehen als Knöpfe unter der letzten Antwort, `optionenAus` in
+`chat-format.js`: das Modell hängt `[[Ja|Nein]]` oder `[[A|B]]` an (Persona),
+höchstens vier, die Marke wird für Anzeige und Vorlesen entfernt, auch eine
+halbe während des Strömens. Ohne Marke, etwa im Regelweg, bekommt eine Frage
+am Ende Ja und Nein, wenn sie mit einem Verb wie soll, willst, ist, hast
+beginnt, kein "oder" enthält und die einzige Frage im Absatz ist. Ein Tipp
+schickt den Text als Nachricht des Nutzers. Nachrichten tragen `optionen` auch
+fest (Trainingsfrage). Ein blosses "Ja" im Regelweg trägt nichts ein.
+Im Browser nicht gerendert geprüft, nur die Logik getestet.
+
 ## Befehle
 
 ```bash
 npm install
-npm test           # 1742 Tests
+npm test           # 1744 Tests
 npm run serve:pwa  # Web App auf http://localhost:8080
 npm run dev        # API auf http://localhost:8787
 npm run build:pwa  # statische Ausgabe nach dist-pages

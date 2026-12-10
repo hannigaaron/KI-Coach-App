@@ -495,7 +495,8 @@ export async function planInDenKalender({ jetzt = Date.now(), zwang = false } = 
     if (gibtEs(Number(w), u, art) || !eintrag?.eid) continue;
     const t = termine.find((x) => x.eid === eintrag.eid);
     delete keys[key];
-    if (!t || Math.abs(t.von - eintrag.von) > 60000 || t.von < jetzt) continue;
+    // Nur ein Training von daevo geht von selbst wieder raus, nie ein anderer Termin.
+    if (!t || !t.daevo || !/^training/i.test(String(t.titel || "")) || Math.abs(t.von - eintrag.von) > 60000 || t.von < jetzt) continue;
     try { await nativAufruf("Kalender", "loeschen", { eid: eintrag.eid, alt: eintrag.von }); entfernt++; } catch { /* schon weg */ }
   }
 

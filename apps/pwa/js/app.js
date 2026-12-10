@@ -1,5 +1,5 @@
 import "./nativ.js";
-import { chatHtml, chatSprechbar } from "./chat-format.js";
+import { chatHtml, chatSprechbar, optionenAus } from "./chat-format.js";
 import { briefingZeigen } from "./briefing-show.js";
 import {
   BEREICHE, BEREICH_NAME, CHECKIN_BOEGEN, CHECKIN_MITTE, STANDARD_ZIELE, WOCHENTAGE,
@@ -397,8 +397,15 @@ function renderTranscript() {
           : story
             ? `<div class="msg-aktionen"><button type="button" class="primary" data-story-zeigen="${story}">Als Präsentation ansehen</button></div>`
             : "";
+      // Entscheidungen als Knöpfe, nur unter der letzten Nachricht: eine
+      // ältere Frage ist beantwortet oder überholt.
+      const letzte = idx === Math.min(chat.length, 40) - 1;
+      const opt = letzte ? (m.optionen?.length ? m.optionen : m.uebungenFrage ? [] : optionenAus(m.text).optionen) : [];
+      const optionen = opt.length
+        ? `<div class="msg-aktionen msg-optionen">${opt.map((o, i) => `<button type="button" class="${i === 0 ? "primary" : "ghost"}" data-option="${escapeHtml(o.text)}">${escapeHtml(o.label)}</button>`).join("")}</div>`
+        : "";
       return `<div class="msg assistant">${markeSvg()}` +
-        `<div class="msg-text">${bilder}${dateien}${chatHtml(m.text)}${done}${idx === letzteSortierung ? sortierung : ""}${knopf}</div></div>`;
+        `<div class="msg-text">${bilder}${dateien}${chatHtml(m.text)}${done}${idx === letzteSortierung ? sortierung : ""}${optionen}${knopf}</div></div>`;
     })
     .join("");
   sortiertGezeigt(el);
@@ -4247,6 +4254,8 @@ $("transcript").addEventListener("click", (ev) => {
   // "Neue Übungen" geht als Satz an den Coach, damit es im Gespräch steht
   // und derselbe Weg rechnet wie beim Tippen.
   if (ev.target.closest("[data-heute-neu]")) { send("Neue Übungen für heute"); return; }
+  const optionKnopf = ev.target.closest("[data-option]");
+  if (optionKnopf) { send(optionKnopf.dataset.option); return; }
   if (ev.target.closest("[data-uebungen-eintragen]")) { training.frei(); return; }
   const show = ev.target.closest("[data-briefing-zeigen]");
   if (show) { briefingShowOeffnen(show.dataset.briefingZeigen); return; }
@@ -7899,7 +7908,12 @@ async function trainingVonDerUhr(neue) {
     try { await trainingNachtragen(erkannt.training); } catch { /* ohne Kalender bleibt es beim Eintrag im Tag */ }
   }
   const chat = store.getChat();
-  chat.push({ role: "assistant", text: erkannt.text, at: new Date().toISOString(), uebungenFrage: erkannt.uebungenFrage || undefined });
+  chat.push({
+    role: "assistant", text: erkannt.text, at: new Date().toISOString(), uebungenFrage: erkannt.uebungenFrage || undefined,
+    // Die Frage nach dem geplanten Training bekommt ihre Knöpfe: "Ja" nimmt es
+    // aus dem Kalender, "Nein" lässt es stehen. Gelöscht wird nur auf diesen Tipp.
+    optionen: erkannt.naechstes ? [{ label: "Ja, vorgezogen", text: "Ja, vorgezogen" }, { label: "Nein, zweimal", text: "Nein, ich trainiere zweimal" }] : undefined,
+  });
   store.setChat(chat);
   renderTranscript();
   trainingFrage = erkannt.naechstes;
