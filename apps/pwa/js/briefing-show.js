@@ -28,6 +28,7 @@ const ANPASSEN = {
 
 const ZEICHEN = {
   stift: '<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/>',
+  extern: '<path d="M8 16L16 8"/><path d="M9 8h7v7"/>',
   sonne: '<circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/>',
   mond: '<path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/>',
   ziel: '<circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.5"/><circle cx="12" cy="12" r="0.8"/>',
@@ -340,7 +341,11 @@ export function folieHtml(f) {
   const anpassen = eigen ? eigen.text : ANPASSEN[f.art];
   const kennung = eigen ? eigen.id : f.art;
   const knopf = anpassen ? `<button type="button" class="bs-anpassen" data-bs-anpassen="${esc(kennung)}">${zeichen(eigen?.zeichen ?? "stift")} ${esc(anpassen)}</button>` : "";
-  return `<section class="bs-folie bs-f-${f.art}" style="--ton:${esc(f.ton ?? ton)}">${innen}${knopf}</section>`;
+  // Auf der Karte mit den Aufgaben führt ein zweiter Knopf in Todoist selbst:
+  // dort stehen die Aufgaben, hier nur die Auswahl für heute.
+  const todoist = f.art === "tun"
+    ? `<button type="button" class="bs-anpassen bs-todoist" data-bs-anpassen="todoist">${zeichen("extern")} In Todoist öffnen</button>` : "";
+  return `<section class="bs-folie bs-f-${f.art}" style="--ton:${esc(f.ton ?? ton)}">${innen}${knopf}${todoist}</section>`;
 }
 
 /**

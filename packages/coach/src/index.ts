@@ -10,6 +10,7 @@ export * from "./validate.js";
 export * from "./vision.js";
 export * from "./kopf.js";
 export * from "./einstufung.js";
+export * from "./checkinkarte.js";
 export * from "./prompts.js";
 export * from "./modelle.js";
 export * from "./persona.js";

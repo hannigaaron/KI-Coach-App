@@ -189,13 +189,16 @@ test("eigenes Training wird ohne Rückfrage gelöscht und kommt zurück, fremdes
   assert.match(fremd, /^Noch nicht gespeichert\..*nicht daevo/);
 });
 
-test("Der Plan aus dem Profil steht im echten Kalender, auch über einem anderen Termin, und nur einmal", async () => {
-  // Der Termin liegt auf dem Training: es wird trotzdem eingetragen, die Überschneidung meldet danach die Wache.
+test("Der Plan aus dem Profil steht im echten Kalender, weicht aber jedem Termin aus, und nur einmal", async () => {
+  // Der Termin liegt auf dem Training: der Termin bleibt, das Training weicht.
   lage([{ uid: "k1", titel: "Steffi Call", von: morgen("17:30"), bis: morgen("18:30"), eid: "x" }]);
   const r = await planInDenKalender({ zwang: true });
   assert.ok(r.angelegt >= 1);
   const anlegen = aufrufe.filter((a) => a.methode === "anlegen");
-  assert.ok(anlegen.some((a) => a.daten.titel === "Training: Krafttraining" && a.daten.von === morgen("18:00")));
+  const tr = anlegen.find((a) => a.daten.titel === "Training: Krafttraining" && a.daten.von >= morgen("00:00") && a.daten.von < morgen("23:59"));
+  assert.ok(tr, "Training wird eingetragen");
+  assert.ok(tr.daten.bis <= morgen("17:30") || tr.daten.von >= morgen("18:30"), "nie auf dem Termin");
+  assert.ok(!aufrufe.some((a) => a.methode === "loeschen" || a.methode === "aendern"), "der Termin wird nicht angefasst");
   // Zweiter Lauf: nichts doppelt, auch wenn der Kalender den neuen Termin noch nicht kennt.
   const vorher = aufrufe.filter((a) => a.methode === "anlegen").length;
   const r2 = await planInDenKalender({ zwang: true });

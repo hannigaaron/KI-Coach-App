@@ -313,8 +313,8 @@ export const store = {
    * Verlauf ein Tagebuch: wer in drei Monaten nachliest, sieht, was er
    * geschrieben hat und was daevo dazu gesagt hat.
    */
-  checkinAntwortSetzen(tag, bogen, antwort) {
-    const liste = read("checkinBoegen", []).map((b) => (b.tag === tag && b.bogen === bogen ? { ...b, antwort: String(antwort || "").slice(0, 8000) } : b));
+  checkinAntwortSetzen(tag, bogen, antwort, karte) {
+    const liste = read("checkinBoegen", []).map((b) => (b.tag === tag && b.bogen === bogen ? { ...b, antwort: String(antwort || "").slice(0, 8000), ...(karte ? { karte } : {}) } : b));
     write("checkinBoegen", liste);
   },
 
@@ -467,9 +467,9 @@ export const store = {
   },
 
   /** Die Antwort von daevo an einen täglichen Check-in hängen, über Tag und Uhrzeit. */
-  checkinTagAntwortSetzen(day, at, antwort) {
+  checkinTagAntwortSetzen(day, at, antwort, karte) {
     const data = this.getDay(day);
-    data.checkins = data.checkins.map((c) => (c.at === at && c.kind !== "herausforderung" ? { ...c, antwort: String(antwort || "").slice(0, 8000) } : c));
+    data.checkins = data.checkins.map((c) => (c.at === at && c.kind !== "herausforderung" ? { ...c, antwort: String(antwort || "").slice(0, 8000), ...(karte ? { karte } : {}) } : c));
     this.setDay(day, data);
   },
 

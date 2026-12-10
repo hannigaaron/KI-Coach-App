@@ -446,6 +446,28 @@ try {
     die ganze Seite zeigt danach diesen Tag: Ring, Makros, Wasser, Gewicht
     und Mahlzeiten. Eintragen geht dann in genau diesen Tag.
   -->
+  <!-- Ein Termin anlegen oder ändern, kalender-ui.js. -->
+  <div id="terminBlatt" class="blatt" hidden>
+    <div class="blatt-innen" role="dialog" aria-modal="true" aria-labelledby="tbTitel">
+      <header class="blatt-kopf">
+        <h2 id="tbTitel">Neuer Termin</h2>
+        <button id="tbSchliessen" class="icon-btn" aria-label="Schließen"><span class="kreuz"></span></button>
+      </header>
+      <div class="blatt-scroll">
+        <div class="field"><label for="tbName">Titel</label><input id="tbName" type="text" maxlength="120" autocomplete="off" placeholder="Zum Beispiel Zahnarzt"></div>
+        <div class="field"><label for="tbTag">Tag</label><input id="tbTag" type="date"></div>
+        <div class="field-row">
+          <div class="field"><label for="tbVon">Beginn</label><input id="tbVon" type="time" step="300"></div>
+          <div class="field"><label for="tbBis">Ende</label><input id="tbBis" type="time" step="300"></div>
+        </div>
+        <div class="field"><label for="tbOrt">Ort</label><input id="tbOrt" type="text" maxlength="120" autocomplete="off"></div>
+        <p class="sub" id="tbInfo"></p>
+        <button type="button" id="tbSpeichern" class="primary breit">Speichern</button>
+        <button type="button" id="tbLoeschen" class="ghost breit" hidden>Löschen</button>
+      </div>
+    </div>
+  </div>
+
   <div id="tagWahlBlatt" class="blatt" hidden>
     <div class="blatt-innen" role="dialog" aria-modal="true" aria-labelledby="twTitel">
       <header class="blatt-kopf">
@@ -1287,7 +1309,7 @@ try {
       <!-- Die Aufgaben stehen oben: das ist der Grund, warum jemand diese Seite
            öffnet. Kopf leeren ist ein Werkzeug für einen bestimmten Moment und
            steht deshalb unten. -->
-      <h2 class="section-title tag-kopf" id="aufgabenKopf">Aufgaben</h2>
+      <div class="tag-kopf-zeile"><h2 class="section-title tag-kopf" id="aufgabenKopf">Aufgaben</h2><button type="button" class="ghost kr-mini" id="btnTodoistTag">In Todoist öffnen</button></div>
       <ul class="list tag-aufgaben" id="aufgabenHeute"></ul>
       <h2 class="section-title tag-kopf" id="aufgabenMorgenKopf">Kann bis morgen warten</h2>
       <ul class="list tag-aufgaben" id="aufgabenMorgen"></ul>
@@ -1332,22 +1354,45 @@ try {
   <section class="view" data-view="kalender" hidden>
     <header class="bar"><button class="icon-btn back" data-back aria-label="Zurück"><span class="chev"></span></button><h1>Kalender</h1><div class="bar-spacer"></div></header>
     <div class="scroll">
-      <!-- Die Präsentation steht oben und nicht unter allem: abends ist sie
-           der Grund, die Seite zu öffnen. Die Liste darunter ist zum
-           Nachschlagen. Text setzt kalShowSetzen nach der Uhrzeit. -->
+      <!-- Sieben Tage und eine Zeitleiste, kalender-zeitleiste.js. Das
+           sortierte Briefing, die Termine und die Mahlzeiten standen vorher
+           als vier Listen untereinander. Die alten Bausteine bleiben
+           versteckt, weil Briefing und Austauschen sie weiter füllen. -->
+      <!-- Der Kalender als Raster, kalender-ui.js: Tag, Woche, Monat mit
+           Terminen als Blöcken, antippen zum Ändern, lang halten zum
+           Verschieben. Die Liste darunter bleibt als vierte Ansicht. -->
+      <div class="kr-leiste">
+        <div class="kr-nav">
+          <button type="button" class="icon-btn" id="krZurueck" aria-label="Zurück"><span class="chev"></span></button>
+          <h2 id="krTitel"></h2>
+          <button type="button" class="icon-btn ev-vor" id="krVor" aria-label="Weiter"><span class="chev"></span></button>
+        </div>
+        <div class="seg kr-modus" id="krModus" role="tablist">
+          <button class="seg-btn" role="tab" aria-selected="false" data-kr-modus="liste">Liste</button>
+          <button class="seg-btn is-on" role="tab" aria-selected="true" data-kr-modus="tag">Tag</button>
+          <button class="seg-btn" role="tab" aria-selected="false" data-kr-modus="woche">Woche</button>
+          <button class="seg-btn" role="tab" aria-selected="false" data-kr-modus="monat">Monat</button>
+        </div>
+        <div class="kr-werk">
+          <button type="button" class="ghost" id="krHeute">Heute</button>
+          <button type="button" class="ghost" id="krBriefing">Briefing</button>
+          <button type="button" class="ghost" id="krTodoist">Todoist</button>
+          <button type="button" class="primary kr-neu" id="krNeu" aria-label="Neuer Termin"><span class="kr-plus" aria-hidden="true"></span>Termin</button>
+        </div>
+      </div>
+      <div id="kalRaster"></div>
+      <div class="kz-tage" id="kalTage" role="group" aria-label="Tag wählen" data-kal-liste></div>
+      <p class="kz-zeile" id="kalTagZeile" data-kal-liste></p>
+      <div id="kalZeitleiste" data-kal-liste></div>
+      <p class="kr-hinweis kr-hinweis-unten" id="krHinweis"></p>
+      <!-- Die Präsentation steht unter dem Kalender, oben in der Leiste gibt es
+           dazu einen kurzen Knopf, `krBriefing`. Text setzt kalShowSetzen nach der Uhrzeit. -->
       <button type="button" class="kal-show" id="kalShowHaupt">
         <span class="kal-show-balken" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>
         <span class="kal-show-text"><b id="kalShowTitel">Tagesbriefing ansehen</b><small id="kalShowUnter">Dein Tag in Karten</small></span>
         <span class="kal-show-play" aria-hidden="true"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.5v13l11-6.5z"/></svg></span>
       </button>
       <button type="button" class="kal-show-neben" id="kalShowNeben"></button>
-      <!-- Sieben Tage und eine Zeitleiste, kalender-zeitleiste.js. Das
-           sortierte Briefing, die Termine und die Mahlzeiten standen vorher
-           als vier Listen untereinander. Die alten Bausteine bleiben
-           versteckt, weil Briefing und Austauschen sie weiter füllen. -->
-      <div class="kz-tage" id="kalTage" role="group" aria-label="Tag wählen"></div>
-      <p class="kz-zeile" id="kalTagZeile"></p>
-      <div id="kalZeitleiste"></div>
       <div id="kalAlt" hidden>
       <div class="seg" id="kalBriefingWahl" role="tablist">
         <button class="seg-btn is-on" role="tab" aria-selected="true" data-briefing="morgen">Heute</button>

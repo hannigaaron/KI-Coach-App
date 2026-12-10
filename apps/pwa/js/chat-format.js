@@ -71,9 +71,55 @@ function listeHtml(punkte) {
   return `<ul class="cl">${punkte.map((p) => `<li>${fett(p)}</li>`).join("")}</ul>`;
 }
 
+// Entscheidungen als Knöpfe. Das Modell hängt am Ende [[Ja|Nein]] oder
+// [[Option A|Option B]] an, und für den Regelweg und alles, was ohne Marke
+// kommt, erkennt `optionenAus` eine Ja Nein Frage am Satzende. Der Marke
+// wird für Anzeige und Vorlesen entfernt, auch eine noch unfertige während
+// des Strömens.
+const MARKE = /\s*\[\[([^\]]*)\]\]\s*$/;
+const MARKE_OFFEN = /\s*\[\[[^\]]*$/;
+// Eine geschlossene Frage beginnt im Deutschen mit dem Verb, eine offene mit
+// einem Fragewort. Daran hängt, ob Ja und Nein als Antwort taugen. "Ab wann"
+// und "Um wie viel Uhr" tragen das Fragewort an zweiter oder dritter Stelle.
+const FRAGEWORT = /^(wie|was|wann|wo|wohin|woher|warum|wieso|weshalb|welche[rnms]?|wer|wen|wem|wessen|womit|wofür|wofuer|woran|worauf|wovon|wozu|wieviel|wieviele|wieweit|inwiefern)$/i;
+
+function istOffeneFrage(frage) {
+  const woerter = frage.toLowerCase().replace(/[?,.!]/g, " ").split(/\s+/).filter(Boolean).slice(0, 3);
+  return woerter.some((w) => FRAGEWORT.test(w));
+}
+
+export function ohneMarke(text) {
+  return String(text ?? "").replace(MARKE, "").replace(MARKE_OFFEN, "");
+}
+
+/** Gibt Text ohne Marke und die Knöpfe zurück, höchstens vier, je höchstens 40 Zeichen. */
+export function optionenAus(text) {
+  const roh = String(text ?? "");
+  const m = MARKE.exec(roh);
+  if (m) {
+    const optionen = m[1].split("|").map((o) => o.trim()).filter((o) => o && o.length <= 40).slice(0, 4)
+      .map((o) => ({ label: o, text: o }));
+    return { text: ohneMarke(roh), optionen: optionen.length >= 2 ? optionen : [] };
+  }
+  const sauber = ohneMarke(roh).trim();
+  if (!sauber.endsWith("?")) return { text: sauber, optionen: [] };
+  // Der letzte Satz ist die Frage, auf die gewartet wird. Davor gestellte
+  // Fragen im selben Absatz bekommen keine eigenen Knöpfe.
+  const absaetze = sauber.split(/\n+/);
+  const letzter = absaetze[absaetze.length - 1];
+  const saetze = letzter.split(/(?<=[.!?])\s+/);
+  const frage = saetze[saetze.length - 1].trim();
+  if (frage.length > 220) return { text: sauber, optionen: [] };
+  // Eine Wahl zwischen zwei Dingen ("A oder B?") lässt sich aus dem Satz nicht
+  // sauber in Knopftexte schneiden. Dafür setzt das Modell die Marke.
+  if (/\boder\b/i.test(frage)) return { text: sauber, optionen: [] };
+  if (istOffeneFrage(frage)) return { text: sauber, optionen: [] };
+  return { text: sauber, optionen: [{ label: "Ja", text: "Ja" }, { label: "Nein", text: "Nein" }] };
+}
+
 /** Text einer Antwort als HTML, mit Aufzählungen als Tabelle. */
 export function chatHtml(text) {
-  const zeilen = String(text ?? "").split("\n");
+  const zeilen = ohneMarke(text).split("\n");
   const teile = [];
   let absatz = [];
   const absatzFertig = () => {
@@ -107,7 +153,7 @@ export function chatHtml(text) {
 
 /** Für die Sprachausgabe: Tabellenzeilen als Sätze, ohne Striche. */
 export function chatSprechbar(text) {
-  return String(text ?? "").split("\n")
+  return ohneMarke(text).split("\n")
     .filter((z) => !TRENNER.test(z))
     .map((z) => z.replace(/\*\*/g, ""))
     .map((z) => (TABELLE.test(z) ? z.trim().replace(/^\||\|$/g, "").split("|").map((c) => c.trim()).filter(Boolean).join(", ") + "." : z))

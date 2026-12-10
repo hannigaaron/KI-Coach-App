@@ -1,5 +1,5 @@
 import {
-  Agent, AnthropicProvider, Coach, addiere, buildShoppingList, cacheQuote, denktiefe, dollarText,
+  Agent, AnthropicProvider, Coach, checkinKarte, karteText, addiere, buildShoppingList, cacheQuote, denktiefe, dollarText,
   einstufeAufgabe, einstufungText, ersparnis, extractGrams, parseMealOffline, HAIKU, NICHT_GESPEICHERT, fehlerErklaerung, hochrechnung, kopfLeeren, kopfText, leereSumme,
   mahlzeitAusFoto, modellFuerBilder, naehrwerteImNetz, produktPerBarcode, produkteSuchen, summiere, vorratAusFoto,
   todoistAbhaken, todoistAnlegen, todoistAufgaben, todoistIdVon, todoistWiederOeffnen, PERSONA_TEILE,
@@ -3554,6 +3554,39 @@ export function buildActions({ onChange, anhaenge = [], anbieter = provider() } 
       return antwort.text;
     },
 
+    /**
+     * Die schnelle Antwort auf den täglichen Check-in: eine Karte, ein kleiner
+     * Aufruf auf Haiku ohne Werkzeuge. Vorher lief sie über den ganzen Agenten
+     * und dauerte so lange wie ein Gespräch. Gibt es keine, steht der Eintrag
+     * trotzdem gespeichert da.
+     */
+    async tagesCheckinKarte({ tag = todayIso(), at } = {}) {
+      const c = (store.getDay(tag).checkins || []).find((x) => x.at === at && x.kind !== "herausforderung");
+      if (!c) return null;
+      const werte = [["Energie", c.energy], ["Schlaf", c.sleepQuality], ["Stimmung", c.mood], ["Konzentration", c.concentration], ["Sättigung", c.satiety]]
+        .filter(([, w]) => w !== null && w !== undefined).map(([n, w]) => `${n} ${w} von 10`);
+      const karte = await checkinKarte(provider({ ohneZaehlung: true }), {
+        anlass: "tag", werte,
+        notiz: c.note && c.note !== "Check-in ohne Notiz" ? c.note : "",
+        lage: daySummaryText(dayNumbers()),
+      });
+      return karte ? { karte, text: karteText(karte) } : null;
+    },
+
+    /** Dasselbe für Wochenmitte und Wochenrückblick, mit dem Vergleich zum letzten Bogen. */
+    async checkinKarteFuer({ bogen } = {}) {
+      const alle = store.getCheckinBoegen().filter((b) => b.bogen === bogen);
+      const jetzt = alle[alle.length - 1];
+      if (!jetzt) return null;
+      const vorher = alle[alle.length - 2];
+      const karte = await checkinKarte(provider({ ohneZaehlung: true }), {
+        anlass: bogen === "mitte" ? "mitte" : "woche",
+        werte: checkinText(jetzt).split("\n").map((z) => z.replace(/^[-\s]+/, "").trim()).filter(Boolean),
+        vergleich: checkinVergleich(jetzt, vorher),
+      });
+      return karte ? { karte, text: karteText(karte) } : null;
+    },
+
     async checkinAuswerten({ bogen } = {}) {
       const alle = store.getCheckinBoegen().filter((b) => b.bogen === bogen);
       const jetzt = alle[alle.length - 1];
@@ -5029,7 +5062,7 @@ export async function ask(nachricht, { onChange, anhaenge = [], onStrom } = {}) 
 
   const reply = await agent.respond({
     nachricht,
-    verlauf: store.getChat().slice(knapp ? -6 : -24).map((m) => ({ role: m.role, content: m.text })),
+    verlauf: store.getChat().slice(knapp ? -6 : -16).map((m) => ({ role: m.role, content: m.text })),
     kontext: {
       profil: knapp ? profilKurz(n.profile) : profileText(n.profile),
       tag: knapp ? daySummaryText(n) : `${daySummaryText(n)}\n\n${lageText()}`,

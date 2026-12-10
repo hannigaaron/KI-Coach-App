@@ -1330,11 +1330,117 @@ Essen") läuft weiter über die KI; die Serife in den Alternativen unter
 "Anderes Gericht" und der Umbruch von "kcal" bei 320 Pixeln; `window.print`
 auf dem iPhone und der ganze Swift Teil sind ungeprüft.
 
+## Schneller antworten, Check-in als Karte
+
+Im Dezember 2026 war die Klage, dass daevo zu lange braucht. Zwei Ursachen,
+beide gerechnet und nicht gemessen: ein Check-in lief über den ganzen Agenten
+(Persona, alle Werkzeuge, voller Kontext), und ein Wochenbogen mit seinen vielen
+Wörtern landete über `woerter > 60` in `denktiefe` auf Planung, also Opus mit
+hoher Denktiefe. Dazu gab es als Antwort einen Absatz, den niemand liest.
+
+`packages/coach/src/checkinkarte.ts`: die Antwort auf einen Check-in ist ein
+einziger kleiner Aufruf auf Haiku mit festem Aufbau, `generateJson` und
+`effort: low`, ohne Werkzeuge. Heraus kommt eine Karte: ein Satz (`kern`),
+höchstens drei Punkte mit Titel, Wert, Urteil (gut, mittel, schwach) und
+einem Satz, dazu ein `schritt`. `karteSauber` kürzt, nimmt Gedankenstriche und
+Sternchen raus und wirft Leeres weg. Die Zahlen stehen in der Eingabe, das
+Modell schreibt nur Wörter. Ohne KI oder bei einem Fehler gibt es keine Karte
+und keine geratene Antwort, der Eintrag steht gespeichert da. Die Aufrufe zählen
+nicht als Nachricht (`ohneZaehlung`), nur gegen das Budget. In `assistant.js`
+`tagesCheckinKarte` und `checkinKarteFuer`, gezeichnet über `karteHtml` in
+`checkin-ansicht.js`, gespeichert als `karte` neben `antwort` (Text für alte
+Ansichten und die Zeile im Tagebuch). Ältere Einträge zeigen ihren Text weiter.
+
+Im Chat denken Fachfragen in der Voreinstellung auf `low`, `tiefeAnheben`: mittel
+brauchte auf Sonnet mehrere Sekunden bis zum ersten Wort. "Immer gründlich" hebt
+auf hoch. Der Verlauf geht mit 16 statt 24 Nachrichten mit. Psyche bleibt auf
+Opus. Ungemessen: ob das die Wartezeit auf dem Gerät spürbar senkt, es gibt
+hier keinen Schlüssel für einen Vergleich.
+
+## Der Kalender als Raster
+
+`apps/pwa/js/kalender-raster.js` zeichnet, `kalender-bearbeiten.js` schreibt,
+`kalender-ui.js` verbindet beides mit der Seite. Vier Ansichten: Liste (die
+bisherige Zeitleiste), Tag, Woche, Monat. Tag und Woche sind Stundenraster mit
+Terminen als Blöcken, deren Höhe die Dauer ist, überlappende stehen in Spalten
+nebeneinander (`blockLayout`). Antippen auf eine freie Stelle legt dort einen
+Termin an, antippen auf einen Termin öffnet `#terminBlatt` (Titel, Tag, Beginn,
+Ende, Ort, Löschen). Lang halten (400 ms) und ziehen verschiebt auf die
+Viertelstunde, in der Woche auch auf einen anderen Tag, am unteren Rand ziehen
+ändert die Länge, derselbe Griff wie bei den Übungen, `touchmove` mit
+`passive: false`. Jede Änderung hat "Rückgängig".
+
+Wohin geschrieben wird, sagt eine Zeile unter dem Kalender. In der iPhone App
+mit verbundenem Kalender über `KalenderPlugin` (`anlegen`, `aendern`,
+`verschieben`, `loeschen`) in EventKit: der Termin liegt im echten Kalender, und
+iOS gleicht ihn mit Google oder Outlook ab, wenn der Kalender dort liegt. Eine
+eigene Anbindung an Google oder Outlook gibt es nicht, sie brauchte eine
+Registrierung beim Anbieter. Im Browser, in der Demo und ohne verbundenen
+Kalender liegt der Termin nur in daevo, als Quelle `daevo` (`LOKAL_QUELLE`,
+Art `lokal`). Er zählt überall mit, Briefing, Überschneidungen, Mahlzeiten, und
+steht in keinem anderen Kalender. Fremde Termine aus einer Datei oder einem Abo
+lassen sich ansehen, aber nicht ändern, das Blatt sagt warum. Weiter als 90 Tage
+voraus merkt sich der lokale Speicher nichts, das Fenster ist `kalenderFenster`.
+
+Was der Nutzer in dieser Ansicht selbst tut, ist das Ja: `bestaetigt` geht
+mit, auch bei fremden Terminen, und das Plugin löscht dann auch einen fremden
+Termin (vorher nur eigene). Eine Serie ändert sich nur in diesem einen
+Vorkommen, ein Termin über Mitternacht lässt sich nur im Titel und Ort ändern.
+Rückgängig beim Löschen legt den Termin neu an, Notizen und Teilnehmer des
+alten kommen nicht mit. Im Plugin neu: `aendern`, Ort beim Anlegen,
+`appOeffnen`. Swift nicht kompiliert, nichts davon auf einem Gerät gelaufen.
+Im Browser geprüft: Tag, Woche, Monat, Anlegen, Ziehen in Tag und Woche, Länge
+ziehen, Ändern, Löschen, Toast mit langem Satz, kein seitliches Scrollen.
+
+Todoist: der Knopf "Todoist" in der Leiste, "In Todoist öffnen" auf der Karte
+Zu tun im Briefing und über der Aufgabenliste auf Dein Tag,
+`todoistOeffnen`. Auf dem iPhone öffnet `todoist://` die App, ohne App geht es
+über die Webseite weiter, im Browser sofort die Webseite.
+
+### Ein Kundentermin wurde als Training gelöscht, Dezember 2026
+
+Auf "Hast du das vorgezogen?" antwortete der Nutzer mit einer langen Nachricht
+samt Regel für die Zukunft, `antwortAufFrage` las daran nur "vorgezogen", und
+daevo nahm "Martina Call um 14:00" aus dem Kalender. Jetzt: `antwortAufFrage`
+wertet nur Antworten bis acht Wörter aus, alles Längere geht an den Coach.
+`nochGeplant` zählt einen Termin nur als Training, wenn der Titel danach
+aussieht (`TRAININGSTITEL`), das Flag von daevo allein reicht nicht, und
+`terminLoeschen` löscht nichts, dessen Titel nicht nach Training aussieht oder
+als Karriere gilt. Grundregel des Nutzers, danach ergänzt: bei jeder Überschneidung weicht das
+Training, nie der Termin, und ein Termin wird nie von selbst gelöscht.
+`planInDenKalender` legt eine Einheit deshalb nicht mehr über einen Termin,
+sondern an den nächsten freien Platz desselben Tages (ohne Platz: nichts), und
+die Persona trägt die Regel. Ungeklärt: warum der Termin überhaupt das Flag trug, das
+hängt am Kalendereintrag auf dem Gerät. Ob er wirklich gelöscht wurde, ist
+dort nachzusehen. Swift unverändert, nichts auf dem Gerät geprüft.
+
+### Löschen nur auf Ansage, Entscheidungen als Knöpfe, Dezember 2026
+
+Regel des Nutzers: daevo löscht nur, was er sagt, ausser einem Training, das
+daevo selbst geplant hat. Auch dessen automatisches Entfernen aus dem
+Kalender (Einheit fällt im Profil weg) trifft nur Termine von daevo mit dem
+Titel "Training…". Hat der Nutzer ein Training vorgezogen, fragt daevo
+und löscht erst auf den Tipp "Ja, vorgezogen", "Nein, zweimal" lässt es
+stehen.
+
+Entscheidungen stehen als Knöpfe unter der letzten Antwort, `optionenAus` in
+`chat-format.js`: das Modell hängt `[[Ja|Nein]]` oder `[[A|B]]` an (Persona),
+höchstens vier, die Marke wird für Anzeige und Vorlesen entfernt, auch eine
+halbe während des Strömens. Ohne Marke, etwa im Regelweg, bekommt jede geschlossene Frage am Ende Ja und
+Nein: eine Frage ist geschlossen, wenn keines der ersten drei Wörter ein
+Fragewort ist (wie, was, wann, welche, ab wann, um wie viel). Nur die letzte
+Frage zählt. Fragen mit "oder" bekommen ohne Marke keine Knöpfe, ihre Optionen
+lassen sich aus dem Satz nicht sauber schneiden, dafür verlangt die Persona die
+Marke bei jeder geschlossenen Frage. Ein Tipp
+schickt den Text als Nachricht des Nutzers. Nachrichten tragen `optionen` auch
+fest (Trainingsfrage). Ein blosses "Ja" im Regelweg trägt nichts ein.
+Im Browser nicht gerendert geprüft, nur die Logik getestet.
+
 ## Befehle
 
 ```bash
 npm install
-npm test           # 1723 Tests
+npm test           # 1744 Tests
 npm run serve:pwa  # Web App auf http://localhost:8080
 npm run dev        # API auf http://localhost:8787
 npm run build:pwa  # statische Ausgabe nach dist-pages
@@ -1420,7 +1526,7 @@ löschen soll, und das ist eine Aufgabe mehr für den Nutzer. Der Regelweg
 erkennt "lösch das Training am Dienstag aus dem Kalender" nur mit Kalender
 oder Termin im Satz, sonst wäre "lösch das Training von gestern" ein
 Termin statt eines Eintrags. Rückgängig legt den Termin neu an. Fremde Termine nur mit `bestaetigt`, und gelöscht
-wird nur Eigenes. Die Bitte des Nutzers ist das Ja: "verschieb den Termin
+wird nur Eigenes, ausser der Nutzer löscht in der Kalenderansicht selbst. Die Bitte des Nutzers ist das Ja: "verschieb den Termin
 mit Kunde Müller auf Freitag 14 Uhr" setzt `bestaetigt`, `zielTag` und
 `zielUhrzeit`, auch im Regelpfad, und daevo fragt nicht nach. Gefragt wird
 nur, wenn daevo von sich aus an einen fremden Termin will. Ein genanntes

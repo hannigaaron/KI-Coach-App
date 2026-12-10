@@ -1391,3 +1391,12 @@ test("Aufgabe anlegen mit Doppelpunkt und Gewicht plus Essen in einem Satz", asy
   const b = await lauf("Ich wiege 84 kg und hab 3 Eier gegessen");
   assert.ok(b.log.some((l) => l.startsWith("gewicht")) && b.log.some((l) => l.startsWith("mahlzeit:")), b.log.join(";"));
 });
+
+test("ein blosses Ja oder Nein trägt nichts ein und sagt, dass die Frage fehlt", async () => {
+  for (const satz of ["Ja", "Nein", "Ja, vorgezogen", "Nein, ich trainiere zweimal"]) {
+    const log: string[] = [];
+    const reply = await runOffline(satz, stubActions(log));
+    assert.equal(log.length, 0, `${satz}: ${log.join(",")}`);
+    assert.equal(reply.ausgeführt.length, 0, satz);
+  }
+});

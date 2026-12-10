@@ -1,5 +1,5 @@
 import "./nativ.js";
-import { chatHtml, chatSprechbar } from "./chat-format.js";
+import { chatHtml, chatSprechbar, optionenAus } from "./chat-format.js";
 import { briefingZeigen } from "./briefing-show.js";
 import {
   BEREICHE, BEREICH_NAME, CHECKIN_BOEGEN, CHECKIN_MITTE, STANDARD_ZIELE, WOCHENTAGE,
@@ -99,9 +99,11 @@ import { einheitenAnwenden, einheitenMerken, anteilAmZiel, eigeneLebensmittel, e
 import { abschlussDaten, abschlussHtml, storyTeilen } from "./abschluss.js";
 import { UEBUNGEN } from "./uebungen-daten.js";
 import { sortiertHtml, sortiertGezeigt } from "./sortierung.js";
-import { kachelStand, tagebuchHtml, wocheEnergie, wocheHtml } from "./checkin-ansicht.js";
+import { karteHtml, kachelStand, tagebuchHtml, wocheEnergie, wocheHtml } from "./checkin-ansicht.js";
 import { gruppieren, profilUnter, profilZeilen, uebersichtHtml } from "./profil-ansicht.js";
 import { tageLeisteHtml, tagZeile, zeitleisteHtml } from "./kalender-zeitleiste.js";
+import { kalenderUiStarten } from "./kalender-ui.js";
+import { todoistOeffnen } from "./kalender-bearbeiten.js";
 import { bewegungStarten, wischenZumLoeschen, zahlenZaehlen, zeileRaus } from "./bewegung.js";
 import { einwilligungOffen, einwilligungSetzen, einwilligungText, kiErlaubt } from "./einwilligung.js";
 import { ABO_STUFEN, ABO_TAKTE, aboPreis, ersparnisProzent, aboAnlass, aboAnlassLeer, aboLeiste, aboLink, kontoLoeschen, kontoSicherstellen, kontoStand, kontoText, sperreFuer } from "./konto.js";
@@ -395,8 +397,15 @@ function renderTranscript() {
           : story
             ? `<div class="msg-aktionen"><button type="button" class="primary" data-story-zeigen="${story}">Als Präsentation ansehen</button></div>`
             : "";
+      // Entscheidungen als Knöpfe, nur unter der letzten Nachricht: eine
+      // ältere Frage ist beantwortet oder überholt.
+      const letzte = idx === Math.min(chat.length, 40) - 1;
+      const opt = letzte ? (m.optionen?.length ? m.optionen : m.uebungenFrage ? [] : optionenAus(m.text).optionen) : [];
+      const optionen = opt.length
+        ? `<div class="msg-aktionen msg-optionen">${opt.map((o, i) => `<button type="button" class="${i === 0 ? "primary" : "ghost"}" data-option="${escapeHtml(o.text)}">${escapeHtml(o.label)}</button>`).join("")}</div>`
+        : "";
       return `<div class="msg assistant">${markeSvg()}` +
-        `<div class="msg-text">${bilder}${dateien}${chatHtml(m.text)}${done}${idx === letzteSortierung ? sortierung : ""}${knopf}</div></div>`;
+        `<div class="msg-text">${bilder}${dateien}${chatHtml(m.text)}${done}${idx === letzteSortierung ? sortierung : ""}${optionen}${knopf}</div></div>`;
     })
     .join("");
   sortiertGezeigt(el);
@@ -3094,7 +3103,9 @@ function renderWcVerlauf() {
     const wann = new Date(`${b.tag}T12:00:00`).toLocaleDateString("de-DE", { weekday: "short", day: "numeric", month: "long" });
     const fragen = bogen.fragen.filter((f) => { const v = b.werte[f.id]; return v !== undefined && v !== "" && !(Array.isArray(v) && !v.length); });
     const antworten = fragen.map((f) => `<div class="wc-tb-paar"><dt>${escapeHtml(f.text)}</dt><dd>${escapeHtml(wcWertText(f, b.werte[f.id]))}</dd></div>`).join("");
-    const daevo = b.antwort
+    const daevo = b.karte
+      ? `<div class="wc-tb-daevo"><p class="wc-tb-von">daevo</p>${karteHtml(b.karte)}</div>`
+      : b.antwort
       ? `<div class="wc-tb-daevo"><p class="wc-tb-von">daevo</p><div class="msg-text">${chatHtml(b.antwort)}</div></div>`
       : "";
     return `<li class="wc-tb"><details><summary><span><b>${escapeHtml(wann)}</b><small>${escapeHtml(bogen.titel)}</small></span><span class="meta">${fragen.length} von ${bogen.fragen.length}${b.antwort ? ", mit Antwort" : ""}</span></summary><dl>${antworten}</dl>${daevo}</details></li>`;
@@ -4243,6 +4254,8 @@ $("transcript").addEventListener("click", (ev) => {
   // "Neue Übungen" geht als Satz an den Coach, damit es im Gespräch steht
   // und derselbe Weg rechnet wie beim Tippen.
   if (ev.target.closest("[data-heute-neu]")) { send("Neue Übungen für heute"); return; }
+  const optionKnopf = ev.target.closest("[data-option]");
+  if (optionKnopf) { send(optionKnopf.dataset.option); return; }
   if (ev.target.closest("[data-uebungen-eintragen]")) { training.frei(); return; }
   const show = ev.target.closest("[data-briefing-zeigen]");
   if (show) { briefingShowOeffnen(show.dataset.briefingZeigen); return; }
@@ -4873,12 +4886,14 @@ $("btnCheckin").addEventListener("click", async () => {
   knopf.disabled = true;
   knopf.textContent = "daevo liest";
   feld.hidden = false;
+  feld.className = "feedback";
   feld.textContent = "Gespeichert. Ich schaue mir das an.";
   try {
-    const text = await aktionen.tagesCheckinAuswerten({ tag, at });
-    if (text) {
-      feld.textContent = text;
-      store.checkinTagAntwortSetzen(tag, at, text);
+    const r = await aktionen.tagesCheckinKarte({ tag, at });
+    if (r) {
+      feld.className = "ck-feld";
+      feld.innerHTML = karteHtml(r.karte);
+      store.checkinTagAntwortSetzen(tag, at, r.text, r.karte);
     } else {
       feld.textContent = "Gespeichert. Eine Antwort von daevo gibt es mit KI, dein Eintrag steht im Tagebuch.";
     }
@@ -5474,6 +5489,7 @@ function tauschOeffnen(knopf, tag) {
  * Standards. Dorthin schliesst die Präsentation.
  */
 function briefingAnpassen(art, zeile, steuerung) {
+  if (art === "todoist") { todoistOeffnen(); return; }
   if (art === "essen" && zeile) { steuerung.anhalten(true); bsaOeffnen(zeile); return; }
   if (art === "fokus") { steuerung.anhalten(true); bsfOeffnen(); return; }
   const ziel = { tag: "kalender", achtung: "kalender", tun: "tag", untergrenze: "standards", rueckblick: "heute" }[art];
@@ -5770,6 +5786,9 @@ $("btnKalAlle").addEventListener("click", async () => {
   refreshAll();
 });
 
+/** Die Kalenderansicht mit Raster, kalender-ui.js. Wird nach dem Aufbau der Seite angelegt. */
+let kalenderUi = null;
+
 function renderKalender() {
   renderTodoist();
   $("kalTag").value = kalenderTag;
@@ -5803,7 +5822,7 @@ function renderKalender() {
       const wann = stand
         ? (todayIso(stand) === todayIso() ? `heute ${uhrzeit(stand.getTime())}` : stand.toLocaleDateString("de-DE"))
         : "";
-      const art = q.art === "apple" ? "gleicht sich ab, vom iPhone" : q.art === "abo" ? "gleicht sich ab, Abo" : "einmalig eingelesen";
+      const art = q.art === "apple" ? "gleicht sich ab, vom iPhone" : q.art === "abo" ? "gleicht sich ab, Abo" : q.art === "lokal" ? "nur in daevo" : "einmalig eingelesen";
       li.innerHTML =
         `<div class="li-main"><div class="li-title">${escapeHtml(q.name)}</div>` +
         `<div class="li-sub">${q.anzahl} Termine, Stand ${escapeHtml(wann)} · <span class="kal-art">${art}</span></div></div>`;
@@ -5855,6 +5874,7 @@ function renderKalender() {
     seite: "",
   })), "Noch keine Einheit, die sich regelmässig wiederholt.");
   $("btnPlanUebernehmen").hidden = vorschlag.length === 0;
+  kalenderUi?.zeichnen({ behalten: true });
 }
 
 $("btnPlanUebernehmen").addEventListener("click", () => {
@@ -5882,6 +5902,11 @@ function zeitleisteZeichnen(a = ablaufFuer(kalenderTag)) {
     tausch: (p, zeit) => tauschKnopf(p.mahlzeit, p.titel, p.kcal, zeit).replace("Austauschen</button>", '<span class="kz-tausch-text">Austauschen</span></button>'),
   });
 }
+$("btnTodoistTag").addEventListener("click", () => { todoistOeffnen(); });
+kalenderUi = kalenderUiStarten({
+  heute: todayIso, toast, toastAktion, spueren,
+  nachAenderung: () => { renderKalender(); refreshAll(); },
+});
 $("kalTage").addEventListener("click", (ev) => {
   const k = ev.target.closest("[data-kal-tag]");
   if (!k) return;
@@ -6447,11 +6472,17 @@ $("btnWcSpeichern").addEventListener("click", async () => {
   knopf.textContent = "daevo liest";
   const feld = $("wcAuswertung");
   feld.hidden = false;
+  feld.className = "feedback";
   feld.textContent = "Ich schaue mir das an.";
   try {
-    const text = await buildActions({ onChange: refreshAll }).checkinAuswerten({ bogen: wcBogen.id });
-    feld.textContent = text;
-    store.checkinAntwortSetzen(eintrag.tag, eintrag.bogen, text);
+    const r = await buildActions({ onChange: refreshAll }).checkinKarteFuer({ bogen: wcBogen.id });
+    if (r) {
+      feld.className = "ck-feld";
+      feld.innerHTML = karteHtml(r.karte);
+      store.checkinAntwortSetzen(eintrag.tag, eintrag.bogen, r.text, r.karte);
+    } else {
+      feld.textContent = "Gespeichert. Eine Antwort von daevo gibt es mit KI, dein Eintrag steht im Tagebuch.";
+    }
   } catch (error) {
     feld.textContent = `Gespeichert. Die Auswertung hat nicht geklappt: ${error.message}`;
   } finally {
@@ -7877,7 +7908,12 @@ async function trainingVonDerUhr(neue) {
     try { await trainingNachtragen(erkannt.training); } catch { /* ohne Kalender bleibt es beim Eintrag im Tag */ }
   }
   const chat = store.getChat();
-  chat.push({ role: "assistant", text: erkannt.text, at: new Date().toISOString(), uebungenFrage: erkannt.uebungenFrage || undefined });
+  chat.push({
+    role: "assistant", text: erkannt.text, at: new Date().toISOString(), uebungenFrage: erkannt.uebungenFrage || undefined,
+    // Die Frage nach dem geplanten Training bekommt ihre Knöpfe: "Ja" nimmt es
+    // aus dem Kalender, "Nein" lässt es stehen. Gelöscht wird nur auf diesen Tipp.
+    optionen: erkannt.naechstes ? [{ label: "Ja, vorgezogen", text: "Ja, vorgezogen" }, { label: "Nein, zweimal", text: "Nein, ich trainiere zweimal" }] : undefined,
+  });
   store.setChat(chat);
   renderTranscript();
   trainingFrage = erkannt.naechstes;

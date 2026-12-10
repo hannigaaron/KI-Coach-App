@@ -40,3 +40,22 @@ test("Sternchen um eine Hervorhebung werden Fettdruck und stehen nie roh da", ()
   assert.ok(!html.includes("**"));
   assert.ok(!chatSprechbar("**Achtung** jetzt").includes("*"));
 });
+
+test("Entscheidungen werden zu Knöpfen", async () => {
+  const { optionenAus, chatHtml, chatSprechbar } = await import("./chat-format.js");
+  assert.deepEqual(optionenAus("Passt dir das? [[Ja|Nein]]").optionen.map((o) => o.label), ["Ja", "Nein"]);
+  assert.deepEqual(optionenAus("Welche Zeit? [[Um 14 Uhr|Um 17 Uhr|Morgen]]").optionen.map((o) => o.label), ["Um 14 Uhr", "Um 17 Uhr", "Morgen"]);
+  assert.equal(optionenAus("Passt dir das? [[Ja|Nein]]").text, "Passt dir das?");
+  assert.equal(optionenAus("Soll ich es morgen eintragen?").optionen.length, 2);
+  assert.equal(optionenAus("Wie viel Reis war es?").optionen.length, 0);
+  assert.equal(optionenAus("Soll ich das auf Dienstag oder Freitag legen?").optionen.length, 0);
+  assert.equal(optionenAus("Hast du Hunger? Soll ich etwas vorschlagen?").optionen.length, 2);
+  assert.equal(optionenAus("Möchtest du das morgen früh machen?").optionen.length, 2);
+  assert.equal(optionenAus("Gehst du heute noch ins Studio?").optionen.length, 2);
+  assert.equal(optionenAus("Um wie viel Uhr trainierst du?").optionen.length, 0);
+  assert.equal(optionenAus("Ab wann passt es dir?").optionen.length, 0);
+  assert.equal(optionenAus("Welche Übung willst du tauschen?").optionen.length, 0);
+  assert.ok(!chatHtml("Frage? [[Ja|Nein]]").includes("[["));
+  assert.ok(!chatHtml("Frage? [[Ja|Ne").includes("[["));
+  assert.ok(!chatSprechbar("Frage? [[Ja|Nein]]").includes("[["));
+});

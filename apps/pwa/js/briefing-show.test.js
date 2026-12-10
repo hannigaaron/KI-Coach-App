@@ -50,3 +50,10 @@ test("Abends Feierabend und Abendroutine als Karten, Gute Nacht führt zur Abend
   assert.ok(Number.isFinite(folieDauer({ art: "abend", schritte: [] })));
   assert.match(folieHtml({ art: "ende", morgens: false, satz: "Schlaf gut." }), /data-bs="abend"/);
 });
+
+test("Auf der Karte mit den Aufgaben führt ein Knopf in Todoist, auf anderen nicht", () => {
+  const tun = folieHtml({ art: "tun", punkte: [{ art: "aufgabe", text: "Steuer", zuerst: true }], mehr: 0, feierabend: "20:00" });
+  assert.match(tun, /data-bs-anpassen="todoist"/);
+  assert.match(tun, /In Todoist öffnen/);
+  assert.doesNotMatch(folieHtml({ art: "ende", morgens: false, satz: "Schlaf gut." }), /todoist/);
+});

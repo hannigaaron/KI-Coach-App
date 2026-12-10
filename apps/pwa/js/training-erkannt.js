@@ -17,6 +17,11 @@ import { bereichVon } from "@daevo/core";
 
 export const ART_NAME = { strength: "Krafttraining", team_sport: "Mannschaftstraining", cardio: "Ausdauertraining", mobility: "Mobility" };
 
+// Ein Termin gilt nur als Training, wenn sein Titel danach aussieht. Das Flag
+// "von daevo" allein reicht nicht: ein falsch gesetztes Flag hat einen
+// Kundentermin als Training gelten lassen und ihn gelöscht.
+export const TRAININGSTITEL = /training|gym|studio|workout|ganzkörper|ganzkoerper|oberkörper|oberkoerper|unterkörper|unterkoerper|push|pull|beine|volleyball|laufen|cardio|mobility/i;
+
 const minutenVon = (hhmm) => {
   const m = /^(\d{1,2}):(\d{2})/.exec(String(hhmm || ""));
   return m ? Number(m[1]) * 60 + Number(m[2]) : null;
@@ -34,7 +39,7 @@ export function nochGeplant({ heute, abMinute, profil = {}, termine = [] }) {
   const beginn = tagBeginn(heute);
   const ausKalender = termine
     .filter((t) => t.von >= beginn && t.von < beginn + 86400000)
-    .filter((t) => t.daevo || bereichVon(String(t.titel || "")) === "fitness")
+    .filter((t) => bereichVon(String(t.titel || "")) === "fitness" || (t.daevo && TRAININGSTITEL.test(String(t.titel || ""))))
     .map((t) => ({ um: Math.round((t.von - beginn) / 60000), titel: String(t.titel || "Training"), eid: t.eid, von: t.von }))
     .filter((t) => t.um >= abMinute);
   const wochentag = new Date(`${heute}T12:00:00`).getDay();
@@ -69,22 +74,25 @@ export function trainingErkannt({ neue = [], heute, profil = {}, termine = [], g
   // vorgezogenes, darüber muss niemand reden.
   const geplant = nochGeplant({ heute, abMinute: ende, profil, termine })
     .filter((g) => !g.art || g.art === letztes.art);
-  const naechstes = geplant[0] ?? null;
-  if (naechstes) {
-    teile.push(`Für heute steht noch ${naechstes.titel} um ${hhmm(naechstes.um)} im Plan. Hast du das vorgezogen, oder trainierst du heute zweimal?`);
-  }
   // Die Uhr kennt Dauer und Puls, aber keine Übungen und kein Gewicht. Nur das
   // kann der Nutzer nachtragen, und nur bei Kraft: bei Ausdauer oder Volleyball
   // gäbe es keine Übungen. Steht heute schon ein Satz im Protokoll, ist es
   // erledigt.
   const uebungenFrage = letztes.art === "strength" && !uebungenSchonDa;
   if (uebungenFrage) teile.push("Willst du deine Übungen und Gewichte eintragen?");
+  const naechstes = geplant[0] ?? null;
+  if (naechstes) {
+    teile.push(`Für heute steht noch ${naechstes.titel} um ${hhmm(naechstes.um)} im Plan. Hast du das vorgezogen, oder trainierst du heute zweimal?`);
+  }
   return { text: teile.join(" "), ids: frisch.map((w) => String(w.id)), training: { ...letztes, ende }, naechstes, uebungenFrage };
 }
 
 /** Wie die Antwort auf die Frage gemeint ist: "vorgezogen", "zweimal" oder null. */
 export function antwortAufFrage(text) {
   const t = String(text || "").toLowerCase();
+  // Nur kurze Antworten sind eindeutig. In einer langen Nachricht steckt meist
+  // mehr, etwa eine Regel für die Zukunft, und die gehört zum Coach.
+  if (t.trim().split(/\s+/).length > 8) return null;
   if (/zweimal|zwei mal|nochmal|noch mal|beides|später noch|spaeter noch|heute abend noch|auch noch/.test(t)) return "zweimal";
   if (/vorgezogen|vorverlegt|früher gemacht|frueher gemacht|statt|stattdessen|ersetzt|reicht|das war('?s)? es|streich|fällt aus|faellt aus|nur einmal|einmal reicht/.test(t)) return "vorgezogen";
   return null;

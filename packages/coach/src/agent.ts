@@ -599,6 +599,11 @@ export function tiefeAnheben(tiefe: Tiefe, tempo: Tempo | boolean): Tiefe {
   // App wird geschlossen. Hoch bleibt eine Wahl im Profil, "immer
   // gründlich". Psyche bleibt auf Opus und behält die volle Länge.
   if (tiefe.effort === "high") return { ...tiefe, effort: "medium" };
+  // Fachfragen laufen in der Voreinstellung auf niedrig. Mittlere Denktiefe
+  // brauchte auf Sonnet vor dem ersten Wort mehrere Sekunden, und im Betrieb
+  // war genau das die Klage: der Coach antwortet zu langsam. Wer mehr
+  // Nachdenken will, stellt "immer gründlich" ein.
+  if (tiefe.modus === "coaching" && tiefe.effort === "medium") return { ...tiefe, effort: "low" };
   return tiefe;
 }
 

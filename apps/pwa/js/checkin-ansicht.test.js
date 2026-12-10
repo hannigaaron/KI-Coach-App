@@ -41,3 +41,16 @@ test("Kacheln: Morgen offen oder erledigt, Abend ab Uhrzeit", () => {
   assert.equal(kachelStand({ morgen: null, abendStart: "21:15", jetzt: "10:00" }).abend, "ab 21:15");
   assert.equal(kachelStand({ morgen: null, abendStart: "21:15", jetzt: "21:30" }).abendJetzt, true);
 });
+
+import { karteHtml } from "./checkin-ansicht.js";
+
+test("Karte: Satz, Punkte mit Urteil, Schritt, alles escaped; ohne Satz nichts", () => {
+  const h = karteHtml({ kern: "Du <b>schläfst</b> zu wenig.", punkte: [{ titel: "Schlaf", wert: "5 von 10", urteil: "schwach", satz: "Zu kurz." }, { titel: "Energie", wert: "", urteil: "komisch", satz: "Ok." }], schritt: "Heute früher ins Bett." });
+  assert.match(h, /ck-kern/);
+  assert.ok(!h.includes("<b>schläfst"));
+  assert.match(h, /data-urteil="schwach"/);
+  assert.match(h, /data-urteil="mittel"/);
+  assert.match(h, /Dein Schritt/);
+  assert.equal(karteHtml(null), "");
+  assert.equal(karteHtml({ punkte: [] }), "");
+});
