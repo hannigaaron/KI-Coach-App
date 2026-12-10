@@ -456,10 +456,9 @@ export async function einheitImKalenderAnpassen(alt, neu, { jetzt = Date.now() }
  * Vorher stand "Krafttraining 14:00" nur in daevo, und wer seinen Tag im
  * Google Kalender liest, sah nichts davon. Was daevo plant, muss dort stehen,
  * sonst taugt es nicht. Für die nächsten 14 Tage wird jede Einheit aus dem
- * Profil eingetragen, an der Uhrzeit des Profils, auch wenn dort schon ein
- * anderer Termin liegt: die Einheit ist die Vorgabe des Nutzers, und die
- * Überschneidung meldet danach `KalenderWache` mit der Wahl zwischen
- * Belassen, Verschieben und Kalender öffnen.
+ * Profil eingetragen, an der Uhrzeit des Profils. Liegt dort ein Termin,
+ * weicht das Training auf den nächsten freien Platz desselben Tages, nie der
+ * Termin (Regel des Nutzers).
  *
  * Nichts wird doppelt angelegt: steht innerhalb einer Stunde schon ein
  * Training im Kalender, von daevo oder der Nutzer selbst, bleibt es dabei.
@@ -504,13 +503,26 @@ export async function planInDenKalender({ jetzt = Date.now(), zwang = false } = 
     const d = new Date(jetzt); d.setHours(12, 0, 0, 0); d.setDate(d.getDate() + i);
     const tag = tagIso(d.getTime());
     for (const x of sessions.filter((e) => e.weekday === d.getDay())) {
-      const von = tagBeginn(tag) + (Number(x.startsAt.slice(0, 2)) * 60 + Number(x.startsAt.slice(3, 5))) * 60000;
-      const bis = von + Number(x.minutes) * 60000;
+      let von = tagBeginn(tag) + (Number(x.startsAt.slice(0, 2)) * 60 + Number(x.startsAt.slice(3, 5))) * 60000;
+      let bis = von + Number(x.minutes) * 60000;
       const key = `${tag}|${x.weekday}|${x.startsAt}|${x.type}`;
       if (bis <= jetzt || keys[key]) continue;
       const schonDa = termine.some((t) => !t.ganztags && Math.abs(t.von - von) <= 3600000
         && (t.daevo || bereichVon(String(t.titel || "")) === "fitness"));
       if (schonDa) { keys[key] = { eid: "", von }; continue; }
+      // Ein Termin bleibt, wo er ist. Liegt die Einheit auf einem, weicht das
+      // Training: an den nächsten freien Platz am selben Tag, so nah wie möglich
+      // an der Uhrzeit. Gibt es dort keinen, wird nichts angelegt.
+      const puffer = 15 * 60000;
+      const belegt = termine.some((t) => !t.ganztags && t.frei !== true && t.von < bis + puffer && t.bis > von - puffer);
+      if (belegt) {
+        const platz = freienPlatzFinden({
+          termine, profile,
+          wunsch: { minuten: Number(x.minutes), ab: Math.max(jetzt, tagBeginn(tag)), tage: 1, uhrzeit: x.startsAt },
+        });
+        if (!platz || platz.tag !== tag) continue;
+        von = platz.von; bis = platz.bis;
+      }
       try {
         const titel = `Training: ${ART_TITEL[x.type] || "Training"}`;
         const r = await nativAufruf("Kalender", "anlegen", { titel, von, bis, notiz: "Aus deinem Trainingsplan in daevo.", kalender: zielKalenderId() });

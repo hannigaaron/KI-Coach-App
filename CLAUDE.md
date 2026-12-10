@@ -1406,7 +1406,11 @@ wertet nur Antworten bis acht Wörter aus, alles Längere geht an den Coach.
 `nochGeplant` zählt einen Termin nur als Training, wenn der Titel danach
 aussieht (`TRAININGSTITEL`), das Flag von daevo allein reicht nicht, und
 `terminLoeschen` löscht nichts, dessen Titel nicht nach Training aussieht oder
-als Karriere gilt. Ungeklärt: warum der Termin überhaupt das Flag trug, das
+als Karriere gilt. Grundregel des Nutzers, danach ergänzt: bei jeder Überschneidung weicht das
+Training, nie der Termin, und ein Termin wird nie von selbst gelöscht.
+`planInDenKalender` legt eine Einheit deshalb nicht mehr über einen Termin,
+sondern an den nächsten freien Platz desselben Tages (ohne Platz: nichts), und
+die Persona trägt die Regel. Ungeklärt: warum der Termin überhaupt das Flag trug, das
 hängt am Kalendereintrag auf dem Gerät. Ob er wirklich gelöscht wurde, ist
 dort nachzusehen. Swift unverändert, nichts auf dem Gerät geprüft.
 
