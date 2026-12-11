@@ -26,6 +26,9 @@ jobs:
       - run: npm ci
       - run: npm test
       - run: npm run build:pwa
+      # Das Familienbuch für Coaching Kunden liegt als Unterordner daneben, siehe CLAUDE.md.
+      - run: npm run build:buch
+      - run: cp -r dist-buch dist-pages/buch
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist-pages
