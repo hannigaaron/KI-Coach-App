@@ -18,6 +18,7 @@
 import {
   BUCH, FAMILIEN_FILTER, WOCHE_TAGE, buchEinkauf, buchFiltern, buchRezept, buchZutaten,
   portionenFaktor, standBereinigen, wocheFuellen, PERSONEN_MAX,
+  airfryerFuer, airfryerKurz, AIRFRYER_HINWEIS,
 } from "@daevo/core";
 
 const esc = (t) => String(t).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -37,11 +38,13 @@ const Z = {
   woche: SVG('<rect x="4" y="5.5" width="16" height="14" rx="3"/><path d="M4 10h16M9 3.5v4M15 3.5v4"/>', 22),
   korb: SVG('<path d="M4 9h16l-1.6 9.5a2 2 0 0 1-2 1.5H7.6a2 2 0 0 1-2-1.5L4 9z"/><path d="M8.5 9l2.5-4.5M15.5 9L13 4.5"/>', 22),
   teilen: SVG('<path d="M12 15V4M8 8l4-4 4 4M5 13v5a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-5"/>', 18),
+  airfryer: SVG('<rect x="4.5" y="4" width="15" height="13" rx="4"/><path d="M9 20.5h6M12 8v5M9.5 10.5h5"/>'),
   topf: SVG('<path d="M5 10h14v6a4 4 0 0 1-4 4H9a4 4 0 0 1-4-4v-6zM3 10h18M9 6.5c0-1.5 1.5-1.5 1.5-3M14 6.5c0-1.5 1.5-1.5 1.5-3"/>', 18),
 };
 
 const TABS = [
   { id: "rezepte", name: "Rezepte", z: Z.buch },
+  { id: "airfryer", name: "Airfryer", z: Z.airfryer },
   { id: "woche", name: "Woche", z: Z.woche },
   { id: "einkauf", name: "Einkauf", z: Z.korb },
   { id: "favoriten", name: "Favoriten", z: Z.herz(false) },
@@ -49,7 +52,7 @@ const TABS = [
 
 export function familienbuchStarten({ wurzel, lesen, schreiben, bild = () => null, coaching = null, toast = () => {}, kopf = "" }) {
   let stand = standBereinigen(lesen());
-  const z = { tab: "rezepte", filter: "alle", suche: "", detail: null, koch: null, wahlTag: null, wahlSuche: "", wahl: false, planId: null };
+  const z = { tab: "rezepte", filter: "alle", suche: "", detail: null, af: false, koch: null, wahlTag: null, wahlSuche: "", wahl: false, planId: null };
   let wake = null;
 
   const sichern = () => schreiben(stand);
@@ -73,7 +76,8 @@ export function familienbuchStarten({ wurzel, lesen, schreiben, bild = () => nul
 
   // ---------- Bausteine ----------
 
-  function karte(r) {
+  function karte(r, mitAf = false) {
+    const af = mitAf ? airfryerFuer(r.id) : null;
     const url = bild(r.id);
     const foto = url && r.foto
       ? `<img src="${esc(url)}" alt="" loading="lazy" decoding="async">`
@@ -81,7 +85,7 @@ export function familienbuchStarten({ wurzel, lesen, schreiben, bild = () => nul
     return `<article class="fb-karte">
       <button type="button" class="fb-karte-tipp" data-fb-offen="${r.id}" aria-label="${esc(r.name)} öffnen">
         <span class="fb-bild">${foto}</span>
-        <span class="fb-karte-text"><b>${esc(r.name)}</b><small>${Z.uhr}${r.minuten} Min</small></span>
+        <span class="fb-karte-text"><b>${esc(r.name)}</b><small>${Z.uhr}${r.minuten} Min</small>${af ? `<small class="fb-af-kurz">${esc(airfryerKurz(af))}</small>` : ""}</span>
       </button>
       <button type="button" class="fb-herz ${istFavorit(r.id) ? "an" : ""}" data-fb-herz="${r.id}" aria-pressed="${istFavorit(r.id)}" aria-label="${istFavorit(r.id) ? "Favorit entfernen" : "Als Favorit merken"}">${Z.herz(istFavorit(r.id))}</button>
     </article>`;
@@ -110,7 +114,17 @@ export function familienbuchStarten({ wurzel, lesen, schreiben, bild = () => nul
       <div class="fb-raster" id="fbRaster">${listeHtml(liste)}</div>
       ${coachingHtml()}`;
   }
-  const listeHtml = (liste) => liste.length ? liste.map(karte).join("") : `<p class="fb-leer">Dazu gibt es nichts. Probier einen anderen Filter.</p>`;
+  const listeHtml = (liste, mitAf = false) => liste.length ? liste.map((r) => karte(r, mitAf)).join("") : `<p class="fb-leer">Dazu gibt es nichts. Probier einen anderen Filter.</p>`;
+
+  function airfryerSeite() {
+    const liste = buchFiltern("airfryer", z.suche);
+    return `${kopf}
+      <header class="fb-kopf"><h1>Aus dem Airfryer</h1>
+        <p>${buchFiltern("airfryer").length} Gerichte mit Grad, Zeit und Modus.</p></header>
+      <div class="fb-suche"><input type="search" id="fbSuche" placeholder="Gericht suchen" value="${esc(z.suche)}" autocomplete="off" enterkeyhint="search" aria-label="Gericht suchen"></div>
+      <details class="fb-info"><summary>So lesen sich die Angaben</summary><p>${esc(AIRFRYER_HINWEIS)}</p></details>
+      <div class="fb-raster" id="fbRaster">${listeHtml(liste, true)}</div>`;
+  }
 
   function coachingHtml() {
     if (!coaching?.url) return "";
@@ -172,6 +186,9 @@ export function familienbuchStarten({ wurzel, lesen, schreiben, bild = () => nul
   function detailHtml(r) {
     const posten = buchZutaten(r, stand.tisch);
     const url = bild(r.id);
+    const afD = airfryerFuer(r.id);
+    const af = !!afD && z.af;
+    const schritte = af ? afD.schritte : r.schritte;
     return `<div class="fb-detail" role="dialog" aria-modal="true" aria-label="${esc(r.name)}">
       <div class="fb-detail-kopf">
         <button type="button" class="fb-rund" data-fb-zu aria-label="Schließen">${Z.zurueck}</button>
@@ -180,13 +197,20 @@ export function familienbuchStarten({ wurzel, lesen, schreiben, bild = () => nul
       <div class="fb-detail-inhalt">
         <h2>${esc(r.name)}</h2>
         <p class="fb-meta">${Z.uhr}${r.minuten} Min${r.geraete.length ? `, ${esc(r.geraete.join(" oder "))}` : ""}</p>
+        ${afD ? `<div class="fb-umschalter" role="group" aria-label="Zubereitung">
+          <button type="button" class="${af ? "" : "on"}" data-fb-af="0" aria-pressed="${!af}">Pfanne oder Ofen</button>
+          <button type="button" class="${af ? "on" : ""}" data-fb-af="1" aria-pressed="${af}">Airfryer</button></div>` : ""}
         <section class="fb-block"><h3>Für wen?</h3>${tischHtml()}</section>
         <section class="fb-block"><h3>Zutaten</h3>
           <ul class="fb-zutaten">${posten.map((p) => `<li><span>${esc(p.name)}</span><b>${esc(p.menge)}</b></li>`).join("")}</ul></section>
+        ${af ? `<section class="fb-block"><h3>Einstellungen</h3>
+          <ul class="fb-einstellung">${afD.stufen.map((s) => `<li><span>${esc(s.was)}</span><b>${s.grad} °C</b><b>${esc(s.min)} Min</b><em>${esc(s.modus)}</em></li>`).join("")}</ul>
+          ${afD.tipp ? `<p class="fb-tipp">${esc(afD.tipp)}</p>` : ""}
+          <details class="fb-info"><summary>So lesen sich die Angaben</summary><p>${esc(AIRFRYER_HINWEIS)}</p></details></section>` : ""}
         <section class="fb-block"><h3>So geht's</h3>
-          <ol class="fb-schritte">${r.schritte.map((s) => `<li>${esc(s)}</li>`).join("")}</ol></section>
+          <ol class="fb-schritte">${schritte.map((s) => `<li>${esc(s)}</li>`).join("")}</ol></section>
         <div class="fb-aktionen">
-          <button type="button" class="fb-knopf voll" data-fb-koch="${r.id}">${Z.topf}Kochmodus</button>
+          <button type="button" class="fb-knopf voll" data-fb-koch="${r.id}" data-fb-koch-af="${af ? 1 : 0}">${Z.topf}Kochmodus</button>
           <button type="button" class="fb-knopf" data-fb-planen="${r.id}">In die Woche</button></div>
       </div></div>`;
   }
@@ -207,20 +231,27 @@ export function familienbuchStarten({ wurzel, lesen, schreiben, bild = () => nul
 
   function kochHtml() {
     const r = buchRezept(z.koch.id);
-    const n = r.schritte.length, i = z.koch.i;
+    const schritte = kochSchritte();
+    const n = schritte.length, i = z.koch.i;
     const zutaten = buchZutaten(r, stand.tisch);
     return `<div class="fb-koch-kopf"><button type="button" class="fb-rund" data-fb-kochende aria-label="Kochmodus beenden">${Z.zu}</button>
         <span>${esc(r.name)}</span></div>
-      <div class="fb-koch-balken" aria-hidden="true">${r.schritte.map((_, k) => `<i class="${k <= i ? "an" : ""}"></i>`).join("")}</div>
+      <div class="fb-koch-balken" aria-hidden="true">${schritte.map((_, k) => `<i class="${k <= i ? "an" : ""}"></i>`).join("")}</div>
       <div class="fb-koch-inhalt">
         <p class="fb-koch-zaehler">Schritt ${i + 1} von ${n}</p>
-        <p class="fb-koch-text">${esc(r.schritte[i])}</p>
+        <p class="fb-koch-text">${esc(schritte[i])}</p>
         ${i === 0 ? `<details class="fb-koch-zutaten"><summary>Zutaten für ${esc(personenText())}</summary><ul>${zutaten.map((p) => `<li>${esc(p.menge)} ${esc(p.name)}</li>`).join("")}</ul></details>` : ""}
       </div>
       <div class="fb-koch-knoepfe">
         <button type="button" class="fb-knopf leise" data-fb-schritt="-1" ${i === 0 ? "disabled" : ""}>Zurück</button>
         ${i < n - 1 ? `<button type="button" class="fb-knopf voll" data-fb-schritt="1">Weiter</button>` : `<button type="button" class="fb-knopf voll" data-fb-kochende>Guten Appetit</button>`}
       </div>`;
+  }
+
+  /** Die Schritte, die im Kochmodus laufen: die Airfryer Fassung, wenn sie gewählt war. */
+  function kochSchritte() {
+    const r = buchRezept(z.koch.id);
+    return z.koch.af && airfryerFuer(r.id) ? airfryerFuer(r.id).schritte : r.schritte;
   }
 
   async function wachhalten(an) {
@@ -238,7 +269,7 @@ export function familienbuchStarten({ wurzel, lesen, schreiben, bild = () => nul
       b.classList.toggle("on", an);
       b.setAttribute("aria-current", an ? "page" : "false");
     }
-    seite.innerHTML = { rezepte: rezepteSeite, woche: wocheSeite, einkauf: einkaufSeite, favoriten: favoritenSeite }[z.tab]();
+    seite.innerHTML = { rezepte: rezepteSeite, airfryer: airfryerSeite, woche: wocheSeite, einkauf: einkaufSeite, favoriten: favoritenSeite }[z.tab]();
     blattZeichnen();
   }
   function blattZeichnen() {
@@ -266,7 +297,8 @@ export function familienbuchStarten({ wurzel, lesen, schreiben, bild = () => nul
       aendern(() => { stand.favoriten = istFavorit(id) ? stand.favoriten.filter((x) => x !== id) : [id, ...stand.favoriten]; });
       return;
     }
-    if ((t = a("[data-fb-offen]"))) { z.detail = t.dataset.fbOffen; z.wahl = false; blattZeichnen(); blatt.scrollTop = 0; return; }
+    if ((t = a("[data-fb-af]"))) { z.af = t.dataset.fbAf === "1"; blattZeichnen(); return; }
+    if ((t = a("[data-fb-offen]"))) { z.detail = t.dataset.fbOffen; z.af = z.tab === "airfryer"; z.wahl = false; blattZeichnen(); blatt.scrollTop = 0; return; }
     if (a("[data-fb-zu]")) {
       // Aus der Tageswahl geht es zurück zum Gericht, erst danach zur Liste.
       if (z.wahl) { z.wahl = false; z.wahlTag = null; z.planId = null; } else z.detail = null;
@@ -307,9 +339,9 @@ export function familienbuchStarten({ wurzel, lesen, schreiben, bild = () => nul
       } catch { /* Abbruch im Teilen Dialog ist kein Fehler. */ }
       return;
     }
-    if ((t = a("[data-fb-koch]"))) { z.koch = { id: t.dataset.fbKoch, i: 0 }; kochZeichnen(); wachhalten(true); return; }
+    if ((t = a("[data-fb-koch]"))) { z.koch = { id: t.dataset.fbKoch, i: 0, af: t.dataset.fbKochAf === "1" }; kochZeichnen(); wachhalten(true); return; }
     if ((t = a("[data-fb-schritt]"))) {
-      const n = buchRezept(z.koch.id).schritte.length;
+      const n = kochSchritte().length;
       z.koch.i = Math.min(n - 1, Math.max(0, z.koch.i + Number(t.dataset.fbSchritt)));
       kochZeichnen(); return;
     }
@@ -327,7 +359,8 @@ export function familienbuchStarten({ wurzel, lesen, schreiben, bild = () => nul
   wurzel.addEventListener("input", (ev) => {
     if (ev.target.id === "fbSuche") {
       z.suche = ev.target.value;
-      wurzel.querySelector("#fbRaster").innerHTML = listeHtml(buchFiltern(z.filter, z.suche));
+      const af = z.tab === "airfryer";
+      wurzel.querySelector("#fbRaster").innerHTML = listeHtml(buchFiltern(af ? "airfryer" : z.filter, z.suche), af);
     } else if (ev.target.id === "fbWahlSuche") {
       z.wahlSuche = ev.target.value;
       wurzel.querySelector("#fbWahlListe").innerHTML = wahlListe(buchFiltern("alle", z.wahlSuche).filter((r) => r.art === "hauptmahlzeit"));

@@ -15,12 +15,13 @@
  */
 import { REZEPTE, ZUTATEN, type Rezept, type ZutatKey } from "./rezepte-daten.js";
 import { einkaufsMenge } from "./essensplan.js";
+import { AIRFRYER, type AirfryerAnleitung } from "./airfryer.js";
 
 /** Anteil einer Erwachsenenportion, den ein Kind isst. Eine Regel der App. */
 export const KIND_FAKTOR = 0.6;
 export const PERSONEN_MAX = 12;
 
-export type FamilienTag = "kinder" | "schnell" | "ofen" | "nudeln" | "pizza" | "klassiker" | "welt" | "suess";
+export type FamilienTag = "kinder" | "schnell" | "ofen" | "nudeln" | "pizza" | "klassiker" | "welt" | "suess" | "airfryer";
 
 export interface FilterEintrag { id: "alle" | FamilienTag; name: string }
 
@@ -76,6 +77,7 @@ function tagsFuer(r: Rezept): FamilienTag[] {
   if (KLASSIKER.has(r.id)) t.push("klassiker");
   if (WELT.has(r.id)) t.push("welt");
   if (SUESS.has(r.id)) t.push("suess");
+  if (r.id in AIRFRYER) t.push("airfryer");
   return t;
 }
 
@@ -86,6 +88,11 @@ export const BUCH: BuchRezept[] = REZEPTE
 
 export function buchRezept(id: string): BuchRezept | undefined {
   return BUCH.find((r) => r.id === id);
+}
+
+/** Die Airfryer Fassung eines Rezepts, oder nichts, wenn es dafür nicht taugt. */
+export function airfryerFuer(id: string): AirfryerAnleitung | undefined {
+  return AIRFRYER[id];
 }
 
 export function buchFiltern(filter: "alle" | FamilienTag = "alle", suche = ""): BuchRezept[] {

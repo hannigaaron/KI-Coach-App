@@ -1286,6 +1286,18 @@ Drei Teile aus einer Quelle:
   beim Bauen aus `apps/pwa/rechtliches` übernommen, es gibt keine zweite Kopie
   der Anschrift.
 
+Airfryer: Reiter "Airfryer" in beiden Fassungen (`packages/core/src/airfryer.ts`,
+`AIRFRYER`, 25 Rezepte). Jede Fassung trägt Stufen mit Grad, Zeit und Modus
+(Air Fry oder Backen) und eine eigene vollständige Anleitung. Ausgewählt sind
+Rezepte, bei denen Fleisch, Fisch, Garnelen, Tofu, Kartoffeln oder Gemüse im Korb
+gelingen. Suppen, Saucen und Eintöpfe gehören nicht dazu, ein Test hält das fest.
+Reis, Nudeln und Saucen bleiben in Topf und Pfanne. Im Detail eines solchen
+Rezepts schaltet ein Umschalter zwischen "Pfanne oder Ofen" und "Airfryer", der
+Kochmodus folgt der Wahl. Die Werte sind Richtwerte aus der üblichen Praxis für
+einen Korb mit 4 bis 5 Litern, nicht gemessen und nicht vom Hersteller. Geflügel
+trägt den Hinweis auf 74 °C Kerntemperatur (USDA), ein Test hält das fest. Nicht
+auf einem Gerät ausprobiert.
+
 Offen: der Hosting Anbieter in der Datenschutzerklärung von `apps/buch`. Alle 51 Rezepte tragen ein
 Foto, die letzten zehn sind im Dezember 2026 für daevo erzeugt (Higgsfield,
 GPT Image 2.6, `quality: high`, zwei Fotos des Bestands als Stilvorlage, je

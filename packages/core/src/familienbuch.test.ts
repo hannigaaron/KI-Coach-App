@@ -84,3 +84,38 @@ test("unbekannte Kennungen im gespeicherten Stand fallen heraus", () => {
   assert.equal(s.tisch.erwachsene, 3);
   assert.deepEqual(standBereinigen("kaputt").favoriten, []);
 });
+
+import { AIRFRYER, airfryerKurz } from "./airfryer.js";
+import { airfryerFuer } from "./familienbuch.js";
+
+test("Airfryer: jede Fassung gehört zu einem Rezept im Buch und ist vollständig", () => {
+  const ids = Object.keys(AIRFRYER);
+  assert.ok(ids.length >= 20);
+  for (const id of ids) {
+    const r = buchRezept(id);
+    assert.ok(r, `${id} fehlt im Buch`);
+    assert.ok(r!.tags.includes("airfryer"), `${id} ohne Tag`);
+    const a = airfryerFuer(id)!;
+    assert.ok(a.stufen.length >= 1 && a.stufen.length <= 3, id);
+    assert.ok(a.schritte.length >= 3, id);
+    for (const s of a.stufen) {
+      assert.ok(s.grad >= 150 && s.grad <= 205, `${id}: ${s.grad} Grad`);
+      assert.match(s.min, /^\d+( bis \d+)?$/, id);
+      assert.ok(s.was.length > 2, id);
+    }
+    for (const t of [...a.schritte, a.tipp ?? ""]) assert.ok(!/[–—]/.test(t), `${id}: Gedankenstrich`);
+    assert.ok(airfryerKurz(a).includes("°C"));
+  }
+});
+
+test("Airfryer: Geflügel trägt den Hinweis auf die Kerntemperatur", () => {
+  for (const r of BUCH.filter((x) => AIRFRYER[x.id] && x.zutaten.some((z) => z.z === "haehnchen" || z.z === "pute"))) {
+    assert.ok(AIRFRYER[r.id]!.tipp?.includes("74"), `${r.id} ohne Hinweis`);
+  }
+});
+
+test("Airfryer: Rezepte mit Flüssigkeit als Hauptteil gehören nicht dazu", () => {
+  for (const id of ["chili", "rote-linsen-suppe", "linsen-curry", "spaghetti-bolognese", "shakshuka"]) {
+    assert.equal(airfryerFuer(id), undefined, id);
+  }
+});
