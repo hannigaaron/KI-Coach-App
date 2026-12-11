@@ -4,7 +4,7 @@
  * was die Seite anfragt. `CACHE` hochzählen, wenn sich etwas ändert, sonst
  * bleibt die alte Fassung stehen.
  */
-const CACHE = "familienbuch-v2";
+const CACHE = "familienbuch-v3";
 const KERN = ["./", "./index.html", "./app.js", "./config.js", "./buch.css", "./familienbuch.css", "./js/familienbuch.js", "./lib/core/index.js", "./manifest.webmanifest", "./brand/logo-mark.png"];
 
 self.addEventListener("install", (e) => {

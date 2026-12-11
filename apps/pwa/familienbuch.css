@@ -146,7 +146,7 @@
 
 /* Tabs unten. Sticky statt fixed: die Leiste bleibt am Rand und überdeckt nichts, solange sie im Fluss steht. */
 .fb-tabs {
-  position: sticky; bottom: 0; z-index: 5; display: grid; grid-template-columns: repeat(4, 1fr);
+  position: sticky; bottom: 0; z-index: 5; display: grid; grid-template-columns: repeat(5, 1fr);
   background: color-mix(in srgb, var(--fb-flaeche) 94%, transparent); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
   border-top: 1px solid var(--fb-linie); padding-bottom: env(safe-area-inset-bottom);
 }
@@ -202,3 +202,17 @@ html.fb-offen, html.fb-offen body { overflow: hidden; }
   @keyframes fb-ein { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
 }
 @media (min-width: 560px) { .fb-raster { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+
+/* Airfryer: Umschalter im Detail, Einstellungen als Zeilen, Zusatzzeile auf der Karte. */
+.fb-umschalter { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 4px; margin: 0 0 18px; border-radius: 999px; background: var(--fb-linie); }
+.fb-umschalter button { min-height: 40px; border: 0; border-radius: 999px; background: none; color: var(--fb-leise); font-weight: 700; font-size: 14px; }
+.fb-umschalter button.on { background: var(--fb-flaeche); color: var(--fb-text); box-shadow: 0 1px 4px rgba(0, 0, 0, .18); }
+.fb-einstellung { display: grid; gap: 0; }
+.fb-einstellung li { display: grid; grid-template-columns: 1fr auto auto; gap: 4px 14px; align-items: baseline; padding: 12px 0; border-bottom: 1px solid var(--fb-linie); }
+.fb-einstellung li span { grid-column: 1 / -1; font-weight: 600; }
+.fb-einstellung li b { font-size: 18px; font-variant-numeric: tabular-nums; }
+.fb-einstellung li em { grid-column: 1 / -1; font-style: normal; color: var(--fb-leise); font-size: 13px; }
+.fb-tipp { margin: 12px 0 0; padding: 12px 14px; border-radius: 14px; background: var(--fb-linie); font-size: 14px; line-height: 1.5; }
+.fb-info { margin: 12px 0 0; color: var(--fb-leise); font-size: 13px; line-height: 1.5; }
+.fb-info summary { cursor: pointer; font-weight: 700; }
+.fb-af-kurz { color: var(--fb-akzent); font-weight: 700; }
