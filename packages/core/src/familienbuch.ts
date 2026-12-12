@@ -14,6 +14,7 @@
  * - Eine Portion im Rezept ist eine Erwachsenenportion.
  */
 import { REZEPTE, ZUTATEN, type Rezept, type ZutatKey } from "./rezepte-daten.js";
+import { rezeptGesperrt, type Ernaehrung } from "./rezepte.js";
 import { einkaufsMenge } from "./essensplan.js";
 import { AIRFRYER, type AirfryerAnleitung } from "./airfryer.js";
 
@@ -21,7 +22,7 @@ import { AIRFRYER, type AirfryerAnleitung } from "./airfryer.js";
 export const KIND_FAKTOR = 0.6;
 export const PERSONEN_MAX = 12;
 
-export type FamilienTag = "kinder" | "schnell" | "ofen" | "nudeln" | "pizza" | "klassiker" | "welt" | "suess" | "airfryer";
+export type FamilienTag = "kinder" | "schnell" | "ofen" | "nudeln" | "pizza" | "klassiker" | "welt" | "suess" | "airfryer" | "protein";
 
 export interface FilterEintrag { id: "alle" | FamilienTag; name: string }
 
@@ -30,6 +31,7 @@ export const FAMILIEN_FILTER: FilterEintrag[] = [
   { id: "alle", name: "Alle" },
   { id: "kinder", name: "Kinder-Hits" },
   { id: "schnell", name: "Bis 20 Min" },
+  { id: "protein", name: "Viel Protein" },
   { id: "pizza", name: "Pizza & Wraps" },
   { id: "ofen", name: "Aus dem Ofen" },
   { id: "nudeln", name: "Nudeln" },
@@ -37,6 +39,16 @@ export const FAMILIEN_FILTER: FilterEintrag[] = [
   { id: "welt", name: "Mexiko & Asien" },
   { id: "suess", name: "Süß" },
 ];
+
+/** Ab so viel Protein je Erwachsenenportion gilt ein Gericht als proteinreich. Eine Regel der App, 23 von 51 Gerichten liegen darüber. */
+export const PROTEIN_VIEL_G = 45;
+
+/** Kalorien und Protein einer Erwachsenenportion, aus den Zutaten gerechnet. */
+export function buchWerte(r: Rezept): { kcal: number; proteinG: number } {
+  let kcal = 0, p = 0;
+  for (const { z, g } of r.zutaten) { kcal += (ZUTATEN[z].per100.kcal * g) / 100; p += (ZUTATEN[z].per100.proteinG * g) / 100; }
+  return { kcal: Math.round(kcal), proteinG: Math.round(p) };
+}
 
 /** Welche Rezepte Kinder erfahrungsgemäß essen. Von Hand gesetzt, eine Einschätzung. */
 const KINDER = new Set([
@@ -78,6 +90,7 @@ function tagsFuer(r: Rezept): FamilienTag[] {
   if (WELT.has(r.id)) t.push("welt");
   if (SUESS.has(r.id)) t.push("suess");
   if (r.id in AIRFRYER) t.push("airfryer");
+  if (buchWerte(r).proteinG >= PROTEIN_VIEL_G) t.push("protein");
   return t;
 }
 
@@ -98,6 +111,40 @@ export function airfryerFuer(id: string): AirfryerAnleitung | undefined {
 export function buchFiltern(filter: "alle" | FamilienTag = "alle", suche = ""): BuchRezept[] {
   const s = suche.trim().toLowerCase();
   return BUCH.filter((r) => (filter === "alle" || r.tags.includes(filter)) && (!s || r.name.toLowerCase().includes(s)));
+}
+
+/**
+ * Wünsche für die Woche: was nicht auf den Tisch soll und wie lange gekocht
+ * werden darf. Die Prüfung läuft über dieselben Zutateneigenschaften wie die
+ * Ernährung. Sie ist eine Hilfe beim Aussuchen und kein Ersatz dafür, bei einer
+ * Allergie die Zutaten selbst zu lesen, und die App sagt das auch.
+ */
+export const AUSSCHLUESSE: Array<{ id: string; name: string; e: Ernaehrung }> = [
+  { id: "vegetarisch", name: "Vegetarisch", e: { form: "vegetarisch" } },
+  { id: "vegan", name: "Vegan", e: { form: "vegan" } },
+  { id: "laktosefrei", name: "Laktosefrei", e: { unvertraeglichkeiten: ["Laktose"] } },
+  { id: "glutenfrei", name: "Ohne Gluten", e: { allergien: ["Gluten"] } },
+  { id: "sojafrei", name: "Ohne Soja", e: { allergien: ["Soja"] } },
+  { id: "nussfrei", name: "Ohne Nüsse", e: { allergien: ["Erdnüsse", "Schalenfrüchte"] } },
+  { id: "fischfrei", name: "Ohne Fisch", e: { allergien: ["Fisch", "Krebstiere"] } },
+];
+export const ZEIT_WAHL = [20, 30] as const;
+
+export interface BuchWahl { ausschluss: string[]; maxMinuten: number | null }
+
+/** Ob ein Gericht zu den Wünschen passt. Ohne Wünsche passt jedes. */
+export function wahlPasst(r: Rezept, w: BuchWahl): boolean {
+  if (w.maxMinuten != null && r.minuten > w.maxMinuten) return false;
+  const e: Ernaehrung = { allergien: [], unvertraeglichkeiten: [] };
+  for (const id of w.ausschluss) {
+    const a = AUSSCHLUESSE.find((x) => x.id === id);
+    if (!a) continue;
+    // Vegan schlägt vegetarisch.
+    if (a.e.form && !(e.form === "vegan")) e.form = a.e.form;
+    e.allergien!.push(...(a.e.allergien ?? []));
+    e.unvertraeglichkeiten!.push(...(a.e.unvertraeglichkeiten ?? []));
+  }
+  return rezeptGesperrt(r, e) == null;
 }
 
 export interface Tisch { erwachsene: number; kinder: number }
@@ -155,11 +202,14 @@ function zufall(seed: number): () => number {
  * solange die Auswahl reicht. Zwei Gerichte mit demselben Haupttag
  * (zum Beispiel zweimal Nudeln) stehen nicht hintereinander, wenn es anders geht.
  */
-export function wocheFuellen(woche: Woche, filter: "alle" | FamilienTag = "alle", seed = 1): Woche {
+export function wocheFuellen(woche: Woche, filter: "alle" | FamilienTag = "alle", seed = 1, wahl?: BuchWahl): Woche {
   const aus = wocheBereinigen(woche);
   const rnd = zufall(seed);
-  let pool = buchFiltern(filter).filter((r) => r.art === "hauptmahlzeit");
-  if (pool.length < 7) pool = BUCH.filter((r) => r.art === "hauptmahlzeit");
+  const passt = (r: BuchRezept) => r.art === "hauptmahlzeit" && (!wahl || wahlPasst(r, wahl));
+  let pool = buchFiltern(filter).filter(passt);
+  // Wünsche gelten immer. Ein Filter allein darf auf alle Gerichte ausweichen, ein Ausschluss nie.
+  if (pool.length < 7) pool = BUCH.filter(passt);
+  if (!pool.length) return aus;
   const benutzt = new Set(aus.filter((x): x is string => !!x));
   const frei = pool.filter((r) => !benutzt.has(r.id));
   // Mischen nach Fisher-Yates mit dem Startwert.
@@ -170,19 +220,49 @@ export function wocheFuellen(woche: Woche, filter: "alle" | FamilienTag = "alle"
   const art = (r?: BuchRezept) => r?.tags.find((t) => t === "nudeln" || t === "pizza" || t === "welt");
   for (let i = 0; i < 7; i++) {
     if (aus[i]) continue;
+    // Reicht die Auswahl nicht für sieben verschiedene Tage, kommen Gerichte wieder, aber nie zwei gleiche nebeneinander.
+    if (!frei.length) frei.push(...pool.filter((r) => r.id !== aus[i - 1] && r.id !== aus[i + 1]));
+    if (!frei.length) frei.push(...pool);
     const davor = buchRezept(aus[i - 1] ?? "");
     const danach = buchRezept(aus[i + 1] ?? "");
     let k = frei.findIndex((r) => !art(r) || (art(r) !== art(davor) && art(r) !== art(danach)));
     if (k < 0) k = 0;
-    const wahl = frei.splice(k, 1)[0];
-    if (wahl) aus[i] = wahl.id;
+    const gewaehlt = frei.splice(k, 1)[0];
+    if (gewaehlt) aus[i] = gewaehlt.id;
   }
   return aus;
 }
 
-export interface EinkaufsZeile { key: ZutatKey; name: string; gramm: number; menge: string }
+/** Wo im Supermarkt eine Zutat liegt. Die Reihenfolge ist die des Wegs durch den Laden: erst Frisches, zuletzt Öl und Gewürze. */
+export type Gang = "obst" | "fleisch" | "kuehl" | "tiefkuehl" | "trocken" | "konserven" | "sonstiges";
+export const GANG_FOLGE: Gang[] = ["obst", "fleisch", "kuehl", "tiefkuehl", "trocken", "konserven", "sonstiges"];
+export const GANG_NAMEN: Record<Gang, string> = {
+  obst: "Obst und Gemüse", fleisch: "Fleisch und Fisch", kuehl: "Milch, Käse und Eier", tiefkuehl: "Tiefkühl",
+  trocken: "Nudeln, Reis und Brot", konserven: "Konserven und Saucen", sonstiges: "Öl, Gewürze und mehr",
+};
+/** Vollständig typisiert: kommt eine Zutat dazu, bricht der Bau, bis sie einen Gang hat. Eine Annahme der App, Märkte ordnen unterschiedlich. */
+export const GANG: Record<ZutatKey, Gang> = {
+  banane: "obst", beeren: "obst", apfel: "obst", kiwi: "obst", avocado: "obst", brokkoli: "obst", paprika: "obst",
+  zucchini: "obst", tomate: "obst", zwiebel: "obst", spinat: "obst", gurke: "obst", salat: "obst", aubergine: "obst",
+  radieschen: "obst", karotte: "obst", champignons: "obst", kartoffeln: "obst", suesskartoffel: "obst",
+  haehnchen: "fleisch", pute: "fleisch", rinderhack: "fleisch", lachs: "fleisch", garnelen: "fleisch",
+  kabeljau: "fleisch", raeucherlachs: "fleisch", kochschinken: "fleisch",
+  milch: "kuehl", haferdrink: "kuehl", magerquark: "kuehl", magerquarkLf: "kuehl", skyr: "kuehl", joghurt: "kuehl",
+  sojajoghurt: "kuehl", huettenkaese: "kuehl", feta: "kuehl", parmesan: "kuehl", ei: "kuehl", mozzarella: "kuehl",
+  gouda: "kuehl", kochsahne: "kuehl", tofu: "kuehl", griesspudding_hp: "kuehl", proteinpudding: "kuehl", hummus: "kuehl",
+  gemuese: "tiefkuehl",
+  haferflocken: "trocken", nudeln: "trocken", dinkelnudeln: "trocken", couscous: "trocken", reis: "trocken",
+  quinoa: "trocken", dinkelmehl: "trocken", vollkornbrot: "trocken", wrap: "trocken", reiswaffeln: "trocken",
+  roteLinsen: "trocken", datteln: "trocken", chiasamen: "trocken", mandeln: "trocken",
+  passata: "konserven", kichererbsen: "konserven", kidneybohnen: "konserven", linsen: "konserven", mais: "konserven",
+  thunfisch: "konserven", sojasauce: "konserven",
+  olivenoel: "sonstiges", zimt: "sonstiges", honig: "sonstiges", erdnussbutter: "sonstiges", whey: "sonstiges",
+  proteinriegel: "sonstiges",
+};
 
-/** Einkaufsliste für die Woche, gleiche Zutaten zusammengezählt, nach Name sortiert. */
+export interface EinkaufsZeile { key: ZutatKey; name: string; gramm: number; menge: string; gang: Gang }
+
+/** Einkaufsliste für die Woche, gleiche Zutaten zusammengezählt, nach Gang im Supermarkt, darin nach Name. */
 export function buchEinkauf(woche: Woche, t: Tisch): EinkaufsZeile[] {
   const f = portionenFaktor(t);
   const summe = new Map<ZutatKey, number>();
@@ -192,8 +272,8 @@ export function buchEinkauf(woche: Woche, t: Tisch): EinkaufsZeile[] {
     for (const { z, g } of r.zutaten) summe.set(z, (summe.get(z) ?? 0) + g * f);
   }
   return [...summe.entries()]
-    .map(([key, gramm]) => ({ key, name: ZUTATEN[key].name, gramm: Math.round(gramm), menge: einkaufsMenge(key, gramm) }))
-    .sort((a, b) => a.name.localeCompare(b.name, "de"));
+    .map(([key, gramm]) => ({ key, name: ZUTATEN[key].name, gramm: Math.round(gramm), menge: einkaufsMenge(key, gramm), gang: GANG[key] }))
+    .sort((a, b) => GANG_FOLGE.indexOf(a.gang) - GANG_FOLGE.indexOf(b.gang) || a.name.localeCompare(b.name, "de"));
 }
 
 /** Der Zustand, den beide Fassungen speichern. */
@@ -203,6 +283,12 @@ export interface BuchStand {
   favoriten: string[];
   /** Abgehakte Zutaten der Einkaufsliste, nach `ZutatKey`. */
   gekauft: string[];
+  /** Wünsche für die Woche, siehe `AUSSCHLUESSE`. */
+  ausschluss: string[];
+  /** Längste Kochzeit in Minuten, oder keine Grenze. */
+  maxMinuten: number | null;
+  /** Ob der Kurzstart durchlaufen ist. */
+  gestartet: boolean;
 }
 
 export function standBereinigen(s: unknown): BuchStand {
@@ -213,5 +299,8 @@ export function standBereinigen(s: unknown): BuchStand {
     woche: wocheBereinigen(o.woche),
     favoriten: liste(o.favoriten).filter((id) => !!buchRezept(id)).slice(0, 100),
     gekauft: liste(o.gekauft).filter((k) => k in ZUTATEN).slice(0, 200),
+    ausschluss: liste(o.ausschluss).filter((id) => AUSSCHLUESSE.some((a) => a.id === id)).slice(0, 10),
+    maxMinuten: (ZEIT_WAHL as readonly number[]).includes(o.maxMinuten as number) ? (o.maxMinuten as number) : null,
+    gestartet: o.gestartet === true,
   };
 }

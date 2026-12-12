@@ -216,3 +216,25 @@ html.fb-offen, html.fb-offen body { overflow: hidden; }
 .fb-info { margin: 12px 0 0; color: var(--fb-leise); font-size: 13px; line-height: 1.5; }
 .fb-info summary { cursor: pointer; font-weight: 700; }
 .fb-af-kurz { color: var(--fb-akzent); font-weight: 700; }
+
+/* Ausbau: Werte auf der Karte, Kurzstart, feste Schaltfläche, Wochensumme, Gänge, FAQ. */
+.fb-werte { color: var(--fb-leise); }
+.fb-kopf-zeile { margin-top: 6px; }
+.fb-cta { position: sticky; bottom: calc(66px + env(safe-area-inset-bottom)); z-index: 4; margin: 18px 0 0; }
+.fb-cta .fb-knopf { width: 100%; box-shadow: 0 8px 24px rgba(0, 0, 0, .28); }
+.fb-wuensche { display: flex; flex-wrap: wrap; gap: 8px; }
+.fb-wuensche button { min-height: 44px; padding: 0 16px; border-radius: 999px; border: 1.5px solid var(--fb-linie); background: var(--fb-flaeche); color: var(--fb-text); font-weight: 700; font-size: 14px; }
+.fb-wuensche button.on { background: var(--fb-akzent); border-color: var(--fb-akzent); color: var(--fb-auf-akzent); }
+.fb-warn { color: #c0392b; font-weight: 700; }
+.fb-summe { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 16px; padding: 18px; margin: 0 0 14px; border-radius: var(--fb-radius); background: var(--fb-flaeche); }
+.fb-summe div { display: grid; gap: 2px; }
+.fb-summe output { font-size: 34px; font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; color: var(--fb-akzent); }
+.fb-summe small { color: var(--fb-leise); font-size: 13px; }
+.fb-summe p { grid-column: 1 / -1; margin: 4px 0 0; color: var(--fb-leise); font-size: 12.5px; }
+.fb-wunschzeile { margin: 0 0 14px; color: var(--fb-leise); font-size: 14px; }
+.fb-link { border: 0; background: none; padding: 0; color: var(--fb-akzent); font-weight: 700; font-size: inherit; text-decoration: underline; }
+.fb-faq { margin: 28px 0 8px; }
+.fb-faq h2 { margin: 0 0 8px; font-size: 20px; }
+.fb-faq details { border-top: 1px solid var(--fb-linie); padding: 12px 0; }
+.fb-faq summary { cursor: pointer; font-weight: 700; }
+.fb-faq p { margin: 8px 0 0; color: var(--fb-leise); line-height: 1.5; font-size: 14px; }
