@@ -3702,6 +3702,7 @@ const familienbuch = familienbuchStarten({
   schreiben: (stand) => store.setSettings({ ...store.getSettings(), familienbuch: stand }),
   bild: (id) => `img/rezepte/${encodeURIComponent(id)}.jpg`,
   toast,
+  installiert: true,
 });
 
 /**

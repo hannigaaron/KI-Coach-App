@@ -86,6 +86,8 @@ test("unbekannte Kennungen im gespeicherten Stand fallen heraus", () => {
 });
 
 import { AIRFRYER, airfryerKurz } from "./airfryer.js";
+import { AUSSCHLUESSE, GANG, GANG_FOLGE, PROTEIN_VIEL_G, buchWerte, wahlPasst } from "./familienbuch.js";
+import { ZUTATEN } from "./rezepte-daten.js";
 import { airfryerFuer } from "./familienbuch.js";
 
 test("Airfryer: jede Fassung gehört zu einem Rezept im Buch und ist vollständig", () => {
@@ -118,4 +120,63 @@ test("Airfryer: Rezepte mit Flüssigkeit als Hauptteil gehören nicht dazu", () 
   for (const id of ["chili", "rote-linsen-suppe", "linsen-curry", "spaghetti-bolognese", "shakshuka"]) {
     assert.equal(airfryerFuer(id), undefined, id);
   }
+});
+
+test("Werte: Kalorien und Protein einer Portion stimmen mit den Zutaten überein", () => {
+  const r = buchRezept("spaghetti-bolognese")!;
+  const w = buchWerte(r);
+  const soll = r.zutaten.reduce((a, { z, g }) => a + (ZUTATEN[z].per100.proteinG * g) / 100, 0);
+  assert.equal(w.proteinG, Math.round(soll));
+  assert.ok(w.kcal > 300 && w.kcal < 1000);
+});
+
+test("Viel Protein: der Filter trifft nur Gerichte ab der Grenze und nicht alle", () => {
+  const viel = buchFiltern("protein");
+  assert.ok(viel.length >= 15 && viel.length < BUCH.length);
+  for (const r of viel) assert.ok(buchWerte(r).proteinG >= PROTEIN_VIEL_G, r.id);
+  for (const r of BUCH.filter((x) => !viel.includes(x))) assert.ok(buchWerte(r).proteinG < PROTEIN_VIEL_G, r.id);
+});
+
+test("Einkauf: jede Zutat hat einen Gang, die Liste folgt dem Weg durch den Laden", () => {
+  for (const k of Object.keys(ZUTATEN)) assert.ok(GANG_FOLGE.includes(GANG[k as keyof typeof GANG]), k);
+  const woche = wocheFuellen(Array(7).fill(null), "alle", 3);
+  const zeilen = buchEinkauf(woche, { erwachsene: 2, kinder: 0 });
+  const idx = zeilen.map((z) => GANG_FOLGE.indexOf(z.gang));
+  assert.deepEqual(idx, [...idx].sort((a, b) => a - b));
+  assert.ok(new Set(idx).size >= 3);
+});
+
+test("Wünsche: Ausschlüsse sperren, was sie sollen", () => {
+  const frei = { ausschluss: [], maxMinuten: null };
+  assert.ok(BUCH.every((r) => wahlPasst(r, frei)));
+  for (const r of BUCH.filter((x) => wahlPasst(x, { ausschluss: ["vegan"], maxMinuten: null }))) {
+    assert.ok(!r.zutaten.some((z) => ["haehnchen", "pute", "rinderhack", "lachs", "ei", "milch", "feta", "mozzarella", "skyr"].includes(z.z)), r.id);
+  }
+  assert.ok(!wahlPasst(buchRezept("lachs-reis-bowl")!, { ausschluss: ["fischfrei"], maxMinuten: null }));
+  assert.ok(!wahlPasst(buchRezept("garnelen-nudeln")!, { ausschluss: ["fischfrei"], maxMinuten: null }));
+  assert.ok(!wahlPasst(buchRezept("spaghetti-bolognese")!, { ausschluss: ["glutenfrei"], maxMinuten: null }));
+  assert.ok(!wahlPasst(buchRezept("tofu-pfanne")!, { ausschluss: ["sojafrei"], maxMinuten: null }));
+  assert.ok(!wahlPasst(buchRezept("chili")!, { ausschluss: [], maxMinuten: 20 }));
+  assert.ok(AUSSCHLUESSE.length >= 6);
+});
+
+test("Wünsche: die Woche hält sich daran, auch wenn wenig übrig bleibt", () => {
+  for (const ids of [["vegan"], ["vegetarisch", "laktosefrei"], ["glutenfrei", "nussfrei"], ["vegan", "glutenfrei", "sojafrei"]]) {
+    for (const maxMinuten of [null, 20, 30]) {
+      const wahl = { ausschluss: ids, maxMinuten };
+      const erlaubt = BUCH.filter((r) => r.art === "hauptmahlzeit" && wahlPasst(r, wahl));
+      const w = wocheFuellen(Array(7).fill(null), "alle", 5, wahl);
+      if (!erlaubt.length) { assert.ok(w.every((x) => x === null)); continue; }
+      assert.ok(w.every((x) => x && erlaubt.some((r) => r.id === x)), `${ids} ${maxMinuten}`);
+      for (let i = 1; i < 7; i++) if (erlaubt.length > 1) assert.notEqual(w[i], w[i - 1], `${ids} ${maxMinuten} Tag ${i}`);
+    }
+  }
+});
+
+test("Stand: neue Felder haben Vorgaben und werden bereinigt", () => {
+  const leer = standBereinigen(null);
+  assert.deepEqual([leer.ausschluss, leer.maxMinuten, leer.gestartet], [[], null, false]);
+  const s = standBereinigen({ ausschluss: ["vegan", "quatsch"], maxMinuten: 25, gestartet: "ja" });
+  assert.deepEqual([s.ausschluss, s.maxMinuten, s.gestartet], [["vegan"], null, false]);
+  assert.equal(standBereinigen({ maxMinuten: 30, gestartet: true }).maxMinuten, 30);
 });

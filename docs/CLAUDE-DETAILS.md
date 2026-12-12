@@ -1286,6 +1286,23 @@ Drei Teile aus einer Quelle:
   beim Bauen aus `apps/pwa/rechtliches` übernommen, es gibt keine zweite Kopie
   der Anschrift.
 
+Ausbau im Dezember 2026 nach dem Blick auf eine fremde Rezeptseite (nur Ideen,
+Texte und Zahlen sind eigen): Kalorien und Protein je Erwachsenenportion auf jeder
+Karte (`buchWerte`, aus den Zutaten gerechnet), Filter "Viel Protein" ab 45 g
+(`PROTEIN_VIEL_G`, Regel der App), Einkaufsliste nach Gang im Supermarkt (`GANG`,
+vollständig über `Record<ZutatKey, Gang>`: eine neue Zutat bricht den Bau, bis sie
+einen Gang hat), Kurzstart `Woche planen` mit drei Fragen (Personen, Ausschlüsse,
+Zeit, `AUSSCHLUESSE`, `wahlPasst`), gespeichert im Stand als `ausschluss`,
+`maxMinuten`, `gestartet`. Wünsche gelten immer: `wocheFuellen` weicht bei einem
+Ausschluss nie auf andere Gerichte aus, bei zu wenig Auswahl kommen Gerichte
+wieder, nie zwei gleiche nebeneinander. Der Ausschluss ist eine Hilfe beim
+Aussuchen über Zutateneigenschaften, kein Allergieschutz, die Oberfläche sagt das.
+Wochensumme in der Woche: Schnitt je Hauptgericht mit hochzählenden Zahlen, kein
+Tagesziel, weil ein Abendessen nicht der ganze Tag ist. Feste Schaltfläche "Woche
+planen" auf Rezepte und Airfryer, FAQ am Ende der Rezepte (die Installationsfrage
+nur in der Kunden App, `installiert` vom Gastgeber). Offen: eine Landingpage für
+daevo mit Handyrahmen, die sich durchschaltet.
+
 Airfryer: Reiter "Airfryer" in beiden Fassungen (`packages/core/src/airfryer.ts`,
 `AIRFRYER`, 25 Rezepte). Jede Fassung trägt Stufen mit Grad, Zeit und Modus
 (Air Fry oder Backen) und eine eigene vollständige Anleitung. Ausgewählt sind
