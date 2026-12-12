@@ -78,15 +78,17 @@ test("die Einkaufsliste zählt gleiche Zutaten zusammen", () => {
 test("unbekannte Kennungen im gespeicherten Stand fallen heraus", () => {
   const s = standBereinigen({ favoriten: ["chili", "gibtsnicht", 5], woche: ["chili", "x"], gekauft: ["nudeln", "quatsch"], tisch: { erwachsene: 3 } });
   assert.deepEqual(s.favoriten, ["chili"]);
-  assert.equal(s.woche[0], "chili");
-  assert.equal(s.woche[1], null);
+  // Ältere Stände trugen nur das Abendessen.
+  assert.equal(s.plan.abend[0], "chili");
+  assert.equal(s.plan.abend[1], null);
+  assert.deepEqual(s.plan.mittag, Array(7).fill(null));
   assert.deepEqual(s.gekauft, ["nudeln"]);
   assert.equal(s.tisch.erwachsene, 3);
   assert.deepEqual(standBereinigen("kaputt").favoriten, []);
 });
 
 import { AIRFRYER, airfryerKurz } from "./airfryer.js";
-import { AUSSCHLUESSE, GANG, GANG_FOLGE, PROTEIN_VIEL_G, buchWerte, wahlPasst } from "./familienbuch.js";
+import { SLOTS, planFuellen, planLeer, slotPasst, slotsBereinigen, AUSSCHLUESSE, GANG, GANG_FOLGE, PROTEIN_VIEL_G, buchWerte, wahlPasst } from "./familienbuch.js";
 import { ZUTATEN } from "./rezepte-daten.js";
 import { airfryerFuer } from "./familienbuch.js";
 
@@ -179,4 +181,45 @@ test("Stand: neue Felder haben Vorgaben und werden bereinigt", () => {
   const s = standBereinigen({ ausschluss: ["vegan", "quatsch"], maxMinuten: 25, gestartet: "ja" });
   assert.deepEqual([s.ausschluss, s.maxMinuten, s.gestartet], [["vegan"], null, false]);
   assert.equal(standBereinigen({ maxMinuten: 30, gestartet: true }).maxMinuten, 30);
+});
+
+test("Plan: alle Mahlzeiten der Woche sind gefüllt, passend zur Art und ohne dasselbe Gericht am selben Tag", () => {
+  const p = planFuellen(planLeer(), [...SLOTS], "alle", 4);
+  for (const slot of SLOTS) {
+    assert.equal(p[slot].length, 7);
+    for (const id of p[slot]) assert.ok(id && slotPasst(buchRezept(id)!, slot), `${slot} ${id}`);
+  }
+  for (let i = 0; i < 7; i++) assert.equal(new Set(SLOTS.map((s) => p[s][i])).size, 3, `Tag ${i}`);
+  // Über die Woche kommt jedes Gericht höchstens einmal je Mahlzeit vor, solange die Auswahl reicht.
+  for (const slot of SLOTS) assert.equal(new Set(p[slot]).size, 7, slot);
+});
+
+test("Plan: nur gewählte Mahlzeiten werden gefüllt, gesetzte Plätze bleiben", () => {
+  const start = planLeer();
+  start.mittag[2] = "chili";
+  const p = planFuellen(start, ["mittag"], "alle", 9);
+  assert.equal(p.mittag[2], "chili");
+  assert.ok(p.mittag.every(Boolean));
+  assert.ok(p.fruehstueck.every((x) => x === null) && p.abend.every((x) => x === null));
+});
+
+test("Plan: Wünsche gelten für jede Mahlzeit, auch fürs Frühstück", () => {
+  const wahl = { ausschluss: ["vegan"], maxMinuten: null };
+  const p = planFuellen(planLeer(), [...SLOTS], "alle", 2, wahl);
+  for (const slot of SLOTS) for (const id of p[slot]) if (id) assert.ok(wahlPasst(buchRezept(id)!, wahl), `${slot} ${id}`);
+});
+
+test("Plan: der Einkauf zählt alle Mahlzeiten, und Mahlzeiten ohne Angabe heissen alle drei", () => {
+  const p = planLeer();
+  p.fruehstueck[0] = "protein-pancakes"; p.abend[0] = "chili";
+  const nur = buchEinkauf(p.abend, { erwachsene: 1, kinder: 0 }).length;
+  const alle = buchEinkauf(p, { erwachsene: 1, kinder: 0 }).length;
+  assert.ok(alle > nur);
+  assert.deepEqual(slotsBereinigen(undefined), SLOTS);
+  assert.deepEqual(slotsBereinigen(["abend", "quatsch"]), ["abend"]);
+});
+
+test("Buch: jedes Frühstück ist drin und trägt den Filter Frühstück", () => {
+  const f = buchFiltern("fruehstueck");
+  assert.ok(f.length >= 15 && f.every((r) => r.art === "fruehstueck"));
 });

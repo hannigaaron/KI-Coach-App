@@ -238,3 +238,14 @@ html.fb-offen, html.fb-offen body { overflow: hidden; }
 .fb-faq details { border-top: 1px solid var(--fb-linie); padding: 12px 0; }
 .fb-faq summary { cursor: pointer; font-weight: 700; }
 .fb-faq p { margin: 8px 0 0; color: var(--fb-leise); line-height: 1.5; font-size: 14px; }
+
+/* Ganzer Tag: je Tag eine Karte mit Frühstück, Mittag und Abend. */
+.fb-tag.fb-tag-mehr { grid-template-columns: 1fr; gap: 2px; padding: 12px 12px 8px 14px; align-items: stretch; }
+.fb-tag-mehr .fb-tagname { font-weight: 800; margin-bottom: 4px; }
+.fb-platz-zeile { display: grid; grid-template-columns: 78px 1fr 40px; align-items: center; gap: 8px; padding: 8px 0; border-top: 1px solid var(--fb-linie); }
+.fb-slot { color: var(--fb-leise); font-size: 12px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; }
+.fb-tagzeile { display: grid; gap: 8px; padding: 10px 0; border-bottom: 1px solid var(--fb-linie); }
+.fb-tagzeile > span { font-weight: 800; }
+.fb-tagzeile > div { display: flex; flex-wrap: wrap; gap: 8px; }
+.fb-tagzeile button { display: grid; gap: 2px; text-align: left; min-height: 44px; padding: 8px 14px; border-radius: 14px; border: 1.5px solid var(--fb-linie); background: var(--fb-flaeche); color: var(--fb-text); font-weight: 700; font-size: 14px; }
+.fb-tagzeile button small { color: var(--fb-leise); font-weight: 500; font-size: 12px; }

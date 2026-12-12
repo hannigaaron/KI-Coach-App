@@ -1,5 +1,5 @@
 /**
- * Das Familienbuch: Rezepte für alle am Tisch, ein Wochenplan, eine
+ * Das Familienbuch: Rezepte für alle am Tisch, ein Mahlzeitenplan, eine
  * Einkaufsliste, die auf die Personen rechnet, und Favoriten.
  *
  * Keine eigene Rezeptdatenbank. Das Buch liest dieselben `REZEPTE` wie die
@@ -22,7 +22,7 @@ import { AIRFRYER, type AirfryerAnleitung } from "./airfryer.js";
 export const KIND_FAKTOR = 0.6;
 export const PERSONEN_MAX = 12;
 
-export type FamilienTag = "kinder" | "schnell" | "ofen" | "nudeln" | "pizza" | "klassiker" | "welt" | "suess" | "airfryer" | "protein";
+export type FamilienTag = "kinder" | "schnell" | "ofen" | "nudeln" | "pizza" | "klassiker" | "welt" | "suess" | "airfryer" | "protein" | "fruehstueck";
 
 export interface FilterEintrag { id: "alle" | FamilienTag; name: string }
 
@@ -32,6 +32,7 @@ export const FAMILIEN_FILTER: FilterEintrag[] = [
   { id: "kinder", name: "Kinder-Hits" },
   { id: "schnell", name: "Bis 20 Min" },
   { id: "protein", name: "Viel Protein" },
+  { id: "fruehstueck", name: "Frühstück" },
   { id: "pizza", name: "Pizza & Wraps" },
   { id: "ofen", name: "Aus dem Ofen" },
   { id: "nudeln", name: "Nudeln" },
@@ -72,8 +73,6 @@ const WELT = new Set([
   "tofu-pfanne", "shakshuka", "garnelen-reispfanne", "bohnen-reis-bowl", "lachs-reis-bowl",
 ]);
 const SUESS = new Set(["protein-pancakes", "porridge-apfel-zimt", "skyr-overnight-oats", "aarons-overnight-oats"]);
-/** Frühstücke, die ins Buch gehören. Alle anderen Frühstücke und Snacks bleiben in der Ernährung. */
-const FRUEHSTUECK_IM_BUCH = new Set([...SUESS, "ruehrei-brot", "wrap-ruehrei-schinken"]);
 
 export interface BuchRezept extends Rezept {
   tags: FamilienTag[];
@@ -89,14 +88,15 @@ function tagsFuer(r: Rezept): FamilienTag[] {
   if (KLASSIKER.has(r.id)) t.push("klassiker");
   if (WELT.has(r.id)) t.push("welt");
   if (SUESS.has(r.id)) t.push("suess");
+  if (r.art === "fruehstueck") t.push("fruehstueck");
   if (r.id in AIRFRYER) t.push("airfryer");
   if (buchWerte(r).proteinG >= PROTEIN_VIEL_G) t.push("protein");
   return t;
 }
 
-/** Alle Rezepte im Buch: jedes Hauptgericht, dazu ein paar Frühstücke. Snacks nicht. */
+/** Alle Rezepte im Buch: jedes Hauptgericht und jedes Frühstück, damit eine Woche über den ganzen Tag reicht. Snacks nicht. */
 export const BUCH: BuchRezept[] = REZEPTE
-  .filter((r) => r.art === "hauptmahlzeit" || FRUEHSTUECK_IM_BUCH.has(r.id))
+  .filter((r) => r.art === "hauptmahlzeit" || r.art === "fruehstueck")
   .map((r) => ({ ...r, tags: tagsFuer(r) }));
 
 export function buchRezept(id: string): BuchRezept | undefined {
@@ -179,13 +179,36 @@ export function buchZutaten(r: Rezept, t: Tisch): BuchPosten[] {
   }));
 }
 
-/** Wochenplan: sieben Plätze, ein Gericht je Abend, `null` heisst frei. */
+/** Mahlzeitenplan: sieben Plätze, ein Gericht je Abend, `null` heisst frei. */
 export type Woche = Array<string | null>;
 export const WOCHE_TAGE = ["Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag", "Sonntag"];
 
 export function wocheBereinigen(w: unknown): Woche {
   const a = Array.isArray(w) ? w : [];
   return Array.from({ length: 7 }, (_, i) => (typeof a[i] === "string" && buchRezept(a[i]) ? (a[i] as string) : null));
+}
+
+/** Die Mahlzeiten eines Tages, die das Buch plant. Snacks nicht: sie gehören in die Ernährung. */
+export type Slot = "fruehstueck" | "mittag" | "abend";
+export const SLOTS: Slot[] = ["fruehstueck", "mittag", "abend"];
+export const SLOT_NAMEN: Record<Slot, string> = { fruehstueck: "Frühstück", mittag: "Mittagessen", abend: "Abendessen" };
+export type Mahlzeitenplan = Record<Slot, Woche>;
+
+export const planLeer = (): Mahlzeitenplan => ({ fruehstueck: Array(7).fill(null), mittag: Array(7).fill(null), abend: Array(7).fill(null) });
+
+export function planBereinigen(p: unknown): Mahlzeitenplan {
+  const o = (p && typeof p === "object" ? p : {}) as Record<string, unknown>;
+  return { fruehstueck: wocheBereinigen(o.fruehstueck), mittag: wocheBereinigen(o.mittag), abend: wocheBereinigen(o.abend) };
+}
+
+/** Ein Frühstück gehört an den Morgen, alles andere an Mittag oder Abend. */
+export const slotPasst = (r: Rezept, slot: Slot): boolean => (slot === "fruehstueck" ? r.art === "fruehstueck" : r.art === "hauptmahlzeit");
+
+/** Welche Mahlzeiten aktiv sind, in fester Reihenfolge. Leer oder unlesbar heisst alle drei. */
+export function slotsBereinigen(v: unknown): Slot[] {
+  const a = Array.isArray(v) ? v : [];
+  const gewaehlt = SLOTS.filter((s) => a.includes(s));
+  return gewaehlt.length ? gewaehlt : [...SLOTS];
 }
 
 /** Gleiche Eingabe, gleiches Ergebnis: ein kleiner Zufall mit Startwert. */
@@ -202,15 +225,17 @@ function zufall(seed: number): () => number {
  * solange die Auswahl reicht. Zwei Gerichte mit demselben Haupttag
  * (zum Beispiel zweimal Nudeln) stehen nicht hintereinander, wenn es anders geht.
  */
-export function wocheFuellen(woche: Woche, filter: "alle" | FamilienTag = "alle", seed = 1, wahl?: BuchWahl): Woche {
+export function wocheFuellen(woche: Woche, filter: "alle" | FamilienTag = "alle", seed = 1, wahl?: BuchWahl, slot: Slot = "abend", vermeiden: Woche[] = []): Woche {
   const aus = wocheBereinigen(woche);
   const rnd = zufall(seed);
-  const passt = (r: BuchRezept) => r.art === "hauptmahlzeit" && (!wahl || wahlPasst(r, wahl));
+  const passt = (r: BuchRezept) => slotPasst(r, slot) && (!wahl || wahlPasst(r, wahl));
   let pool = buchFiltern(filter).filter(passt);
   // Wünsche gelten immer. Ein Filter allein darf auf alle Gerichte ausweichen, ein Ausschluss nie.
   if (pool.length < 7) pool = BUCH.filter(passt);
   if (!pool.length) return aus;
-  const benutzt = new Set(aus.filter((x): x is string => !!x));
+  // Was irgendwo in der Woche schon steht, kommt zuerst nicht nochmal. Reicht die Auswahl nicht, wiederholt sich etwas, nie am selben Tag.
+  const benutzt = new Set([...aus, ...vermeiden.flat()].filter((x): x is string => !!x));
+  const amTag = (i: number) => new Set(vermeiden.map((w) => w[i]).filter((x): x is string => !!x));
   const frei = pool.filter((r) => !benutzt.has(r.id));
   // Mischen nach Fisher-Yates mit dem Startwert.
   for (let i = frei.length - 1; i > 0; i--) {
@@ -221,14 +246,26 @@ export function wocheFuellen(woche: Woche, filter: "alle" | FamilienTag = "alle"
   for (let i = 0; i < 7; i++) {
     if (aus[i]) continue;
     // Reicht die Auswahl nicht für sieben verschiedene Tage, kommen Gerichte wieder, aber nie zwei gleiche nebeneinander.
-    if (!frei.length) frei.push(...pool.filter((r) => r.id !== aus[i - 1] && r.id !== aus[i + 1]));
+    if (!frei.length) frei.push(...pool.filter((r) => r.id !== aus[i - 1] && r.id !== aus[i + 1] && !amTag(i).has(r.id)));
     if (!frei.length) frei.push(...pool);
     const davor = buchRezept(aus[i - 1] ?? "");
     const danach = buchRezept(aus[i + 1] ?? "");
-    let k = frei.findIndex((r) => !art(r) || (art(r) !== art(davor) && art(r) !== art(danach)));
+    let k = frei.findIndex((r) => !amTag(i).has(r.id) && (!art(r) || (art(r) !== art(davor) && art(r) !== art(danach))));
+    if (k < 0) k = frei.findIndex((r) => !amTag(i).has(r.id));
     if (k < 0) k = 0;
     const gewaehlt = frei.splice(k, 1)[0];
     if (gewaehlt) aus[i] = gewaehlt.id;
+  }
+  return aus;
+}
+
+/** Füllt die leeren Plätze aller gewählten Mahlzeiten. Abendessen zuerst, damit sich die Hauptgerichte über die Woche verteilen. */
+export function planFuellen(plan: Mahlzeitenplan, slots: Slot[], filter: "alle" | FamilienTag = "alle", seed = 1, wahl?: BuchWahl): Mahlzeitenplan {
+  const aus = planBereinigen(plan);
+  let n = 0;
+  for (const slot of (["abend", "mittag", "fruehstueck"] as Slot[]).filter((x) => slots.includes(x))) {
+    n++;
+    aus[slot] = wocheFuellen(aus[slot], filter, seed + 17 * n, wahl, slot, SLOTS.filter((x) => x !== slot).map((x) => aus[x]));
   }
   return aus;
 }
@@ -263,10 +300,11 @@ export const GANG: Record<ZutatKey, Gang> = {
 export interface EinkaufsZeile { key: ZutatKey; name: string; gramm: number; menge: string; gang: Gang }
 
 /** Einkaufsliste für die Woche, gleiche Zutaten zusammengezählt, nach Gang im Supermarkt, darin nach Name. */
-export function buchEinkauf(woche: Woche, t: Tisch): EinkaufsZeile[] {
+export function buchEinkauf(plan: Mahlzeitenplan | Woche, t: Tisch): EinkaufsZeile[] {
   const f = portionenFaktor(t);
   const summe = new Map<ZutatKey, number>();
-  for (const id of wocheBereinigen(woche)) {
+  const ids = Array.isArray(plan) ? wocheBereinigen(plan) : SLOTS.flatMap((s) => wocheBereinigen(plan[s]));
+  for (const id of ids) {
     const r = id ? buchRezept(id) : undefined;
     if (!r) continue;
     for (const { z, g } of r.zutaten) summe.set(z, (summe.get(z) ?? 0) + g * f);
@@ -279,7 +317,10 @@ export function buchEinkauf(woche: Woche, t: Tisch): EinkaufsZeile[] {
 /** Der Zustand, den beide Fassungen speichern. */
 export interface BuchStand {
   tisch: Tisch;
-  woche: Woche;
+  /** Je Mahlzeit ein Gericht pro Tag. Ältere Stände trugen nur das Abendessen als `woche`. */
+  plan: Mahlzeitenplan;
+  /** Welche Mahlzeiten das Buch plant. */
+  slots: Slot[];
   favoriten: string[];
   /** Abgehakte Zutaten der Einkaufsliste, nach `ZutatKey`. */
   gekauft: string[];
@@ -296,7 +337,8 @@ export function standBereinigen(s: unknown): BuchStand {
   const liste = (v: unknown) => (Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : []);
   return {
     tisch: tischBereinigen(o.tisch),
-    woche: wocheBereinigen(o.woche),
+    plan: o.plan ? planBereinigen(o.plan) : { ...planLeer(), abend: wocheBereinigen(o.woche) },
+    slots: slotsBereinigen(o.slots),
     favoriten: liste(o.favoriten).filter((id) => !!buchRezept(id)).slice(0, 100),
     gekauft: liste(o.gekauft).filter((k) => k in ZUTATEN).slice(0, 200),
     ausschluss: liste(o.ausschluss).filter((id) => AUSSCHLUESSE.some((a) => a.id === id)).slice(0, 10),
