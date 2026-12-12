@@ -208,7 +208,7 @@ export function familienbuchStarten({ wurzel, lesen, schreiben, bild = () => nul
 
   /**
    * Der Schnitt der Woche. Mit mehreren Mahlzeiten pro Tag ist es der Tag, gerechnet nur aus
-   * Tagen, an denen alle gewählten Mahlzeiten stehen, und ohne Snacks. Mit einer Mahlzeit ist es
+   * Tagen, an denen alle gewählten Mahlzeiten stehen. Mit einer Mahlzeit ist es
    * der Schnitt je Gericht. Ein Tagesziel steht nicht daneben: das Buch kennt keins.
    */
   function wochenSumme() {
@@ -220,7 +220,7 @@ export function familienbuchStarten({ wurzel, lesen, schreiben, bild = () => nul
       const t = volle.map((i) => aktiv.reduce((a, sl) => { const w = werte(stand.plan[sl][i]); return { k: a.k + w.kcal, p: a.p + w.proteinG }; }, { k: 0, p: 0 }));
       kcal = Math.round(t.reduce((a, x) => a + x.k, 0) / t.length); protein = Math.round(t.reduce((a, x) => a + x.p, 0) / t.length);
       etikett = "pro Tag";
-      text = `Schnitt aus ${volle.length} vollständigen ${volle.length === 1 ? "Tag" : "Tagen"}, ohne Snacks, für eine Erwachsenenportion.`;
+      text = `Schnitt aus ${volle.length} vollständigen ${volle.length === 1 ? "Tag" : "Tagen"}${aktiv.includes("snack") ? "" : ", ohne Snack"}, für eine Erwachsenenportion.`;
     } else {
       const ids = SLOTS.flatMap((sl) => stand.plan[sl]).filter(Boolean);
       n = ids.length;
@@ -318,7 +318,7 @@ export function familienbuchStarten({ wurzel, lesen, schreiben, bild = () => nul
     const tag = z.wahlTag, slot = z.wahlSlot;
     const liste = buchFiltern("alle", z.wahlSuche).filter((r) => slotPasst(r, slot));
     const r0 = z.planId ? buchRezept(z.planId) : null;
-    const erlaubt = r0 ? (r0.art === "fruehstueck" ? ["fruehstueck"] : ["mittag", "abend"]) : SLOTS;
+    const erlaubt = r0 ? (r0.art === "fruehstueck" ? ["fruehstueck"] : r0.art === "snack" ? ["snack"] : ["mittag", "abend"]) : SLOTS;
     const tagZeile = (n, i) => `<li><div class="fb-tagzeile"><span>${n}</span><div>${erlaubt.map((sl) => {
       const bel = stand.plan[sl][i] ? buchRezept(stand.plan[sl][i])?.name : "";
       return `<button type="button" data-fb-tagwahl="${i}:${sl}">${SLOT_NAMEN[sl]}${bel ? `<small>${esc(bel)}</small>` : ""}</button>`;

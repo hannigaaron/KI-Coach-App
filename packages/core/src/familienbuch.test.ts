@@ -2,9 +2,9 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { BUCH, FAMILIEN_FILTER, KIND_FAKTOR, buchEinkauf, buchFiltern, buchRezept, buchZutaten, portionenFaktor, standBereinigen, tischBereinigen, wocheFuellen, wocheBereinigen } from "./familienbuch.js";
 
-test("das Buch hat keine Snacks und jede Kennung gibt es nur einmal", () => {
+test("das Buch trägt Hauptgerichte, Frühstücke und Snacks, und jede Kennung gibt es nur einmal", () => {
   assert.ok(BUCH.length >= 30, String(BUCH.length));
-  assert.ok(BUCH.every((r) => r.art !== "snack"));
+  assert.ok(["hauptmahlzeit", "fruehstueck", "snack"].every((a) => BUCH.some((r) => r.art === a)));
   assert.equal(new Set(BUCH.map((r) => r.id)).size, BUCH.length);
 });
 
@@ -189,7 +189,7 @@ test("Plan: alle Mahlzeiten der Woche sind gefüllt, passend zur Art und ohne da
     assert.equal(p[slot].length, 7);
     for (const id of p[slot]) assert.ok(id && slotPasst(buchRezept(id)!, slot), `${slot} ${id}`);
   }
-  for (let i = 0; i < 7; i++) assert.equal(new Set(SLOTS.map((s) => p[s][i])).size, 3, `Tag ${i}`);
+  for (let i = 0; i < 7; i++) assert.equal(new Set(SLOTS.map((s) => p[s][i])).size, SLOTS.length, `Tag ${i}`);
   // Über die Woche kommt jedes Gericht höchstens einmal je Mahlzeit vor, solange die Auswahl reicht.
   for (const slot of SLOTS) assert.equal(new Set(p[slot]).size, 7, slot);
 });
@@ -217,6 +217,15 @@ test("Plan: der Einkauf zählt alle Mahlzeiten, und Mahlzeiten ohne Angabe heiss
   assert.ok(alle > nur);
   assert.deepEqual(slotsBereinigen(undefined), SLOTS);
   assert.deepEqual(slotsBereinigen(["abend", "quatsch"]), ["abend"]);
+});
+
+test("Buch: Snacks sind drin und liegen als Mahlzeit zwischen Mittag und Abend", () => {
+  const sn = buchFiltern("snack");
+  assert.ok(sn.length >= 10 && sn.every((r) => r.art === "snack"));
+  assert.deepEqual(SLOTS, ["fruehstueck", "mittag", "snack", "abend"]);
+  const p = planFuellen(planLeer(), ["snack"], "alle", 6);
+  assert.ok(p.snack.every((id) => id && slotPasst(buchRezept(id)!, "snack")));
+  assert.ok(p.abend.every((x) => x === null));
 });
 
 test("Buch: jedes Frühstück ist drin und trägt den Filter Frühstück", () => {

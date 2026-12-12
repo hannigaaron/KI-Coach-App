@@ -22,7 +22,7 @@ import { AIRFRYER, type AirfryerAnleitung } from "./airfryer.js";
 export const KIND_FAKTOR = 0.6;
 export const PERSONEN_MAX = 12;
 
-export type FamilienTag = "kinder" | "schnell" | "ofen" | "nudeln" | "pizza" | "klassiker" | "welt" | "suess" | "airfryer" | "protein" | "fruehstueck";
+export type FamilienTag = "kinder" | "schnell" | "ofen" | "nudeln" | "pizza" | "klassiker" | "welt" | "suess" | "airfryer" | "protein" | "fruehstueck" | "snack";
 
 export interface FilterEintrag { id: "alle" | FamilienTag; name: string }
 
@@ -33,6 +33,7 @@ export const FAMILIEN_FILTER: FilterEintrag[] = [
   { id: "schnell", name: "Bis 20 Min" },
   { id: "protein", name: "Viel Protein" },
   { id: "fruehstueck", name: "Frühstück" },
+  { id: "snack", name: "Snacks" },
   { id: "pizza", name: "Pizza & Wraps" },
   { id: "ofen", name: "Aus dem Ofen" },
   { id: "nudeln", name: "Nudeln" },
@@ -89,14 +90,15 @@ function tagsFuer(r: Rezept): FamilienTag[] {
   if (WELT.has(r.id)) t.push("welt");
   if (SUESS.has(r.id)) t.push("suess");
   if (r.art === "fruehstueck") t.push("fruehstueck");
+  if (r.art === "snack") t.push("snack");
   if (r.id in AIRFRYER) t.push("airfryer");
   if (buchWerte(r).proteinG >= PROTEIN_VIEL_G) t.push("protein");
   return t;
 }
 
-/** Alle Rezepte im Buch: jedes Hauptgericht und jedes Frühstück, damit eine Woche über den ganzen Tag reicht. Snacks nicht. */
+/** Alle Rezepte im Buch: Hauptgerichte, Frühstücke und Snacks, damit eine Woche über den ganzen Tag reicht. */
 export const BUCH: BuchRezept[] = REZEPTE
-  .filter((r) => r.art === "hauptmahlzeit" || r.art === "fruehstueck")
+  .filter((r) => r.art === "hauptmahlzeit" || r.art === "fruehstueck" || r.art === "snack")
   .map((r) => ({ ...r, tags: tagsFuer(r) }));
 
 export function buchRezept(id: string): BuchRezept | undefined {
@@ -188,21 +190,22 @@ export function wocheBereinigen(w: unknown): Woche {
   return Array.from({ length: 7 }, (_, i) => (typeof a[i] === "string" && buchRezept(a[i]) ? (a[i] as string) : null));
 }
 
-/** Die Mahlzeiten eines Tages, die das Buch plant. Snacks nicht: sie gehören in die Ernährung. */
-export type Slot = "fruehstueck" | "mittag" | "abend";
-export const SLOTS: Slot[] = ["fruehstueck", "mittag", "abend"];
-export const SLOT_NAMEN: Record<Slot, string> = { fruehstueck: "Frühstück", mittag: "Mittagessen", abend: "Abendessen" };
+/** Die Mahlzeiten eines Tages in der Reihenfolge des Tages. Der Snack liegt dazwischen. */
+export type Slot = "fruehstueck" | "mittag" | "snack" | "abend";
+export const SLOTS: Slot[] = ["fruehstueck", "mittag", "snack", "abend"];
+export const SLOT_NAMEN: Record<Slot, string> = { fruehstueck: "Frühstück", mittag: "Mittagessen", snack: "Snack", abend: "Abendessen" };
 export type Mahlzeitenplan = Record<Slot, Woche>;
 
-export const planLeer = (): Mahlzeitenplan => ({ fruehstueck: Array(7).fill(null), mittag: Array(7).fill(null), abend: Array(7).fill(null) });
+export const planLeer = (): Mahlzeitenplan => ({ fruehstueck: Array(7).fill(null), mittag: Array(7).fill(null), snack: Array(7).fill(null), abend: Array(7).fill(null) });
 
 export function planBereinigen(p: unknown): Mahlzeitenplan {
   const o = (p && typeof p === "object" ? p : {}) as Record<string, unknown>;
-  return { fruehstueck: wocheBereinigen(o.fruehstueck), mittag: wocheBereinigen(o.mittag), abend: wocheBereinigen(o.abend) };
+  return { fruehstueck: wocheBereinigen(o.fruehstueck), mittag: wocheBereinigen(o.mittag), snack: wocheBereinigen(o.snack), abend: wocheBereinigen(o.abend) };
 }
 
-/** Ein Frühstück gehört an den Morgen, alles andere an Mittag oder Abend. */
-export const slotPasst = (r: Rezept, slot: Slot): boolean => (slot === "fruehstueck" ? r.art === "fruehstueck" : r.art === "hauptmahlzeit");
+/** Ein Frühstück gehört an den Morgen, ein Snack dazwischen, ein Hauptgericht an Mittag oder Abend. */
+export const slotPasst = (r: Rezept, slot: Slot): boolean =>
+  slot === "fruehstueck" ? r.art === "fruehstueck" : slot === "snack" ? r.art === "snack" : r.art === "hauptmahlzeit";
 
 /** Welche Mahlzeiten aktiv sind, in fester Reihenfolge. Leer oder unlesbar heisst alle drei. */
 export function slotsBereinigen(v: unknown): Slot[] {
@@ -263,7 +266,7 @@ export function wocheFuellen(woche: Woche, filter: "alle" | FamilienTag = "alle"
 export function planFuellen(plan: Mahlzeitenplan, slots: Slot[], filter: "alle" | FamilienTag = "alle", seed = 1, wahl?: BuchWahl): Mahlzeitenplan {
   const aus = planBereinigen(plan);
   let n = 0;
-  for (const slot of (["abend", "mittag", "fruehstueck"] as Slot[]).filter((x) => slots.includes(x))) {
+  for (const slot of (["abend", "mittag", "fruehstueck", "snack"] as Slot[]).filter((x) => slots.includes(x))) {
     n++;
     aus[slot] = wocheFuellen(aus[slot], filter, seed + 17 * n, wahl, slot, SLOTS.filter((x) => x !== slot).map((x) => aus[x]));
   }

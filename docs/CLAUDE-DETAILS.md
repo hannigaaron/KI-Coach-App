@@ -1286,16 +1286,17 @@ Drei Teile aus einer Quelle:
   der Anschrift.
 
 Ganzer Tag statt nur Abendessen (Dezember 2026): Der Wochenplan hat je Tag
-Frühstück, Mittag und Abend (`Slot`, `Mahlzeitenplan`, `planFuellen`). `BUCH` trägt
-jetzt jedes Frühstück aus `REZEPTE` (62 Rezepte, 60 Fotos, zwei Frühstücke ohne
-Foto zeigen den Buchstaben), Snacks bleiben draussen. Frühstück plant nur
-Frühstücke, Mittag und Abend nur Hauptgerichte. Ein Gericht steht in der Woche
+Frühstück, Mittag, Snack dazwischen und Abend (`Slot`, `Mahlzeitenplan`,
+`planFuellen`). `BUCH` trägt jetzt jedes Frühstück und jeden Snack aus `REZEPTE`
+(77 Rezepte, 67 Fotos, zehn ohne Foto zeigen den Buchstaben, meist Snacks).
+Frühstück plant nur Frühstücke, Snack nur Snacks, Mittag und Abend nur
+Hauptgerichte. Ein Gericht steht in der Woche
 höchstens einmal je Mahlzeit und nie zweimal am selben Tag, solange die Auswahl
 reicht. Ältere Stände trugen nur `woche`, sie werden beim Lesen zum Abendessen
 (`standBereinigen`). Der Kurzstart fragt jetzt vier Dinge, die Mahlzeiten
 (`stand.slots`, mindestens eine) sind die zweite. Die Wochensumme zeigt mit
 mehreren Mahlzeiten den Tag, gerechnet nur aus Tagen, an denen alle gewählten
-Mahlzeiten stehen, ohne Snacks, sonst den Schnitt je Gericht. "In die Woche" aus
+Mahlzeiten stehen, sonst den Schnitt je Gericht. "In die Woche" aus
 dem Detail fragt Tag und Mahlzeit, ein Frühstück nur den Morgen, ein Hauptgericht
 Mittag oder Abend. Im Browser geprüft, nicht auf dem Gerät.
 
