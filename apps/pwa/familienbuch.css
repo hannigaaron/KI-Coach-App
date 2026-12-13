@@ -249,3 +249,34 @@ html.fb-offen, html.fb-offen body { overflow: hidden; }
 .fb-tagzeile > div { display: flex; flex-wrap: wrap; gap: 8px; }
 .fb-tagzeile button { display: grid; gap: 2px; text-align: left; min-height: 44px; padding: 8px 14px; border-radius: 14px; border: 1.5px solid var(--fb-linie); background: var(--fb-flaeche); color: var(--fb-text); font-weight: 700; font-size: 14px; }
 .fb-tagzeile button small { color: var(--fb-leise); font-weight: 500; font-size: 12px; }
+
+/* Wochenplan: Tagesleiste und ein Tag auf einmal. */
+.fb-leiste { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; margin: 4px 0 14px; }
+.fb-leiste button { display: grid; justify-items: center; gap: 6px; padding: 10px 0 8px; border-radius: 14px; border: 1.5px solid var(--fb-linie); background: var(--fb-flaeche); color: var(--fb-text); font-size: 14px; }
+.fb-leiste button.on { background: var(--fb-akzent); border-color: var(--fb-akzent); color: var(--fb-auf-akzent); }
+.fb-leiste i { width: 7px; height: 7px; border-radius: 50%; background: var(--fb-linie); }
+.fb-leiste i.teil { background: color-mix(in srgb, var(--fb-akzent) 55%, var(--fb-linie)); }
+.fb-leiste i.voll { background: var(--fb-akzent); }
+.fb-leiste button.on i { background: color-mix(in srgb, var(--fb-auf-akzent) 35%, transparent); }
+.fb-leiste button.on i.teil, .fb-leiste button.on i.voll { background: var(--fb-auf-akzent); }
+.fb-tagblock { background: var(--fb-flaeche); border-radius: var(--fb-radius, 20px); padding: 14px 14px 6px; margin-bottom: 14px; }
+.fb-tagkopf { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 0 2px 8px; }
+.fb-tagkopf h2 { margin: 0; font-size: 22px; }
+.fb-tagkopf p { margin: 0; color: var(--fb-leise); font-size: 14px; font-variant-numeric: tabular-nums; }
+.fb-mahl { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 8px; padding: 10px 0; border-top: 1px solid var(--fb-linie); }
+.fb-mahl.leer { grid-template-columns: 1fr; gap: 2px; }
+.fb-mahl-tipp { display: grid; grid-template-columns: 56px 1fr; align-items: center; gap: 12px; border: 0; background: none; padding: 0; text-align: left; color: inherit; min-width: 0; }
+.fb-mahl-tipp .fb-mini { width: 56px; height: 56px; }
+.fb-mahl-text { display: grid; gap: 2px; min-width: 0; }
+.fb-mahl-text b { font-size: 15px; line-height: 1.25; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.fb-mahl-text small { color: var(--fb-leise); font-size: 12.5px; }
+.fb-tausch { display: grid; justify-items: center; gap: 2px; min-width: 56px; min-height: 52px; padding: 4px 6px; border: 0; background: none; color: var(--fb-akzent); font-size: 11.5px; font-weight: 700; }
+.fb-details { margin: 0 0 14px; background: var(--fb-flaeche); border-radius: var(--fb-radius, 20px); padding: 4px 16px 6px; }
+.fb-details summary { min-height: 48px; display: flex; align-items: center; font-weight: 700; cursor: pointer; }
+.fb-details .fb-summe { background: none; padding: 8px 0; margin: 0; }
+.fb-ersatz { display: grid; gap: 10px; }
+.fb-ersatz-jetzt { display: grid; grid-template-columns: 56px 1fr; gap: 12px; align-items: center; }
+.fb-ersatz-jetzt .fb-mini { width: 56px; height: 56px; }
+.fb-ersatz-jetzt b { display: block; font-size: 16px; line-height: 1.25; }
+.fb-ersatz-jetzt small { color: var(--fb-leise); }
+.fb-wahlblatt .fb-liste button { flex-direction: column; align-items: flex-start; justify-content: center; gap: 2px; }

@@ -18,7 +18,7 @@
 import {
   BUCH, FAMILIEN_FILTER, WOCHE_TAGE, buchEinkauf, buchFiltern, buchRezept, buchZutaten,
   portionenFaktor, standBereinigen, PERSONEN_MAX,
-  airfryerFuer, airfryerKurz, AIRFRYER_HINWEIS, buchWerte, AUSSCHLUESSE, ZEIT_WAHL, GANG_FOLGE, GANG_NAMEN, wahlPasst,
+  airfryerFuer, airfryerKurz, AIRFRYER_HINWEIS, buchWerte, AUSSCHLUESSE, ZEIT_WAHL, GANG_FOLGE, GANG_NAMEN, wahlPasst, ersatzVorschlag,
   SLOTS, SLOT_NAMEN, planFuellen, planLeer, slotPasst,
 } from "@daevo/core";
 
@@ -40,6 +40,7 @@ const Z = {
   korb: SVG('<path d="M4 9h16l-1.6 9.5a2 2 0 0 1-2 1.5H7.6a2 2 0 0 1-2-1.5L4 9z"/><path d="M8.5 9l2.5-4.5M15.5 9L13 4.5"/>', 22),
   teilen: SVG('<path d="M12 15V4M8 8l4-4 4 4M5 13v5a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-5"/>', 18),
   airfryer: SVG('<rect x="4.5" y="4" width="15" height="13" rx="4"/><path d="M9 20.5h6M12 8v5M9.5 10.5h5"/>'),
+  tausch: SVG('<path d="M7 7h11l-3-3.5M17 17H6l3 3.5"/>', 18),
   topf: SVG('<path d="M5 10h14v6a4 4 0 0 1-4 4H9a4 4 0 0 1-4-4v-6zM3 10h18M9 6.5c0-1.5 1.5-1.5 1.5-3M14 6.5c0-1.5 1.5-1.5 1.5-3"/>', 18),
 };
 
@@ -53,7 +54,7 @@ const TABS = [
 
 export function familienbuchStarten({ wurzel, lesen, schreiben, bild = () => null, coaching = null, toast = () => {}, kopf = "", installiert = false }) {
   let stand = standBereinigen(lesen());
-  const z = { tab: "rezepte", filter: "alle", suche: "", detail: null, af: false, start: null, zuletzt: null, koch: null, wahlTag: null, wahlSlot: "abend", wahlSuche: "", wahl: false, planId: null };
+  const z = { tab: "rezepte", filter: "alle", suche: "", detail: null, af: false, start: null, zuletzt: null, tag: (new Date().getDay() + 6) % 7, ersatzSeed: 1, wahlAlle: false, koch: null, wahlTag: null, wahlSlot: "abend", wahlSuche: "", wahl: false, planId: null };
   let wake = null;
 
   const sichern = () => schreiben(stand);
@@ -177,32 +178,51 @@ export function familienbuchStarten({ wurzel, lesen, schreiben, bild = () => nul
       <a class="fb-knopf" href="${esc(coaching.url)}" target="_blank" rel="noopener">${esc(coaching.knopf || "Gespräch anfragen")}</a></section>`;
   }
 
-  function platzHtml(i, slot) {
+  const TAG_KURZ = ["Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"];
+  const wunschObj = () => ({ ausschluss: stand.ausschluss, maxMinuten: stand.maxMinuten });
+
+  function mahlzeitHtml(i, slot) {
     const id = stand.plan[slot][i];
     const r = id ? buchRezept(id) : null;
-    const name = `<span class="fb-slot">${SLOT_NAMEN[slot]}</span>`;
-    if (!r) return `<div class="fb-platz-zeile">${name}<button type="button" class="fb-wahl" data-fb-wahl="${i}:${slot}">${Z.plus}<span>Wählen</span></button></div>`;
-    const url = bild(r.id);
-    return `<div class="fb-platz-zeile">${name}
-      <button type="button" class="fb-tag-gericht" data-fb-offen="${r.id}">
+    if (!r) {
+      return `<div class="fb-mahl leer"><span class="fb-slot">${SLOT_NAMEN[slot]}</span>
+        <button type="button" class="fb-wahl" data-fb-ersetzen="${i}:${slot}">${Z.plus}<span>Gericht vorschlagen</span></button></div>`;
+    }
+    const w = buchWerte(r), url = bild(r.id);
+    return `<div class="fb-mahl">
+      <button type="button" class="fb-mahl-tipp" data-fb-offen="${r.id}" aria-label="${esc(r.name)} öffnen">
         <span class="fb-mini">${url && r.foto ? `<img src="${esc(url)}" alt="" loading="lazy">` : `<span class="fb-platz">${esc(r.name.slice(0, 1))}</span>`}</span>
-        <span><b>${esc(r.name)}</b><small>${r.minuten} Min</small></span></button>
-      <button type="button" class="fb-raus" data-fb-raus="${i}:${slot}" aria-label="${WOCHE_TAGE[i]} ${SLOT_NAMEN[slot]} leeren">${Z.zu}</button></div>`;
+        <span class="fb-mahl-text"><small class="fb-slot">${SLOT_NAMEN[slot]}</small><b>${esc(r.name)}</b>
+          <small>${r.minuten} Min</small><small>${w.kcal} kcal, ${w.proteinG} g Protein</small></span></button>
+      <button type="button" class="fb-tausch" data-fb-ersetzen="${i}:${slot}" aria-label="${SLOT_NAMEN[slot]} am ${WOCHE_TAGE[i]} ersetzen">${Z.tausch}<span>Ändern</span></button></div>`;
   }
   const gesetztZahl = () => SLOTS.reduce((n, sl) => n + stand.plan[sl].filter(Boolean).length, 0);
 
+  /** Eine Leiste für die sieben Tage, darunter nur der gewählte Tag. Sieben Karten mit je vier Gerichten waren zu viel auf einmal. */
   function wocheSeite() {
-    const tage = WOCHE_TAGE.map((n, i) => `<li class="fb-tag fb-tag-mehr"><span class="fb-tagname">${n}</span>${stand.slots.map((sl) => platzHtml(i, sl)).join("")}</li>`).join("");
-    const gesetzt = gesetztZahl();
+    const aktiv = stand.slots, i = z.tag;
+    const gefuellt = (t) => aktiv.filter((sl) => stand.plan[sl][t]).length;
+    const leiste = TAG_KURZ.map((n, t) => `<button type="button" class="${t === i ? "on" : ""}" data-fb-tag="${t}" aria-pressed="${t === i}" aria-label="${WOCHE_TAGE[t]}, ${gefuellt(t)} von ${aktiv.length} Mahlzeiten">
+      <b>${n}</b><i class="${gefuellt(t) === aktiv.length ? "voll" : gefuellt(t) ? "teil" : ""}"></i></button>`).join("");
+    const ids = aktiv.map((sl) => stand.plan[sl][i]).filter(Boolean);
+    const summe = ids.reduce((a, id) => { const w = buchWerte(buchRezept(id)); return { k: a.k + w.kcal, p: a.p + w.proteinG }; }, { k: 0, p: 0 });
     const wunsch = [...stand.ausschluss.map((id) => AUSSCHLUESSE.find((a) => a.id === id)?.name).filter(Boolean), stand.maxMinuten ? `Bis ${stand.maxMinuten} Min` : null].filter(Boolean);
-    return `<header class="fb-kopf"><h1>Dein Wochenplan</h1><p>${esc(stand.slots.map((sl) => SLOT_NAMEN[sl]).join(", "))} für sieben Tage.</p></header>
-      ${wochenSumme()}
-      <p class="fb-wunschzeile">${wunsch.length ? esc(wunsch.join(", ")) : "Keine Wünsche gesetzt"} <button type="button" class="fb-link" data-fb-start>Ändern</button></p>
-      <section class="fb-block"><h2>Wer isst mit?</h2>${tischHtml()}<p class="fb-hinweis">Ein Kind zählt als 0,6 Portionen. Das ist ein Richtwert.</p></section>
+    const gesetzt = gesetztZahl();
+    return `<header class="fb-kopf"><h1>Dein Wochenplan</h1></header>
+      <div class="fb-leiste" role="group" aria-label="Wochentag">${leiste}</div>
+      <section class="fb-tagblock" aria-label="${WOCHE_TAGE[i]}">
+        <div class="fb-tagkopf"><h2>${WOCHE_TAGE[i]}</h2>
+          <p>${ids.length ? `${summe.k} kcal, ${summe.p} g Protein` : "Noch nichts geplant"}</p></div>
+        ${aktiv.map((sl) => mahlzeitHtml(i, sl)).join("")}
+        ${ids.length ? `<p class="fb-hinweis">Für eine Erwachsenenportion${aktiv.includes("snack") ? "" : ", ohne Snack"}.</p>` : ""}
+      </section>
       <div class="fb-aktionen">
         <button type="button" class="fb-knopf" data-fb-fuellen>Freie Plätze füllen</button>
         <button type="button" class="fb-knopf leise" data-fb-leeren ${gesetzt ? "" : "disabled"}>Leeren</button></div>
-      <ul class="fb-woche">${tage}</ul>
+      <details class="fb-details"><summary>Woche im Schnitt, Personen und Wünsche</summary>
+        ${wochenSumme()}
+        <p class="fb-wunschzeile">${wunsch.length ? esc(wunsch.join(", ")) : "Keine Wünsche gesetzt"} <button type="button" class="fb-link" data-fb-start>Ändern</button></p>
+        <section class="fb-block"><h2>Wer isst mit?</h2>${tischHtml()}<p class="fb-hinweis">Ein Kind zählt als 0,6 Portionen. Das ist ein Richtwert.</p></section></details>
       <button type="button" class="fb-knopf voll" data-fb-tab="einkauf" ${gesetzt ? "" : "disabled"}>Zur Einkaufsliste</button>`;
   }
 
@@ -314,25 +334,37 @@ export function familienbuchStarten({ wurzel, lesen, schreiben, bild = () => nul
       </div></div>`;
   }
 
+  const wahlTreffer = () => buchFiltern("alle", z.wahlSuche).filter((r) => slotPasst(r, z.wahlSlot) && (z.wahlAlle || wahlPasst(r, wunschObj())));
+
   function wahlHtml() {
     const tag = z.wahlTag, slot = z.wahlSlot;
-    const liste = buchFiltern("alle", z.wahlSuche).filter((r) => slotPasst(r, slot));
     const r0 = z.planId ? buchRezept(z.planId) : null;
     const erlaubt = r0 ? (r0.art === "fruehstueck" ? ["fruehstueck"] : r0.art === "snack" ? ["snack"] : ["mittag", "abend"]) : SLOTS;
     const tagZeile = (n, i) => `<li><div class="fb-tagzeile"><span>${n}</span><div>${erlaubt.map((sl) => {
       const bel = stand.plan[sl][i] ? buchRezept(stand.plan[sl][i])?.name : "";
       return `<button type="button" data-fb-tagwahl="${i}:${sl}">${SLOT_NAMEN[sl]}${bel ? `<small>${esc(bel)}</small>` : ""}</button>`;
     }).join("")}</div></div></li>`;
+    let inhalt;
+    if (tag == null) inhalt = `<ul class="fb-tagwahl">${WOCHE_TAGE.map(tagZeile).join("")}</ul>`;
+    else {
+      const akt = stand.plan[slot][tag] ? buchRezept(stand.plan[slot][tag]) : null;
+      const url = akt ? bild(akt.id) : null;
+      inhalt = `<section class="fb-ersatz">
+          ${akt ? `<div class="fb-ersatz-jetzt"><span class="fb-mini">${url && akt.foto ? `<img src="${esc(url)}" alt="">` : `<span class="fb-platz">${esc(akt.name.slice(0, 1))}</span>`}</span>
+            <span><small class="fb-slot">Jetzt geplant</small><b>${esc(akt.name)}</b></span></div>` : `<p class="fb-hinweis">Hier steht noch nichts.</p>`}
+          <div class="fb-aktionen"><button type="button" class="fb-knopf voll" data-fb-vorschlag>${akt ? "Anderen Vorschlag" : "Vorschlag holen"}</button>
+            ${akt ? `<button type="button" class="fb-knopf leise" data-fb-platz-leer>Entfernen</button>` : ""}</div></section>
+        <h3 class="fb-unter">Oder selbst wählen</h3>
+        <div class="fb-suche"><input type="search" id="fbWahlSuche" placeholder="Gericht suchen" value="${esc(z.wahlSuche)}" autocomplete="off" aria-label="Gericht suchen"></div>
+        <ul class="fb-liste" id="fbWahlListe">${wahlListe(wahlTreffer())}</ul>
+        ${stand.ausschluss.length || stand.maxMinuten ? `<button type="button" class="fb-link" data-fb-alle>${z.wahlAlle ? "Nur Gerichte, die zu meinen Wünschen passen" : "Auch Gerichte außerhalb meiner Wünsche zeigen"}</button>` : ""}`;
+    }
     return `<div class="fb-detail fb-wahlblatt" role="dialog" aria-modal="true" aria-label="Gericht wählen">
       <div class="fb-detail-kopf"><button type="button" class="fb-rund" data-fb-zu aria-label="Schließen">${Z.zurueck}</button>
         <b class="fb-detail-titel">${tag == null ? "Welcher Tag?" : `${WOCHE_TAGE[tag]}, ${SLOT_NAMEN[slot]}`}</b></div>
-      <div class="fb-detail-inhalt">
-        ${tag == null ? `<ul class="fb-tagwahl">${WOCHE_TAGE.map(tagZeile).join("")}</ul>`
-        : `<div class="fb-suche"><input type="search" id="fbWahlSuche" placeholder="Gericht suchen" value="${esc(z.wahlSuche)}" autocomplete="off" aria-label="Gericht suchen"></div>
-           <ul class="fb-liste" id="fbWahlListe">${wahlListe(liste)}</ul>`}
-      </div></div>`;
+      <div class="fb-detail-inhalt">${inhalt}</div></div>`;
   }
-  const wahlListe = (liste) => liste.map((r) => `<li><button type="button" data-fb-setzen="${r.id}"><b>${esc(r.name)}</b><small>${r.minuten} Min</small></button></li>`).join("");
+  const wahlListe = (liste) => liste.length ? liste.map((r) => `<li><button type="button" data-fb-setzen="${r.id}"><b>${esc(r.name)}</b><small>${r.minuten} Min, ${buchWerte(r).proteinG} g Protein</small></button></li>`).join("") : `<li class="fb-leer">Dazu gibt es nichts.</li>`;
 
   function kochHtml() {
     const r = buchRezept(z.koch.id);
@@ -447,6 +479,26 @@ export function familienbuchStarten({ wurzel, lesen, schreiben, bild = () => nul
     if (a("[data-fb-fuellen]")) { aendern(() => { stand.plan = planFuellen(stand.plan, stand.slots, "alle", Date.now() & 0xffff, { ausschluss: stand.ausschluss, maxMinuten: stand.maxMinuten }); stand.gekauft = []; }); toast("Woche gefüllt"); return; }
     if (a("[data-fb-leeren]")) { aendern(() => { stand.plan = planLeer(); stand.gekauft = []; }); return; }
     if ((t = a("[data-fb-raus]"))) { const [i, sl] = t.dataset.fbRaus.split(":"); aendern(() => { stand.plan[sl][Number(i)] = null; stand.gekauft = []; }); return; }
+    if ((t = a("[data-fb-tag]"))) { z.tag = Number(t.dataset.fbTag); zeichnen(); return; }
+    if ((t = a("[data-fb-ersetzen]"))) {
+      const [i, sl] = t.dataset.fbErsetzen.split(":");
+      z.wahl = true; z.wahlTag = Number(i); z.wahlSlot = sl; z.wahlSuche = ""; z.wahlAlle = false; z.planId = null; z.detail = null;
+      blattZeichnen(); blatt.scrollTop = 0; return;
+    }
+    if (a("[data-fb-vorschlag]")) {
+      const sl = z.wahlSlot, tag = z.wahlTag;
+      const id = ersatzVorschlag(stand.plan, sl, tag, wunschObj(), (z.ersatzSeed++ * 7919 + Date.now()) & 0xffff);
+      if (!id) { toast("Dazu gibt es nichts anderes."); return; }
+      aendern(() => { stand.plan[sl][tag] = id; stand.gekauft = []; });
+      return;
+    }
+    if (a("[data-fb-platz-leer]")) {
+      const sl = z.wahlSlot, tag = z.wahlTag;
+      z.wahl = false; z.wahlTag = null;
+      aendern(() => { stand.plan[sl][tag] = null; stand.gekauft = []; });
+      return;
+    }
+    if (a("[data-fb-alle]")) { z.wahlAlle = !z.wahlAlle; blatt.innerHTML = wahlHtml(); return; }
     if ((t = a("[data-fb-wahl]"))) { const [i, sl] = t.dataset.fbWahl.split(":"); z.wahl = true; z.wahlTag = Number(i); z.wahlSlot = sl; z.wahlSuche = ""; z.detail = null; blattZeichnen(); return; }
     if ((t = a("[data-fb-planen]"))) { z.planId = t.dataset.fbPlanen; z.wahl = true; z.wahlTag = null; blattZeichnen(); return; }
     if ((t = a("[data-fb-tagwahl]"))) {
@@ -498,7 +550,7 @@ export function familienbuchStarten({ wurzel, lesen, schreiben, bild = () => nul
       wurzel.querySelector("#fbRaster").innerHTML = listeHtml(buchFiltern(af ? "airfryer" : z.filter, z.suche), af);
     } else if (ev.target.id === "fbWahlSuche") {
       z.wahlSuche = ev.target.value;
-      wurzel.querySelector("#fbWahlListe").innerHTML = wahlListe(buchFiltern("alle", z.wahlSuche).filter((r) => slotPasst(r, z.wahlSlot)));
+      wurzel.querySelector("#fbWahlListe").innerHTML = wahlListe(wahlTreffer());
     }
   });
 

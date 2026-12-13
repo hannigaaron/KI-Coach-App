@@ -5642,3 +5642,8 @@ button.kr-zelle { display: grid; grid-template-rows: auto 1fr; justify-items: ce
   :root:not([data-theme="dark"]) .td-etikett, :root:not([data-theme="dark"]) .td-fuss { color: #1e7fa8; }
   :root:not([data-theme="dark"]) .td-etikett i, :root:not([data-theme="dark"]) .td-fuss i { background: #1e7fa8; }
 }
+
+/* Familienbuch in daevo: die Tabs sitzen ganz unten am Bildschirm, über die ganze Breite. Das Padding der Ansicht schob sie sonst eine Handbreit nach oben. */
+.view[data-view="familienbuch"] > .scroll { padding-bottom: 0; }
+[data-view="familienbuch"] .fb-tabs { margin: 0 -16px; padding-bottom: env(safe-area-inset-bottom); }
+[data-view="familienbuch"] .fb-seite { padding-bottom: 24px; }
