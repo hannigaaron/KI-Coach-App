@@ -6753,3 +6753,18 @@ entsteht, sofort nach Todoist, `aufgabeNachTodoist` in `assistant.js`,
 Wochenrückblick. Danach liegt sie nur als Todoist Aufgabe vor, nicht
 doppelt. Wichtig wird P2, P1 setzt der Nutzer selbst. Scheitert Todoist,
 bleibt sie in daevo und die Antwort sagt es.
+
+## To-dos, ein Schritt zur Zeit
+
+`apps/pwa/js/todos.js`, Ansicht `todos` (Menü, Alltag, vor Dein Tag), Wurzel `#todosWurzel`,
+`renderTodos` in `app.js`. Gross steht nur die erste Aufgabe von heute in Markenfarbe:
+Titel, Frist und Dauer, "Erledigt", "Auf morgen", "Streichen". Zwei weitere stehen
+blass darunter, der Rest ist eine Zahl, alles andere ist unter "Kann warten"
+zugeklappt. Hakt man ab, gleitet die Karte hinaus (260 ms, mit weniger Bewegung sofort)
+und die nächste kommt herein, mit "Rückgängig" wie überall. Gerechnet wird nichts
+dort: die Reihenfolge ist `aufgabenPlan()`, dieselbe wie im Briefing und auf Dein Tag,
+`fokusModell` wählt nur aus. Ist heute alles getan, steht die erste Aufgabe von morgen
+nur als Ausblick da, nie als Auftrag. Todoist Aufgaben haben nur "Erledigt", wie auf
+Dein Tag. Die Idee kommt von "daevo sortiert" auf der Website, die Umsetzung ist eigen.
+Dein Tag trägt einen Knopf "Nur der nächste Schritt". Im Browser geprüft, nicht auf dem
+Gerät. Offen: das Briefing selbst ist unverändert.
