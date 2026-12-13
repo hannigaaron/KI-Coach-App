@@ -1296,6 +1296,19 @@ try {
     </div>
   </section>
 
+  <!-- To-dos: ein Schritt zur Zeit. Die Karte und die Liste darunter baut js/todos.js,
+       die Reihenfolge kommt aus dem Rechenkern. -->
+  <section class="view" data-view="todos" hidden>
+    <header class="bar"><button class="icon-btn back" data-back aria-label="Zurück"><span class="chev"></span></button><h1>To-dos</h1><div class="bar-spacer"></div></header>
+    <div class="scroll">
+      <div class="todos" id="todosWurzel" aria-live="polite"></div>
+      <form class="tag-neu" id="todoForm" autocomplete="off">
+        <input id="todoText" type="text" placeholder="Aufgabe sagen oder tippen" aria-label="Neue Aufgabe">
+        <button type="submit" class="tag-neu-knopf" aria-label="Aufgabe anlegen"><span class="ci-plus" aria-hidden="true"></span></button>
+      </form>
+    </div>
+  </section>
+
   <section class="view" data-view="tag" hidden>
     <header class="bar"><button class="icon-btn back" data-back aria-label="Zurück"><span class="chev"></span></button><h1>Dein Tag</h1><div class="bar-spacer"></div></header>
     <div class="scroll">
@@ -1316,7 +1329,7 @@ try {
       <!-- Die Aufgaben stehen oben: das ist der Grund, warum jemand diese Seite
            öffnet. Kopf leeren ist ein Werkzeug für einen bestimmten Moment und
            steht deshalb unten. -->
-      <div class="tag-kopf-zeile"><h2 class="section-title tag-kopf" id="aufgabenKopf">Aufgaben</h2><button type="button" class="ghost kr-mini" id="btnTodoistTag">In Todoist öffnen</button></div>
+      <div class="tag-kopf-zeile"><h2 class="section-title tag-kopf" id="aufgabenKopf">Aufgaben</h2><button type="button" class="ghost kr-mini" data-go="todos">Nur der nächste Schritt</button><button type="button" class="ghost kr-mini" id="btnTodoistTag">In Todoist öffnen</button></div>
       <ul class="list tag-aufgaben" id="aufgabenHeute"></ul>
       <h2 class="section-title tag-kopf" id="aufgabenMorgenKopf">Kann bis morgen warten</h2>
       <ul class="list tag-aufgaben" id="aufgabenMorgen"></ul>
@@ -2087,6 +2100,7 @@ try {
         <button type="button" class="menu-zurueck" data-menu-zurueck><span class="chev"></span>Menü</button>
         <h2 class="menu-seitentitel">Alltag</h2>
         <div class="menu-liste">
+          <button class="menu-zeile" data-go="todos"><span class="menu-sym" data-sym="haken"></span><span><b>To-dos</b><small>Der nächste Schritt, sortiert</small></span></button>
           <button class="menu-zeile" data-go="tag"><span class="menu-sym" data-sym="sonne"></span><span><b>Dein Tag</b><small>Briefing und Aufgaben</small></span></button>
           <button class="menu-zeile" data-go="kalender"><span class="menu-sym" data-sym="kalender"></span><span><b>Kalender</b><small>Termine, Lücken, Mahlzeiten</small></span></button>
           <button class="menu-zeile" data-go="balance"><span class="menu-sym" data-sym="waage"></span><span><b>Balance</b><small>Wo deine Zeit hingeht</small></span></button>
