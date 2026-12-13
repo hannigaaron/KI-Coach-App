@@ -1288,7 +1288,7 @@ Drei Teile aus einer Quelle:
 Ganzer Tag statt nur Abendessen (Dezember 2026): Der Wochenplan hat je Tag
 Frühstück, Mittag, Snack dazwischen und Abend (`Slot`, `Mahlzeitenplan`,
 `planFuellen`). `BUCH` trägt jetzt jedes Frühstück und jeden Snack aus `REZEPTE`
-(77 Rezepte, 67 Fotos, zehn ohne Foto zeigen den Buchstaben, meist Snacks).
+(77 Rezepte, alle mit Foto).
 Frühstück plant nur Frühstücke, Snack nur Snacks, Mittag und Abend nur
 Hauptgerichte. Ein Gericht steht in der Woche
 höchstens einmal je Mahlzeit und nie zweimal am selben Tag, solange die Auswahl
@@ -6753,3 +6753,5 @@ entsteht, sofort nach Todoist, `aufgabeNachTodoist` in `assistant.js`,
 Wochenrückblick. Danach liegt sie nur als Todoist Aufgabe vor, nicht
 doppelt. Wichtig wird P2, P1 setzt der Nutzer selbst. Scheitert Todoist,
 bleibt sie in daevo und die Antwort sagt es.
+
+Rezeptfotos Dezember 2026: die letzten zehn (zwei Frühstücke, acht Snacks) sind für daevo erzeugt, Higgsfield, GPT Image 2.6, `quality: high`, zwei Fotos des Bestands als Stilvorlage, je ein Versuch. Markenprodukte tragen weder Schrift noch Logo auf den Bildern. Jetzt hat jedes der 77 Rezepte im Buch ein Foto.

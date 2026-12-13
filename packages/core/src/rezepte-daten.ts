@@ -293,12 +293,12 @@ export const REZEPTE: Rezept[] = [
     schritte: ["Eier verquirlen und in wenig Öl zu Rührei stocken lassen.", "Wrap kurz in der Pfanne warm machen.", "Rührei, Schinken und Tomatenscheiben darauf legen und einrollen."],
   },
   {
-    id: "brot-huettenkaese", name: "Vollkornbrot mit Hüttenkäse, Tomate und Gurke", art: "fruehstueck", minuten: 5, geraete: [],
+    id: "brot-huettenkaese", foto: true, name: "Vollkornbrot mit Hüttenkäse, Tomate und Gurke", art: "fruehstueck", minuten: 5, geraete: [],
     zutaten: [{ z: "vollkornbrot", g: 90 }, { z: "huettenkaese", g: 150 }, { z: "tomate", g: 100 }, { z: "gurke", g: 80 }],
     schritte: ["Hüttenkäse auf die Brotscheiben streichen.", "Tomate und Gurke in Scheiben darauf legen.", "Mit Salz und Pfeffer würzen."],
   },
   {
-    id: "skyr-apfel-zimt", name: "Skyr mit Apfel, Zimt und Hafer", art: "fruehstueck", minuten: 5, geraete: [],
+    id: "skyr-apfel-zimt", foto: true, name: "Skyr mit Apfel, Zimt und Hafer", art: "fruehstueck", minuten: 5, geraete: [],
     zutaten: [{ z: "skyr", g: 250 }, { z: "apfel", g: 150 }, { z: "haferflocken", g: 30 }, { z: "zimt", g: 2 }],
     schritte: ["Apfel klein würfeln.", "Mit Skyr und Haferflocken mischen.", "Zimt darüber streuen."],
   },
@@ -360,42 +360,42 @@ export const REZEPTE: Rezept[] = [
   // Snacks. Die mit standard stammen aus der Liste von Coach Aaron, Zucker
   // nur ums Training.
   {
-    id: "proteinshake", name: "Proteinshake", art: "snack", minuten: 2, geraete: [], standard: true,
+    id: "proteinshake", foto: true, name: "Proteinshake", art: "snack", minuten: 2, geraete: [], standard: true,
     zutaten: [{ z: "whey", g: 30 }, { z: "milch", g: 300 }],
     schritte: ["Whey mit Milch im Shaker kräftig schütteln.", "Wer weniger Kalorien will, nimmt Wasser statt Milch."],
   },
   {
-    id: "proteinriegel", name: "Proteinriegel", art: "snack", minuten: 1, geraete: [], standard: true,
+    id: "proteinriegel", foto: true, name: "Proteinriegel", art: "snack", minuten: 1, geraete: [], standard: true,
     zutaten: [{ z: "proteinriegel", g: 45 }],
     schritte: ["Einen Riegel mit mindestens 15 g Protein nehmen.", "Die Werte stehen auf der Packung, im Zweifel den Barcode scannen."],
   },
   {
-    id: "skyr-beeren-flavour", name: "Skyr mit Beeren und Flavour Pulver", art: "snack", minuten: 3, geraete: [], standard: true,
+    id: "skyr-beeren-flavour", foto: true, name: "Skyr mit Beeren und Flavour Pulver", art: "snack", minuten: 3, geraete: [], standard: true,
     zutaten: [{ z: "skyr", g: 250 }, { z: "beeren", g: 100 }],
     schritte: ["Skyr mit einem Teelöffel Flavour Pulver glatt rühren.", "Beeren darauf geben. Das Pulver ist nicht mitgerechnet, die Werte stehen auf der Dose."],
   },
   {
-    id: "griesspudding-hp", name: "High Protein Grießpudding", art: "snack", minuten: 1, geraete: [], standard: true,
+    id: "griesspudding-hp", foto: true, name: "High Protein Grießpudding", art: "snack", minuten: 1, geraete: [], standard: true,
     zutaten: [{ z: "griesspudding_hp", g: 200 }, { z: "zimt", g: 1 }],
     schritte: ["Einen Becher High Protein Grießpudding nehmen.", "Nach Geschmack mit Zimt bestreuen."],
   },
   {
-    id: "proteinpudding", name: "High Protein Pudding mit Beeren", art: "snack", minuten: 1, geraete: [], standard: true,
+    id: "proteinpudding", foto: true, name: "High Protein Pudding mit Beeren", art: "snack", minuten: 1, geraete: [], standard: true,
     zutaten: [{ z: "proteinpudding", g: 200 }, { z: "beeren", g: 50 }],
     schritte: ["Einen Becher High Protein Pudding nehmen.", "Beeren darauf geben."],
   },
   {
-    id: "reiswaffeln-zimt", name: "Reiswaffeln mit Zimt", art: "snack", minuten: 1, geraete: [], standard: true, zucker: true,
+    id: "reiswaffeln-zimt", foto: true, name: "Reiswaffeln mit Zimt", art: "snack", minuten: 1, geraete: [], standard: true, zucker: true,
     zutaten: [{ z: "reiswaffeln", g: 16 }, { z: "zimt", g: 1 }],
     schritte: ["Zwei Reiswaffeln nehmen und mit Zimt bestreuen.", "Am besten 30 bis 60 Minuten vor dem Training oder direkt danach."],
   },
   {
-    id: "datteln", name: "Datteln", art: "snack", minuten: 1, geraete: [], standard: true, zucker: true,
+    id: "datteln", foto: true, name: "Datteln", art: "snack", minuten: 1, geraete: [], standard: true, zucker: true,
     zutaten: [{ z: "datteln", g: 30 }],
     schritte: ["Zwei bis drei Datteln essen.", "Schneller Zucker, am besten vor oder direkt nach dem Training."],
   },
   {
-    id: "banane-snack", name: "Banane", art: "snack", minuten: 1, geraete: [], standard: true, zucker: true,
+    id: "banane-snack", foto: true, name: "Banane", art: "snack", minuten: 1, geraete: [], standard: true, zucker: true,
     zutaten: [{ z: "banane", g: 120 }],
     schritte: ["Eine Banane essen.", "Am besten vor oder direkt nach dem Training."],
   },
