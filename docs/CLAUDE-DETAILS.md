@@ -1261,8 +1261,7 @@ und die Zahlen der Vorlage (Klientinnen, Bewertungen) stehen nirgends.
 Drei Teile aus einer Quelle:
 
 - `packages/core/src/familienbuch.ts` rechnet. `BUCH` sind alle Hauptgerichte
-  aus `REZEPTE` plus vier süsse Frühstücke und zwei Rührei Frühstücke, kein
-  zweiter Rezeptbestand. Die Tags (`KINDER`, `NUDELN` und so weiter) sind von
+  und Frühstücke aus `REZEPTE`, kein zweiter Rezeptbestand. Die Tags (`KINDER`, `NUDELN` und so weiter) sind von
   Hand gesetzt, `schnell` und `ofen` kommen aus den Daten des Rezepts. Ein Kind
   zählt 0,6 Portionen (`KIND_FAKTOR`), eine Regel der App und keine Studie. Eine
   Portion im Rezept ist eine Erwachsenenportion. `wocheFuellen` ist
@@ -1285,6 +1284,21 @@ Drei Teile aus einer Quelle:
   `coaching.url`: leer heisst, das Buch zeigt kein Angebot. Das Impressum wird
   beim Bauen aus `apps/pwa/rechtliches` übernommen, es gibt keine zweite Kopie
   der Anschrift.
+
+Ganzer Tag statt nur Abendessen (Dezember 2026): Der Wochenplan hat je Tag
+Frühstück, Mittag, Snack dazwischen und Abend (`Slot`, `Mahlzeitenplan`,
+`planFuellen`). `BUCH` trägt jetzt jedes Frühstück und jeden Snack aus `REZEPTE`
+(77 Rezepte, 67 Fotos, zehn ohne Foto zeigen den Buchstaben, meist Snacks).
+Frühstück plant nur Frühstücke, Snack nur Snacks, Mittag und Abend nur
+Hauptgerichte. Ein Gericht steht in der Woche
+höchstens einmal je Mahlzeit und nie zweimal am selben Tag, solange die Auswahl
+reicht. Ältere Stände trugen nur `woche`, sie werden beim Lesen zum Abendessen
+(`standBereinigen`). Der Kurzstart fragt jetzt vier Dinge, die Mahlzeiten
+(`stand.slots`, mindestens eine) sind die zweite. Die Wochensumme zeigt mit
+mehreren Mahlzeiten den Tag, gerechnet nur aus Tagen, an denen alle gewählten
+Mahlzeiten stehen, sonst den Schnitt je Gericht. "In die Woche" aus
+dem Detail fragt Tag und Mahlzeit, ein Frühstück nur den Morgen, ein Hauptgericht
+Mittag oder Abend. Im Browser geprüft, nicht auf dem Gerät.
 
 Ausbau im Dezember 2026 nach dem Blick auf eine fremde Rezeptseite (nur Ideen,
 Texte und Zahlen sind eigen): Kalorien und Protein je Erwachsenenportion auf jeder
