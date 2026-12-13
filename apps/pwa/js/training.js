@@ -578,7 +578,6 @@ export function trainingHtml(entwurf, log, { menue = false, vorschlaege = [], pa
     : titel;
   return `${fortschritt}<div class="tr-leiste">${leiste}</div>
     ${kopf}
-    ${menueHtml}
     ${warnung ? `<p class="tr-warnung" role="note"><b>Achtung</b>${esc(warnung)}</p>` : ""}
     <div class="tr-tabelle">
       <div class="tr-kopf"><span>#</span>${kopfKnopf("last", masse.last === "ohne" ? "KG" : L.kopf, einheitWahl)}${kopfKnopf("menge", M.kopf, einheitWahl)}<span>${mitWdh ? "RIR" : ""}</span><span></span></div>
@@ -587,6 +586,7 @@ export function trainingHtml(entwurf, log, { menue = false, vorschlaege = [], pa
       <div class="tr-satzknoepfe"><button type="button" class="tr-satz-plus" data-tr-satz="dazu" aria-label="Satz hinzufügen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6v12M6 12h12"/></svg></button></div>
     </div>
     <label class="tr-notiz"><span>Notiz</span><textarea rows="1" maxlength="500" data-tr-notiz placeholder="Etwa Sitz auf 4, Griff eng, Schulter zieht">${esc(u.notiz ?? "")}</textarea></label>
+    ${menueHtml}
     ${vorher}
     ${letzt ? `<details class="tr-entwicklung" data-tr-entwicklung${entwicklung ? " open" : ""}><summary>Fortschritt ansehen</summary>${entwicklung ? fortschrittHtml(log, u.id, entwurf.datum) : ""}</details>` : ""}
     <p class="tr-rir-hilfe">${mitWdh ? "RIR heißt Wiederholungen in Reserve: wie viele noch gegangen wären, bevor nichts mehr geht. " : ""}Ein Tipp auf ${esc(mitWdh ? "KG oder WDH" : `${L.kopf} oder ${M.kopf}`)} wechselt die Einheit, etwa auf Sekunden, Minuten oder Stufe.</p>
@@ -657,6 +657,8 @@ export function trainingStarten({ plan: planSpeicher, log: logSpeicher, entwurfS
   const auswahl = () => (entwurf ? auswahlListe(suche, entwurf, logSpeicher.lesen(), wunsch()) : []);
 
   const merken = () => { if (!entwurf?.rueckblick) entwurfSpeicher.schreiben(entwurf); };
+  // Das Menü steht unter den Sätzen. Beim Öffnen springt die Ansicht hin, sonst liegt es unterhalb des Bildschirms.
+  let zumMenue = false;
   const zeichnen = () => {
     if (!entwurf) return;
     titel.textContent = entwurf.rueckblick
@@ -674,6 +676,7 @@ export function trainingStarten({ plan: planSpeicher, log: logSpeicher, entwurfS
     // Ohne Übung gibt es weder Pause noch Weiter. Eine leere Leiste sähe aus
     // wie ein Knopf, der nicht geladen hat.
     fuss.hidden = !fuss.innerHTML;
+    if (zumMenue) { zumMenue = false; inhalt.querySelector(".tr-menue")?.scrollIntoView({ block: "start", behavior: "smooth" }); }
   };
   const pauseStopp = () => { clearInterval(uhr); if (pause) { pauseMitteilungAus(); pauseGeaendert?.(null); } pause = null; };
   const pauseStart = (sek) => {
@@ -823,7 +826,7 @@ export function trainingStarten({ plan: planSpeicher, log: logSpeicher, entwurfS
       entwurf = satzWeg(entwurf, entwurf.aktiv, Number(k.dataset.trSatzweg));
     } else if ((k = z("[data-tr-satz]"))) {
       entwurf = k.dataset.trSatz === "dazu" ? satzDazu(entwurf, entwurf.aktiv) : satzWeg(entwurf, entwurf.aktiv);
-    } else if (z("[data-tr-menue]")) menue = !menue;
+    } else if (z("[data-tr-menue]")) { menue = !menue; zumMenue = menue; }
     else if (z("[data-tr-steigern]")) {
       const u = entwurf.uebungen[entwurf.aktiv];
       entwurf = steigerungUebernehmen(entwurf, entwurf.aktiv, steigerung(letzteEinheit(logSpeicher.lesen(), u.id, entwurf.datum), u.ziel.wdh, u.ziel.reserve));
