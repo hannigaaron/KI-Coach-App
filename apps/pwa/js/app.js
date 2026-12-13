@@ -100,6 +100,7 @@ import { einheitenAnwenden, einheitenMerken, anteilAmZiel, eigeneLebensmittel, e
 import { abschlussDaten, abschlussHtml, storyTeilen } from "./abschluss.js";
 import { UEBUNGEN } from "./uebungen-daten.js";
 import { sortiertHtml, sortiertGezeigt } from "./sortierung.js";
+import { fokusModell, todosHtml } from "./todos.js";
 import { karteHtml, kachelStand, tagebuchHtml, wocheEnergie, wocheHtml } from "./checkin-ansicht.js";
 import { gruppieren, profilUnter, profilZeilen, uebersichtHtml } from "./profil-ansicht.js";
 import { tageLeisteHtml, tagZeile, zeitleisteHtml } from "./kalender-zeitleiste.js";
@@ -1058,7 +1059,7 @@ document.addEventListener("visibilitychange", () => {
  * jemand später hinzufügt, bekommt damit einen vernünftigen Übergang, ohne
  * dass er daran denken muss.
  */
-const ANSICHT_TIEFE = ["assistant", "gespraeche", "heute", "essen", "rezepte", "familienbuch", "tag", "balance", "bereitschaft", "schlaf", "zyklus", "checkin", "wochencheck", "bericht", "profil", "reflexion"];
+const ANSICHT_TIEFE = ["assistant", "gespraeche", "heute", "essen", "rezepte", "familienbuch", "tag", "todos", "balance", "bereitschaft", "schlaf", "zyklus", "checkin", "wochencheck", "bericht", "profil", "reflexion"];
 
 let letzteAnsicht = "assistant";
 
@@ -1101,6 +1102,7 @@ function showView(name) {
   if (name === "einkauf") renderEinkauf();
   if (name === "rezepte") rezepte.zeichnen();
   if (name === "familienbuch") familienbuch.neuLesen();
+  if (name === "todos") { renderTodos(); if (todoistVerbunden()) todoistAktualisieren().then(() => { if (document.querySelector('.view[data-view="todos"]:not([hidden])')) renderTodos(); }); }
   // Der Health Abschnitt steht auf der Kalenderseite. Ohne den Aufruf hier
   // blieb sein Stand leer, solange man nicht vorher im Profil war.
   if (name === "kalender") { renderKalender(); healthStandZeigen(); }
@@ -1167,6 +1169,7 @@ function refreshAll() {
   if (name === "reflexion") renderMemories();
   if (name === "einkauf") renderEinkauf();
   if (name === "kalender") renderKalender();
+  if (name === "todos") renderTodos();
   if (name === "tag") {
     renderTag();
     // Ab 17 Uhr steht der Blick auf morgen vorn, morgens das Briefing für heute.
@@ -5095,6 +5098,7 @@ $("btnBalanceZiele").addEventListener("click", () => {
  */
 function renderTag() {
   const plan = aufgabenPlan();
+  renderTodos();
 
   fuelleAufgaben("aufgabenHeute", plan.heute, "Heute steht nichts mehr an.", { heute: true });
   const warten = [...plan.morgen, ...plan.spaeter];
@@ -5116,6 +5120,62 @@ function renderTag() {
     ? `Heute schon beantwortet: ${herausGemacht.note}`
     : "Die Antwort geht an den Coach, der darauf eingeht.";
 }
+
+/**
+ * To-dos: ein Schritt zur Zeit. Die Ansicht wählt nur aus, die Reihenfolge
+ * kommt aus `aufgabenPlan()`. Nach dem Abhaken gleitet die Karte hinaus und die
+ * nächste kommt herein, höchstens 260 Millisekunden, mit weniger Bewegung sofort.
+ */
+function renderTodos(animiert = false) {
+  const wurzel = $("todosWurzel");
+  if (!wurzel) return;
+  const html = todosHtml(fokusModell(aufgabenPlan()), { heuteIso: todayIso(), tagGesagt, minutenKurz });
+  wurzel.innerHTML = html;
+  if (animiert) wurzel.querySelector(".td-karte")?.classList.add("td-neu");
+}
+
+$("todosWurzel")?.addEventListener("click", async (ev) => {
+  const t = ev.target.closest("[data-todo-erledigt],[data-todo-morgen],[data-todo-streichen]");
+  if (!t) return;
+  const karte = t.closest(".td-karte");
+  const weg = (fn) => {
+    const reduziert = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    karte?.classList.add("td-weg");
+    return new Promise((fertig) => setTimeout(async () => { await fn(); renderTodos(true); refreshAll(); fertig(); }, reduziert ? 0 : 260));
+  };
+  if (t.dataset.todoErledigt) {
+    const id = t.dataset.todoErledigt;
+    for (const b of karte.querySelectorAll("button")) b.disabled = true;
+    spueren("leicht");
+    let ergebnis;
+    await weg(async () => { ergebnis = await aufgabeErledigen(id); });
+    abgehaktMelden(ergebnis, () => { renderTodos(true); refreshAll(); });
+  } else if (t.dataset.todoMorgen) {
+    const id = t.dataset.todoMorgen;
+    const a = aufgabenPlan().heute.find((x) => x.id === id);
+    await weg(() => aufgabeVerschieben(id, tagIn(1)));
+    toast(`Auf morgen verschoben${a ? `: ${a.text}` : ""}`);
+  } else if (t.dataset.todoStreichen) {
+    const id = t.dataset.todoStreichen;
+    const a = aufgabenPlan().heute.find((x) => x.id === id);
+    await weg(() => aufgabeLoeschen(id));
+    toast(`Gestrichen${a ? `: ${a.text}` : ""}`);
+  }
+});
+
+$("todoForm")?.addEventListener("submit", async (ev) => {
+  ev.preventDefault();
+  const feld = $("todoText"), text = feld.value.trim();
+  if (text.length < 3) { toast("Schreib kurz, was zu tun ist."); return; }
+  feld.disabled = true;
+  try {
+    const ergebnis = await aufgabeAnlegenEingestuft(text);
+    if (!ergebnis) { toast("Das war zu kurz."); return; }
+    feld.value = "";
+    renderTodos(true);
+    refreshAll();
+  } finally { feld.disabled = false; }
+});
 
 const AUFGABE_ZEICHEN = {
   haken: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>',

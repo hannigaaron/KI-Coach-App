@@ -5603,3 +5603,42 @@ button.kr-zelle { display: grid; grid-template-rows: auto 1fr; justify-items: ce
 [data-view="familienbuch"] .fb-seite { padding-top: 4px; }
 [data-view="familienbuch"] .fb-kopf h1 { font-size: var(--t-2xl, 26px); }
 [data-view="familienbuch"] .fb-blatt, [data-view="familienbuch"] .fb-koch { --fb-bg: var(--bg); background: var(--bg); }
+
+/* To-dos: ein Schritt zur Zeit. Die helle Karte ist die einzige Fläche in Markenfarbe, damit der Blick dort landet. */
+.todos { display: grid; gap: 14px; padding: 8px 0 18px; }
+.td-etikett { display: flex; align-items: center; gap: 10px; margin: 6px 0 0; font-size: 12px; font-weight: 700; letter-spacing: .16em; text-transform: uppercase; color: var(--brand); }
+.td-etikett i, .td-fuss i { width: 8px; height: 8px; border-radius: 50%; background: var(--brand); flex: none; }
+.td-etikett span { color: var(--muted); letter-spacing: .06em; font-weight: 600; }
+.td-etikett.klein { color: var(--muted); margin-top: 10px; }
+.td-karte { position: relative; padding: 22px 20px 16px; border-radius: 24px; background: var(--brand); color: #0b0d10; box-shadow: 0 18px 48px -18px color-mix(in srgb, var(--brand) 70%, transparent); transition: transform .26s var(--kurve, ease), opacity .26s var(--kurve, ease); }
+.td-karte h2 { margin: 0; font-size: 26px; line-height: 1.15; font-weight: 700; letter-spacing: -.01em; overflow-wrap: anywhere; }
+.td-meta { margin: 10px 0 0; font-size: 12.5px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: rgba(11, 13, 16, .72); }
+.td-warum { margin: 8px 0 0; font-size: 14px; line-height: 1.45; color: rgba(11, 13, 16, .78); }
+.td-aktionen { display: flex; gap: 10px; margin-top: 18px; }
+.td-knopf { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 50px; padding: 0 20px; border-radius: 999px; border: 0; font: inherit; font-weight: 700; font-size: 16px; cursor: pointer; }
+.td-knopf.voll { flex: 1; background: #0b0d10; color: var(--brand); }
+.td-knopf.leise { background: rgba(11, 13, 16, .12); color: #0b0d10; }
+.td-streichen { display: block; margin: 10px auto 0; border: 0; background: none; color: rgba(11, 13, 16, .6); font: inherit; font-size: 13px; text-decoration: underline; cursor: pointer; padding: 6px 10px; }
+.td-weg { opacity: 0; transform: translateY(-14px) scale(.98); }
+.td-neu { animation: td-rein .32s var(--kurve, ease) both; }
+@keyframes td-rein { from { opacity: 0; transform: translateY(16px); } to { opacity: 1; transform: none; } }
+.td-danach { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; counter-reset: d; }
+.td-danach li, .td-warten li { display: grid; gap: 2px; padding: 14px 16px; border-radius: 16px; background: color-mix(in srgb, var(--text) 5%, transparent); color: var(--muted); }
+.td-danach li:nth-child(2) { opacity: .7; }
+.td-danach small, .td-warten small { font-size: 12.5px; color: var(--muted); opacity: .85; }
+.td-rest { margin: 0; font-size: 13px; color: var(--muted); }
+.td-warten { margin-top: 4px; }
+.td-warten summary { cursor: pointer; font-size: 13px; font-weight: 700; color: var(--muted); letter-spacing: .06em; padding: 6px 2px; }
+.td-warten ul { display: grid; gap: 8px; margin: 10px 0 0; padding: 0; list-style: none; }
+.td-fuss { display: flex; align-items: center; gap: 10px; margin: 8px 0 0; font-size: 12px; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; color: var(--brand); }
+.td-leer, .td-fertig { display: grid; gap: 6px; padding: 22px 20px; border-radius: 24px; background: color-mix(in srgb, var(--text) 6%, transparent); }
+.td-leer b, .td-fertig b { font-size: 22px; }
+.td-leer span, .td-fertig span { color: var(--muted); line-height: 1.45; }
+@media (prefers-reduced-motion: reduce) { .td-karte, .td-neu { transition: none; animation: none; } }
+/* Logoblau trägt auf hellem Grund keinen Text (1,57 zu 1), dort gilt das dunkle Blau. */
+:root[data-theme="light"] .td-etikett, :root[data-theme="light"] .td-fuss { color: #1e7fa8; }
+:root[data-theme="light"] .td-etikett i, :root[data-theme="light"] .td-fuss i { background: #1e7fa8; }
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme="dark"]) .td-etikett, :root:not([data-theme="dark"]) .td-fuss { color: #1e7fa8; }
+  :root:not([data-theme="dark"]) .td-etikett i, :root:not([data-theme="dark"]) .td-fuss i { background: #1e7fa8; }
+}
