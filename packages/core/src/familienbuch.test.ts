@@ -88,7 +88,7 @@ test("unbekannte Kennungen im gespeicherten Stand fallen heraus", () => {
 });
 
 import { AIRFRYER, airfryerKurz } from "./airfryer.js";
-import { SLOTS, planFuellen, planLeer, slotPasst, slotsBereinigen, AUSSCHLUESSE, GANG, GANG_FOLGE, PROTEIN_VIEL_G, buchWerte, wahlPasst } from "./familienbuch.js";
+import { ersatzVorschlag, SLOTS, planFuellen, planLeer, slotPasst, slotsBereinigen, AUSSCHLUESSE, GANG, GANG_FOLGE, PROTEIN_VIEL_G, buchWerte, wahlPasst } from "./familienbuch.js";
 import { ZUTATEN } from "./rezepte-daten.js";
 import { airfryerFuer } from "./familienbuch.js";
 
@@ -231,4 +231,28 @@ test("Buch: Snacks sind drin und liegen als Mahlzeit zwischen Mittag und Abend",
 test("Buch: jedes Frühstück ist drin und trägt den Filter Frühstück", () => {
   const f = buchFiltern("fruehstueck");
   assert.ok(f.length >= 15 && f.every((r) => r.art === "fruehstueck"));
+});
+
+test("Ersatz: ein anderes Gericht für denselben Platz, passend zur Mahlzeit, nie das aktuelle und nie doppelt am Tag", () => {
+  const p = planFuellen(planLeer(), [...SLOTS], "alle", 8);
+  for (const slot of SLOTS) {
+    for (let tag = 0; tag < 7; tag++) {
+      for (const seed of [1, 2, 3]) {
+        const id = ersatzVorschlag(p, slot, tag, undefined, seed)!;
+        assert.ok(id && slotPasst(buchRezept(id)!, slot), `${slot} ${tag}`);
+        assert.notEqual(id, p[slot][tag]);
+        for (const anderer of SLOTS.filter((x) => x !== slot)) assert.notEqual(id, p[anderer][tag]);
+      }
+    }
+  }
+});
+
+test("Ersatz: ein leerer Platz bekommt einen Vorschlag, Wünsche gelten, ohne Treffer kommt null", () => {
+  assert.ok(ersatzVorschlag(planLeer(), "snack", 0, undefined, 4));
+  const vegan = { ausschluss: ["vegan"], maxMinuten: null };
+  for (const seed of [1, 2, 3, 4, 5]) {
+    const id = ersatzVorschlag(planLeer(), "abend", 2, vegan, seed);
+    if (id) assert.ok(wahlPasst(buchRezept(id)!, vegan), id);
+  }
+  assert.equal(ersatzVorschlag(planLeer(), "snack", 0, { ausschluss: ["vegan", "glutenfrei", "sojafrei", "nussfrei"], maxMinuten: 0 }, 1), null);
 });

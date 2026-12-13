@@ -273,6 +273,25 @@ export function planFuellen(plan: Mahlzeitenplan, slots: Slot[], filter: "alle" 
   return aus;
 }
 
+/**
+ * Ein anderes Gericht für einen Platz im Plan. Bevorzugt eines, das in dieser
+ * Mahlzeit in der Woche noch nicht steht und am selben Tag nicht schon in einer
+ * anderen Mahlzeit. Reicht die Auswahl dafür nicht, darf es sich in der Woche
+ * wiederholen, am selben Tag nie. Das aktuelle Gericht kommt nie zurück. Die
+ * Wünsche gelten immer. `null`, wenn nichts passt.
+ */
+export function ersatzVorschlag(plan: Mahlzeitenplan, slot: Slot, tag: number, wahl?: BuchWahl, seed = 1): string | null {
+  const p = planBereinigen(plan);
+  const aktuell = p[slot][tag] ?? null;
+  const amTag = new Set(SLOTS.filter((x) => x !== slot).map((x) => p[x][tag]).filter((x): x is string => !!x));
+  const inWoche = new Set(p[slot].filter((x): x is string => !!x));
+  const pool = BUCH.filter((r) => slotPasst(r, slot) && (!wahl || wahlPasst(r, wahl)) && r.id !== aktuell && !amTag.has(r.id));
+  const neu = pool.filter((r) => !inWoche.has(r.id));
+  const aus = neu.length ? neu : pool;
+  if (!aus.length) return null;
+  return aus[Math.floor(zufall(seed)() * aus.length) % aus.length]!.id;
+}
+
 /** Wo im Supermarkt eine Zutat liegt. Die Reihenfolge ist die des Wegs durch den Laden: erst Frisches, zuletzt Öl und Gewürze. */
 export type Gang = "obst" | "fleisch" | "kuehl" | "tiefkuehl" | "trocken" | "konserven" | "sonstiges";
 export const GANG_FOLGE: Gang[] = ["obst", "fleisch", "kuehl", "tiefkuehl", "trocken", "konserven", "sonstiges"];
