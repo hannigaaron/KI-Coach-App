@@ -535,17 +535,28 @@ export function trainingHtml(entwurf, log, { menue = false, vorschlaege = [], pa
     ? `${steigernHtml}<div class="tr-vorher"><p>${esc(datumKurz(letzt.datum))}${letzt.einheit ? ` · ${esc(letzt.einheit)}` : ""}</p>
         ${vorherTabelle(letzt)}</div>`
     : entwurf.rueckblick ? "" : `<p class="tr-erstes">Das erste Mal mit dieser Übung. Ab dem nächsten Mal steht hier, was du gemacht hast.</p>`;
+  const LUPE = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg>';
+  // Ersatz: Foto, Name, Gerät in der Akzentfarbe. Linien statt grauer Kästen, die gesuchte Übung als einzige gefüllte Fläche.
+  const ersatzZeile = (v, i) => {
+    const b = nachId.get(v.id);
+    return `<button type="button" role="menuitem" class="tr-ersatz tr-wahl" data-tr-ersatz="${esc(v.id)}">
+        <span class="tr-wahl-bild">${b ? `<img src="${esc(vorschauPfad(b))}" alt="" loading="lazy" decoding="async">` : `<span>${esc(v.name.slice(0, 1))}</span>`}</span>
+        <span class="tr-wahl-text"><b>${esc(v.name)}</b><span>${esc(GERAETE[v.equipment] ?? v.equipment)}</span></span>
+        ${i === 0 ? '<em class="tr-tipp">Vorschlag</em>' : ""}</button>`;
+  };
   const menueHtml = menue
     ? `<div class="tr-menue" role="menu">
         <p class="tr-menue-titel">Ersetzen durch</p>
         ${vorschlaege.length
-          ? vorschlaege.map((v, i) => `<button type="button" role="menuitem" class="tr-ersatz" data-tr-ersatz="${esc(v.id)}"><b>${esc(v.name)}</b><span>${esc(GERAETE[v.equipment] ?? v.equipment)}${i === 0 ? " · Vorschlag von daevo" : ""}</span></button>`).join("")
+          ? `<div class="tr-ersatzliste">${vorschlaege.map(ersatzZeile).join("")}</div>`
           : "<p class=\"tr-leer\">Für diese Bewegung gibt es keine andere Übung, die zu Ort, Niveau und Beschwerden passt.</p>"}
-        <button type="button" role="menuitem" class="tr-ersatz tr-ersatz-suche" data-tr-ersatzsuche><b>Andere Übung suchen</b><span>Alle Übungen, nach Name, Muskel oder Gerät</span></button>
+        <button type="button" role="menuitem" class="tr-ersatz tr-suche-knopf" data-tr-ersatzsuche>${LUPE}<span><b>Andere Übung suchen</b><small>Alle Übungen, nach Name, Muskel oder Gerät</small></span></button>
         <p class="tr-menue-hinweis">${entwurf.rueckblick ? "Der Tausch gilt nur für dieses frühere Training." : entwurf.frei ? "Der Tausch gilt für dieses Training." : "Der Tausch gilt ab jetzt auch im Plan."}</p>
-        ${entwurf.frei ? `<button type="button" role="menuitem" class="tr-ersatz" data-tr-raus><b>Aus diesem Training entfernen</b></button>` : ""}
-        <button type="button" role="menuitem" class="tr-ersatz" data-tr-anleitung="${esc(u.id)}"><b>Anleitung ansehen</b></button>
-        ${entwurf.rueckblick ? '<button type="button" role="menuitem" class="tr-ersatz" data-tr-karte><b>Muskelkarte und Teilen</b></button>' : ""}
+        <div class="tr-weitere">
+          <button type="button" role="menuitem" class="tr-ersatz" data-tr-anleitung="${esc(u.id)}"><b>Anleitung ansehen</b></button>
+          ${entwurf.rueckblick ? '<button type="button" role="menuitem" class="tr-ersatz" data-tr-karte><b>Muskelkarte und Teilen</b></button>' : ""}
+          ${entwurf.frei ? `<button type="button" role="menuitem" class="tr-ersatz tr-entfernen" data-tr-raus><b>Aus diesem Training entfernen</b></button>` : ""}
+        </div>
       </div>`
     : "";
   // Im Rückblick zählt die Notiz von damals nicht als Warnung für heute.
