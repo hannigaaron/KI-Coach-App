@@ -5670,3 +5670,18 @@ button.kr-zelle { display: grid; grid-template-rows: auto 1fr; justify-items: ce
 .tr-menue .tr-weitere .tr-ersatz { display: flex; width: 100%; flex-direction: row; padding: 13px 2px; background: none; border-radius: 0; box-shadow: none; border-top: 1px solid var(--border); }
 .tr-menue .tr-weitere .tr-ersatz b { font-size: var(--t-sm); font-weight: 600; color: var(--muted); }
 .tr-menue .tr-weitere .tr-entfernen b { color: var(--bad); }
+
+/*
+ * Ruhigere Listen (Dezember 2026). Dasselbe Prinzip wie beim Ersetzen im Training:
+ * aufklappbare Zeilen sind Zeilen mit Linie und keine grauen Kästen, die zweite
+ * Handlung ist eine Kontur und keine graue Fläche, Geräte stehen in der Akzentfarbe.
+ */
+.ci-jetzt { border-radius: 0; background: none; box-shadow: none; padding: 0; margin-top: var(--s-3); border-top: 1px solid var(--linie); }
+.ci-jetzt + .ci-jetzt { border-top: 0; }
+.ci-jetzt > summary { min-height: 68px; }
+.ci-jetzt > summary b { font-size: var(--t-md); font-weight: 600; }
+.ci-jetzt[open] { padding-bottom: var(--s-4); }
+.ci-jetzt:last-of-type { border-bottom: 1px solid var(--linie); }
+button.ghost.breit { background: transparent; box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--accent) 55%, transparent); color: var(--accent-text); font-weight: 600; }
+button.ghost.breit:active { background: color-mix(in srgb, var(--accent) 12%, transparent); }
+.tr-wahl small { color: var(--accent-text); font-weight: 600; }
