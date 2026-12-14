@@ -6791,3 +6791,7 @@ Produkte aus dem Netz haben rechts oben einen Knopf "Detail" (`data-detail` in `
 Im Mahlzeit Editor stehen über den Kalorien zwei Knöpfe, `#meAktionen`: "Für heute kopieren" legt eine tiefe Kopie der Posten als neue Mahlzeit von heute, jetzt, an und öffnet sie. "Teilen" nimmt `navigator.share`, sonst die Zwischenablage. Beide sind versteckt, solange die Mahlzeit leer ist.
 
 Unter Mein Plan zeigt `wochenleisteHtml` in `plaene.js` Montag bis Sonntag mit einem Punkt an jedem Tag, an dem eine Einheit des Plans im Protokoll steht, heute gefüllt. Es zeigt nur, was geschehen ist: der Plan kennt Einheiten, keine Wochentage, ein Termin wäre geraten. Jede Einheit trägt "Zuletzt vor X Tagen" (`zuletztText`). "Nächste Ausführung in X Tagen" gibt es bewusst nicht, aus demselben Grund. Im Browser geprüft, auf dem iPhone nicht.
+
+## Blaue Flächen sind Logoblau, auch auf hellem Grund
+
+Dezember 2026, auf Wunsch des Nutzers: das dunkle Teal `#186688` hinter Hauptknöpfen sah im hellen Modus schlecht aus. `--stark`, `--accent` und `--on-accent` sind in beiden Modi jetzt `#96d8f0` mit dunkler Schrift `#0b0e14`, die Kontraste liegen weit über 4,5 zu 1. `--stark-marke` ist im hellen Modus umgekehrt (`#186688` mit weißer Schrift), sonst verschwindet das Zeichen auf einer Fläche in Logoblau. Text in der Akzentfarbe auf hellem Grund bleibt `--accent-text` (`#1b7399`), das Logoblau selbst ist als Schrift auf Weiß weiter unbrauchbar. Wer `color: var(--accent)` schreibt, schreibt es falsch: Text nimmt `--accent-text`.
