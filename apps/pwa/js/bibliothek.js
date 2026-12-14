@@ -485,3 +485,48 @@ export function produktGemerkt(settings, produkt, suche = "") {
   liste.unshift({ suche: norm(suche || [produkt.marke, produkt.name].filter(Boolean).join(" ")), produkt, am: new Date().toISOString().slice(0, 10) });
   return { ...settings, produkte: liste.slice(0, 300) };
 }
+
+/**
+ * Favoriten: ein Herz an jeder Zeile der Suche. Gespeichert wird der ganze
+ * Posten mit seiner Menge, nicht nur der Name: ein Favorit soll mit einem Tipp
+ * wieder so eingetragen sein, wie man ihn isst, auch ohne Netz. Gleicher Name
+ * ersetzt, die Grenze schützt die Sicherung vor einer endlosen Liste.
+ */
+export const FAVORITEN_GRENZE = 100;
+
+export function favoriten(settings) {
+  return Array.isArray(settings?.favoriten) ? settings.favoriten : [];
+}
+
+export function istFavorit(settings, name) {
+  const k = norm(name);
+  return Boolean(k) && favoriten(settings).some((f) => norm(f.name) === k);
+}
+
+/** Schaltet ein Herz um. Gibt die neuen Einstellungen zurück und ob es jetzt ein Favorit ist. */
+export function favoritUmschalten(settings, posten) {
+  const k = norm(posten?.name);
+  if (!k) return { settings, aktiv: false };
+  const alt = favoriten(settings);
+  if (alt.some((f) => norm(f.name) === k)) {
+    return { settings: { ...settings, favoriten: alt.filter((f) => norm(f.name) !== k) }, aktiv: false };
+  }
+  const eintrag = {
+    name: String(posten.name).slice(0, 80),
+    quantity: posten.quantity ?? "",
+    kcal: posten.kcal ?? 0,
+    proteinG: posten.proteinG ?? 0,
+    fatG: posten.fatG ?? 0,
+    carbsG: posten.carbsG ?? 0,
+    ...(posten.bild ? { bild: posten.bild } : {}),
+    ...(posten.stueckG ? { stueckG: posten.stueckG } : {}),
+    ...(posten.packungG ? { packungG: posten.packungG } : {}),
+  };
+  return { settings: { ...settings, favoriten: [...alt, eintrag].slice(-FAVORITEN_GRENZE) }, aktiv: true };
+}
+
+/** Die Zeile mit den Makros, so wie man sie beim Vergleichen liest: x. */
+export function makroZeile(e) {
+  const r = (x) => String(Math.round(Number(x) || 0));
+  return `${r(e.carbsG)} K / ${r(e.proteinG)} E / ${r(e.fatG)} F`;
+}

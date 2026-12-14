@@ -96,7 +96,7 @@ import { berechtigungenFragen, berechtigungenOffen, berechtigungenText, kontenTe
 import { nativAufruf } from "./nativ.js";
 import { spueren } from "./haptik.js";
 import { eanAusBild } from "./ean.js";
-import { einheitenAnwenden, einheitenMerken, anteilAmZiel, eigeneLebensmittel, eigeneSuche, eigenerPosten, lebensmittelLoeschen, lebensmittelSpeichern, eigeneRezepte, essensplanFrei, proFrei, hauptMakro, rezeptGrenze, rezeptLoeschen, rezeptSpeichern, summe as postenSumme, tabellenBild, tabellenPosten, tabellenSuche, zuletztGegessen, vorschlaege, produktGemerkt, produktPosten } from "./bibliothek.js";
+import { favoriten, favoritUmschalten, istFavorit, makroZeile, einheitenAnwenden, einheitenMerken, anteilAmZiel, eigeneLebensmittel, eigeneSuche, eigenerPosten, lebensmittelLoeschen, lebensmittelSpeichern, eigeneRezepte, essensplanFrei, proFrei, hauptMakro, rezeptGrenze, rezeptLoeschen, rezeptSpeichern, summe as postenSumme, tabellenBild, tabellenPosten, tabellenSuche, zuletztGegessen, vorschlaege, produktGemerkt, produktPosten } from "./bibliothek.js";
 import { abschlussDaten, abschlussHtml, storyTeilen } from "./abschluss.js";
 import { UEBUNGEN } from "./uebungen-daten.js";
 import { sortiertHtml, sortiertGezeigt } from "./sortierung.js";
@@ -7055,14 +7055,17 @@ function bibZeile(e, i, { loeschen = null, unter = "", loeschenArt = "rezept" } 
   const weg = loeschen
     ? `<button type="button" class="me-weg" data-${loeschenArt}-weg="${escapeHtml(loeschen)}" aria-label="${loeschenArt === "rezept" ? "Rezept" : "Lebensmittel"} ${escapeHtml(e.name)} löschen"><span class="kreuz"></span></button>`
     : "";
-  const zeile = unter || `<span class="me-kcal-text">${Math.round(e.kcal)} kcal</span> · ${escapeHtml(e.quantity || "")}`;
+  // Geschütztes Leerzeichen, sonst steht "165" in einer Zeile und "g" in der nächsten.
+  const zeile = `<span class="me-kcal-text">${Math.round(e.kcal)} kcal</span>${(unter || e.quantity) ? ` · ${unter || escapeHtml(e.quantity)}` : ""}`.replace(/(\d) (g|ml|kg|l)\b/g, "$1\u00a0$2");
+  const herz = istFavorit(store.getSettings(), e.name);
   return `<li class="bib-zeile">
     <button type="button" class="bib-knopf" data-bib="${i}">
       ${postenBild(e)}
       <span class="bib-text"><span class="me-name">${escapeHtml(e.name)}</span>
+        <span class="bib-makros">${makroZeile(e)}</span>
         <span class="me-werte">${zeile}</span></span>
       <span class="bib-plus" aria-hidden="true"></span>
-    </button>${weg}
+    </button>${weg}<button type="button" class="bib-herz${herz ? " an" : ""}" data-herz="${i}" aria-pressed="${herz}" aria-label="${escapeHtml(e.name)} ${herz ? "aus den Favoriten nehmen" : "zu den Favoriten"}"></button>
   </li>`;
 }
 
@@ -7092,10 +7095,10 @@ function meBibliothekZeichnen() {
         if (v.art === "rezept") {
           const sum = postenSumme(v.r.posten);
           const e = { name: v.r.name, kcal: sum.kcal, proteinG: sum.proteinG, fatG: sum.fatG, carbsG: sum.carbsG, bild: v.r.posten.find((x) => x.bild)?.bild };
-          return bibZeile(e, meBibliothekPosten.push({ art: "rezept", r: v.r }) - 1, { unter: `<span class="me-kcal-text">${Math.round(sum.kcal)} kcal</span> · Rezept` });
+          return bibZeile(e, meBibliothekPosten.push({ art: "rezept", r: v.r }) - 1, { unter: "Rezept" });
         }
         const zusatz = QUELLE[v.quelle]?.(v) || "";
-        const unter = `<span class="me-kcal-text">${Math.round(v.e.kcal)} kcal</span> · ${escapeHtml(v.e.quantity ?? "")}${zusatz ? ` · ${zusatz}` : ""}`;
+        const unter = `${escapeHtml(v.e.quantity ?? "")}${zusatz ? ` · ${zusatz}` : ""}`;
         return bibZeile(v.e, meBibliothekPosten.push({ art: "posten", e: v.e }) - 1, { unter });
       }))
       : (begriff.length < 3 ? leer("Tipp weiter, ab drei Buchstaben sucht daevo auch nach Marken und Produkten.") : "");
@@ -7111,10 +7114,17 @@ function meBibliothekZeichnen() {
       ? zaehler + liste(rezepte.map((r) => {
         const sum = postenSumme(r.posten);
         const e = { name: r.name, kcal: sum.kcal, proteinG: sum.proteinG, fatG: sum.fatG, carbsG: sum.carbsG, bild: r.posten.find((p) => p.bild)?.bild };
-        const unter = `<span class="me-kcal-text">${Math.round(sum.kcal)} kcal</span> · ${r.posten.length} ${r.posten.length === 1 ? "Zutat" : "Zutaten"}`;
+        const unter = `${r.posten.length} ${r.posten.length === 1 ? "Zutat" : "Zutaten"}`;
         return bibZeile(e, meBibliothekPosten.push({ art: "rezept", r }) - 1, { loeschen: r.id, unter });
       }))
       : leer("Noch keine eigenen Rezepte. Stell oben eine Mahlzeit zusammen und speichere sie als Rezept.");
+    return;
+  }
+  if (meReiterWahl === "favoriten") {
+    const fav = favoriten(store.getSettings());
+    box.innerHTML = fav.length
+      ? liste(fav.slice().reverse().map((f) => bibZeile(f, meBibliothekPosten.push({ art: "posten", e: f }) - 1)))
+      : leer("Noch keine Favoriten. Tipp bei einem Lebensmittel auf das Herz, dann steht es hier.");
     return;
   }
   if (meReiterWahl === "eigene") {
@@ -7122,7 +7132,7 @@ function meBibliothekZeichnen() {
     box.innerHTML = liste_.length
       ? liste(liste_.map((l) => {
         const e = eigenerPosten(l);
-        const unter = `<span class="me-kcal-text">${l.per100.kcal} kcal je 100 g</span> · ${l.per100.proteinG} g Eiweiß`;
+        const unter = `je 100 g: ${l.per100.kcal} kcal`;
         return bibZeile(e, meBibliothekPosten.push({ art: "posten", e }) - 1, { loeschen: l.id, unter, loeschenArt: "lebensmittel" });
       }))
       : leer("Noch keine eigenen Lebensmittel. Leg unten eines an, mit den Werten je 100 g von der Packung.");
@@ -7186,6 +7196,19 @@ function meRezeptHinweis(text) {
 }
 
 $("meBibliothek").addEventListener("click", (event) => {
+  const herz = event.target.closest("[data-herz]");
+  if (herz) {
+    const eintrag = meBibliothekPosten[Number(herz.dataset.herz)];
+    const e = eintrag?.art === "rezept" ? null : eintrag?.e;
+    if (!e) return;
+    const r = favoritUmschalten(store.getSettings(), e);
+    store.setSettings(r.settings);
+    spueren("leicht");
+    herz.classList.toggle("an", r.aktiv);
+    herz.setAttribute("aria-pressed", String(r.aktiv));
+    if (meReiterWahl === "favoriten" && !$("meSuche").value.trim()) meBibliothekZeichnen();
+    return;
+  }
   const lmWeg = event.target.closest("[data-lebensmittel-weg]");
   if (lmWeg) {
     const l = eigeneLebensmittel(store.getSettings()).find((x) => x.id === lmWeg.dataset.lebensmittelWeg);
@@ -7327,7 +7350,8 @@ function meTrefferZeichnen(treffer, { titel = "" } = {}) {
         ${postenBild({ name: titel || "?", bild: p.bild, kcal: n.kcal, proteinG: n.proteinG, fatG: n.fatG, carbsG: n.carbsG })}
         <span class="bib-text">
         <div class="me-name">${escapeHtml(titel || "Ohne Namen")}</div>
-        <div class="me-werte">${gramm} g, ${Math.round(n.kcal)} kcal, ${komma(runde1(n.proteinG))} g Eiweiß</div>
+        <div class="bib-makros">${makroZeile(n)}</div>
+        <div class="me-werte"><span class="me-kcal-text">${Math.round(n.kcal)} kcal</span> · ${gramm} g</div>
         ${warnung}
         </span>
       </button>
