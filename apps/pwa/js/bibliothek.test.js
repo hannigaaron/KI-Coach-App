@@ -182,3 +182,21 @@ test("geänderte Einheiten eines Lebensmittels gelten beim nächsten Mal wieder"
   for (let i = 0; i < 230; i++) viele = einheitenMerken(viele, { ...ei, name: `Ding ${i}` });
   assert.equal(Object.keys(viele.einheitenMerk).length, 200);
 });
+
+import { favoriten, favoritUmschalten, istFavorit, makroZeile } from "./bibliothek.js";
+
+test("Favoriten: Herz an und aus, gleicher Name ersetzt nicht doppelt, Menge bleibt", () => {
+  const p = { name: "Skyr Natur", quantity: "250 g", kcal: 160, proteinG: 27, fatG: 0.5, carbsG: 10, bild: "x.jpg" };
+  const an = favoritUmschalten({}, p);
+  assert.equal(an.aktiv, true);
+  assert.equal(istFavorit(an.settings, "skyr natur"), true);
+  assert.equal(favoriten(an.settings)[0].quantity, "250 g");
+  const aus = favoritUmschalten(an.settings, p);
+  assert.equal(aus.aktiv, false);
+  assert.equal(favoriten(aus.settings).length, 0);
+  assert.equal(favoritUmschalten({}, { name: " " }).aktiv, false);
+});
+
+test("Makrozeile steht in fester Reihenfolge K E F kcal", () => {
+  assert.equal(makroZeile({ carbsG: 2.6, proteinG: 13.2, fatG: 11, kcal: 153 }), "3 K / 13 E / 11 F");
+});
