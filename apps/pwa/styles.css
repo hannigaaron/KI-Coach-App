@@ -4106,6 +4106,19 @@ button small, button .erfassen-sub, button .me-werte, button .me-werte *,
 }
 .held-zahl { font-family: var(--schrift-akzent); }
 
+/* Alles, was man antippt, steht in Serife: Knöpfe, Reiter, Pillen, Chips.
+   Vorher waren Reiter und die Knöpfe in Listen Satoshi und die Hauptknöpfe
+   Serife, zwei Schriften für dieselbe Sorte Element. Daten bleiben Satoshi:
+   Zeilen mit Namen und Werten, Raster, Wasserknöpfe, Symbole. Reiter und
+   Pillen eine Stufe größer, sonst wirkt die schmale Serife dort blass. */
+button:not(.bib-knopf):not(.icon-btn):not(.bib-herz):not(.bib-plus):not(.balken-zeile):not(.tr-masse):not(.kr-zelle):not(.kr-kopf-tag):not(.pl-verlauf-knopf):not(.tr-ersatz):not([data-water]):not(.fb button) {
+  font-family: var(--schrift-akzent); font-weight: 400;
+}
+button.seg-btn, button[role="tab"], button.pill, .me-reiter button, button.regen-chip {
+  font-family: var(--schrift-akzent); font-weight: 400; font-size: 18px; letter-spacing: 0;
+}
+.bib-detail-knopf, .me-aktionen button, .pl-mini { font-size: 17px; letter-spacing: 0; }
+
 /* Ein Knopf ohne Fläche, für die seltene, destruktive Handlung unter einem
    Formular. Er soll da sein, aber nicht neben dem Speichern konkurrieren. */
 .text-knopf {

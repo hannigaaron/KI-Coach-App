@@ -6795,3 +6795,7 @@ Unter Mein Plan zeigt `wochenleisteHtml` in `plaene.js` Montag bis Sonntag mit e
 ## Blaue Flächen sind Logoblau, auch auf hellem Grund
 
 Dezember 2026, auf Wunsch des Nutzers: das dunkle Teal `#186688` hinter Hauptknöpfen sah im hellen Modus schlecht aus. `--stark`, `--accent` und `--on-accent` sind in beiden Modi jetzt `#96d8f0` mit dunkler Schrift `#0b0e14`, die Kontraste liegen weit über 4,5 zu 1. `--stark-marke` ist im hellen Modus umgekehrt (`#186688` mit weißer Schrift), sonst verschwindet das Zeichen auf einer Fläche in Logoblau. Text in der Akzentfarbe auf hellem Grund bleibt `--accent-text` (`#1b7399`), das Logoblau selbst ist als Schrift auf Weiß weiter unbrauchbar. Wer `color: var(--accent)` schreibt, schreibt es falsch: Text nimmt `--accent-text`.
+
+### Reiter und Chips stehen jetzt auch in Serife
+
+Dezember 2026, auf Wunsch des Nutzers, nach einem Vergleich in Screenshots. Die Ausnahme für Reiter und Pillen im Abschnitt "Satoshi mit Serife als Akzent" gilt nicht mehr: Knöpfe, Reiter, Pillen und Chips tragen Instrument Serif, Reiter und Pillen mit 18 Pixeln, Knöpfe 17 bis `1.15em`. Satoshi bleiben Daten: Zeilen mit Namen und Werten (`.bib-knopf`, `.tr-ersatz`, `.balken-zeile`, `.kr-zelle`), Wasserknöpfe, Symbole und der Familienbuch Bereich (`.fb`), der eigene Regeln hat. Die Regel steht in `styles.css` hinter `.held-zahl`. Wer einen neuen Knopf mit Daten baut, nimmt ihn in die `:not()` Liste auf.
