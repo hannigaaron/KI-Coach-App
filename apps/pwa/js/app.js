@@ -96,7 +96,7 @@ import { berechtigungenFragen, berechtigungenOffen, berechtigungenText, kontenTe
 import { nativAufruf } from "./nativ.js";
 import { spueren } from "./haptik.js";
 import { eanAusBild } from "./ean.js";
-import { favoriten, favoritUmschalten, istFavorit, makroZeile, einheitenAnwenden, einheitenMerken, anteilAmZiel, eigeneLebensmittel, eigeneSuche, eigenerPosten, lebensmittelLoeschen, lebensmittelSpeichern, eigeneRezepte, essensplanFrei, proFrei, hauptMakro, rezeptGrenze, rezeptLoeschen, rezeptSpeichern, summe as postenSumme, tabellenBild, tabellenPosten, tabellenSuche, zuletztGegessen, vorschlaege, produktGemerkt, produktPosten } from "./bibliothek.js";
+import { detailZeilen, favoriten, favoritUmschalten, istFavorit, makroZeile, einheitenAnwenden, einheitenMerken, anteilAmZiel, eigeneLebensmittel, eigeneSuche, eigenerPosten, lebensmittelLoeschen, lebensmittelSpeichern, eigeneRezepte, essensplanFrei, proFrei, hauptMakro, rezeptGrenze, rezeptLoeschen, rezeptSpeichern, summe as postenSumme, tabellenBild, tabellenPosten, tabellenSuche, zuletztGegessen, vorschlaege, produktGemerkt, produktPosten } from "./bibliothek.js";
 import { abschlussDaten, abschlussHtml, storyTeilen } from "./abschluss.js";
 import { UEBUNGEN } from "./uebungen-daten.js";
 import { sortiertHtml, sortiertGezeigt } from "./sortierung.js";
@@ -6907,6 +6907,7 @@ function meArtenZeichnen() {
 
 function mePostenZeichnen() {
   const liste = $("mePosten");
+  $("meAktionen").hidden = mePosten.length === 0;
   if (mePosten.length === 0) {
     // Zwei Lagen, zwei Sätze. Eine frisch angelegte Mahlzeit war nie voll,
     // und "kein Posten mehr drin" liest sich dort wie ein Fehler.
@@ -7333,6 +7334,13 @@ async function meSuchen() {
   }
 }
 
+/** Die Nährwerte eines Treffers als kleine Tabelle: diese Menge, je 100 g. */
+function detailHtml(zeilen, gramm) {
+  return `<table class="bib-detail-tabelle"><thead><tr><th></th><th>${gramm} g</th><th>je 100 g</th></tr></thead><tbody>`
+    + zeilen.map((z) => `<tr><td>${z.name}</td><td>${z.menge}</td><td>${z.je100 ?? "–"}</td></tr>`).join("")
+    + "</tbody></table>";
+}
+
 function meTrefferZeichnen(treffer, { titel = "" } = {}) {
   const liste = $("meTreffer");
   liste.hidden = false;
@@ -7355,6 +7363,8 @@ function meTrefferZeichnen(treffer, { titel = "" } = {}) {
         ${warnung}
         </span>
       </button>
+      <button type="button" class="bib-detail-knopf" data-detail="${i}" aria-expanded="false">Detail</button>
+      <div class="bib-detail" hidden>${detailHtml(detailZeilen(n, p.per100, gramm), gramm)}</div>
     </li>`;
   }).join("");
   liste.dataset.rohdaten = JSON.stringify(treffer.map((t) => {
@@ -7550,6 +7560,15 @@ $("meSuche").addEventListener("keydown", (event) => {
 });
 
 $("meTreffer").addEventListener("click", (event) => {
+  const detail = event.target.closest("[data-detail]");
+  if (detail) {
+    const block = detail.nextElementSibling;
+    const auf = block.hidden;
+    block.hidden = !auf;
+    detail.setAttribute("aria-expanded", String(auf));
+    detail.textContent = auf ? "Weniger" : "Detail";
+    return;
+  }
   const knopf = event.target.closest("[data-treffer]");
   if (!knopf) return;
   const rohdaten = JSON.parse($("meTreffer").dataset.rohdaten || "[]");
@@ -7605,6 +7624,37 @@ $("meHandAdd").addEventListener("click", () => {
   $("meHandGramm").value = "100";
   hinweis.textContent = satz;
   meBibliothekZeichnen();
+});
+
+/**
+ * Eine Mahlzeit noch einmal essen: die Posten kommen als Kopie in eine neue
+ * Mahlzeit von heute, jetzt. Tiefe Kopie, damit eine Änderung an der Kopie
+ * das Original nicht anfasst. Die Kopie bleibt gespeichert und öffnet sich,
+ * dort lässt sich jede Menge ändern.
+ */
+$("meKopieren").addEventListener("click", () => {
+  if (!mePosten.length) return;
+  const posten = mePosten.map((e) => ({ ...e }));
+  const art = meArt;
+  const id = newId();
+  const heute = todayIso();
+  mahlzeitSchliessen();
+  store.addMeal(heute, { id, text: "", at: nowTime(), source: "hand", entries: posten, feeling: null, ...(art ? { art } : {}) });
+  mahlzeitOeffnen(id, heute);
+  meRezeptHinweis("Kopie für heute angelegt. Mengen lassen sich oben ändern.");
+});
+
+$("meTeilen").addEventListener("click", async () => {
+  if (!mePosten.length) return;
+  const sum = postenSumme(mePosten);
+  const text = `${mePosten.map((e) => `${e.name}${e.quantity ? ` (${e.quantity})` : ""}`).join(", ")}\n`
+    + `${Math.round(sum.kcal)} kcal, ${komma(runde1(sum.proteinG))} g Eiweiß, ${komma(runde1(sum.fatG))} g Fett, ${komma(runde1(sum.carbsG))} g Kohlenhydrate`;
+  try {
+    if (navigator.share) await navigator.share({ text });
+    else { await navigator.clipboard.writeText(text); meRezeptHinweis("In die Zwischenablage kopiert."); }
+  } catch (e) {
+    if (e?.name !== "AbortError") meRezeptHinweis("Teilen hat auf diesem Gerät nicht geklappt.");
+  }
 });
 
 $("meLoeschen").addEventListener("click", () => {

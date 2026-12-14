@@ -6781,3 +6781,13 @@ Ersetzen im Training, Reihenfolge: Das Menü "Ersetzen durch" steht unter den Sa
 ## Favoriten und Makrozeile in der Suche
 
 Dezember 2026, nach Screenshots einer anderen Tracker App. Jede Zeile der Bibliothek im Mahlzeit Editor trägt ein Herz, `bibZeile` in `app.js`. Gespeichert wird der ganze Posten mit Menge in `settings.favoriten` (höchstens 100, gleicher Name ersetzt), `favoritUmschalten` in `bibliothek.js`, damit ein Favorit ohne Netz mit einem Tipp so eingetragen ist, wie man ihn isst. Der Reiter "Favoriten" steht zwischen Zuletzt und Eigene. Rezepte bekommen kein Herz, die haben ihren eigenen Reiter. Die Makros stehen in jeder Zeile fest als "K / E / F" (`makroZeile`), die Kalorien in der Zeile darunter, auch bei Produkten aus dem Netz: in einer Zeile brach es bei dreistelligen Werten um. Im Browser geprüft, auf dem iPhone nicht.
+
+## Detail an Treffern, Aktionen der Mahlzeit, Wochenleiste im Plan
+
+Dezember 2026, nach Screenshots einer anderen Tracker App. Drei Stellen:
+
+Produkte aus dem Netz haben rechts oben einen Knopf "Detail" (`data-detail` in `meTrefferZeichnen`, `detailZeilen` in `bibliothek.js`): eine Tabelle mit der Menge und je 100 g, dazu Ballaststoffe, Zucker und Salz nur, wenn das Etikett sie nennt. Ein fehlender Wert steht nicht als 0 da, Zucker 0 ist dagegen eine Angabe.
+
+Im Mahlzeit Editor stehen über den Kalorien zwei Knöpfe, `#meAktionen`: "Für heute kopieren" legt eine tiefe Kopie der Posten als neue Mahlzeit von heute, jetzt, an und öffnet sie. "Teilen" nimmt `navigator.share`, sonst die Zwischenablage. Beide sind versteckt, solange die Mahlzeit leer ist.
+
+Unter Mein Plan zeigt `wochenleisteHtml` in `plaene.js` Montag bis Sonntag mit einem Punkt an jedem Tag, an dem eine Einheit des Plans im Protokoll steht, heute gefüllt. Es zeigt nur, was geschehen ist: der Plan kennt Einheiten, keine Wochentage, ein Termin wäre geraten. Jede Einheit trägt "Zuletzt vor X Tagen" (`zuletztText`). "Nächste Ausführung in X Tagen" gibt es bewusst nicht, aus demselben Grund. Im Browser geprüft, auf dem iPhone nicht.

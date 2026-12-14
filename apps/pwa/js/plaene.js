@@ -152,7 +152,7 @@ export function zeileHtml(p, { bearbeiten = false, ei = 0, pi = 0, tausch = null
   return `<li class="pl-bearbeiten"${zieh}>${zeile}${werkzeug}${auswahl}</li>`;
 }
 
-export function einheitHtml(e, ei = 0, { bearbeitet = -1, tausch = null, zusatz = [], ohneKnoepfe = false, nurStart = false, ohneStart = false, startAttr = null, trend = null } = {}) {
+export function einheitHtml(e, ei = 0, { bearbeitet = -1, tausch = null, zusatz = [], ohneKnoepfe = false, nurStart = false, ohneStart = false, startAttr = null, trend = null, zuletzt = "" } = {}) {
   const an = bearbeitet === ei;
   // Unter Anpassen ist der Plan ein Entwurf: dort wird nichts gestartet,
   // sonst liefe ein Training aus einem Plan, der noch gar nicht gilt.
@@ -167,7 +167,7 @@ export function einheitHtml(e, ei = 0, { bearbeitet = -1, tausch = null, zusatz 
   const dazu = an && zusatz.length
     ? `<button type="button" class="pl-dazu-knopf" data-dazu-suche="${ei}"><span aria-hidden="true">+</span>Übung hinzufügen</button>`
     : "";
-  return `<section class="pl-einheit"><header><div><h3>${esc(e.titel)}</h3><p>${esc(e.fokus)} · etwa ${e.dauerMin} Min.</p></div>${knopf}</header>
+  return `<section class="pl-einheit"><header><div><h3>${esc(e.titel)}</h3><p>${esc(e.fokus)} · etwa ${e.dauerMin} Min.</p>${zuletzt ? `<p class="pl-zuletzt">${esc(zuletzt)}</p>` : ""}</div>${knopf}</header>
     <ol class="pl-liste">${e.positionen.map((p, pi) => zeileHtml(p, { bearbeiten: an, ei, pi, tausch, trend, ohneTausch: ohneKnoepfe || nurStart, ziehbar: !ohneKnoepfe && !nurStart })).join("")}</ol>${dazu}</section>`;
 }
 
@@ -320,8 +320,42 @@ export function planWoche(plan, heute) {
 /** Steht in `vorhaben.js`, damit Briefing und Coach dieselbe Einheit nennen. */
 export { naechsteEinheit };
 
+const TAG_MS = 86_400_000;
+const addTage = (iso, n) => new Date(Date.parse(`${iso}T12:00:00Z`) + n * TAG_MS).toISOString().slice(0, 10);
+
+/** Die sieben Tage der Woche (Montag bis Sonntag), in der `heute` liegt. */
+export function wochenTage(heute) {
+  const wt = (new Date(`${heute}T12:00:00Z`).getUTCDay() + 6) % 7;
+  const montag = addTage(heute, -wt);
+  return Array.from({ length: 7 }, (_, i) => addTage(montag, i));
+}
+
+/**
+ * Die Leiste der Woche: ein Punkt an jedem Tag, an dem eine Einheit des Plans
+ * im Protokoll steht. Gezeigt wird nur, was geschehen ist. Ein Termin, den
+ * niemand festgelegt hat, wäre geraten: der Plan kennt Einheiten, keine Tage.
+ */
+export function wochenleisteHtml({ heute, log = [], einheiten = [] }) {
+  const titel = new Set(einheiten.map((e) => e.titel));
+  const gemacht = new Set((Array.isArray(log) ? log : []).filter((e) => titel.has(e.einheit)).map((e) => e.datum));
+  const namen = ["Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"];
+  return `<div class="pl-woche" role="list" aria-label="Diese Woche">${wochenTage(heute).map((d, i) => {
+    const klasse = `${d === heute ? " heute" : ""}${gemacht.has(d) ? " gemacht" : ""}`;
+    return `<span class="pl-tag${klasse}" role="listitem" aria-label="${namen[i]} ${Number(d.slice(8))}${gemacht.has(d) ? ", trainiert" : ""}"><small>${namen[i]}</small><b>${Number(d.slice(8))}</b><i aria-hidden="true"></i></span>`;
+  }).join("")}</div>`;
+}
+
+/** "Zuletzt vor 9 Tagen" für eine Einheit, oder "Noch nicht gemacht". */
+export function zuletztText(titel, log, heute) {
+  const letzte = (Array.isArray(log) ? log : []).filter((e) => e.einheit === titel).map((e) => e.datum).sort().pop();
+  if (!letzte) return "Noch nicht gemacht";
+  const tage = Math.round((Date.parse(`${heute}T12:00:00Z`) - Date.parse(`${letzte}T12:00:00Z`)) / TAG_MS);
+  if (tage <= 0) return "Heute gemacht";
+  return tage === 1 ? "Zuletzt gestern" : `Zuletzt vor ${tage} Tagen`;
+}
+
 /** Der Kopf des Plans: Woche, Fortschritt und die nächste Einheit gross. */
-export function planKopfHtml(plan, { woche, naechste, kurz = false }) {
+export function planKopfHtml(plan, { woche, naechste, kurz = false, leiste = "" }) {
   const e = plan.einheiten[naechste];
   const anteil = Math.round((Math.min(woche.woche, PLAN_WOCHEN) / PLAN_WOCHEN) * 100);
   const dauer = plan.einheiten.map((x) => x.dauerMin);
@@ -333,6 +367,7 @@ export function planKopfHtml(plan, { woche, naechste, kurz = false }) {
   return `<div class="pl-plankopf">
     <p class="pl-ueber">${esc(ueber)}</p>
     ${kurz ? "" : `<div class="pl-fortschritt" role="img" aria-label="Woche ${woche.woche} von ${woche.von}"><span style="width:${anteil}%"></span></div>`}
+    ${leiste}
     <p class="pl-umfang">${plan.einheiten.length} ${plan.einheiten.length === 1 ? "Einheit" : "Einheiten"} pro Woche, etwa ${schnitt} Min.${plan.bearbeitet ? " · von dir angepasst" : ""}</p>
     ${fertig}
     ${e ? `<div class="pl-naechste"><div><small>Als Nächstes</small><b>${esc(e.titel)}</b><span>${esc(e.fokus)} · ${e.positionen.length} Übungen</span></div>
@@ -702,12 +737,12 @@ export function plaeneStarten({
       $("plEinheiten").innerHTML = "";
       $("plStress").innerHTML = "";
     } else {
-      $("plStart").innerHTML = planKopfHtml(plan, { woche: planWoche(gespeichert, heute()), naechste: naechsteEinheit(plan, log()), kurz: aktiv });
+      $("plStart").innerHTML = planKopfHtml(plan, { woche: planWoche(gespeichert, heute()), naechste: naechsteEinheit(plan, log()), kurz: aktiv, leiste: wochenleisteHtml({ heute: heute(), log: log(), einheiten: plan.einheiten }) });
       // Der Kurzplan lässt sich nicht bearbeiten, nur starten. Er ist ein
       // Notfallplan, und wer ihn anders will, legt ihn unten neu an.
       $("plEinheiten").innerHTML = aktiv
-        ? plan.einheiten.map((e, ei) => einheitHtml(e, ei, { nurStart: true, trend: trendFuer, startAttr: `data-kurz-start="${ei}"` })).join("")
-        : plan.einheiten.map((e, ei) => einheitHtml(e, ei, { bearbeitet, tausch, trend: trendFuer, zusatz: bearbeitet === ei ? zusatzListe(plan, ei) : [] })).join("");
+        ? plan.einheiten.map((e, ei) => einheitHtml(e, ei, { nurStart: true, trend: trendFuer, zuletzt: zuletztText(e.titel, log(), heute()), startAttr: `data-kurz-start="${ei}"` })).join("")
+        : plan.einheiten.map((e, ei) => einheitHtml(e, ei, { bearbeitet, tausch, trend: trendFuer, zuletzt: zuletztText(e.titel, log(), heute()), zusatz: bearbeitet === ei ? zusatzListe(plan, ei) : [] })).join("");
       $("plStress").innerHTML = stressHtml({ kurz: kurzplan, aktiv, wahl: kurzWahl });
     }
     $("plVerlauf").innerHTML = verlaufHtml(log());
