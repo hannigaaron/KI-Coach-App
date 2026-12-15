@@ -52,7 +52,7 @@ import {
   briefingTag, essenWahlAusFoto, essenWahlAusText, essenWahlFuer, essenWahlSetzen, geplanteMahlzeitEintragen, fokusKandidaten, fokusWaehlen,
   kostenUebersicht, recommendations, standardsUebersicht, tagesErinnerungen, verlaufPunkte,
   berichtFuer,
-  berichtZeitraeume,
+  berichtZeitraeume, nutztSeit,
   aufgabeErledigen, aufgabeWiederOeffnen, todoistAktualisieren, todoistVerbunden,
   erinnerungenAufgeraeumt, heuteGetauscht, heuteVerschoben,
   vorausblickePlan,
@@ -1404,6 +1404,9 @@ function berichtZeitraumFuellen() {
   // die App erst seit zwei Wochen nutzt, jeder Vergleich, und auf jeder Karte
   // stand "kein Vergleich".
   feld.value = liste.some((z) => z.wert === vorher) ? vorher : "7";
+  // Der Starttag: gesetzt oder der erste Eintrag, als Vorbelegung des Felds.
+  $("berichtSeit").value = store.getSettings().nutztSeit || "";
+  $("berichtSeit").placeholder = nutztSeit();
 }
 
 function renderBericht() {
@@ -1417,7 +1420,7 @@ function renderBericht() {
   } catch { $("berichtRueckblick").hidden = true; $("btnRueckblickShow").hidden = true; }
   const b = berichtFuer($("berichtZeitraum").value || "7");
   const zr = $("berichtZeitraum");
-  $("btnBerichtShowUnter").textContent = /^\d+$/.test(zr.value || "7")
+  $("btnBerichtShowUnter").textContent = /^\d+$/.test(zr.value || "7") || zr.value === "seit"
     ? "Eine Zahl je Karte, zum Teilen"
     : `Dein ${zr.selectedOptions[0]?.textContent?.replace(/, bisher$/, "") || "Monat"} wie ein Jahresrückblick, zum Teilen`;
   $("berichtKopf").textContent =
@@ -1484,6 +1487,14 @@ $("berichtWerte").addEventListener("keydown", (event) => {
 });
 
 $("berichtZeitraum").addEventListener("change", renderBericht);
+$("berichtSeit").addEventListener("change", () => {
+  const w = $("berichtSeit").value;
+  const s = { ...store.getSettings() };
+  if (/^\d{4}-\d{2}-\d{2}$/.test(w) && w <= todayIso()) s.nutztSeit = w; else delete s.nutztSeit;
+  store.setSettings(s);
+  berichtZeitraumFuellen();
+  renderBericht();
+});
 $("regenTempo").addEventListener("change", (e) => {
   store.setSettings({ ...store.getSettings(), regenTempo: e.target.value });
   renderRegeneration();
@@ -3734,6 +3745,8 @@ const familienbuch = familienbuchStarten({
   bild: (id) => `img/rezepte/${encodeURIComponent(id)}.jpg`,
   toast,
   installiert: true,
+  // Das Tagesziel aus der App: die Erwachsenenportion richtet sich danach.
+  ziel: () => { const t = dayNumbers(todayIso()).targets; return t?.kcal > 0 ? { kcal: Math.round(t.kcal), proteinG: Math.round(t.proteinG) } : null; },
 });
 
 /**
@@ -5550,8 +5563,10 @@ function berichtShow() {
   const wahl = $("berichtZeitraum");
   const wert = wahl.value || "28";
   const text = wahl.selectedOptions[0]?.textContent?.replace(/, bisher$/, "") || "Monat";
-  const monat = !/^\d+$/.test(wert);
-  const opt = monat
+  const monat = /^\d{4}-\d{2}$/.test(wert);
+  const opt = wert === "seit"
+    ? { name: text, titel: "Seit du daevo nutzt", ende: "Das war dein Weg bisher", etikett: "Rückblick" }
+    : monat
     ? { name: text, etikett: "Monatsrückblick" }
     : { name: text, titel: wert === "7" ? "Deine Woche" : "Deine vier Wochen", ende: "Das war dein Zeitraum", etikett: "Rückblick" };
   storyOeffnen(monat ? "Monatsrückblick" : "Rückblick", () => monatsFolien(berichtFuer(wert), opt), {

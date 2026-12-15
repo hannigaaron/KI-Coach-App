@@ -855,6 +855,18 @@ export function berichtTage(von, bis) {
 }
 
 /**
+ * Der erste Tag, ab dem Berichte zählen: der gesetzte Starttag (`settings.nutztSeit`),
+ * sonst der erste Tag mit einem Eintrag, sonst heute. Ein gesetzter Tag in der
+ * Zukunft gilt nicht.
+ */
+export function nutztSeit(heute = todayIso()) {
+  const gesetzt = store.getSettings().nutztSeit;
+  if (/^\d{4}-\d{2}-\d{2}$/.test(String(gesetzt ?? "")) && gesetzt <= heute) return gesetzt;
+  const erster = store.allDays().filter((t) => t <= heute).sort()[0];
+  return erster ?? heute;
+}
+
+/**
  * Die wählbaren Zeiträume.
  *
  * Woche und vier Wochen sind gleitend, sie enden heute. Ein Monat ist fest:
@@ -867,16 +879,21 @@ export function berichtTage(von, bis) {
  * benutzt wurde.
  */
 export function berichtZeitraeume(heute = todayIso()) {
+  const seit = nutztSeit(heute);
   const monate = new Set();
   for (const tag of store.allDays()) {
-    if (tag <= heute) monate.add(tag.slice(0, 7));
+    // Tage vor dem Start zählen nicht: Testdaten von vor dem Start machen aus
+    // dem Bericht sonst eine Liste von Monaten, in denen niemand daevo nutzte.
+    if (tag <= heute && tag >= seit) monate.add(tag.slice(0, 7));
   }
+  monate.add(seit.slice(0, 7));
   const NAMEN = ["Januar", "Februar", "März", "April", "Mai", "Juni",
     "Juli", "August", "September", "Oktober", "November", "Dezember"];
 
   return [
     { wert: "7", name: "Letzte Woche" },
     { wert: "28", name: "Letzte vier Wochen" },
+    ...(seit < heute ? [{ wert: "seit", name: "Seit ich daevo nutze" }] : []),
     ...[...monate].sort().reverse().map((m) => {
       const [jahr, monat] = m.split("-");
       // Der laufende Monat heisst so und trägt keine Jahreszahl: niemand
@@ -902,9 +919,16 @@ export function berichtFuer(wahl = "28", heute = todayIso()) {
   let vorherVon;
   let vorherBis;
 
-  if (/^\d{4}-\d{2}$/.test(String(wahl))) {
+  if (wahl === "seit") {
+    // Alles seit dem Start. Ein Vergleich mit "dem Zeitraum davor" gibt es
+    // nicht: davor war daevo nicht in Benutzung.
+    von = nutztSeit(heute);
+    bis = heute;
+  } else if (/^\d{4}-\d{2}$/.test(String(wahl))) {
     const [jahr, monat] = String(wahl).split("-").map(Number);
     von = `${wahl}-01`;
+    // Ein Monat beginnt nie vor dem Start.
+    if (von < nutztSeit(heute)) von = nutztSeit(heute);
     // Tag 0 des Folgemonats ist der letzte des gesuchten. Ein laufender Monat
     // endet heute: die Tage danach gibt es noch nicht, und sie als leer zu
     // zählen würde jeden Schnitt und jede Abdeckung verfälschen.
@@ -924,7 +948,7 @@ export function berichtFuer(wahl = "28", heute = todayIso()) {
   const z = dayNumbers(heute).targets;
   return bericht({
     tage: berichtTage(von, bis),
-    vorher: berichtTage(vorherVon, vorherBis),
+    vorher: wahl === "seit" ? undefined : berichtTage(vorherVon, vorherBis),
     ziele: { kcal: z.kcal, proteinG: z.proteinG, wasserMl: z.waterMl },
     von,
     bis,
