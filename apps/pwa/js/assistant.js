@@ -127,6 +127,11 @@ import { NACHTRAG_TAGE, tageZurueck } from "./exif.js";
 import { eigeneLebensmittel, eigenerPosten, eigenesIn, lebensmittelSpeichern, rezeptGrenze, rezeptSpeichern } from "./bibliothek.js";
 import { newId, nowTime, store, todayIso } from "./storage.js";
 import { aktiverPlan, bestellteEinheit, planEinheitFuer } from "./vorhaben.js";
+import { gespeicherterPlan, uebungParameterSetzen } from "./plaene.js";
+import { schlafBasis } from "./schlafbasis.js";
+import { LAST_EINHEITEN, MENGE_EINHEITEN, masseAus } from "./masse.js";
+const LAST_NAME = Object.fromEntries(Object.entries(LAST_EINHEITEN).map(([k, v]) => [k, v.name]));
+const MENGE_NAME = Object.fromEntries(Object.entries(MENGE_EINHEITEN).map(([k, v]) => [k, v.name]));
 import { randMitKalender } from "./mitteilungen.js";
 
 const WEEKDAYS = ["Sonntag", "Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag"];
@@ -4673,6 +4678,24 @@ export function buildActions({ onChange, anhaenge = [], anbieter = provider() } 
       return zeilen.join("\n");
     },
 
+    async planUebungAendern(eingabe) {
+      const plan = gespeicherterPlan(store.getSettings().plan);
+      if (!plan) return `${NICHT_GESPEICHERT} Es ist noch kein Trainingsplan gespeichert. Leg unter Training einen an, dann ändere ich ihn.`;
+      const r = uebungParameterSetzen(plan, eingabe);
+      if (r.fehler) return `${NICHT_GESPEICHERT} ${r.fehler}`;
+      store.setSettings({ ...store.getSettings(), plan: r.plan });
+      changed();
+      const was = [
+        r.aenderung.pauseSek ? `Pause ${r.aenderung.pauseSek >= 90 ? `${String(r.aenderung.pauseSek / 60).replace(".", ",")} Minuten` : `${r.aenderung.pauseSek} Sekunden`}` : "",
+        r.aenderung.saetze ? `${r.aenderung.saetze} Sätze` : "",
+        r.aenderung.wdh ? `${r.aenderung.wdh} Wiederholungen` : "",
+        r.aenderung.reserve !== undefined ? `${r.aenderung.reserve} in Reserve` : "",
+        r.aenderung.masse ? `Maße ${LAST_NAME[r.aenderung.masse.last]} und ${MENGE_NAME[r.aenderung.masse.menge]}` : "",
+      ].filter(Boolean).join(", ");
+      const wo = r.geaendert.map((g) => `${g.name} (${g.einheit})`).join(", ");
+      return `Im Plan gespeichert: ${was}. Geändert bei: ${wo}.`;
+    },
+
     async trainingsplanAbrufen({ inTagen = 0 } = {}) {
       const d = new Date(`${todayIso()}T12:00:00`);
       d.setDate(d.getDate() + inTagen);
@@ -5312,7 +5335,18 @@ export function wochenrueckblickFuer(heute = todayIso()) {
         : null,
     });
   }
-  return wochenrueckblick(tage, { art, ziel: store.getProfile()?.goal });
+  // Der eigene Schnitt der 30 Tage vor dieser Woche, nicht mit ihr.
+  const profil = store.getProfile() ?? {};
+  const basis = schlafBasis(wochenbeginn(heute), (t) => {
+    const g = store.getDay(t).gesundheit;
+    if (!g) return null;
+    if (g.nacht) {
+      const w = schlafwert({ tag: t, ...g.nacht }, schlafZiel(tagesrandFuer(profil, vorher(t)).sleepTime, tagesrandFuer(profil, t).wakeTime));
+      return { min: w.schlafMin };
+    }
+    return Number.isFinite(g.schlafMinuten) ? { min: g.schlafMinuten } : null;
+  });
+  return wochenrueckblick(tage, { art, ziel: store.getProfile()?.goal, basis: { schlafMin: basis.min?.schnitt ?? null } });
 }
 
 /**
@@ -5564,6 +5598,10 @@ export function einheitAusDiktat(posten, wunsch = {}, basis = []) {
     const saetze = zahl(roh.saetze, 1, 10);
     const wdh = wdhText(roh.wdh);
     const reserve = zahl(roh.reserve, 0, 5) ?? (Number(roh.reserve) === 0 ? 0 : null);
+    const pause = zahl(roh.pauseSek ?? roh.pause, 15, 600);
+    if (pause) p.pauseSek = pause;
+    const masse = masseAus(roh.masse);
+    if (masse) p.masse = masse;
     if (saetze) p.saetze = saetze;
     if (wdh) p.wdh = wdh;
     if (reserve !== null) p.reserve = reserve;
@@ -5651,7 +5689,7 @@ async function eigeneEinheitSpeichern({ tag, zukunft, um, jetzt, uebungen, hinzu
   const log = Array.isArray(s.trainingslog) ? s.trainingslog : [];
   for (const p of einheit.positionen) {
     const st = nachId.has(p.id) ? steigerung(letzteEinheit(log, p.id, tag), p.wdh, p.reserve) : null;
-    zeilen.push(`- ${p.name}: ${p.saetze} x ${p.wdh}, ${p.reserve} in Reserve${supersatzZusatz(p, einheit.positionen)}${st ? `. ${st.text}` : ""}`);
+    zeilen.push(`- ${p.name}: ${p.saetze} x ${p.wdh}, Pause ${p.pauseSek} s, ${p.reserve} in Reserve${supersatzZusatz(p, einheit.positionen)}${st ? `. ${st.text}` : ""}`);
   }
   for (const c of cardioNeu) zeilen.push(`- ${cardioText(c)}`);
   // Die Einheit bleibt, wie er sie gesagt hat. Fehlt ein Teil des Muskels,

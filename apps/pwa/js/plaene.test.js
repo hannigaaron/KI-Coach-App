@@ -306,20 +306,37 @@ test("Zeilen im Plan lassen sich ziehen, im Kurzplan und in der Vorschau ohne Kn
   assert.deepEqual(plan.einheiten[0].positionen.map((p) => p.id), ids, "der Ausgangsplan bleibt unverändert");
 });
 
-import { wochenTage, wochenleisteHtml, zuletztText } from "./plaene.js";
+import { wochenTage, tagesansichtHtml, zuletztText } from "./plaene.js";
 
-test("Wochenleiste: Montag bis Sonntag, Punkt nur an Tagen mit Einheit des Plans", () => {
+test("Tagesansicht: Woche Montag bis Sonntag, gewählter Tag, Punkte nur für Trainiert und Geplant", () => {
   // 14. Dezember 2026 ist ein Montag.
   assert.deepEqual(wochenTage("2026-12-16"), ["2026-12-14", "2026-12-15", "2026-12-16", "2026-12-17", "2026-12-18", "2026-12-19", "2026-12-20"]);
-  const html = wochenleisteHtml({
+  const einheiten = [{ titel: "Oberkörper 1", fokus: "Brust", dauerMin: 60 }];
+  const html = tagesansichtHtml({
     heute: "2026-12-16",
+    gewaehlt: "2026-12-16",
     log: [{ datum: "2026-12-15", einheit: "Oberkörper 1" }, { datum: "2026-12-14", einheit: "Fremd" }],
-    einheiten: [{ titel: "Oberkörper 1" }],
+    einheiten,
+    geplant: (tag) => (tag === "2026-12-16" || tag === "2026-12-18" ? einheiten[0] : null),
   });
-  assert.equal((html.match(/ gemacht"/g) || []).length, 1);
-  assert.equal((html.match(/trainiert/g) || []).length, 1);
-  assert.match(html, /pl-tag heute/);
-  assert.equal((html.match(/class="pl-tag/g) || []).length, 7);
+  assert.equal((html.match(/data-pl-tag=/g) || []).length, 7);
+  assert.equal((html.match(/pl-tag [^"]*gemacht/g) || []).length, 1);
+  assert.equal((html.match(/pl-tag [^"]*geplant/g) || []).length, 2);
+  // Heute geplant und gewählt: Titel, Starten.
+  assert.match(html, /Heute geplant/);
+  assert.match(html, /data-tr-start="0"/);
+});
+
+test("Tagesansicht: ein Tag ohne Einheit zeigt die Einladung, ein vergangener geplanter den Hinweis", () => {
+  const einheiten = [{ titel: "A", fokus: "Beine", dauerMin: 45 }];
+  const leer = tagesansichtHtml({ heute: "2026-12-16", gewaehlt: "2026-12-19", einheiten });
+  assert.match(leer, /nichts geplant/);
+  assert.match(leer, /data-pl-anpassen/);
+  assert.match(leer, /Sa\., 19\. Dez\./);
+  const verpasst = tagesansichtHtml({ heute: "2026-12-16", gewaehlt: "2026-12-14", einheiten, geplant: () => einheiten[0] });
+  assert.match(verpasst, /Geplant, nicht gemacht/);
+  // Starten gibt es nur heute.
+  assert.doesNotMatch(verpasst, /data-tr-start/);
 });
 
 test("zuletzt: Tage seit der letzten Einheit", () => {
@@ -327,4 +344,64 @@ test("zuletzt: Tage seit der letzten Einheit", () => {
   assert.equal(zuletztText("A", log, "2026-12-14"), "Zuletzt vor 9 Tagen");
   assert.equal(zuletztText("A", log, "2026-12-06"), "Zuletzt gestern");
   assert.equal(zuletztText("B", log, "2026-12-14"), "Noch nicht gemacht");
+});
+
+import { tageSetzen, einheitAmTag, hatWochentage } from "./plaene.js";
+import { naechsteAusfuehrung, planEinheitFuer } from "./vorhaben.js";
+
+test("Wochentage: an und aus, Montag zuerst, Sonntag zuletzt", () => {
+  const plan = planFuer(wunschPruefen({}));
+  const a = tageSetzen(plan, 0, 3);
+  const b = tageSetzen(a, 0, 0);
+  const c = tageSetzen(b, 0, 1);
+  assert.deepEqual(c.einheiten[0].tage, [1, 3, 0]);
+  assert.equal(hatWochentage(c), true);
+  const leer = tageSetzen(tageSetzen(tageSetzen(c, 0, 1), 0, 3), 0, 0);
+  assert.equal("tage" in leer.einheiten[0], false);
+  assert.equal(hatWochentage(leer), false);
+  // Ungültige Tage ändern nichts.
+  assert.equal(tageSetzen(plan, 0, 9), plan);
+});
+
+test("Wochentage: Einheit am Tag, nächste Ausführung, Briefing folgt dem Nutzer", () => {
+  let plan = planFuer(wunschPruefen({}));
+  plan = tageSetzen(plan, 0, 2); // Dienstag
+  // 15. Dezember 2026 ist ein Dienstag.
+  assert.equal(einheitAmTag(plan, "2026-12-15"), plan.einheiten[0]);
+  assert.equal(einheitAmTag(plan, "2026-12-16"), null);
+  assert.deepEqual(naechsteAusfuehrung([2], "2026-12-15"), { tage: 0, wochentag: 2 });
+  assert.deepEqual(naechsteAusfuehrung([2], "2026-12-15", true), { tage: 7, wochentag: 2 });
+  assert.deepEqual(naechsteAusfuehrung([4], "2026-12-15"), { tage: 2, wochentag: 4 });
+  assert.equal(naechsteAusfuehrung([], "2026-12-15"), null);
+  const settings = { plan };
+  assert.equal(planEinheitFuer(settings, { sessions: [] }, "2026-12-15", "2026-12-15"), plan.einheiten[0]);
+  assert.equal(planEinheitFuer(settings, { sessions: [] }, "2026-12-16", "2026-12-15"), null);
+});
+
+import { uebungParameterSetzen } from "./plaene.js";
+
+test("Plan ändern: Pause einer Übung, in allen Einheiten oder einer, mit Grenzen", () => {
+  const plan = planFuer(wunschPruefen({}));
+  const name = plan.einheiten[0].positionen[0].name;
+  const r = uebungParameterSetzen(plan, { uebung: name, pauseSek: 90 });
+  assert.equal(r.plan.einheiten[0].positionen[0].pauseSek, 90);
+  assert.ok(r.geaendert.length >= 1);
+  assert.equal(r.plan.bearbeitet, true);
+  // Alle Übungen einer Einheit.
+  const alle = uebungParameterSetzen(plan, { uebung: "alle", einheit: plan.einheiten[0].titel, saetze: 3 });
+  assert.ok(alle.plan.einheiten[0].positionen.every((p) => p.saetze === 3));
+  // Grenzen und Unbekanntes werden abgelehnt.
+  assert.match(uebungParameterSetzen(plan, { uebung: name, pauseSek: 5 }).fehler, /Pause/);
+  assert.match(uebungParameterSetzen(plan, { uebung: name }).fehler, /nichts zum Ändern/);
+  assert.match(uebungParameterSetzen(plan, { uebung: "Gibt es nicht", pauseSek: 60 }).fehler, /keine Übung/);
+  assert.match(uebungParameterSetzen(plan, { uebung: name, wdh: "viele" }).fehler, /Wiederholungen/);
+});
+
+test("Plan ändern: Maße einer Übung, nur gültige", () => {
+  const plan = planFuer(wunschPruefen({}));
+  const name = plan.einheiten[0].positionen[0].name;
+  const r = uebungParameterSetzen(plan, { uebung: name, masse: { last: "ohne", menge: "sek" }, wdh: "60" });
+  assert.deepEqual(r.plan.einheiten[0].positionen[0].masse, { last: "ohne", menge: "sek" });
+  assert.equal(r.plan.einheiten[0].positionen[0].wdh, "60");
+  assert.match(uebungParameterSetzen(plan, { uebung: name, masse: { last: "x", menge: "y" } }).fehler, /Maße/);
 });

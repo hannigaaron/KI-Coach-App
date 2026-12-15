@@ -170,6 +170,8 @@ export interface PlanPosition {
   reserve: number;
   /** Seit wann diese Übung an diesem Platz steht, JJJJ-MM-TT. Setzt der Tausch nach Stillstand. */
   seit?: string;
+  /** Was die Spalten bedeuten, wenn nicht Kilo und Wiederholungen: Stufe, km/h, Watt, Sekunden, Minuten. Siehe `apps/pwa/js/masse.js`. */
+  masse?: { last: string; menge: string };
 }
 
 export interface PlanEinheit {

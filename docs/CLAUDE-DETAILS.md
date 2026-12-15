@@ -6799,3 +6799,41 @@ Dezember 2026, auf Wunsch des Nutzers: das dunkle Teal `#186688` hinter Hauptkn�
 ### Reiter und Chips stehen jetzt auch in Serife
 
 Dezember 2026, auf Wunsch des Nutzers, nach einem Vergleich in Screenshots. Die Ausnahme für Reiter und Pillen im Abschnitt "Satoshi mit Serife als Akzent" gilt nicht mehr: Knöpfe, Reiter, Pillen und Chips tragen Instrument Serif, Reiter und Pillen mit 18 Pixeln, Knöpfe 17 bis `1.15em`. Satoshi bleiben Daten: Zeilen mit Namen und Werten (`.bib-knopf`, `.tr-ersatz`, `.balken-zeile`, `.kr-zelle`), Wasserknöpfe, Symbole und der Familienbuch Bereich (`.fb`), der eigene Regeln hat. Die Regel steht in `styles.css` hinter `.held-zahl`. Wer einen neuen Knopf mit Daten baut, nimmt ihn in die `:not()` Liste auf.
+
+## Die Woche unter Mein Plan als Tagesansicht
+
+Dezember 2026, nach dem Entwurf einer anderen App, mit dem Logoblau der App. `tagesansichtHtml` in `plaene.js`, Container `#plWoche` über `#plStart`. Oben "Heute" oder der gewählte Tag, darunter der Streifen Montag bis Sonntag: der gewählte Tag als hohe Pille in `--stark`, ein gefüllter Punkt heißt trainiert (Protokoll), ein Ring heißt geplant. Darunter der Tag: die trainierte Einheit, die geplante mit "Starten" (nur heute), oder ein Kalenderzeichen mit "Für heute ist nichts geplant." und dem Link "Plane etwas", der zu Anpassen führt. Geplant ist ein Tag nur, wenn das Profil dort einen Krafttag hat, `einheitFuer` in `app.js` über `planEinheitFuer`: der Plan kennt Einheiten und keine Wochentage, und `planEinheitFuer` selbst gibt für vergangene Tage immer eine Einheit zurück. Wer den Plan von Hand baut und keine Krafttage im Profil hat, sieht deshalb nur trainierte Tage. Die Tagesknöpfe stehen in Satoshi, nicht in Serife. Die kleine Wochenleiste im Plankopf ist weg.
+
+## Aktivität erfassen und feste Wochentage je Einheit
+
+Dezember 2026, nach Screenshots einer anderen Tracker App.
+
+Aktivität von Hand: Knopf "Aktivität erfassen" auf Heute unter Bewegung und Erholung, Blatt `#aktivitaetBlatt` in `index.html`, Logik in `apps/pwa/js/aktivitaet.js` (`aktivitaetBauen`, `artZuName`, `aktivitaetVorschlaege`, mit Test). Felder: Name oder Art, Dauer (Pflicht), verbrannte Kalorien, Schritte, Distanz, Uhrzeit, Notiz. Ein bekannter Name wie Volleyball setzt die Art, nur als Zuordnung, nie als Wert. Kalorien trägt nur der Nutzer ein: eine aus Name und Dauer geschätzte Zahl stünde danach wie eine gemessene im Tag. Der Eintrag geht über `store.addTraining` mit `source: "hand"`, Schritte und Distanz stehen in `steps` und `distanceKm`, und die Bewegungsliste zeigt sie. Er zählt nicht ins Tagesziel, das rechnet mit gemessener Bewegung (`aktivZumZiel`).
+
+Wochentage: jede Einheit unter Mein Plan hat sieben Knöpfe (`data-wt`), gespeichert als `einheiten[i].tage` (0 = Sonntag wie im Profil), `tageSetzen` in `plaene.js`. `hatWochentage`, `einheitAmTag` und `naechsteAusfuehrung` stehen in `vorhaben.js`. Hat der Plan irgendwo Wochentage, gelten genau diese: `planEinheitFuer` (Briefing, Check-in, Coach) und die Tagesansicht fragen sie ab, ein Tag ohne gewählte Einheit ist dann ein freier Tag. Ohne Wochentage bleibt alles wie vorher, aus den Krafttagen im Profil. Unter jeder Einheit steht "Nächste Ausführung: in 2 Tagen (Do.)", nur wenn Tage gewählt sind. Ein neu berechneter Plan unter Anpassen verliert die Wochentage, ein bearbeiteter Plan (`entwurfVomPlan`) behält sie.
+
+Außerdem in diesem Zug: die Wasser-Chips auf Heute stehen in Serife, und das Zeichen auf "Essen erfassen" ist nicht mehr dunkles Teal, sondern fast schwarz mit Logoblau (`--stark-marke`).
+
+## Pausen ändern und bestes Gewicht
+
+Dezember 2026, nach einem Gespräch, in dem der Coach sagte, er könne eine Pause von 90 Sekunden "in der Einheit nicht hinterlegen". Es fehlte das Werkzeug, nicht die Fähigkeit.
+
+Pause: `training_heute` nimmt an `uebungen` und `hinzufuegen` jetzt `pause` in Sekunden (15 bis 600, `diktatListe` in `agent.ts`, `einheitAusDiktat` in `assistant.js`). Dauerhaft im gespeicherten Plan ändert das neue Werkzeug `trainingsplan_uebung_aendern`: Pause, Sätze, Wiederholungen oder Reserve einer Übung, in allen Einheiten oder nur einer, "alle" für jede Übung. Die Logik ist `uebungParameterSetzen` in `plaene.js`, getestet. Werte außerhalb der Grenzen werden abgelehnt und nicht gekürzt: wer 5 Sekunden Pause sagt, hat sich vertippt. Der Regelweg ohne Schlüssel kennt das Werkzeug nicht, die Pause ändert sich dort nur im Plan von Hand. Das Training zeigt jetzt in der Plan Ausgabe des Coachs auch die Pause je Übung.
+
+Bestes Gewicht: `bestesGewicht` im Kern (`trainingslog.ts`) liefert den schwersten Satz einer Übung, bei Gleichstand mehr Wiederholungen. Nur Einheiten mit Kilo in der ersten Spalte, Sekunden, Watt oder Stufe zählen nicht. Es steht als Zeile "Bestes Gewicht" im Training über der Tabelle vom letzten Mal (`.tr-bestes`) und auf der Übungsseite unter der Kurve (`.uf-bestes`). Die Felder eines Satzes sind weiter mit dem letzten Mal vorbelegt, `uebungImEntwurf` in `training.js`. Eine getauschte Übung hat keine Vorgeschichte und bleibt leer.
+
+Die Zahl der Werkzeuge ist jetzt 59.
+
+## Maße im Plan und Bestwert für Zeit, Dauer und Stufe
+
+Dezember 2026. Das Training kannte die Maße schon: erste Spalte Kilo, Ohne, Stufe (Intensität), km/h, km oder Watt, zweite Wdh, Sekunden, Minuten oder Meter (`apps/pwa/js/masse.js`). Plank in Sekunden und Ergometer in Minuten auf einer Stufe begannen von selbst richtig. Es fehlte, dass der Coach und der Plan sie setzen können und dass es ein bestes Ergebnis gibt.
+
+`PlanPosition.masse` hält `{ last, menge }` im gespeicherten Plan. `uebungImEntwurf` nimmt zuerst das letzte Mal, dann `masse` am Plan, dann die Vermutung nach Name und Übung. `masseAus` prüft jede Angabe gegen die Tabellen, nie eine halbe. Der Coach setzt sie über `masse` an `uebungen` und `hinzufuegen` von `training_heute` und über `trainingsplan_uebung_aendern`. Plank 60 Sekunden ist `last: ohne, menge: sek, wdh: "60"`, Ergometer 20 Minuten auf Stufe 12 ist `stufe, min, "20"`.
+
+Bestes Ergebnis: bei Kilo und Wiederholungen "Bestes Gewicht" (`bestesGewicht`), sonst "Bestwert" (`bestesSatz` in `masse.js`): vorn die Last, wenn es eine gibt, sonst die längste Zeit, bei gleicher Last die größere Menge. Nur Einträge mit derselben Maßeinheit zählen, Sekunden mit Minuten zu vergleichen wäre Unsinn. Die Übungsseite zeigt weiter nur das beste Gewicht, für Zeit und Stufe nicht. Der Regelweg ohne Schlüssel setzt keine Maße.
+
+## Schlaf gegen den eigenen Schnitt
+
+Dezember 2026, auf Wunsch des Nutzers. "Normal für junge Erwachsene" sagt wenig, wenn jemand seit Monaten 6:40 Stunden schläft: ein Wert steht auch gegen den eigenen Schnitt der letzten 30 Nächte. `basislinie` und `gegenBasis` im Kern (`basislinie.ts`): ab sieben Nächten mit Wert, drei Prozent sind gleich. Gerechnet wird über die 30 Tage VOR dem Tag oder der Woche, nie mit ihnen, sonst vergliche sich eine Woche mit sich selbst. `schlafbasis.js` in der App liefert die Werte (Dauer, Tief, REM, Kern, Index) und die Sätze.
+
+Wo es steht: in der Schlafansicht unter dem Hero ("Dein Schnitt der letzten 30 Tage: 7 h 09. Diese Nacht 41 min darüber." und dasselbe für den Index), an jeder Phase, auf der Kachel Schlaf am Morgen ("Nacht davor, Schnitt 7:09") und im Wochenrückblick (`wochenrueckblick` mit `basis`, Zeile in der Bilanz und auf der Karte "Dazu"). Ruhepuls und HRV haben ihren eigenen Schnitt schon in den Körpersignalen (`koerperlage`), dort ist nichts neu. Ohne sieben Nächte steht nichts da.

@@ -70,6 +70,7 @@ export function rueckblickFolien(r) {
   const zeilen = nurMit([
     z.wasserProzent != null ? { name: "Wasser", wert: `${z.wasserProzent} %` } : null,
     z.schlafStunden != null ? { name: "Schlaf im Schnitt", wert: `${zahlDe(z.schlafStunden)} h` } : null,
+    z.schlafStunden != null && z.schlafBasisStunden != null ? { name: "Dein Schnitt davor, 30 Tage", wert: `${zahlDe(z.schlafBasisStunden)} h` } : null,
     z.gewichtDiff != null ? { name: "Gewicht", wert: `${z.gewichtDiff > 0 ? "+" : ""}${zahlDe(z.gewichtDiff)} kg` } : null,
   ]);
   // Wasser, Schlaf und Gewicht gehören nicht zum Training: unter "1 von 1
