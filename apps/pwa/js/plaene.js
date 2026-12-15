@@ -330,19 +330,54 @@ export function wochenTage(heute) {
   return Array.from({ length: 7 }, (_, i) => addTage(montag, i));
 }
 
+const WOCHENTAG_KURZ = ["Mo.", "Di.", "Mi.", "Do.", "Fr.", "Sa.", "So."];
+const MONAT_KURZ = ["Jan.", "Feb.", "März", "Apr.", "Mai", "Juni", "Juli", "Aug.", "Sep.", "Okt.", "Nov.", "Dez."];
+
+const KALENDER_ZEICHEN = `<svg class="pl-leer-zeichen" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="7" y="11" width="34" height="30" rx="5"/><path d="M16 6v9M32 6v9M7 21h34"/></svg>`;
+
 /**
- * Die Leiste der Woche: ein Punkt an jedem Tag, an dem eine Einheit des Plans
- * im Protokoll steht. Gezeigt wird nur, was geschehen ist. Ein Termin, den
- * niemand festgelegt hat, wäre geraten: der Plan kennt Einheiten, keine Tage.
+ * Die Woche als Streifen mit dem Tag darunter. Montag bis Sonntag, der
+ * gewählte Tag als hohe Pille in Logoblau. Ein gefüllter Punkt heißt
+ * trainiert, ein Ring heißt geplant. Geplant ist nur, was die Krafttage im
+ * Profil hergeben: der Plan kennt Einheiten und keine Wochentage, ein Termin
+ * ohne diese Angabe wäre geraten. `geplant(tag)` liefert die Einheit oder null.
  */
-export function wochenleisteHtml({ heute, log = [], einheiten = [] }) {
+export function tagesansichtHtml({ heute, gewaehlt, log = [], einheiten = [], geplant = () => null, kurz = false }) {
   const titel = new Set(einheiten.map((e) => e.titel));
-  const gemacht = new Set((Array.isArray(log) ? log : []).filter((e) => titel.has(e.einheit)).map((e) => e.datum));
-  const namen = ["Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"];
-  return `<div class="pl-woche" role="list" aria-label="Diese Woche">${wochenTage(heute).map((d, i) => {
-    const klasse = `${d === heute ? " heute" : ""}${gemacht.has(d) ? " gemacht" : ""}`;
-    return `<span class="pl-tag${klasse}" role="listitem" aria-label="${namen[i]} ${Number(d.slice(8))}${gemacht.has(d) ? ", trainiert" : ""}"><small>${namen[i]}</small><b>${Number(d.slice(8))}</b><i aria-hidden="true"></i></span>`;
-  }).join("")}</div>`;
+  const eintraege = (Array.isArray(log) ? log : []).filter((e) => titel.has(e.einheit));
+  const gemachtAm = (tag) => eintraege.filter((e) => e.datum === tag);
+  const wahl = gewaehlt || heute;
+  const tage = wochenTage(heute);
+  const streifen = tage.map((d, i) => {
+    const gemacht = gemachtAm(d).length > 0;
+    const plan = !gemacht && geplant(d);
+    const klasse = `${d === wahl ? " an" : ""}${gemacht ? " gemacht" : ""}${plan ? " geplant" : ""}${d === heute ? " heute" : ""}`;
+    const text = `${WOCHENTAG_KURZ[i]} ${Number(d.slice(8))}${gemacht ? ", trainiert" : plan ? ", geplant" : ""}`;
+    return `<button type="button" class="pl-tag${klasse}" role="tab" aria-selected="${d === wahl}" aria-label="${text}" data-pl-tag="${d}"><small>${WOCHENTAG_KURZ[i]}</small><b>${Number(d.slice(8))}</b><i aria-hidden="true"></i></button>`;
+  }).join("");
+
+  const idx = (t) => einheiten.findIndex((e) => e.titel === t);
+  const gemacht = gemachtAm(wahl);
+  const geplantEine = geplant(wahl);
+  let inhalt;
+  if (gemacht.length) {
+    inhalt = gemacht.map((e) => {
+      const ei = einheiten[idx(e.einheit)];
+      return `<div class="pl-tag-karte"><div><small>Trainiert</small><b>${esc(e.einheit)}</b>${ei ? `<span>${esc(ei.fokus)}</span>` : ""}</div><span class="pl-haken" aria-hidden="true">✓</span></div>`;
+    }).join("");
+  } else if (geplantEine) {
+    const ei = idx(geplantEine.titel);
+    const start = wahl === heute && ei >= 0
+      ? `<button type="button" class="primary" ${kurz ? `data-kurz-start="${ei}"` : `data-tr-start="${ei}"`}>Starten</button>` : "";
+    const stand = wahl < heute ? "Geplant, nicht gemacht" : wahl === heute ? "Heute geplant" : "Geplant";
+    inhalt = `<div class="pl-tag-karte"><div><small>${stand}</small><b>${esc(geplantEine.titel)}</b><span>${esc(geplantEine.fokus)} · etwa ${geplantEine.dauerMin} Min.</span></div>${start}</div>`;
+  } else {
+    const satz = wahl === heute ? "Für heute ist nichts geplant." : "An diesem Tag ist nichts geplant.";
+    inhalt = `<div class="pl-leer">${KALENDER_ZEICHEN}<p>${satz}</p><button type="button" class="pl-leer-link" data-pl-anpassen>Plane etwas</button></div>`;
+  }
+  const d = new Date(`${wahl}T12:00:00Z`);
+  const kopf = wahl === heute ? "Heute" : `${WOCHENTAG_KURZ[(d.getUTCDay() + 6) % 7]}, ${d.getUTCDate()}. ${MONAT_KURZ[d.getUTCMonth()]}`;
+  return `<section class="pl-woche-bereich"><h3 class="pl-woche-titel">${kopf}</h3><div class="pl-woche" role="tablist" aria-label="Diese Woche">${streifen}</div><div class="pl-tag-inhalt">${inhalt}</div></section>`;
 }
 
 /** "Zuletzt vor 9 Tagen" für eine Einheit, oder "Noch nicht gemacht". */
@@ -355,7 +390,7 @@ export function zuletztText(titel, log, heute) {
 }
 
 /** Der Kopf des Plans: Woche, Fortschritt und die nächste Einheit gross. */
-export function planKopfHtml(plan, { woche, naechste, kurz = false, leiste = "" }) {
+export function planKopfHtml(plan, { woche, naechste, kurz = false }) {
   const e = plan.einheiten[naechste];
   const anteil = Math.round((Math.min(woche.woche, PLAN_WOCHEN) / PLAN_WOCHEN) * 100);
   const dauer = plan.einheiten.map((x) => x.dauerMin);
@@ -367,7 +402,6 @@ export function planKopfHtml(plan, { woche, naechste, kurz = false, leiste = "" 
   return `<div class="pl-plankopf">
     <p class="pl-ueber">${esc(ueber)}</p>
     ${kurz ? "" : `<div class="pl-fortschritt" role="img" aria-label="Woche ${woche.woche} von ${woche.von}"><span style="width:${anteil}%"></span></div>`}
-    ${leiste}
     <p class="pl-umfang">${plan.einheiten.length} ${plan.einheiten.length === 1 ? "Einheit" : "Einheiten"} pro Woche, etwa ${schnitt} Min.${plan.bearbeitet ? " · von dir angepasst" : ""}</p>
     ${fertig}
     ${e ? `<div class="pl-naechste"><div><small>Als Nächstes</small><b>${esc(e.titel)}</b><span>${esc(e.fokus)} · ${e.positionen.length} Übungen</span></div>
@@ -660,7 +694,7 @@ export function zeilenZiehen(behaelter, anwenden, spuer = () => {}) {
 export function plaeneStarten({
   speicher, kurz: kurzSpeicher = { lesen: () => null, schreiben: () => {} }, woche: wocheSpeicher = { lesen: () => null, schreiben: () => {} },
   oeffne, melde, starte = () => {}, frei = () => {}, starteEinheit = () => {}, log = () => [], heute = () => new Date().toISOString().slice(0, 10),
-  profilWunsch = () => null, heuteBestellt = () => null, abschluss = () => {}, ansehen = () => {}, mitwachsen = () => true, proOeffnen = () => {}, zuModus = () => {},
+  profilWunsch = () => null, einheitFuer = () => null, heuteBestellt = () => null, abschluss = () => {}, ansehen = () => {}, mitwachsen = () => true, proOeffnen = () => {}, zuModus = () => {},
 }) {
   // Acht Wochen um: Fortschritt prüfen, bevor irgendetwas gezeigt wird. Den
   // Plan, der mitwächst, gibt es mit Pro. Ohne Pro bleibt der Plan, wie er
@@ -716,6 +750,8 @@ export function plaeneStarten({
   // Welche Einheit gerade bearbeitet wird und welche Tauschliste offen ist.
   let bearbeitet = -1;
   let tausch = null;
+  // Der Tag, dessen Einheit unter der Woche steht. Beim Öffnen heute.
+  let gewaehlterTag = null;
   // Dasselbe für den Entwurf unter Anpassen. `entwurfVomPlan` heisst: der
   // Entwurf ist der gespeicherte Plan mit Änderungen. Übernehmen behält dann
   // Beginn und Woche, sonst finge der Plan wegen eines getauschten Curls
@@ -733,11 +769,13 @@ export function plaeneStarten({
         + `<div class="pl-update-knoepfe"><button type="button" class="pl-mini" data-pro-anpassung>Pro ansehen</button></div></div>`
       : aktualisierungHtml(gespeichert, heute());
     if (!plan) {
+      $("plWoche").innerHTML = "";
       $("plStart").innerHTML = planEinstiegHtml({ profilText: profilWunsch()?.text ?? "" });
       $("plEinheiten").innerHTML = "";
       $("plStress").innerHTML = "";
     } else {
-      $("plStart").innerHTML = planKopfHtml(plan, { woche: planWoche(gespeichert, heute()), naechste: naechsteEinheit(plan, log()), kurz: aktiv, leiste: wochenleisteHtml({ heute: heute(), log: log(), einheiten: plan.einheiten }) });
+      $("plStart").innerHTML = planKopfHtml(plan, { woche: planWoche(gespeichert, heute()), naechste: naechsteEinheit(plan, log()), kurz: aktiv });
+      $("plWoche").innerHTML = tagesansichtHtml({ heute: heute(), gewaehlt: gewaehlterTag, log: log(), einheiten: plan.einheiten, geplant: einheitFuer, kurz: aktiv });
       // Der Kurzplan lässt sich nicht bearbeiten, nur starten. Er ist ein
       // Notfallplan, und wer ihn anders will, legt ihn unten neu an.
       $("plEinheiten").innerHTML = aktiv
@@ -1040,6 +1078,11 @@ export function plaeneStarten({
     const knopf = event.target.closest("[data-uebung]");
     if (knopf) oeffne(knopf.dataset.uebung, log().some((e) => e.uebung === knopf.dataset.uebung) ? "fortschritt" : "info");
   };
+  $("plWoche").addEventListener("click", (event) => {
+    const tag = event.target.closest("[data-pl-tag]");
+    if (tag) { gewaehlterTag = tag.dataset.plTag; ansichtZeichnen(); return; }
+    planKlick(event);
+  });
   $("plStart").addEventListener("click", planKlick);
   $("plEinheiten").addEventListener("click", planKlick);
   // Der Kurzplan trägt kein `data-zieh`, er wird nur gestartet.

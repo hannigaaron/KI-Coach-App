@@ -80,7 +80,7 @@ import { familienbuchStarten } from "./familienbuch.js";
 import { symbol } from "./symbole.js";
 import { NATIV_PUSH, gesundheitHolen, postfachHolen, pushAbmelden, pushAbo, pushAnmelden, pushLage, pushProbe } from "./push.js";
 import { kodierungReparieren, newId, nowTime, store, todayIso } from "./storage.js";
-import { bestellteEinheit } from "./vorhaben.js";
+import { bestellteEinheit, planEinheitFuer } from "./vorhaben.js";
 import { REGIONEN, KARTE_DUNKEL, KARTE_HELL, regenerationSvg, muskelkarteSvg } from "./muskelkarte.js";
 import { regenTrainings, regenGefuehlHeute } from "./regeneration-daten.js";
 import { healthEinfangen, healthkitAbgleichen } from "./healthkit.js";
@@ -4117,6 +4117,13 @@ const plaene = plaeneStarten({
   speicher: planSpeicher,
   // Krafttage und Dauer aus dem Profil. Wer den Fragebogen vor dem Plan
   // beendet hat, hat Trainingstage, aber keinen gespeicherten Plan.
+  // Geplant ist ein Tag nur, wenn das Profil dort einen Krafttag hat: der
+  // Plan kennt Einheiten und keine Wochentage.
+  einheitFuer: (tag) => {
+    const kraftTage = new Set((store.getProfile()?.sessions || []).filter((x) => x.type === "strength").map((x) => x.weekday));
+    if (!kraftTage.has(new Date(`${tag}T12:00:00Z`).getUTCDay())) return null;
+    return planEinheitFuer(store.getSettings(), store.getProfile(), tag, todayIso());
+  },
   profilWunsch: () => {
     const kraft = (store.getProfile()?.sessions || []).filter((x) => x.type === "strength");
     if (!kraft.length) return null;

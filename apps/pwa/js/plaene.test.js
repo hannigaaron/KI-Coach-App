@@ -306,20 +306,37 @@ test("Zeilen im Plan lassen sich ziehen, im Kurzplan und in der Vorschau ohne Kn
   assert.deepEqual(plan.einheiten[0].positionen.map((p) => p.id), ids, "der Ausgangsplan bleibt unverändert");
 });
 
-import { wochenTage, wochenleisteHtml, zuletztText } from "./plaene.js";
+import { wochenTage, tagesansichtHtml, zuletztText } from "./plaene.js";
 
-test("Wochenleiste: Montag bis Sonntag, Punkt nur an Tagen mit Einheit des Plans", () => {
+test("Tagesansicht: Woche Montag bis Sonntag, gewählter Tag, Punkte nur für Trainiert und Geplant", () => {
   // 14. Dezember 2026 ist ein Montag.
   assert.deepEqual(wochenTage("2026-12-16"), ["2026-12-14", "2026-12-15", "2026-12-16", "2026-12-17", "2026-12-18", "2026-12-19", "2026-12-20"]);
-  const html = wochenleisteHtml({
+  const einheiten = [{ titel: "Oberkörper 1", fokus: "Brust", dauerMin: 60 }];
+  const html = tagesansichtHtml({
     heute: "2026-12-16",
+    gewaehlt: "2026-12-16",
     log: [{ datum: "2026-12-15", einheit: "Oberkörper 1" }, { datum: "2026-12-14", einheit: "Fremd" }],
-    einheiten: [{ titel: "Oberkörper 1" }],
+    einheiten,
+    geplant: (tag) => (tag === "2026-12-16" || tag === "2026-12-18" ? einheiten[0] : null),
   });
-  assert.equal((html.match(/ gemacht"/g) || []).length, 1);
-  assert.equal((html.match(/trainiert/g) || []).length, 1);
-  assert.match(html, /pl-tag heute/);
-  assert.equal((html.match(/class="pl-tag/g) || []).length, 7);
+  assert.equal((html.match(/data-pl-tag=/g) || []).length, 7);
+  assert.equal((html.match(/pl-tag [^"]*gemacht/g) || []).length, 1);
+  assert.equal((html.match(/pl-tag [^"]*geplant/g) || []).length, 2);
+  // Heute geplant und gewählt: Titel, Starten.
+  assert.match(html, /Heute geplant/);
+  assert.match(html, /data-tr-start="0"/);
+});
+
+test("Tagesansicht: ein Tag ohne Einheit zeigt die Einladung, ein vergangener geplanter den Hinweis", () => {
+  const einheiten = [{ titel: "A", fokus: "Beine", dauerMin: 45 }];
+  const leer = tagesansichtHtml({ heute: "2026-12-16", gewaehlt: "2026-12-19", einheiten });
+  assert.match(leer, /nichts geplant/);
+  assert.match(leer, /data-pl-anpassen/);
+  assert.match(leer, /Sa\., 19\. Dez\./);
+  const verpasst = tagesansichtHtml({ heute: "2026-12-16", gewaehlt: "2026-12-14", einheiten, geplant: () => einheiten[0] });
+  assert.match(verpasst, /Geplant, nicht gemacht/);
+  // Starten gibt es nur heute.
+  assert.doesNotMatch(verpasst, /data-tr-start/);
 });
 
 test("zuletzt: Tage seit der letzten Einheit", () => {
