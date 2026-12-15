@@ -157,3 +157,20 @@ test("Steigerung: erst Wiederholungen, dann Gewicht, zu hart heisst halten", () 
   assert.equal(steigerung(null, "6-10", 2), null);
   assert.ok(!/undefined|NaN/.test(w!.text));
 });
+
+import { bestesGewicht } from "./trainingslog.js";
+
+test("bestes Gewicht: schwerster Satz, bei Gleichstand mehr Wiederholungen, ohne Kilo-fremde Massen", () => {
+  const log = [
+    { datum: "2026-11-01", uebung: "bank", saetze: [{ kg: 80, wdh: 6, rir: 2 }, { kg: 60, wdh: 12, rir: null }] },
+    { datum: "2026-11-15", uebung: "bank", saetze: [{ kg: 80, wdh: 8, rir: 1 }] },
+    { datum: "2026-12-01", uebung: "bank", saetze: [{ kg: 75, wdh: 10, rir: 1 }] },
+    { datum: "2026-12-02", uebung: "plank", masse: { last: "ohne", menge: "sek" }, saetze: [{ kg: 0, wdh: 0, rir: null, menge: 60 }] },
+    { datum: "2026-12-03", uebung: "bank", saetze: [{ kg: 0, wdh: 20, rir: null }] },
+  ];
+  assert.deepEqual(bestesGewicht(log, "bank"), { kg: 80, wdh: 8, datum: "2026-11-15" });
+  assert.equal(bestesGewicht(log, "plank"), null);
+  assert.equal(bestesGewicht(log, "fremd"), null);
+  // Vor einem Datum: der Rekord, der damals galt.
+  assert.deepEqual(bestesGewicht(log, "bank", "2026-11-10"), { kg: 80, wdh: 6, datum: "2026-11-01" });
+});
