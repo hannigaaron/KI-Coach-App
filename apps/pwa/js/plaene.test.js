@@ -377,3 +377,22 @@ test("Wochentage: Einheit am Tag, nächste Ausführung, Briefing folgt dem Nutze
   assert.equal(planEinheitFuer(settings, { sessions: [] }, "2026-12-15", "2026-12-15"), plan.einheiten[0]);
   assert.equal(planEinheitFuer(settings, { sessions: [] }, "2026-12-16", "2026-12-15"), null);
 });
+
+import { uebungParameterSetzen } from "./plaene.js";
+
+test("Plan ändern: Pause einer Übung, in allen Einheiten oder einer, mit Grenzen", () => {
+  const plan = planFuer(wunschPruefen({}));
+  const name = plan.einheiten[0].positionen[0].name;
+  const r = uebungParameterSetzen(plan, { uebung: name, pauseSek: 90 });
+  assert.equal(r.plan.einheiten[0].positionen[0].pauseSek, 90);
+  assert.ok(r.geaendert.length >= 1);
+  assert.equal(r.plan.bearbeitet, true);
+  // Alle Übungen einer Einheit.
+  const alle = uebungParameterSetzen(plan, { uebung: "alle", einheit: plan.einheiten[0].titel, saetze: 3 });
+  assert.ok(alle.plan.einheiten[0].positionen.every((p) => p.saetze === 3));
+  // Grenzen und Unbekanntes werden abgelehnt.
+  assert.match(uebungParameterSetzen(plan, { uebung: name, pauseSek: 5 }).fehler, /Pause/);
+  assert.match(uebungParameterSetzen(plan, { uebung: name }).fehler, /nichts zum Ändern/);
+  assert.match(uebungParameterSetzen(plan, { uebung: "Gibt es nicht", pauseSek: 60 }).fehler, /keine Übung/);
+  assert.match(uebungParameterSetzen(plan, { uebung: name, wdh: "viele" }).fehler, /Wiederholungen/);
+});

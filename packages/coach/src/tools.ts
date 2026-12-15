@@ -863,7 +863,10 @@ export const AGENT_TOOLS: ToolDefinition[] = [
       "Nennt der Nutzer selbst Übungen, Sätze, Wiederholungen oder einen Supersatz, baut uebungen genau diese Einheit, in " +
       "seiner Reihenfolge und mit seinen Zahlen, ohne Partien. Jede genannte Übung einzeln, auch Wiederholungen derselben " +
       "Übung nicht zusammenfassen, und nichts weglassen oder dazuerfinden. Sagt er nur, dass etwas dazukommt oder sich " +
-      "eine Satzzahl ändert, hinzufuegen statt uebungen. Ausdauer wie Fahrrad oder Laufband gehört in cardio und nie in uebungen.",
+      "eine Satzzahl ändert, hinzufuegen statt uebungen. Pausen zwischen den Sätzen setzt du mit pause an der Übung, in Sekunden, " +
+      "auch bei hinzufuegen für eine Übung, die schon in der Einheit steht. Sag nie, dass du eine Pause nicht hinterlegen kannst. " +
+      "Gilt eine Änderung dauerhaft für den Plan, nimmst du trainingsplan_uebung_aendern. " +
+      "Ausdauer wie Fahrrad oder Laufband gehört in cardio und nie in uebungen.",
     input_schema: {
       type: "object",
       properties: {
@@ -888,6 +891,7 @@ export const AGENT_TOOLS: ToolDefinition[] = [
               saetze: { type: "number", description: "Sätze, nur wenn genannt." },
               wdh: { type: "string", description: "Wiederholungen, \"8\" oder \"8-12\", nur wenn genannt." },
               reserve: { type: "number", description: "Wiederholungen in Reserve, nur wenn genannt." },
+              pause: { type: "number", description: "Pause zwischen den Sätzen in Sekunden, 15 bis 600, nur wenn genannt: \"90 Sekunden\" ist 90, \"2 Minuten\" ist 120." },
               superset: { type: "string", description: "Name der Partnerübung, wenn beide im Supersatz laufen. An beiden Übungen setzen." },
             },
             required: ["name"],
@@ -899,7 +903,7 @@ export const AGENT_TOOLS: ToolDefinition[] = [
           items: {
             type: "object",
             properties: {
-              name: { type: "string" }, saetze: { type: "number" }, wdh: { type: "string" }, reserve: { type: "number" }, superset: { type: "string" },
+              name: { type: "string" }, saetze: { type: "number" }, wdh: { type: "string" }, reserve: { type: "number" }, pause: { type: "number", description: "Pause zwischen den Sätzen in Sekunden, 15 bis 600, nur wenn genannt: \"90 Sekunden\" ist 90, \"2 Minuten\" ist 120." }, superset: { type: "string" },
             },
             required: ["name"],
           },
@@ -915,6 +919,28 @@ export const AGENT_TOOLS: ToolDefinition[] = [
         },
       },
       required: [],
+    },
+  },
+  {
+    name: "trainingsplan_uebung_aendern",
+    description:
+      "Ändert dauerhaft Pause, Sätze, Wiederholungen oder Reserve einer Übung im gespeicherten Trainingsplan und " +
+      "speichert sofort. Nehmen, sobald der Nutzer sagt, dass sich etwas an einer Übung im Plan ändern soll: " +
+      "\"bei den Klimmzügen 2 Minuten Pause\", \"Rudern nur 90 Sekunden\", \"mach überall 3 Sätze\". " +
+      "uebung ist der Name, wie der Nutzer ihn sagt, oder \"alle\" für jede Übung. einheit nur, wenn die Änderung nur in " +
+      "einer Einheit gelten soll. Nicht nach Erlaubnis fragen, speichern und sagen, was jetzt gilt. Für die Einheit " +
+      "von heute allein gibt es training_heute mit pause an der Übung. Sag nie, dass du eine Pause nicht hinterlegen kannst.",
+    input_schema: {
+      type: "object",
+      properties: {
+        uebung: { type: "string", description: "Name der Übung oder \"alle\"." },
+        einheit: { type: "string", description: "Titel der Einheit, etwa \"Oberkörper 1\". Ohne Angabe in allen Einheiten." },
+        pause: { type: "number", description: "Pause in Sekunden, 15 bis 600." },
+        saetze: { type: "number", description: "Sätze, 1 bis 10." },
+        wdh: { type: "string", description: "Wiederholungen, \"8\" oder \"8-12\"." },
+        reserve: { type: "number", description: "Wiederholungen in Reserve, 0 bis 5." },
+      },
+      required: ["uebung"],
     },
   },
   {

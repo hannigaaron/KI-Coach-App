@@ -6813,3 +6813,13 @@ Aktivität von Hand: Knopf "Aktivität erfassen" auf Heute unter Bewegung und Er
 Wochentage: jede Einheit unter Mein Plan hat sieben Knöpfe (`data-wt`), gespeichert als `einheiten[i].tage` (0 = Sonntag wie im Profil), `tageSetzen` in `plaene.js`. `hatWochentage`, `einheitAmTag` und `naechsteAusfuehrung` stehen in `vorhaben.js`. Hat der Plan irgendwo Wochentage, gelten genau diese: `planEinheitFuer` (Briefing, Check-in, Coach) und die Tagesansicht fragen sie ab, ein Tag ohne gewählte Einheit ist dann ein freier Tag. Ohne Wochentage bleibt alles wie vorher, aus den Krafttagen im Profil. Unter jeder Einheit steht "Nächste Ausführung: in 2 Tagen (Do.)", nur wenn Tage gewählt sind. Ein neu berechneter Plan unter Anpassen verliert die Wochentage, ein bearbeiteter Plan (`entwurfVomPlan`) behält sie.
 
 Außerdem in diesem Zug: die Wasser-Chips auf Heute stehen in Serife, und das Zeichen auf "Essen erfassen" ist nicht mehr dunkles Teal, sondern fast schwarz mit Logoblau (`--stark-marke`).
+
+## Pausen ändern und bestes Gewicht
+
+Dezember 2026, nach einem Gespräch, in dem der Coach sagte, er könne eine Pause von 90 Sekunden "in der Einheit nicht hinterlegen". Es fehlte das Werkzeug, nicht die Fähigkeit.
+
+Pause: `training_heute` nimmt an `uebungen` und `hinzufuegen` jetzt `pause` in Sekunden (15 bis 600, `diktatListe` in `agent.ts`, `einheitAusDiktat` in `assistant.js`). Dauerhaft im gespeicherten Plan ändert das neue Werkzeug `trainingsplan_uebung_aendern`: Pause, Sätze, Wiederholungen oder Reserve einer Übung, in allen Einheiten oder nur einer, "alle" für jede Übung. Die Logik ist `uebungParameterSetzen` in `plaene.js`, getestet. Werte außerhalb der Grenzen werden abgelehnt und nicht gekürzt: wer 5 Sekunden Pause sagt, hat sich vertippt. Der Regelweg ohne Schlüssel kennt das Werkzeug nicht, die Pause ändert sich dort nur im Plan von Hand. Das Training zeigt jetzt in der Plan Ausgabe des Coachs auch die Pause je Übung.
+
+Bestes Gewicht: `bestesGewicht` im Kern (`trainingslog.ts`) liefert den schwersten Satz einer Übung, bei Gleichstand mehr Wiederholungen. Nur Einheiten mit Kilo in der ersten Spalte, Sekunden, Watt oder Stufe zählen nicht. Es steht als Zeile "Bestes Gewicht" im Training über der Tabelle vom letzten Mal (`.tr-bestes`) und auf der Übungsseite unter der Kurve (`.uf-bestes`). Die Felder eines Satzes sind weiter mit dem letzten Mal vorbelegt, `uebungImEntwurf` in `training.js`. Eine getauschte Übung hat keine Vorgeschichte und bleibt leer.
+
+Die Zahl der Werkzeuge ist jetzt 59.

@@ -204,6 +204,53 @@ export function saetzeAendern(plan, ei, pi, delta) {
   });
 }
 
+const normName = (t) => String(t ?? "").toLowerCase().replace(/ä/g, "ae").replace(/ö/g, "oe").replace(/ü/g, "ue").replace(/ß/g, "ss").replace(/[^a-z0-9]+/g, " ").trim();
+
+/**
+ * Ändert Pause, Sätze, Wiederholungen oder Reserve einer Übung im gespeicherten
+ * Plan, in allen Einheiten, in denen sie steht, oder nur in der genannten.
+ * `uebung` "alle" meint jede Übung. Werte außerhalb der Grenzen werden nicht
+ * stillschweigend gekürzt, sondern abgelehnt: wer 5 Sekunden Pause sagt, hat
+ * sich vertippt, und 9 Minuten ist keine Pause mehr.
+ */
+export function uebungParameterSetzen(plan, { uebung, einheit, pauseSek, saetze, wdh, reserve } = {}) {
+  const aenderung = {};
+  if (pauseSek !== undefined && pauseSek !== null) {
+    if (!Number.isFinite(pauseSek) || pauseSek < 15 || pauseSek > 600) return { fehler: "Die Pause muss zwischen 15 Sekunden und 10 Minuten liegen." };
+    aenderung.pauseSek = Math.round(pauseSek);
+  }
+  if (saetze !== undefined && saetze !== null) {
+    if (!Number.isFinite(saetze) || saetze < 1 || saetze > 10) return { fehler: "Die Sätze müssen zwischen 1 und 10 liegen." };
+    aenderung.saetze = Math.round(saetze);
+  }
+  if (wdh !== undefined && wdh !== null && String(wdh).trim() !== "") {
+    const t = String(wdh).replace(/\s+/g, "").replace(/bis|–|—/g, "-");
+    if (!/^\d{1,2}(-\d{1,2})?$/.test(t)) return { fehler: "Die Wiederholungen müssen eine Zahl oder ein Bereich wie 8-12 sein." };
+    aenderung.wdh = t;
+  }
+  if (reserve !== undefined && reserve !== null) {
+    if (!Number.isFinite(reserve) || reserve < 0 || reserve > 5) return { fehler: "Die Reserve muss zwischen 0 und 5 liegen." };
+    aenderung.reserve = Math.round(reserve);
+  }
+  if (!Object.keys(aenderung).length) return { fehler: "Es steht nichts zum Ändern da: Pause, Sätze, Wiederholungen oder Reserve." };
+  const gesucht = normName(uebung);
+  if (!gesucht) return { fehler: "Welche Übung?" };
+  const alle = gesucht === "alle";
+  let neu = plan;
+  const geaendert = [];
+  plan.einheiten.forEach((e, ei) => {
+    if (einheit && !normName(e.titel).includes(normName(einheit))) return;
+    e.positionen.forEach((p, pi) => {
+      const n = normName(p.name);
+      if (!alle && !(n === gesucht || n.includes(gesucht) || gesucht.includes(n))) return;
+      neu = mitEinheit(neu, ei, (pos) => { pos[pi] = { ...pos[pi], ...aenderung }; return pos; });
+      geaendert.push({ einheit: e.titel, name: p.name });
+    });
+  });
+  if (!geaendert.length) return { fehler: `Im Plan steht keine Übung "${uebung}"${einheit ? ` in ${einheit}` : ""}.` };
+  return { plan: neu, geaendert, aenderung };
+}
+
 /** Legt eine Einheit auf einen Wochentag oder nimmt sie wieder davon. 0 = Sonntag. */
 export function tageSetzen(plan, ei, wochentag) {
   if (!Number.isInteger(wochentag) || wochentag < 0 || wochentag > 6) return plan;

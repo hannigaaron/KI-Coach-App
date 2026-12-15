@@ -5786,3 +5786,12 @@ button.pl-wt {
 }
 button.pl-wt.an { background: var(--stark); color: var(--auf-stark); }
 .pl-wochentage p { margin: var(--s-2) 0 0; color: var(--accent-text); font-size: var(--t-sm); font-weight: 600; }
+
+/* Bestes Gewicht in Training und Übungsseite */
+.tr-bestes, .uf-bestes {
+  display: flex; align-items: baseline; gap: var(--s-2); margin: 0 0 var(--s-2); padding: var(--s-3) var(--s-4);
+  border-radius: 16px; background: color-mix(in srgb, var(--stark) 22%, transparent);
+}
+.tr-bestes span, .uf-bestes span { flex: 1; font-size: var(--t-xs); font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--accent-text); }
+.tr-bestes b, .uf-bestes b { font-size: var(--t-lg); font-variant-numeric: tabular-nums; }
+.tr-bestes small, .uf-bestes small { color: var(--muted); font-size: var(--t-sm); }
