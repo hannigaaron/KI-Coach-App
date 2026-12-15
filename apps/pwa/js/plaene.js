@@ -16,7 +16,7 @@ import { UEBUNGEN } from "./uebungen-daten.js";
 import { GRUPPEN, vorschauPfad } from "./uebungen.js";
 import { trendKurz } from "./uebungskurve.js";
 import { satzText } from "./masse.js";
-import { naechsteEinheit } from "./vorhaben.js";
+import { einheitAmTag, hatWochentage, naechsteAusfuehrung, naechsteEinheit } from "./vorhaben.js";
 import { spueren } from "./haptik.js";
 import { uebungWahlOeffnen } from "./uebung-wahl.js";
 
@@ -152,7 +152,19 @@ export function zeileHtml(p, { bearbeiten = false, ei = 0, pi = 0, tausch = null
   return `<li class="pl-bearbeiten"${zieh}>${zeile}${werkzeug}${auswahl}</li>`;
 }
 
-export function einheitHtml(e, ei = 0, { bearbeitet = -1, tausch = null, zusatz = [], ohneKnoepfe = false, nurStart = false, ohneStart = false, startAttr = null, trend = null, zuletzt = "" } = {}) {
+const WT_REIHE = [[1, "Mo"], [2, "Di"], [3, "Mi"], [4, "Do"], [5, "Fr"], [6, "Sa"], [0, "So"]];
+const WT_LANG = { 0: "So.", 1: "Mo.", 2: "Di.", 3: "Mi.", 4: "Do.", 5: "Fr.", 6: "Sa." };
+
+/** Die Wochentage einer Einheit zum Antippen und, wenn gewählt, wann sie das nächste Mal dran ist. */
+function wochentageHtml(ei, { tage = [], naechste = null }) {
+  const reihe = WT_REIHE.map(([wd, kurz]) => `<button type="button" class="pl-wt${tage.includes(wd) ? " an" : ""}" data-wt="${ei}:${wd}" aria-pressed="${tage.includes(wd)}">${kurz}</button>`).join("");
+  const text = naechste
+    ? `Nächste Ausführung: ${naechste.tage === 0 ? "heute" : naechste.tage === 1 ? "morgen" : `in ${naechste.tage} Tagen`} (${WT_LANG[naechste.wochentag]})`
+    : "An welchen Tagen machst du sie?";
+  return `<div class="pl-wochentage"><div class="pl-wt-reihe" role="group" aria-label="Wochentage">${reihe}</div><p>${text}</p></div>`;
+}
+
+export function einheitHtml(e, ei = 0, { bearbeitet = -1, tausch = null, zusatz = [], ohneKnoepfe = false, nurStart = false, ohneStart = false, startAttr = null, trend = null, zuletzt = "", wochentage = null } = {}) {
   const an = bearbeitet === ei;
   // Unter Anpassen ist der Plan ein Entwurf: dort wird nichts gestartet,
   // sonst liefe ein Training aus einem Plan, der noch gar nicht gilt.
@@ -167,7 +179,7 @@ export function einheitHtml(e, ei = 0, { bearbeitet = -1, tausch = null, zusatz 
   const dazu = an && zusatz.length
     ? `<button type="button" class="pl-dazu-knopf" data-dazu-suche="${ei}"><span aria-hidden="true">+</span>Übung hinzufügen</button>`
     : "";
-  return `<section class="pl-einheit"><header><div><h3>${esc(e.titel)}</h3><p>${esc(e.fokus)} · etwa ${e.dauerMin} Min.</p>${zuletzt ? `<p class="pl-zuletzt">${esc(zuletzt)}</p>` : ""}</div>${knopf}</header>
+  return `<section class="pl-einheit"><header><div><h3>${esc(e.titel)}</h3><p>${esc(e.fokus)} · etwa ${e.dauerMin} Min.</p>${zuletzt ? `<p class="pl-zuletzt">${esc(zuletzt)}</p>` : ""}</div>${knopf}</header>${wochentage ? wochentageHtml(ei, wochentage) : ""}
     <ol class="pl-liste">${e.positionen.map((p, pi) => zeileHtml(p, { bearbeiten: an, ei, pi, tausch, trend, ohneTausch: ohneKnoepfe || nurStart, ziehbar: !ohneKnoepfe && !nurStart })).join("")}</ol>${dazu}</section>`;
 }
 
@@ -190,6 +202,19 @@ export function saetzeAendern(plan, ei, pi, delta) {
     if (p) pos[pi] = { ...p, saetze: Math.max(1, Math.min(8, p.saetze + delta)) };
     return pos;
   });
+}
+
+/** Legt eine Einheit auf einen Wochentag oder nimmt sie wieder davon. 0 = Sonntag. */
+export function tageSetzen(plan, ei, wochentag) {
+  if (!Number.isInteger(wochentag) || wochentag < 0 || wochentag > 6) return plan;
+  const einheiten = plan.einheiten.map((e, i) => {
+    if (i !== ei) return e;
+    const alt = Array.isArray(e.tage) ? e.tage : [];
+    const neu = alt.includes(wochentag) ? alt.filter((t) => t !== wochentag) : [...alt, wochentag];
+    const { tage, ...rest } = e;
+    return neu.length ? { ...rest, tage: neu.sort((a, b) => ((a + 6) % 7) - ((b + 6) % 7)) } : rest;
+  });
+  return { ...plan, einheiten, bearbeitet: true };
 }
 
 export function uebungEntfernen(plan, ei, pi) {
@@ -318,7 +343,7 @@ export function planWoche(plan, heute) {
 }
 
 /** Steht in `vorhaben.js`, damit Briefing und Coach dieselbe Einheit nennen. */
-export { naechsteEinheit };
+export { naechsteEinheit, einheitAmTag, hatWochentage };
 
 const TAG_MS = 86_400_000;
 const addTage = (iso, n) => new Date(Date.parse(`${iso}T12:00:00Z`) + n * TAG_MS).toISOString().slice(0, 10);
@@ -780,7 +805,7 @@ export function plaeneStarten({
       // Notfallplan, und wer ihn anders will, legt ihn unten neu an.
       $("plEinheiten").innerHTML = aktiv
         ? plan.einheiten.map((e, ei) => einheitHtml(e, ei, { nurStart: true, trend: trendFuer, zuletzt: zuletztText(e.titel, log(), heute()), startAttr: `data-kurz-start="${ei}"` })).join("")
-        : plan.einheiten.map((e, ei) => einheitHtml(e, ei, { bearbeitet, tausch, trend: trendFuer, zuletzt: zuletztText(e.titel, log(), heute()), zusatz: bearbeitet === ei ? zusatzListe(plan, ei) : [] })).join("");
+        : plan.einheiten.map((e, ei) => einheitHtml(e, ei, { bearbeitet, tausch, trend: trendFuer, zuletzt: zuletztText(e.titel, log(), heute()), wochentage: { tage: e.tage ?? [], naechste: naechsteAusfuehrung(e.tage, heute(), log().some((x) => x.einheit === e.titel && x.datum === heute())) }, zusatz: bearbeitet === ei ? zusatzListe(plan, ei) : [] })).join("");
       $("plStress").innerHTML = stressHtml({ kurz: kurzplan, aktiv, wahl: kurzWahl });
     }
     $("plVerlauf").innerHTML = verlaufHtml(log());
@@ -1006,6 +1031,13 @@ export function plaeneStarten({
   /** Klicks auf Kopf, Einheiten und Kurzplan, alle auf "Mein Plan". */
   const planKlick = (event) => {
     if (event.target.closest("[data-pl-anpassen]")) { zuModus("anpassen"); return; }
+    const wt = event.target.closest("[data-wt]");
+    if (wt && gespeichert) {
+      const [ei, wd] = wt.dataset.wt.split(":").map(Number);
+      planSichern(tageSetzen(gespeichert, ei, wd));
+      ansichtZeichnen();
+      return;
+    }
     // Ein Tipp legt den Plan aus Krafttagen und Dauer im Profil an und
     // speichert ihn. Anpassen bleibt der Weg, ihn danach zu ändern.
     if (event.target.closest("[data-pl-profil]")) {

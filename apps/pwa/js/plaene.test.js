@@ -345,3 +345,35 @@ test("zuletzt: Tage seit der letzten Einheit", () => {
   assert.equal(zuletztText("A", log, "2026-12-06"), "Zuletzt gestern");
   assert.equal(zuletztText("B", log, "2026-12-14"), "Noch nicht gemacht");
 });
+
+import { tageSetzen, einheitAmTag, hatWochentage } from "./plaene.js";
+import { naechsteAusfuehrung, planEinheitFuer } from "./vorhaben.js";
+
+test("Wochentage: an und aus, Montag zuerst, Sonntag zuletzt", () => {
+  const plan = planFuer(wunschPruefen({}));
+  const a = tageSetzen(plan, 0, 3);
+  const b = tageSetzen(a, 0, 0);
+  const c = tageSetzen(b, 0, 1);
+  assert.deepEqual(c.einheiten[0].tage, [1, 3, 0]);
+  assert.equal(hatWochentage(c), true);
+  const leer = tageSetzen(tageSetzen(tageSetzen(c, 0, 1), 0, 3), 0, 0);
+  assert.equal("tage" in leer.einheiten[0], false);
+  assert.equal(hatWochentage(leer), false);
+  // Ungültige Tage ändern nichts.
+  assert.equal(tageSetzen(plan, 0, 9), plan);
+});
+
+test("Wochentage: Einheit am Tag, nächste Ausführung, Briefing folgt dem Nutzer", () => {
+  let plan = planFuer(wunschPruefen({}));
+  plan = tageSetzen(plan, 0, 2); // Dienstag
+  // 15. Dezember 2026 ist ein Dienstag.
+  assert.equal(einheitAmTag(plan, "2026-12-15"), plan.einheiten[0]);
+  assert.equal(einheitAmTag(plan, "2026-12-16"), null);
+  assert.deepEqual(naechsteAusfuehrung([2], "2026-12-15"), { tage: 0, wochentag: 2 });
+  assert.deepEqual(naechsteAusfuehrung([2], "2026-12-15", true), { tage: 7, wochentag: 2 });
+  assert.deepEqual(naechsteAusfuehrung([4], "2026-12-15"), { tage: 2, wochentag: 4 });
+  assert.equal(naechsteAusfuehrung([], "2026-12-15"), null);
+  const settings = { plan };
+  assert.equal(planEinheitFuer(settings, { sessions: [] }, "2026-12-15", "2026-12-15"), plan.einheiten[0]);
+  assert.equal(planEinheitFuer(settings, { sessions: [] }, "2026-12-16", "2026-12-15"), null);
+});

@@ -80,7 +80,7 @@ import { familienbuchStarten } from "./familienbuch.js";
 import { symbol } from "./symbole.js";
 import { NATIV_PUSH, gesundheitHolen, postfachHolen, pushAbmelden, pushAbo, pushAnmelden, pushLage, pushProbe } from "./push.js";
 import { kodierungReparieren, newId, nowTime, store, todayIso } from "./storage.js";
-import { bestellteEinheit, planEinheitFuer } from "./vorhaben.js";
+import { aktiverPlan, bestellteEinheit, einheitAmTag, hatWochentage, planEinheitFuer } from "./vorhaben.js";
 import { REGIONEN, KARTE_DUNKEL, KARTE_HELL, regenerationSvg, muskelkarteSvg } from "./muskelkarte.js";
 import { regenTrainings, regenGefuehlHeute } from "./regeneration-daten.js";
 import { healthEinfangen, healthkitAbgleichen } from "./healthkit.js";
@@ -96,6 +96,7 @@ import { berechtigungenFragen, berechtigungenOffen, berechtigungenText, kontenTe
 import { nativAufruf } from "./nativ.js";
 import { spueren } from "./haptik.js";
 import { eanAusBild } from "./ean.js";
+import { ARTEN as AK_ARTEN, aktivitaetBauen, aktivitaetVorschlaege, artZuName } from "./aktivitaet.js";
 import { detailZeilen, favoriten, favoritUmschalten, istFavorit, makroZeile, einheitenAnwenden, einheitenMerken, anteilAmZiel, eigeneLebensmittel, eigeneSuche, eigenerPosten, lebensmittelLoeschen, lebensmittelSpeichern, eigeneRezepte, essensplanFrei, proFrei, hauptMakro, rezeptGrenze, rezeptLoeschen, rezeptSpeichern, summe as postenSumme, tabellenBild, tabellenPosten, tabellenSuche, zuletztGegessen, vorschlaege, produktGemerkt, produktPosten } from "./bibliothek.js";
 import { abschlussDaten, abschlussHtml, storyTeilen } from "./abschluss.js";
 import { UEBUNGEN } from "./uebungen-daten.js";
@@ -2069,7 +2070,7 @@ function renderBewegung(n, istHeute) {
   const ART = { strength: "Krafttraining", cardio: "Ausdauer", team_sport: "Mannschaftssport", mobility: "Mobilität" };
   $("bwTrainings").innerHTML = trainings.length
     ? `<ul class="bw-trainings">${trainings.map((t) => {
-        const teile = [`${t.minutes} min`, t.kcal ? `${zahlText(t.kcal)} kcal` : "", t.puls ? `Puls ${t.puls}${t.pulsMax ? `, max ${t.pulsMax}` : ""}` : ""].filter(Boolean);
+        const teile = [`${t.minutes} min`, t.kcal ? `${zahlText(t.kcal)} kcal` : "", t.distanceKm ? `${zahlText(t.distanceKm)} km` : "", t.steps ? `${zahlText(t.steps)} Schritte` : "", t.puls ? `Puls ${t.puls}${t.pulsMax ? `, max ${t.pulsMax}` : ""}` : ""].filter(Boolean);
         const sym = t.type === "strength" ? "hantel" : t.type === "cardio" ? "laufen" : t.type === "mobility" ? "welle" : "puls";
         return `<li><span class="bw-sym">${symbol(sym, { groesse: 18 })}</span><span class="bw-tr-name"><b>${escapeHtml(t.name || ART[t.type] || "Training")}${t.at ? ` <small>${escapeHtml(t.at)}</small>` : ""}</b><small>${escapeHtml(teile.join(" · "))}</small></span></li>`;
       }).join("")}</ul>`
@@ -4117,9 +4118,11 @@ const plaene = plaeneStarten({
   speicher: planSpeicher,
   // Krafttage und Dauer aus dem Profil. Wer den Fragebogen vor dem Plan
   // beendet hat, hat Trainingstage, aber keinen gespeicherten Plan.
-  // Geplant ist ein Tag nur, wenn das Profil dort einen Krafttag hat: der
-  // Plan kennt Einheiten und keine Wochentage.
+  // Hat der Nutzer Wochentage für die Einheiten gewählt, gilt das. Sonst ist
+  // ein Tag nur geplant, wenn das Profil dort einen Krafttag hat.
   einheitFuer: (tag) => {
+    const gewaehlt = aktiverPlan(store.getSettings(), tag);
+    if (hatWochentage(gewaehlt)) return einheitAmTag(gewaehlt, tag);
     const kraftTage = new Set((store.getProfile()?.sessions || []).filter((x) => x.type === "strength").map((x) => x.weekday));
     if (!kraftTage.has(new Date(`${tag}T12:00:00Z`).getUTCDay())) return null;
     return planEinheitFuer(store.getSettings(), store.getProfile(), tag, todayIso());
@@ -6813,6 +6816,54 @@ function mahlzeitNeu(fokus, tag = day) {
   if (fokus === "suche") $("meSuche").focus();
   if (fokus === "barcode") meScanStarten();
 }
+
+
+/* ---------- Aktivität von Hand erfassen ---------- */
+
+let akArt = "";
+function akArtenZeichnen() {
+  $("akArten").innerHTML = AK_ARTEN.map((a) => `<button type="button" class="pill${akArt === a.id ? " on" : ""}" data-ak-art="${a.id}">${a.label}</button>`).join("");
+}
+function aktivitaetOeffnen() {
+  akArt = "";
+  for (const id of ["akName", "akMinuten", "akKcal", "akSchritte", "akKm", "akNotiz"]) $(id).value = "";
+  $("akZeit").value = nowTime();
+  $("akHinweis").textContent = "";
+  $("akListe").innerHTML = aktivitaetVorschlaege("", 30).map((n) => `<option value="${escapeHtml(n)}"></option>`).join("");
+  akArtenZeichnen();
+  $("aktivitaetBlatt").hidden = false;
+  document.body.classList.add("blatt-offen");
+}
+function aktivitaetSchliessen() {
+  $("aktivitaetBlatt").hidden = true;
+  if ($("mahlzeitEditor").hidden && $("rezeptBlatt").hidden) document.body.classList.remove("blatt-offen");
+}
+$("aktivitaetOeffnen").addEventListener("click", aktivitaetOeffnen);
+$("akSchliessen").addEventListener("click", aktivitaetSchliessen);
+$("aktivitaetBlatt").addEventListener("click", (ev) => { if (ev.target === $("aktivitaetBlatt")) aktivitaetSchliessen(); });
+$("akArten").addEventListener("click", (ev) => {
+  const k = ev.target.closest("[data-ak-art]");
+  if (!k) return;
+  akArt = akArt === k.dataset.akArt ? "" : k.dataset.akArt;
+  akArtenZeichnen();
+});
+// Ein bekannter Name setzt die Art, solange niemand eine gewählt hat.
+$("akName").addEventListener("input", () => {
+  const a = artZuName($("akName").value);
+  if (a && a !== akArt) { akArt = a; akArtenZeichnen(); }
+});
+$("akSpeichern").addEventListener("click", () => {
+  const r = aktivitaetBauen({
+    name: $("akName").value, art: akArt, minuten: $("akMinuten").value, kcal: $("akKcal").value,
+    schritte: $("akSchritte").value, km: $("akKm").value, at: $("akZeit").value, notiz: $("akNotiz").value,
+  }, { id: newId(), jetzt: nowTime() });
+  if (r.fehler) { $("akHinweis").textContent = r.fehler; return; }
+  store.addTraining(day, r.training);
+  spueren("erfolg");
+  aktivitaetSchliessen();
+  renderToday();
+  toast(`${r.training.name || AK_ARTEN.find((a) => a.id === r.training.type)?.label} eingetragen.`);
+});
 
 /* ---------- Ein vorgeschlagenes Rezept öffnen und eintragen ---------- */
 
