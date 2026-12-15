@@ -48,3 +48,16 @@ test("eine gute Woche bekommt Lob und trotzdem einen Schritt nach vorn", () => {
   assert.equal(r.tipps.length, 1);
   assert.match(r.text, /Jeden Tag eingetragen/);
 });
+
+test("Wochenrückblick: Schlaf gegen den eigenen Schnitt der 30 Tage davor", () => {
+  const tage = ["2026-12-14", "2026-12-15", "2026-12-16", "2026-12-17"].map((t) => tag(t, { schlafMin: 450 }));
+  const mit = wochenrueckblick(tage, { art: "zwischenstand", basis: { schlafMin: 420 } });
+  assert.equal(mit.zahlen.schlafBasisStunden, 7);
+  assert.ok(mit.bilanz.some((z) => /Dein Schnitt der 30 Tage davor: 7 Stunden\. Diese Woche 0,5 darüber/.test(z)));
+  // Ohne Basis oder ohne Schlaf in der Woche keine Zeile.
+  const ohne = wochenrueckblick(tage, { art: "zwischenstand" });
+  assert.equal(ohne.zahlen.schlafBasisStunden, null);
+  assert.ok(!ohne.bilanz.some((z) => /30 Tage davor/.test(z)));
+  const gleich = wochenrueckblick(tage, { art: "zwischenstand", basis: { schlafMin: 445 } });
+  assert.ok(gleich.bilanz.some((z) => /genau dort/.test(z)));
+});

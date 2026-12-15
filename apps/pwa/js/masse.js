@@ -92,3 +92,40 @@ export function satzText(s, masse = STANDARD_MASSE) {
   return [mengeText, lastText].filter(Boolean).join(" · ");
 }
 
+
+/** Prüft eine Angabe `{ last, menge }` gegen die Tabellen. Gibt die Masse oder null, nie eine halbe. */
+export function masseAus(roh) {
+  const last = foldUmlauts(String(roh?.last ?? "").toLowerCase()).trim();
+  const menge = foldUmlauts(String(roh?.menge ?? "").toLowerCase()).trim();
+  const lastOk = LAST_EINHEITEN[last] ? last : null;
+  const mengeOk = MENGE_EINHEITEN[menge] ? menge : null;
+  if (!lastOk && !mengeOk) return null;
+  return { last: lastOk ?? "kg", menge: mengeOk ?? "wdh" };
+}
+
+/**
+ * Das beste Ergebnis einer Übung in anderen Massen als Kilo und Wiederholungen.
+ * Vorn steht die Last, wenn es eine gibt (Stufe, Tempo, Watt, Strecke, Kilo),
+ * sonst die Menge (die längste Zeit). Bei gleicher Last gewinnt die größere
+ * Menge. Nur Einträge mit derselben Masse zählen: Sekunden mit Minuten zu
+ * vergleichen wäre Unsinn.
+ */
+export function bestesSatz(log, uebung, masse) {
+  const m = { last: masse?.last ?? "kg", menge: masse?.menge ?? "wdh" };
+  let best = null;
+  for (const e of Array.isArray(log) ? log : []) {
+    if (e?.uebung !== uebung) continue;
+    const em = masseVon(e);
+    if (em.last !== m.last || em.menge !== m.menge) continue;
+    for (const s of e.saetze ?? []) {
+      const menge = m.menge === "wdh" ? Number(s.wdh) : Number(s.menge);
+      const last = m.last === "kg" ? Number(s.kg) : m.last === "ohne" ? 0 : Number(s.last);
+      if (!(menge > 0) && !(last > 0)) continue;
+      const l = last > 0 ? last : 0;
+      const g = menge > 0 ? menge : 0;
+      const besser = !best || l > best.l || (l === best.l && (g > best.g || (g === best.g && e.datum > best.datum)));
+      if (besser) best = { l, g, satz: s, datum: e.datum };
+    }
+  }
+  return best ? { satz: best.satz, datum: best.datum } : null;
+}

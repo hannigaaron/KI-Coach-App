@@ -80,7 +80,7 @@ import { familienbuchStarten } from "./familienbuch.js";
 import { symbol } from "./symbole.js";
 import { NATIV_PUSH, gesundheitHolen, postfachHolen, pushAbmelden, pushAbo, pushAnmelden, pushLage, pushProbe } from "./push.js";
 import { kodierungReparieren, newId, nowTime, store, todayIso } from "./storage.js";
-import { bestellteEinheit } from "./vorhaben.js";
+import { aktiverPlan, bestellteEinheit, einheitAmTag, hatWochentage, planEinheitFuer } from "./vorhaben.js";
 import { REGIONEN, KARTE_DUNKEL, KARTE_HELL, regenerationSvg, muskelkarteSvg } from "./muskelkarte.js";
 import { regenTrainings, regenGefuehlHeute } from "./regeneration-daten.js";
 import { healthEinfangen, healthkitAbgleichen } from "./healthkit.js";
@@ -96,6 +96,9 @@ import { berechtigungenFragen, berechtigungenOffen, berechtigungenText, kontenTe
 import { nativAufruf } from "./nativ.js";
 import { spueren } from "./haptik.js";
 import { eanAusBild } from "./ean.js";
+import { kennzahlenAus as karteAus, trainingskarteHtml, trainingTeilen } from "./trainingskarte.js";
+import { dauerVergleich, indexVergleich, schlafBasis } from "./schlafbasis.js";
+import { ARTEN as AK_ARTEN, aktivitaetBauen, aktivitaetVorschlaege, artZuName } from "./aktivitaet.js";
 import { detailZeilen, favoriten, favoritUmschalten, istFavorit, makroZeile, einheitenAnwenden, einheitenMerken, anteilAmZiel, eigeneLebensmittel, eigeneSuche, eigenerPosten, lebensmittelLoeschen, lebensmittelSpeichern, eigeneRezepte, essensplanFrei, proFrei, hauptMakro, rezeptGrenze, rezeptLoeschen, rezeptSpeichern, summe as postenSumme, tabellenBild, tabellenPosten, tabellenSuche, zuletztGegessen, vorschlaege, produktGemerkt, produktPosten } from "./bibliothek.js";
 import { abschlussDaten, abschlussHtml, storyTeilen } from "./abschluss.js";
 import { UEBUNGEN } from "./uebungen-daten.js";
@@ -407,7 +410,7 @@ function renderTranscript() {
         ? `<div class="msg-aktionen msg-optionen">${opt.map((o, i) => `<button type="button" class="${i === 0 ? "primary" : "ghost"}" data-option="${escapeHtml(o.text)}">${escapeHtml(o.label)}</button>`).join("")}</div>`
         : "";
       return `<div class="msg assistant">${markeSvg()}` +
-        `<div class="msg-text">${bilder}${dateien}${chatHtml(m.text)}${done}${idx === letzteSortierung ? sortierung : ""}${optionen}${knopf}</div></div>`;
+        `<div class="msg-text">${bilder}${dateien}${chatHtml(m.text)}${m.trainingskarte ? trainingskarteHtml(m.trainingskarte) : ""}${done}${idx === letzteSortierung ? sortierung : ""}${optionen}${knopf}</div></div>`;
     })
     .join("");
   sortiertGezeigt(el);
@@ -1791,6 +1794,18 @@ function koerperHtml() {
 // die Farbe der Wachphasen, denn sie misst, wie lange du wach im Bett lagst.
 const SCHLAF_FARBE_CSS = { dauer: "var(--schlaf-kern)", ruhe: "var(--schlaf-wach)", tief: "var(--schlaf-tief)", rem: "var(--schlaf-rem)" };
 
+/** Die Schlafwerte eines Tages für den Schnitt der letzten 30 Nächte, oder null ohne Daten. */
+function schlafWerteFuer(tag, profil) {
+  const g = store.getDay(tag).gesundheit;
+  if (!g) return null;
+  const n = g.nacht;
+  if (n) {
+    const w = schlafwert({ tag, ...n }, schlafZiel(tagesrandFuer(profil, tagVor(tag, 1)).sleepTime, tagesrandFuer(profil, tag).wakeTime));
+    return { min: w.schlafMin, tief: n.tiefMin, rem: n.remMin, kern: n.kernMin, index: w.wert };
+  }
+  return Number.isFinite(g.schlafMinuten) ? { min: g.schlafMinuten } : null;
+}
+
 function renderSchlaf() {
   const profil = store.getProfile();
   const heute = todayIso();
@@ -1828,6 +1843,7 @@ function renderSchlaf() {
   schlafNacht = n;
   const w = werte[schlafTag];
   const g = store.getDay(schlafTag).gesundheit || {};
+  const basis = schlafBasis(schlafTag, (t) => schlafWerteFuer(t, profil));
   const rest = document.createElement("div");
   if (!n || !w) {
     rest.innerHTML = `${Number.isFinite(g.schlafMinuten)
@@ -1857,6 +1873,9 @@ function renderSchlaf() {
   const zeilen = PHASEN.map(([k, name, ton]) => {
     const [m, spanne] = phase[k];
     const anteil = Math.round((m / w.schlafMin) * 100);
+    // Gegen den eigenen Schnitt, nicht nur gegen den üblichen Rahmen.
+    const eb = basis[{ r: "rem", c: "kern", d: "tief" }[k]];
+    const eigen = eb ? `. Dein Schnitt der letzten 30 Tage: ${kurzDauer(eb.schnitt)}` : "";
     if (!spanne) {
       return `<div class="sl-zeile" style="--ton:${ton}"><div class="sl-kopf"><span class="sl-name">${name}</span><b>${kurzDauer(m)}</b></div>
         <div class="sl-spur"><i class="sl-fuell" style="width:${Math.min(100, (m / 60) * 100)}%"></i></div>
@@ -1866,12 +1885,13 @@ function renderSchlaf() {
     return `<div class="sl-zeile" style="--ton:${ton}"><div class="sl-kopf"><span class="sl-name">${name}</span><b>${kurzDauer(m)}</b></div>
       <div class="sl-spur"><i class="sl-band" style="left:${(spanne[0] / SKALA) * 100}%;width:${((spanne[1] - spanne[0]) / SKALA) * 100}%"></i>
         <i class="sl-fuell" style="width:${Math.min(100, (anteil / SKALA) * 100)}%"></i></div>
-      <p class="sl-unter">${anteil} % der Schlafzeit, üblich ${spanne[0]} bis ${spanne[1]}, ${urteil}</p></div>`;
+      <p class="sl-unter">${anteil} % der Schlafzeit, üblich ${spanne[0]} bis ${spanne[1]}, ${urteil}${eigen}</p></div>`;
   }).join("");
   rest.innerHTML = `
     <div class="sl-hero">
       <p class="sl-dauer" aria-label="${kurzDauer(w.schlafMin)} geschlafen"><span class="sl-gross">${stunden}</span><span class="sl-klein">h</span><span class="sl-gross">${String(minuten).padStart(2, "0")}</span><span class="sl-klein">min</span></p>
       <p class="sl-ziel">geschlafen. ${escapeHtml(zielSatz)}</p>
+      ${[dauerVergleich(w.schlafMin, basis.min, kurzDauer), indexVergleich(w.wert, basis.index)].filter(Boolean).map((t) => `<p class="sl-basis">${escapeHtml(t)}</p>`).join("")}
       <div class="sl-chips">
         <span>Eingeschlafen <b>${uhr(n.beginn)}</b></span>
         <span>Aufgewacht <b>${uhr(n.ende)}</b></span>
@@ -2019,6 +2039,14 @@ const TEIL_TON = {
 /** Diese Karten führen in die Ansicht Erholung mit Schlaf und Körpersignalen. */
 const ZUR_ERHOLUNG = new Set(["Schlaf", "Ruhepuls", "HRV", "Puls", "Sauerstoff"]);
 
+/** "Nacht davor" mit dem Schnitt der letzten 30 Nächte, wenn es genug Nächte gibt. */
+function schlafZusatz(tag) {
+  const b = schlafBasis(tag, (t) => schlafWerteFuer(t, store.getProfile())).min;
+  if (!b) return "Nacht davor";
+  const h = (m) => `${Math.floor(m / 60)}:${String(Math.round(m % 60)).padStart(2, "0")}`;
+  return `Nacht davor, Schnitt ${h(b.schnitt)}`;
+}
+
 function renderBewegung(n, istHeute) {
   const d = n.data;
   const g = d.gesundheit || {};
@@ -2029,7 +2057,7 @@ function renderBewegung(n, istHeute) {
     kacheln.push(["schuh", "fitness", "Schritte", zahlText(d.steps), "", ziel ? `Schnitt ${zahlText(ziel)}` : "", ziel ? d.steps / ziel : null]);
   }
   if (Number.isFinite(g.aktivKcal)) kacheln.push(["blitz", "fett", "Aktive Kalorien", zahlText(g.aktivKcal), "kcal", "laut Apple Watch", null]);
-  if (Number.isFinite(g.schlafMinuten)) kacheln.push(["schlaf", "wellbeing", "Schlaf", `${Math.floor(g.schlafMinuten / 60)}:${String(Math.round(g.schlafMinuten % 60)).padStart(2, "0")}`, "h", "Nacht davor", g.schlafMinuten / 480]);
+  if (Number.isFinite(g.schlafMinuten)) kacheln.push(["schlaf", "wellbeing", "Schlaf", `${Math.floor(g.schlafMinuten / 60)}:${String(Math.round(g.schlafMinuten % 60)).padStart(2, "0")}`, "h", schlafZusatz(day), g.schlafMinuten / 480]);
   const rp = Number.isFinite(g.ruhepuls) ? ruhepulsEinordnung(g.ruhepuls) : null;
   if (Number.isFinite(g.ruhepuls)) kacheln.push(["puls", "beziehung", "Ruhepuls", `${Math.round(g.ruhepuls)}`, "bpm", rp ? rp.urteil : "Schläge je Minute", null]);
   if (Number.isFinite(g.hrv)) kacheln.push(["herz", "me_time", "HRV", `${Math.round(g.hrv)}`, "ms", "Schnitt des Tages", null]);
@@ -2069,9 +2097,9 @@ function renderBewegung(n, istHeute) {
   const ART = { strength: "Krafttraining", cardio: "Ausdauer", team_sport: "Mannschaftssport", mobility: "Mobilität" };
   $("bwTrainings").innerHTML = trainings.length
     ? `<ul class="bw-trainings">${trainings.map((t) => {
-        const teile = [`${t.minutes} min`, t.kcal ? `${zahlText(t.kcal)} kcal` : "", t.puls ? `Puls ${t.puls}${t.pulsMax ? `, max ${t.pulsMax}` : ""}` : ""].filter(Boolean);
+        const teile = [`${t.minutes} min`, t.kcal ? `${zahlText(t.kcal)} kcal` : "", t.distanceKm ? `${zahlText(t.distanceKm)} km` : "", t.steps ? `${zahlText(t.steps)} Schritte` : "", t.puls ? `Puls ${t.puls}${t.pulsMax ? `, max ${t.pulsMax}` : ""}` : ""].filter(Boolean);
         const sym = t.type === "strength" ? "hantel" : t.type === "cardio" ? "laufen" : t.type === "mobility" ? "welle" : "puls";
-        return `<li><span class="bw-sym">${symbol(sym, { groesse: 18 })}</span><span class="bw-tr-name"><b>${escapeHtml(t.name || ART[t.type] || "Training")}${t.at ? ` <small>${escapeHtml(t.at)}</small>` : ""}</b><small>${escapeHtml(teile.join(" · "))}</small></span></li>`;
+        return `<li><span class="bw-sym">${symbol(sym, { groesse: 18 })}</span><span class="bw-tr-name"><b>${escapeHtml(t.name || ART[t.type] || "Training")}${t.at ? ` <small>${escapeHtml(t.at)}</small>` : ""}</b><small>${escapeHtml(teile.join(" · "))}</small></span><button type="button" class="bw-bild" data-bw-bild="${escapeHtml(String(t.id ?? ""))}">Bild</button></li>`;
       }).join("")}</ul>`
     : "";
 
@@ -4117,6 +4145,15 @@ const plaene = plaeneStarten({
   speicher: planSpeicher,
   // Krafttage und Dauer aus dem Profil. Wer den Fragebogen vor dem Plan
   // beendet hat, hat Trainingstage, aber keinen gespeicherten Plan.
+  // Hat der Nutzer Wochentage für die Einheiten gewählt, gilt das. Sonst ist
+  // ein Tag nur geplant, wenn das Profil dort einen Krafttag hat.
+  einheitFuer: (tag) => {
+    const gewaehlt = aktiverPlan(store.getSettings(), tag);
+    if (hatWochentage(gewaehlt)) return einheitAmTag(gewaehlt, tag);
+    const kraftTage = new Set((store.getProfile()?.sessions || []).filter((x) => x.type === "strength").map((x) => x.weekday));
+    if (!kraftTage.has(new Date(`${tag}T12:00:00Z`).getUTCDay())) return null;
+    return planEinheitFuer(store.getSettings(), store.getProfile(), tag, todayIso());
+  },
   profilWunsch: () => {
     const kraft = (store.getProfile()?.sessions || []).filter((x) => x.type === "strength");
     if (!kraft.length) return null;
@@ -6807,6 +6844,54 @@ function mahlzeitNeu(fokus, tag = day) {
   if (fokus === "barcode") meScanStarten();
 }
 
+
+/* ---------- Aktivität von Hand erfassen ---------- */
+
+let akArt = "";
+function akArtenZeichnen() {
+  $("akArten").innerHTML = AK_ARTEN.map((a) => `<button type="button" class="pill${akArt === a.id ? " on" : ""}" data-ak-art="${a.id}">${a.label}</button>`).join("");
+}
+function aktivitaetOeffnen() {
+  akArt = "";
+  for (const id of ["akName", "akMinuten", "akKcal", "akSchritte", "akKm", "akNotiz"]) $(id).value = "";
+  $("akZeit").value = nowTime();
+  $("akHinweis").textContent = "";
+  $("akListe").innerHTML = aktivitaetVorschlaege("", 30).map((n) => `<option value="${escapeHtml(n)}"></option>`).join("");
+  akArtenZeichnen();
+  $("aktivitaetBlatt").hidden = false;
+  document.body.classList.add("blatt-offen");
+}
+function aktivitaetSchliessen() {
+  $("aktivitaetBlatt").hidden = true;
+  if ($("mahlzeitEditor").hidden && $("rezeptBlatt").hidden) document.body.classList.remove("blatt-offen");
+}
+$("aktivitaetOeffnen").addEventListener("click", aktivitaetOeffnen);
+$("akSchliessen").addEventListener("click", aktivitaetSchliessen);
+$("aktivitaetBlatt").addEventListener("click", (ev) => { if (ev.target === $("aktivitaetBlatt")) aktivitaetSchliessen(); });
+$("akArten").addEventListener("click", (ev) => {
+  const k = ev.target.closest("[data-ak-art]");
+  if (!k) return;
+  akArt = akArt === k.dataset.akArt ? "" : k.dataset.akArt;
+  akArtenZeichnen();
+});
+// Ein bekannter Name setzt die Art, solange niemand eine gewählt hat.
+$("akName").addEventListener("input", () => {
+  const a = artZuName($("akName").value);
+  if (a && a !== akArt) { akArt = a; akArtenZeichnen(); }
+});
+$("akSpeichern").addEventListener("click", () => {
+  const r = aktivitaetBauen({
+    name: $("akName").value, art: akArt, minuten: $("akMinuten").value, kcal: $("akKcal").value,
+    schritte: $("akSchritte").value, km: $("akKm").value, at: $("akZeit").value, notiz: $("akNotiz").value,
+  }, { id: newId(), jetzt: nowTime() });
+  if (r.fehler) { $("akHinweis").textContent = r.fehler; return; }
+  store.addTraining(day, r.training);
+  spueren("erfolg");
+  aktivitaetSchliessen();
+  renderToday();
+  toast(`${r.training.name || AK_ARTEN.find((a) => a.id === r.training.type)?.label} eingetragen.`);
+});
+
 /* ---------- Ein vorgeschlagenes Rezept öffnen und eintragen ---------- */
 
 /** Der Tag nach `tag`, als ISO Datum in Ortszeit. */
@@ -8044,6 +8129,28 @@ async function healthNativ() {
  * damit vorgezogen war. Siehe training-erkannt.js.
  */
 let trainingFrage = null;
+/** Die Karte aus dem Chat als Bild teilen. Die Zahlen stehen an der Nachricht, das Bild entsteht erst beim Tipp. */
+$("transcript")?.addEventListener("click", (ev) => {
+  const k = ev.target.closest("[data-karte-teilen]");
+  if (!k) return;
+  const chat = store.getChat().slice(-40);
+  const nachricht = chat[[...$("transcript").querySelectorAll(".msg")].indexOf(k.closest(".msg"))];
+  if (!nachricht?.trainingskarte) return;
+  trainingTeilen(nachricht.trainingskarte)
+    .then((r) => { if (r === "gespeichert") toast("Bild gespeichert"); })
+    .catch(() => toast("Das Bild ließ sich nicht erstellen."));
+});
+
+$("bwTrainings").addEventListener("click", (ev) => {
+  const k = ev.target.closest("[data-bw-bild]");
+  if (!k) return;
+  const t = (store.getDay(day).trainings || []).find((x) => String(x.id ?? "") === k.dataset.bwBild);
+  if (!t) return;
+  trainingTeilen(karteAus({ ...t, tag: day }))
+    .then((r) => { if (r === "gespeichert") toast("Bild gespeichert"); })
+    .catch(() => toast("Das Bild ließ sich nicht erstellen."));
+});
+
 async function trainingVonDerUhr(neue) {
   const s = store.getSettings();
   const gemeldet = s.trainingGemeldet || [];
@@ -8060,6 +8167,7 @@ async function trainingVonDerUhr(neue) {
   const chat = store.getChat();
   chat.push({
     role: "assistant", text: erkannt.text, at: new Date().toISOString(), uebungenFrage: erkannt.uebungenFrage || undefined,
+    trainingskarte: erkannt.karte || undefined,
     // Die Frage nach dem geplanten Training bekommt ihre Knöpfe: "Ja" nimmt es
     // aus dem Kalender, "Nein" lässt es stehen. Gelöscht wird nur auf diesen Tipp.
     optionen: erkannt.naechstes ? [{ label: "Ja, vorgezogen", text: "Ja, vorgezogen" }, { label: "Nein, zweimal", text: "Nein, ich trainiere zweimal" }] : undefined,
