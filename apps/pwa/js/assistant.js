@@ -128,6 +128,7 @@ import { eigeneLebensmittel, eigenerPosten, eigenesIn, lebensmittelSpeichern, re
 import { newId, nowTime, store, todayIso } from "./storage.js";
 import { aktiverPlan, bestellteEinheit, planEinheitFuer } from "./vorhaben.js";
 import { gespeicherterPlan, uebungParameterSetzen } from "./plaene.js";
+import { schlafBasis } from "./schlafbasis.js";
 import { LAST_EINHEITEN, MENGE_EINHEITEN, masseAus } from "./masse.js";
 const LAST_NAME = Object.fromEntries(Object.entries(LAST_EINHEITEN).map(([k, v]) => [k, v.name]));
 const MENGE_NAME = Object.fromEntries(Object.entries(MENGE_EINHEITEN).map(([k, v]) => [k, v.name]));
@@ -5334,7 +5335,18 @@ export function wochenrueckblickFuer(heute = todayIso()) {
         : null,
     });
   }
-  return wochenrueckblick(tage, { art, ziel: store.getProfile()?.goal });
+  // Der eigene Schnitt der 30 Tage vor dieser Woche, nicht mit ihr.
+  const profil = store.getProfile() ?? {};
+  const basis = schlafBasis(wochenbeginn(heute), (t) => {
+    const g = store.getDay(t).gesundheit;
+    if (!g) return null;
+    if (g.nacht) {
+      const w = schlafwert({ tag: t, ...g.nacht }, schlafZiel(tagesrandFuer(profil, vorher(t)).sleepTime, tagesrandFuer(profil, t).wakeTime));
+      return { min: w.schlafMin };
+    }
+    return Number.isFinite(g.schlafMinuten) ? { min: g.schlafMinuten } : null;
+  });
+  return wochenrueckblick(tage, { art, ziel: store.getProfile()?.goal, basis: { schlafMin: basis.min?.schnitt ?? null } });
 }
 
 /**
