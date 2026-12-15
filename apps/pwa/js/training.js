@@ -17,7 +17,7 @@
  * Alles bis `trainingStarten` fasst weder `document` noch `window` an und ist
  * ohne Browser getestet.
  */
-import { alternativen, letzteEinheit, positionFuer, steigerung, uebungErlaubt } from "@daevo/core";
+import { alternativen, bestesGewicht, letzteEinheit, positionFuer, steigerung, uebungErlaubt } from "@daevo/core";
 import { UEBUNGEN } from "./uebungen-daten.js";
 import { LAST_EINHEITEN, MENGE_EINHEITEN, masseVon, satzText, standardIst, standardMasse } from "./masse.js";
 import { spueren } from "./haptik.js";
@@ -531,8 +531,13 @@ export function trainingHtml(entwurf, log, { menue = false, vorschlaege = [], pa
   const steigernHtml = st
     ? `<div class="tr-steigern"><p>${esc(st.text)}</p>${st.kg !== null || st.wdh !== null ? '<button type="button" class="pl-mini" data-tr-steigern>Übernehmen</button>' : ""}</div>`
     : "";
+  // Das schwerste Gewicht, das es je gab, damit man weiß, wogegen man antritt.
+  const rekord = bestesGewicht(log, u.id);
+  const bestes = rekord
+    ? `<p class="tr-bestes"><span>Bestes Gewicht</span><b>${esc(komma(rekord.kg))} kg × ${rekord.wdh}</b><small>${esc(datumKurz(rekord.datum))}</small></p>`
+    : "";
   const vorher = letzt
-    ? `${steigernHtml}<div class="tr-vorher"><p>${esc(datumKurz(letzt.datum))}${letzt.einheit ? ` · ${esc(letzt.einheit)}` : ""}</p>
+    ? `${steigernHtml}${bestes}<div class="tr-vorher"><p>${esc(datumKurz(letzt.datum))}${letzt.einheit ? ` · ${esc(letzt.einheit)}` : ""}</p>
         ${vorherTabelle(letzt)}</div>`
     : entwurf.rueckblick ? "" : `<p class="tr-erstes">Das erste Mal mit dieser Übung. Ab dem nächsten Mal steht hier, was du gemacht hast.</p>`;
   const LUPE = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg>';

@@ -19,7 +19,7 @@ import { anhangBlock, ohneKaputteDenkbloecke, type Anhang, type ChatMessage, typ
  */
 
 /** Eine Übung, wie der Nutzer sie diktiert hat. Abgeglichen wird in der App. */
-export interface DiktatUebung { name: string; saetze?: number; wdh?: string; reserve?: number; superset?: string }
+export interface DiktatUebung { name: string; saetze?: number; wdh?: string; reserve?: number; pauseSek?: number; superset?: string }
 
 /** Liest die diktierten Übungen aus der Eingabe eines Werkzeugs. Höchstens zwanzig. */
 export function diktatListe(v: unknown): DiktatUebung[] {
@@ -31,6 +31,7 @@ export function diktatListe(v: unknown): DiktatUebung[] {
       ...(Number(x.saetze) > 0 ? { saetze: Number(x.saetze) } : {}),
       ...(x.wdh != null && String(x.wdh).trim() ? { wdh: String(x.wdh).trim().slice(0, 10) } : {}),
       ...(x.reserve != null && Number.isFinite(Number(x.reserve)) ? { reserve: Number(x.reserve) } : {}),
+      ...((x.pause ?? x.pauseSek) != null && Number.isFinite(Number(x.pause ?? x.pauseSek)) ? { pauseSek: Number(x.pause ?? x.pauseSek) } : {}),
       ...(x.superset ? { superset: String(x.superset).slice(0, 60) } : {}),
     }));
 }
@@ -74,6 +75,8 @@ export interface AgentActions {
   einkaufslisteAbhaken(input: { posten: string; stand: "gekauft" | "zuhause" | "offen" }): Promise<string>;
   einkaufslisteErgaenzen(input: { posten: string[] }): Promise<string>;
   trainingsplanAbrufen(input: { inTagen?: number }): Promise<string>;
+  /** Ändert Pause, Sätze, Wiederholungen oder Reserve einer Übung im gespeicherten Trainingsplan. */
+  planUebungAendern?(input: { uebung: string; einheit?: string; pauseSek?: number; saetze?: number; wdh?: string; reserve?: number }): Promise<string>;
   /**
    * Rechnet eine Einheit für heute aus Partien und Minuten, speichert sie und
    * macht sie im Chat startbar. Die Übungen kommen aus dem Rechenkern, nie aus
@@ -980,6 +983,19 @@ async function execute(
         }
         const ok = !text.startsWith(NICHT_GESPEICHERT);
         return ok ? { text, notiz: "Training für heute bereit" } : { text, fehler: true };
+      }
+      case "trainingsplan_uebung_aendern": {
+        if (!actions.planUebungAendern) return { text: "Das gibt es in dieser Fassung nicht.", fehler: true };
+        const zahl = (x: unknown) => (x === undefined || x === null || x === "" || !Number.isFinite(Number(x)) ? undefined : Number(x));
+        const text = await actions.planUebungAendern({
+          uebung: String(input.uebung ?? ""),
+          einheit: typeof input.einheit === "string" && input.einheit.trim() ? input.einheit.trim() : undefined,
+          pauseSek: zahl(input.pause),
+          saetze: zahl(input.saetze),
+          wdh: input.wdh != null && String(input.wdh).trim() ? String(input.wdh).trim() : undefined,
+          reserve: zahl(input.reserve),
+        });
+        return text.startsWith(NICHT_GESPEICHERT) ? { text, fehler: true } : { text, notiz: "Trainingsplan angepasst" };
       }
       case "trainingsplan_abrufen": {
         const inTagen = Number.isFinite(Number(input.inTagen)) ? clamp(Number(input.inTagen), 0, 6) : 0;

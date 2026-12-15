@@ -1054,8 +1054,8 @@ body:has([data-view="assistant"]:not([hidden])) .toast {
     --schatten-3: 0 16px 40px -14px rgba(20, 26, 36, 0.2);
     --stark: #96d8f0;
     --auf-stark: #0b0e14;
-    --stark-marke: #186688;
-    --auf-stark-marke: #ffffff;
+    --stark-marke: #0b0e14;
+    --auf-stark-marke: #96d8f0;
 }
 
 @media (prefers-color-scheme: light) {
@@ -1082,8 +1082,8 @@ body:has([data-view="assistant"]:not([hidden])) .toast {
     --schatten-3: 0 16px 40px -14px rgba(20, 26, 36, 0.2);
     --stark: #96d8f0;
     --auf-stark: #0b0e14;
-    --stark-marke: #186688;
-    --auf-stark-marke: #ffffff;
+    --stark-marke: #0b0e14;
+    --auf-stark-marke: #96d8f0;
   }
 }
 
@@ -4111,7 +4111,7 @@ button small, button .erfassen-sub, button .me-werte, button .me-werte *,
    Serife, zwei Schriften für dieselbe Sorte Element. Daten bleiben Satoshi:
    Zeilen mit Namen und Werten, Raster, Wasserknöpfe, Symbole. Reiter und
    Pillen eine Stufe größer, sonst wirkt die schmale Serife dort blass. */
-button:not(.bib-knopf):not(.icon-btn):not(.bib-herz):not(.bib-plus):not(.balken-zeile):not(.tr-masse):not(.kr-zelle):not(.kr-kopf-tag):not(.pl-verlauf-knopf):not(.tr-ersatz):not([data-water]):not(.fb button) {
+button:not(.bib-knopf):not(.icon-btn):not(.bib-herz):not(.bib-plus):not(.balken-zeile):not(.tr-masse):not(.kr-zelle):not(.kr-kopf-tag):not(.pl-verlauf-knopf):not(.tr-ersatz):not(.pl-tag):not(.pl-wt):not(.fb button) {
   font-family: var(--schrift-akzent); font-weight: 400;
 }
 button.seg-btn, button[role="tab"], button.pill, .me-reiter button, button.regen-chip {
@@ -5071,7 +5071,7 @@ button.kal-show-neben {
    Nutzer wollte den übrigen Aufbau von Heute genau so behalten, nur das
    Wasser sollte weniger Platz nehmen. */
 [data-view="heute"] .quick { margin-top: 10px; gap: 6px; }
-[data-view="heute"] .quick .chip[data-water] { flex: 0 0 auto; min-height: 32px; padding: 5px 12px; font-family: var(--schrift-text); font-size: 13px; }
+[data-view="heute"] .quick .chip[data-water] { flex: 0 0 auto; min-height: 32px; padding: 5px 12px; font-family: var(--schrift-akzent); font-weight: 400; font-size: 16px; }
 
 /* ---------- Check-ins: Kacheln, Woche, Tagebuch je Tag ---------- */
 .ci-kacheln { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s-3); margin: var(--s-4) 0 var(--s-2); }
@@ -5737,17 +5737,61 @@ button.ghost.breit:active { background: color-mix(in srgb, var(--accent) 12%, tr
   background: transparent; box-shadow: none; color: var(--accent-text); font-size: var(--t-sm); font-weight: 700; cursor: pointer;
 }
 
-/* Wochenleiste im Plan */
-.pl-woche { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; margin: 0 0 var(--s-3); }
-.pl-tag {
-  display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 8px 0 6px; border-radius: 16px;
-  background: var(--flaeche); color: var(--text);
+/* Die Woche unter Mein Plan: Streifen, darunter der gewählte Tag. */
+.pl-woche-bereich { margin: 0 0 var(--s-4); }
+.pl-woche-titel { margin: 0 0 var(--s-3); font-size: var(--t-xl); font-weight: 700; }
+.pl-woche { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; margin: 0 0 var(--s-3); }
+button.pl-tag {
+  display: flex; flex-direction: column; align-items: center; gap: 4px; min-height: 0; padding: 12px 0 10px;
+  border: 0; border-radius: 999px; background: transparent; box-shadow: none; color: var(--text);
+  font-family: var(--schrift-text); font-weight: 400; cursor: pointer;
 }
-.pl-tag small { font-size: var(--t-xs); color: var(--muted); font-weight: 600; }
-.pl-tag b { font-size: var(--t-md); font-variant-numeric: tabular-nums; }
-.pl-tag i { width: 6px; height: 6px; border-radius: 50%; background: transparent; }
-.pl-tag.gemacht i { background: var(--accent-text); }
-.pl-tag.heute { background: var(--accent); color: var(--on-accent); }
-.pl-tag.heute small { color: inherit; opacity: 0.8; }
-.pl-tag.heute.gemacht i { background: var(--on-accent); }
+button.pl-tag small { font-size: 14px; color: var(--muted); font-weight: 500; }
+button.pl-tag b { font-size: 18px; font-variant-numeric: tabular-nums; font-weight: 800; }
+button.pl-tag i { width: 6px; height: 6px; border-radius: 50%; background: transparent; box-sizing: border-box; }
+button.pl-tag.gemacht i { background: var(--accent-text); }
+button.pl-tag.geplant i { border: 1.5px solid var(--accent-text); }
+button.pl-tag.an { background: var(--stark); color: var(--auf-stark); padding: 18px 0 16px; }
+button.pl-tag.an small { color: inherit; opacity: 0.75; }
+button.pl-tag.an.gemacht i { background: var(--auf-stark); }
+button.pl-tag.an.geplant i { border-color: var(--auf-stark); }
+.pl-tag-karte { display: flex; align-items: center; gap: var(--s-3); padding: var(--s-3) var(--s-4); border-radius: 20px; background: var(--flaeche); }
+.pl-tag-karte > div { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.pl-tag-karte small { color: var(--accent-text); font-weight: 700; font-size: var(--t-xs); letter-spacing: 0.06em; text-transform: uppercase; }
+.pl-tag-karte b { font-size: var(--t-lg); line-height: 1.25; }
+.pl-tag-karte span { color: var(--muted); font-size: var(--t-sm); }
+.pl-tag-karte .primary { flex: 0 0 auto; padding: 12px 22px; }
+.pl-tag-karte + .pl-tag-karte { margin-top: var(--s-2); }
+.pl-haken { color: var(--accent-text); font-size: 22px; font-weight: 700; }
+.pl-leer { display: flex; flex-direction: column; align-items: center; gap: var(--s-2); padding: var(--s-5) 0 var(--s-4); text-align: center; }
+.pl-leer-zeichen { width: 64px; height: 64px; color: var(--accent-text); }
+.pl-leer p { margin: var(--s-2) 0 0; color: var(--muted); font-size: var(--t-md); }
+button.pl-leer-link { min-height: 0; padding: 6px 12px; border: 0; background: none; box-shadow: none; color: var(--accent-text); font-size: 18px; cursor: pointer; }
 .pl-einheit header p.pl-zuletzt { margin: 2px 0 0; color: var(--accent-text); font-size: var(--t-sm); font-weight: 600; }
+
+/* Aktivität erfassen */
+.ak-form { display: flex; flex-direction: column; gap: var(--s-3); }
+.ak-form .pills { display: flex; flex-wrap: wrap; gap: var(--s-2); }
+.ak-einheit { display: flex; align-items: center; gap: var(--s-2); }
+.ak-einheit input { flex: 1; min-width: 0; }
+.ak-einheit span { color: var(--muted); font-size: var(--t-sm); }
+.ak-knopf { margin-top: var(--s-3); }
+
+/* Wochentage je Einheit */
+.pl-wochentage { margin: 0 0 var(--s-3); }
+.pl-wt-reihe { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; }
+button.pl-wt {
+  min-height: 0; padding: 8px 0; border: 0; border-radius: 999px; background: var(--flaeche); box-shadow: none;
+  color: var(--muted); font-family: var(--schrift-text); font-weight: 600; font-size: 14px; cursor: pointer;
+}
+button.pl-wt.an { background: var(--stark); color: var(--auf-stark); }
+.pl-wochentage p { margin: var(--s-2) 0 0; color: var(--accent-text); font-size: var(--t-sm); font-weight: 600; }
+
+/* Bestes Gewicht in Training und Übungsseite */
+.tr-bestes, .uf-bestes {
+  display: flex; align-items: baseline; gap: var(--s-2); margin: 0 0 var(--s-2); padding: var(--s-3) var(--s-4);
+  border-radius: 16px; background: color-mix(in srgb, var(--stark) 22%, transparent);
+}
+.tr-bestes span, .uf-bestes span { flex: 1; font-size: var(--t-xs); font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--accent-text); }
+.tr-bestes b, .uf-bestes b { font-size: var(--t-lg); font-variant-numeric: tabular-nums; }
+.tr-bestes small, .uf-bestes small { color: var(--muted); font-size: var(--t-sm); }

@@ -13,7 +13,7 @@
  * Kein Zugriff auf `document`, damit der Test ohne Browser läuft. Farben
  * kommen über Klassen aus dem Stylesheet, Hell und Dunkel stimmen damit.
  */
-import { uebungsPunkte, uebungsTrend } from "@daevo/core";
+import { bestesGewicht, uebungsPunkte, uebungsTrend } from "@daevo/core";
 
 const MONATE = ["Jan", "Feb", "März", "Apr", "Mai", "Juni", "Juli", "Aug", "Sep", "Okt", "Nov", "Dez"];
 const B = 340;
@@ -86,6 +86,7 @@ export function fortschrittHtml(log, uebung, heute) {
     return `<div class="uf"><p class="uf-leer">Noch kein Satz gespeichert. Nach dem ersten Training mit dieser Übung steht hier, wie du dich entwickelst.</p></div>`;
   }
   const trend = uebungsTrend(log, uebung, heute);
+  const best = bestesGewicht(log, uebung);
   const letzter = punkte[punkte.length - 1];
   const erster = punkte[0];
   const diff = letzter.y - erster.y;
@@ -100,6 +101,7 @@ export function fortschrittHtml(log, uebung, heute) {
     + uebungsKurve(punkte, einheit)
     + `<p class="uf-text">${esc(trend.text)}</p>`
     + `<p class="uf-fuss">Die Kurve zeigt das schwerste Gewicht je Einheit. Das Urteil rechnet mit Gewicht und Wiederholungen der letzten acht Wochen, als geschätzte Maximalkraft.</p>`
+    + (best ? `<p class="uf-bestes"><span>Bestes Gewicht</span><b>${esc(zahl(best.kg))} kg × ${best.wdh}</b><small>${datumKurz(best.datum)}</small></p>` : "")
     + `<ul class="uf-liste">${liste}</ul></div>`;
 }
 
