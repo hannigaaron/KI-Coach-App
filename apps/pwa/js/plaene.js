@@ -15,7 +15,7 @@ import {
 import { UEBUNGEN } from "./uebungen-daten.js";
 import { GRUPPEN, vorschauPfad } from "./uebungen.js";
 import { trendKurz } from "./uebungskurve.js";
-import { satzText } from "./masse.js";
+import { masseAus, satzText } from "./masse.js";
 import { einheitAmTag, hatWochentage, naechsteAusfuehrung, naechsteEinheit } from "./vorhaben.js";
 import { spueren } from "./haptik.js";
 import { uebungWahlOeffnen } from "./uebung-wahl.js";
@@ -213,7 +213,7 @@ const normName = (t) => String(t ?? "").toLowerCase().replace(/ä/g, "ae").repla
  * stillschweigend gekürzt, sondern abgelehnt: wer 5 Sekunden Pause sagt, hat
  * sich vertippt, und 9 Minuten ist keine Pause mehr.
  */
-export function uebungParameterSetzen(plan, { uebung, einheit, pauseSek, saetze, wdh, reserve } = {}) {
+export function uebungParameterSetzen(plan, { uebung, einheit, pauseSek, saetze, wdh, reserve, masse } = {}) {
   const aenderung = {};
   if (pauseSek !== undefined && pauseSek !== null) {
     if (!Number.isFinite(pauseSek) || pauseSek < 15 || pauseSek > 600) return { fehler: "Die Pause muss zwischen 15 Sekunden und 10 Minuten liegen." };
@@ -232,7 +232,12 @@ export function uebungParameterSetzen(plan, { uebung, einheit, pauseSek, saetze,
     if (!Number.isFinite(reserve) || reserve < 0 || reserve > 5) return { fehler: "Die Reserve muss zwischen 0 und 5 liegen." };
     aenderung.reserve = Math.round(reserve);
   }
-  if (!Object.keys(aenderung).length) return { fehler: "Es steht nichts zum Ändern da: Pause, Sätze, Wiederholungen oder Reserve." };
+  if (masse !== undefined && masse !== null) {
+    const m = masseAus(masse);
+    if (!m) return { fehler: "Die Maße kenne ich nicht. Erste Spalte: Kilo, Ohne, Stufe, km/h, km oder Watt. Zweite: Wdh, Sekunden, Minuten oder Meter." };
+    aenderung.masse = m;
+  }
+  if (!Object.keys(aenderung).length) return { fehler: "Es steht nichts zum Ändern da: Pause, Sätze, Wiederholungen, Reserve oder Maße." };
   const gesucht = normName(uebung);
   if (!gesucht) return { fehler: "Welche Übung?" };
   const alle = gesucht === "alle";

@@ -19,7 +19,7 @@
  */
 import { alternativen, bestesGewicht, letzteEinheit, positionFuer, steigerung, uebungErlaubt } from "@daevo/core";
 import { UEBUNGEN } from "./uebungen-daten.js";
-import { LAST_EINHEITEN, MENGE_EINHEITEN, masseVon, satzText, standardIst, standardMasse } from "./masse.js";
+import { LAST_EINHEITEN, MENGE_EINHEITEN, bestesSatz, masseVon, satzText, standardIst, standardMasse } from "./masse.js";
 import { spueren } from "./haptik.js";
 import { pauseMitteilung, pauseMitteilungAus } from "./nativ.js";
 import { fotoPfad, GERAETE, uebungenFiltern, vorschauPfad } from "./uebungen.js";
@@ -206,7 +206,8 @@ export function auswahlListe(text, entwurf, log, wunsch = STANDARD_WUNSCH, grenz
 function uebungImEntwurf(p, log, heute) {
   const letzt = letztesMal(log, p.id, heute);
   // Die Masse vom letzten Mal, sonst die, die zur Übung passt.
-  const masse = letzt?.masse ? masseVon(letzt) : standardMasse(nachId.get(p.id), p, p.name);
+  // Das letzte Mal gilt zuerst, dann die Masse, die im Plan steht oder dem Coach gesagt wurde, sonst die, die zur Übung passt.
+  const masse = letzt?.masse ? masseVon(letzt) : p.masse ? masseVon(p) : standardMasse(nachId.get(p.id), p, p.name);
   const mitWdh = masse.menge === "wdh";
   const notiz = letzteNotiz(log, p.id, heute);
   return {
@@ -532,10 +533,13 @@ export function trainingHtml(entwurf, log, { menue = false, vorschlaege = [], pa
     ? `<div class="tr-steigern"><p>${esc(st.text)}</p>${st.kg !== null || st.wdh !== null ? '<button type="button" class="pl-mini" data-tr-steigern>Übernehmen</button>' : ""}</div>`
     : "";
   // Das schwerste Gewicht, das es je gab, damit man weiß, wogegen man antritt.
-  const rekord = bestesGewicht(log, u.id);
+  const rekord = standardIst(masse) ? bestesGewicht(log, u.id) : null;
+  const sonst = standardIst(masse) ? null : bestesSatz(log, u.id, masse);
   const bestes = rekord
     ? `<p class="tr-bestes"><span>Bestes Gewicht</span><b>${esc(komma(rekord.kg))} kg × ${rekord.wdh}</b><small>${esc(datumKurz(rekord.datum))}</small></p>`
-    : "";
+    : sonst
+      ? `<p class="tr-bestes"><span>Bestwert</span><b>${esc(satzText(sonst.satz, masse))}</b><small>${esc(datumKurz(sonst.datum))}</small></p>`
+      : "";
   const vorher = letzt
     ? `${steigernHtml}${bestes}<div class="tr-vorher"><p>${esc(datumKurz(letzt.datum))}${letzt.einheit ? ` · ${esc(letzt.einheit)}` : ""}</p>
         ${vorherTabelle(letzt)}</div>`

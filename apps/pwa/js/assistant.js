@@ -128,6 +128,9 @@ import { eigeneLebensmittel, eigenerPosten, eigenesIn, lebensmittelSpeichern, re
 import { newId, nowTime, store, todayIso } from "./storage.js";
 import { aktiverPlan, bestellteEinheit, planEinheitFuer } from "./vorhaben.js";
 import { gespeicherterPlan, uebungParameterSetzen } from "./plaene.js";
+import { LAST_EINHEITEN, MENGE_EINHEITEN, masseAus } from "./masse.js";
+const LAST_NAME = Object.fromEntries(Object.entries(LAST_EINHEITEN).map(([k, v]) => [k, v.name]));
+const MENGE_NAME = Object.fromEntries(Object.entries(MENGE_EINHEITEN).map(([k, v]) => [k, v.name]));
 import { randMitKalender } from "./mitteilungen.js";
 
 const WEEKDAYS = ["Sonntag", "Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag"];
@@ -4686,6 +4689,7 @@ export function buildActions({ onChange, anhaenge = [], anbieter = provider() } 
         r.aenderung.saetze ? `${r.aenderung.saetze} Sätze` : "",
         r.aenderung.wdh ? `${r.aenderung.wdh} Wiederholungen` : "",
         r.aenderung.reserve !== undefined ? `${r.aenderung.reserve} in Reserve` : "",
+        r.aenderung.masse ? `Maße ${LAST_NAME[r.aenderung.masse.last]} und ${MENGE_NAME[r.aenderung.masse.menge]}` : "",
       ].filter(Boolean).join(", ");
       const wo = r.geaendert.map((g) => `${g.name} (${g.einheit})`).join(", ");
       return `Im Plan gespeichert: ${was}. Geändert bei: ${wo}.`;
@@ -5584,6 +5588,8 @@ export function einheitAusDiktat(posten, wunsch = {}, basis = []) {
     const reserve = zahl(roh.reserve, 0, 5) ?? (Number(roh.reserve) === 0 ? 0 : null);
     const pause = zahl(roh.pauseSek ?? roh.pause, 15, 600);
     if (pause) p.pauseSek = pause;
+    const masse = masseAus(roh.masse);
+    if (masse) p.masse = masse;
     if (saetze) p.saetze = saetze;
     if (wdh) p.wdh = wdh;
     if (reserve !== null) p.reserve = reserve;

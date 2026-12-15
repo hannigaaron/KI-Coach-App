@@ -396,3 +396,12 @@ test("Plan ändern: Pause einer Übung, in allen Einheiten oder einer, mit Grenz
   assert.match(uebungParameterSetzen(plan, { uebung: "Gibt es nicht", pauseSek: 60 }).fehler, /keine Übung/);
   assert.match(uebungParameterSetzen(plan, { uebung: name, wdh: "viele" }).fehler, /Wiederholungen/);
 });
+
+test("Plan ändern: Maße einer Übung, nur gültige", () => {
+  const plan = planFuer(wunschPruefen({}));
+  const name = plan.einheiten[0].positionen[0].name;
+  const r = uebungParameterSetzen(plan, { uebung: name, masse: { last: "ohne", menge: "sek" }, wdh: "60" });
+  assert.deepEqual(r.plan.einheiten[0].positionen[0].masse, { last: "ohne", menge: "sek" });
+  assert.equal(r.plan.einheiten[0].positionen[0].wdh, "60");
+  assert.match(uebungParameterSetzen(plan, { uebung: name, masse: { last: "x", menge: "y" } }).fehler, /Maße/);
+});

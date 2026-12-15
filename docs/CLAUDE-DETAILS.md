@@ -6823,3 +6823,11 @@ Pause: `training_heute` nimmt an `uebungen` und `hinzufuegen` jetzt `pause` in S
 Bestes Gewicht: `bestesGewicht` im Kern (`trainingslog.ts`) liefert den schwersten Satz einer Übung, bei Gleichstand mehr Wiederholungen. Nur Einheiten mit Kilo in der ersten Spalte, Sekunden, Watt oder Stufe zählen nicht. Es steht als Zeile "Bestes Gewicht" im Training über der Tabelle vom letzten Mal (`.tr-bestes`) und auf der Übungsseite unter der Kurve (`.uf-bestes`). Die Felder eines Satzes sind weiter mit dem letzten Mal vorbelegt, `uebungImEntwurf` in `training.js`. Eine getauschte Übung hat keine Vorgeschichte und bleibt leer.
 
 Die Zahl der Werkzeuge ist jetzt 59.
+
+## Maße im Plan und Bestwert für Zeit, Dauer und Stufe
+
+Dezember 2026. Das Training kannte die Maße schon: erste Spalte Kilo, Ohne, Stufe (Intensität), km/h, km oder Watt, zweite Wdh, Sekunden, Minuten oder Meter (`apps/pwa/js/masse.js`). Plank in Sekunden und Ergometer in Minuten auf einer Stufe begannen von selbst richtig. Es fehlte, dass der Coach und der Plan sie setzen können und dass es ein bestes Ergebnis gibt.
+
+`PlanPosition.masse` hält `{ last, menge }` im gespeicherten Plan. `uebungImEntwurf` nimmt zuerst das letzte Mal, dann `masse` am Plan, dann die Vermutung nach Name und Übung. `masseAus` prüft jede Angabe gegen die Tabellen, nie eine halbe. Der Coach setzt sie über `masse` an `uebungen` und `hinzufuegen` von `training_heute` und über `trainingsplan_uebung_aendern`. Plank 60 Sekunden ist `last: ohne, menge: sek, wdh: "60"`, Ergometer 20 Minuten auf Stufe 12 ist `stufe, min, "20"`.
+
+Bestes Ergebnis: bei Kilo und Wiederholungen "Bestes Gewicht" (`bestesGewicht`), sonst "Bestwert" (`bestesSatz` in `masse.js`): vorn die Last, wenn es eine gibt, sonst die längste Zeit, bei gleicher Last die größere Menge. Nur Einträge mit derselben Maßeinheit zählen, Sekunden mit Minuten zu vergleichen wäre Unsinn. Die Übungsseite zeigt weiter nur das beste Gewicht, für Zeit und Stufe nicht. Der Regelweg ohne Schlüssel setzt keine Maße.

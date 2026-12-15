@@ -892,6 +892,7 @@ export const AGENT_TOOLS: ToolDefinition[] = [
               wdh: { type: "string", description: "Wiederholungen, \"8\" oder \"8-12\", nur wenn genannt." },
               reserve: { type: "number", description: "Wiederholungen in Reserve, nur wenn genannt." },
               pause: { type: "number", description: "Pause zwischen den Sätzen in Sekunden, 15 bis 600, nur wenn genannt: \"90 Sekunden\" ist 90, \"2 Minuten\" ist 120." },
+              masse: { type: "object", description: "Was die Spalten bedeuten, wenn nicht Kilo und Wiederholungen. last: kg, ohne, stufe (Intensität), kmh, km oder watt. menge: wdh, sek, min oder m. Beispiele: Plank 60 Sekunden ist last ohne, menge sek und wdh \"60\". Ergometer 20 Minuten auf Stufe 12 ist last stufe, menge min und wdh \"20\". Nur setzen, wenn der Nutzer Zeit, Dauer oder Intensität statt Kilo und Wiederholungen meint.", properties: { last: { type: "string", enum: ["kg", "ohne", "stufe", "kmh", "km", "watt"] }, menge: { type: "string", enum: ["wdh", "sek", "min", "m"] } } },
               superset: { type: "string", description: "Name der Partnerübung, wenn beide im Supersatz laufen. An beiden Übungen setzen." },
             },
             required: ["name"],
@@ -903,7 +904,8 @@ export const AGENT_TOOLS: ToolDefinition[] = [
           items: {
             type: "object",
             properties: {
-              name: { type: "string" }, saetze: { type: "number" }, wdh: { type: "string" }, reserve: { type: "number" }, pause: { type: "number", description: "Pause zwischen den Sätzen in Sekunden, 15 bis 600, nur wenn genannt: \"90 Sekunden\" ist 90, \"2 Minuten\" ist 120." }, superset: { type: "string" },
+              name: { type: "string" }, saetze: { type: "number" }, wdh: { type: "string" }, reserve: { type: "number" }, pause: { type: "number", description: "Pause zwischen den Sätzen in Sekunden, 15 bis 600, nur wenn genannt: \"90 Sekunden\" ist 90, \"2 Minuten\" ist 120." },
+              masse: { type: "object", description: "Was die Spalten bedeuten, wenn nicht Kilo und Wiederholungen. last: kg, ohne, stufe (Intensität), kmh, km oder watt. menge: wdh, sek, min oder m. Beispiele: Plank 60 Sekunden ist last ohne, menge sek und wdh \"60\". Ergometer 20 Minuten auf Stufe 12 ist last stufe, menge min und wdh \"20\". Nur setzen, wenn der Nutzer Zeit, Dauer oder Intensität statt Kilo und Wiederholungen meint.", properties: { last: { type: "string", enum: ["kg", "ohne", "stufe", "kmh", "km", "watt"] }, menge: { type: "string", enum: ["wdh", "sek", "min", "m"] } } }, superset: { type: "string" },
             },
             required: ["name"],
           },
@@ -939,6 +941,7 @@ export const AGENT_TOOLS: ToolDefinition[] = [
         saetze: { type: "number", description: "Sätze, 1 bis 10." },
         wdh: { type: "string", description: "Wiederholungen, \"8\" oder \"8-12\"." },
         reserve: { type: "number", description: "Wiederholungen in Reserve, 0 bis 5." },
+        masse: { type: "object", description: "Was die Spalten bedeuten, wenn nicht Kilo und Wiederholungen. last: kg, ohne, stufe (Intensität), kmh, km oder watt. menge: wdh, sek, min oder m. Beispiele: Plank 60 Sekunden ist last ohne, menge sek und wdh \"60\". Ergometer 20 Minuten auf Stufe 12 ist last stufe, menge min und wdh \"20\". Nur setzen, wenn der Nutzer Zeit, Dauer oder Intensität statt Kilo und Wiederholungen meint.", properties: { last: { type: "string", enum: ["kg", "ohne", "stufe", "kmh", "km", "watt"] }, menge: { type: "string", enum: ["wdh", "sek", "min", "m"] } } },
       },
       required: ["uebung"],
     },

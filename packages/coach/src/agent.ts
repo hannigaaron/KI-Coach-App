@@ -19,7 +19,7 @@ import { anhangBlock, ohneKaputteDenkbloecke, type Anhang, type ChatMessage, typ
  */
 
 /** Eine Übung, wie der Nutzer sie diktiert hat. Abgeglichen wird in der App. */
-export interface DiktatUebung { name: string; saetze?: number; wdh?: string; reserve?: number; pauseSek?: number; superset?: string }
+export interface DiktatUebung { name: string; saetze?: number; wdh?: string; reserve?: number; pauseSek?: number; masse?: { last?: string; menge?: string }; superset?: string }
 
 /** Liest die diktierten Übungen aus der Eingabe eines Werkzeugs. Höchstens zwanzig. */
 export function diktatListe(v: unknown): DiktatUebung[] {
@@ -32,6 +32,7 @@ export function diktatListe(v: unknown): DiktatUebung[] {
       ...(x.wdh != null && String(x.wdh).trim() ? { wdh: String(x.wdh).trim().slice(0, 10) } : {}),
       ...(x.reserve != null && Number.isFinite(Number(x.reserve)) ? { reserve: Number(x.reserve) } : {}),
       ...((x.pause ?? x.pauseSek) != null && Number.isFinite(Number(x.pause ?? x.pauseSek)) ? { pauseSek: Number(x.pause ?? x.pauseSek) } : {}),
+      ...(x.masse && typeof x.masse === "object" ? { masse: { last: String((x.masse as Record<string, unknown>).last ?? ""), menge: String((x.masse as Record<string, unknown>).menge ?? "") } } : {}),
       ...(x.superset ? { superset: String(x.superset).slice(0, 60) } : {}),
     }));
 }
@@ -76,7 +77,7 @@ export interface AgentActions {
   einkaufslisteErgaenzen(input: { posten: string[] }): Promise<string>;
   trainingsplanAbrufen(input: { inTagen?: number }): Promise<string>;
   /** Ändert Pause, Sätze, Wiederholungen oder Reserve einer Übung im gespeicherten Trainingsplan. */
-  planUebungAendern?(input: { uebung: string; einheit?: string; pauseSek?: number; saetze?: number; wdh?: string; reserve?: number }): Promise<string>;
+  planUebungAendern?(input: { uebung: string; einheit?: string; pauseSek?: number; saetze?: number; wdh?: string; reserve?: number; masse?: { last?: string; menge?: string } }): Promise<string>;
   /**
    * Rechnet eine Einheit für heute aus Partien und Minuten, speichert sie und
    * macht sie im Chat startbar. Die Übungen kommen aus dem Rechenkern, nie aus
@@ -994,6 +995,7 @@ async function execute(
           saetze: zahl(input.saetze),
           wdh: input.wdh != null && String(input.wdh).trim() ? String(input.wdh).trim() : undefined,
           reserve: zahl(input.reserve),
+          masse: input.masse && typeof input.masse === "object" ? { last: String((input.masse as Record<string, unknown>).last ?? ""), menge: String((input.masse as Record<string, unknown>).menge ?? "") } : undefined,
         });
         return text.startsWith(NICHT_GESPEICHERT) ? { text, fehler: true } : { text, notiz: "Trainingsplan angepasst" };
       }
