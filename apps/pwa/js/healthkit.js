@@ -82,6 +82,8 @@ export function workoutsSchreiben(workouts, { store, heute, neueListe = [] }) {
     const kcal = Number(w.kcal) > 0 ? Math.round(Number(w.kcal)) : undefined;
     const puls = Number(w.puls) > 0 ? Math.round(Number(w.puls)) : undefined;
     const pulsMax = Number(w.pulsMax) > 0 ? Math.round(Number(w.pulsMax)) : undefined;
+    const distanzKm = Number(w.distanzKm) > 0 ? Math.round(Number(w.distanzKm) * 100) / 100 : undefined;
+    const sekunden = Number(w.sekunden) > 0 ? Math.round(Number(w.sekunden)) : undefined;
     const doppelt = vorhanden.find((t) => {
       if (t.type !== w.art) return false;
       const andere = minutenVon(t.at);
@@ -105,8 +107,13 @@ export function workoutsSchreiben(workouts, { store, heute, neueListe = [] }) {
       id, type: w.art, minutes: minuten, at: w.uhrzeit || "", note: w.name ? `${w.name}, aus Apple Health` : "aus Apple Health", quelle: "health",
       ...(w.name ? { name: w.name } : {}),
       ...(kcal ? { kcal } : {}), ...(puls ? { puls } : {}), ...(pulsMax ? { pulsMax } : {}),
+      ...(distanzKm ? { distanceKm: distanzKm } : {}), ...(sekunden ? { seconds: sekunden } : {}),
     });
-    neueListe.push({ id: w.id, tag: w.tag, uhrzeit: w.uhrzeit || "", minuten, art: w.art, ...(w.name ? { name: w.name } : {}) });
+    neueListe.push({
+      id: w.id, tag: w.tag, uhrzeit: w.uhrzeit || "", minuten, art: w.art, ...(w.name ? { name: w.name } : {}),
+      ...(kcal ? { kcal } : {}), ...(puls ? { puls } : {}), ...(pulsMax ? { pulsMax } : {}),
+      ...(distanzKm ? { distanzKm } : {}), ...(sekunden ? { sekunden } : {}),
+    });
     neu++;
   }
   return neu;

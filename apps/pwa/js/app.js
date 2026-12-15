@@ -96,6 +96,7 @@ import { berechtigungenFragen, berechtigungenOffen, berechtigungenText, kontenTe
 import { nativAufruf } from "./nativ.js";
 import { spueren } from "./haptik.js";
 import { eanAusBild } from "./ean.js";
+import { kennzahlenAus as karteAus, trainingskarteHtml, trainingTeilen } from "./trainingskarte.js";
 import { dauerVergleich, indexVergleich, schlafBasis } from "./schlafbasis.js";
 import { ARTEN as AK_ARTEN, aktivitaetBauen, aktivitaetVorschlaege, artZuName } from "./aktivitaet.js";
 import { detailZeilen, favoriten, favoritUmschalten, istFavorit, makroZeile, einheitenAnwenden, einheitenMerken, anteilAmZiel, eigeneLebensmittel, eigeneSuche, eigenerPosten, lebensmittelLoeschen, lebensmittelSpeichern, eigeneRezepte, essensplanFrei, proFrei, hauptMakro, rezeptGrenze, rezeptLoeschen, rezeptSpeichern, summe as postenSumme, tabellenBild, tabellenPosten, tabellenSuche, zuletztGegessen, vorschlaege, produktGemerkt, produktPosten } from "./bibliothek.js";
@@ -409,7 +410,7 @@ function renderTranscript() {
         ? `<div class="msg-aktionen msg-optionen">${opt.map((o, i) => `<button type="button" class="${i === 0 ? "primary" : "ghost"}" data-option="${escapeHtml(o.text)}">${escapeHtml(o.label)}</button>`).join("")}</div>`
         : "";
       return `<div class="msg assistant">${markeSvg()}` +
-        `<div class="msg-text">${bilder}${dateien}${chatHtml(m.text)}${done}${idx === letzteSortierung ? sortierung : ""}${optionen}${knopf}</div></div>`;
+        `<div class="msg-text">${bilder}${dateien}${chatHtml(m.text)}${m.trainingskarte ? trainingskarteHtml(m.trainingskarte) : ""}${done}${idx === letzteSortierung ? sortierung : ""}${optionen}${knopf}</div></div>`;
     })
     .join("");
   sortiertGezeigt(el);
@@ -2098,7 +2099,7 @@ function renderBewegung(n, istHeute) {
     ? `<ul class="bw-trainings">${trainings.map((t) => {
         const teile = [`${t.minutes} min`, t.kcal ? `${zahlText(t.kcal)} kcal` : "", t.distanceKm ? `${zahlText(t.distanceKm)} km` : "", t.steps ? `${zahlText(t.steps)} Schritte` : "", t.puls ? `Puls ${t.puls}${t.pulsMax ? `, max ${t.pulsMax}` : ""}` : ""].filter(Boolean);
         const sym = t.type === "strength" ? "hantel" : t.type === "cardio" ? "laufen" : t.type === "mobility" ? "welle" : "puls";
-        return `<li><span class="bw-sym">${symbol(sym, { groesse: 18 })}</span><span class="bw-tr-name"><b>${escapeHtml(t.name || ART[t.type] || "Training")}${t.at ? ` <small>${escapeHtml(t.at)}</small>` : ""}</b><small>${escapeHtml(teile.join(" · "))}</small></span></li>`;
+        return `<li><span class="bw-sym">${symbol(sym, { groesse: 18 })}</span><span class="bw-tr-name"><b>${escapeHtml(t.name || ART[t.type] || "Training")}${t.at ? ` <small>${escapeHtml(t.at)}</small>` : ""}</b><small>${escapeHtml(teile.join(" · "))}</small></span><button type="button" class="bw-bild" data-bw-bild="${escapeHtml(String(t.id ?? ""))}">Bild</button></li>`;
       }).join("")}</ul>`
     : "";
 
@@ -8128,6 +8129,28 @@ async function healthNativ() {
  * damit vorgezogen war. Siehe training-erkannt.js.
  */
 let trainingFrage = null;
+/** Die Karte aus dem Chat als Bild teilen. Die Zahlen stehen an der Nachricht, das Bild entsteht erst beim Tipp. */
+$("transcript")?.addEventListener("click", (ev) => {
+  const k = ev.target.closest("[data-karte-teilen]");
+  if (!k) return;
+  const chat = store.getChat().slice(-40);
+  const nachricht = chat[[...$("transcript").querySelectorAll(".msg")].indexOf(k.closest(".msg"))];
+  if (!nachricht?.trainingskarte) return;
+  trainingTeilen(nachricht.trainingskarte)
+    .then((r) => { if (r === "gespeichert") toast("Bild gespeichert"); })
+    .catch(() => toast("Das Bild ließ sich nicht erstellen."));
+});
+
+$("bwTrainings").addEventListener("click", (ev) => {
+  const k = ev.target.closest("[data-bw-bild]");
+  if (!k) return;
+  const t = (store.getDay(day).trainings || []).find((x) => String(x.id ?? "") === k.dataset.bwBild);
+  if (!t) return;
+  trainingTeilen(karteAus({ ...t, tag: day }))
+    .then((r) => { if (r === "gespeichert") toast("Bild gespeichert"); })
+    .catch(() => toast("Das Bild ließ sich nicht erstellen."));
+});
+
 async function trainingVonDerUhr(neue) {
   const s = store.getSettings();
   const gemeldet = s.trainingGemeldet || [];
@@ -8144,6 +8167,7 @@ async function trainingVonDerUhr(neue) {
   const chat = store.getChat();
   chat.push({
     role: "assistant", text: erkannt.text, at: new Date().toISOString(), uebungenFrage: erkannt.uebungenFrage || undefined,
+    trainingskarte: erkannt.karte || undefined,
     // Die Frage nach dem geplanten Training bekommt ihre Knöpfe: "Ja" nimmt es
     // aus dem Kalender, "Nein" lässt es stehen. Gelöscht wird nur auf diesen Tipp.
     optionen: erkannt.naechstes ? [{ label: "Ja, vorgezogen", text: "Ja, vorgezogen" }, { label: "Nein, zweimal", text: "Nein, ich trainiere zweimal" }] : undefined,

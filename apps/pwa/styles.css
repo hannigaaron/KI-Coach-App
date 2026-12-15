@@ -5798,3 +5798,28 @@ button.pl-wt.an { background: var(--stark); color: var(--auf-stark); }
 
 /* Schlaf gegen den eigenen Schnitt */
 .sl-basis { margin: var(--s-2) 0 0; color: var(--accent-text); font-size: var(--t-sm); font-weight: 600; }
+
+/* Trainingskarte im Chat und in der Bewegungsliste */
+.tk { margin: var(--s-3) 0 0; padding: var(--s-4); border-radius: 22px; color: #fff;
+  background: linear-gradient(180deg, #0b0d10, #0e1620 55%, #0f2a3a); }
+.tk header { display: flex; flex-direction: column; gap: 2px; margin-bottom: var(--s-3); }
+.tk header b { font-size: var(--t-xl); font-weight: 700; }
+.tk header small { color: #96d8f0; font-size: var(--t-sm); font-weight: 600; }
+.tk-ringe { display: flex; justify-content: center; align-items: center; gap: var(--s-3); margin: var(--s-3) 0; flex-wrap: wrap; }
+.tk-ring { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center;
+  width: 96px; height: 96px; border-radius: 50%; padding: 4px; text-align: center;
+  border: 7px solid transparent;
+  background: linear-gradient(#0e1620, #0e1620) padding-box, linear-gradient(135deg, var(--a), var(--b)) border-box; }
+.tk-ring.gross { width: 128px; height: 128px; border-width: 9px; }
+.tk-ring b { font-size: 20px; line-height: 1.05; font-variant-numeric: tabular-nums; }
+.tk-ring.gross b { font-size: 28px; }
+.tk-ring small { font-size: 12px; color: #c9d3df; }
+.tk-ring span { position: absolute; bottom: -22px; left: 50%; transform: translateX(-50%); white-space: nowrap; font-size: 12px; color: #8b97a8; }
+.tk-zahlen { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s-3); margin-top: calc(var(--s-4) + 8px); }
+.tk-zahlen div { border-top: 1px solid rgba(255,255,255,0.16); padding-top: 6px; }
+.tk-zahlen b { display: block; font-size: 22px; font-variant-numeric: tabular-nums; }
+.tk-zahlen span { font-size: 13px; color: #8b97a8; }
+button.tk-teilen { margin-top: var(--s-4); min-height: 0; padding: 10px 18px; border: 0; border-radius: 999px;
+  background: #96d8f0; color: #0b0e14; box-shadow: none; cursor: pointer; }
+button.bw-bild { margin-left: auto; min-height: 0; padding: 4px 12px; border-radius: 999px; border: 1px solid var(--accent-text);
+  background: transparent; box-shadow: none; color: var(--accent-text); font-size: 15px; cursor: pointer; }
