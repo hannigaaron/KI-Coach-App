@@ -79,6 +79,8 @@ export interface RueckblickZahlen {
   geplant: number;
   gewichtDiff: number | null;
   schlafStunden: number | null;
+  /** Der eigene Schnitt der 30 Tage vor der Woche in Stunden, ab sieben Nächten. */
+  schlafBasisStunden: number | null;
   /** Der Schlafindex im Schnitt der Nächte, ab drei Nächten mit Phasen. */
   schlafIndex: SchlafIndex | null;
 }
@@ -103,7 +105,10 @@ export function wochenbeginn(tagIso: string): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 }
 
-export function wochenrueckblick(tage: RueckblickTag[], { art, ziel }: { art: Wochenrueckblick["art"]; ziel?: Goal }): Wochenrueckblick {
+export function wochenrueckblick(
+  tage: RueckblickTag[],
+  { art, ziel, basis }: { art: Wochenrueckblick["art"]; ziel?: Goal; basis?: { schlafMin?: number | null } },
+): Wochenrueckblick {
   const n = tage.length;
   const mitEssen = tage.filter((t) => t.mahlzeiten > 0);
   const vollstaendig = mitEssen.filter((t) => t.zielKcal > 0 && t.kcal >= t.zielKcal * UNVOLLSTAENDIG);
@@ -118,7 +123,7 @@ export function wochenrueckblick(tage: RueckblickTag[], { art, ziel }: { art: Wo
     tage: n, eingetragen: mitEssen.length, gezaehlt: vollstaendig.length,
     proteinGedeckt: null, proteinSchnitt: null, proteinZiel: null,
     kcalSchnitt: null, kcalZiel: null, kcalGetroffen: null, wasserProzent: null,
-    trainiert: 0, geplant: 0, gewichtDiff: null, schlafStunden: null, schlafIndex: null,
+    trainiert: 0, geplant: 0, gewichtDiff: null, schlafStunden: null, schlafBasisStunden: null, schlafIndex: null,
   };
 
   bilanz.push(`Ernährung eingetragen an ${mitEssen.length} von ${n} Tagen.`);
@@ -216,6 +221,16 @@ export function wochenrueckblick(tage: RueckblickTag[], { art, ziel }: { art: Wo
     const h = mitSchlaf.reduce((s, t) => s + Number(t.schlafMin), 0) / mitSchlaf.length / 60;
     zahlen.schlafStunden = Math.round(h * 10) / 10;
     bilanz.push(`Schlaf im Schnitt ${String(Math.round(h * 10) / 10).replace(".", ",")} Stunden laut Apple Health.`);
+    // Gegen den eigenen Schnitt der 30 Tage davor, nicht nur gegen "normal".
+    if (basis?.schlafMin && basis.schlafMin > 0) {
+      const b = basis.schlafMin / 60;
+      zahlen.schlafBasisStunden = Math.round(b * 10) / 10;
+      const d = h - b;
+      const de = (x: number) => String(Math.round(x * 10) / 10).replace(".", ",");
+      bilanz.push(Math.abs(d) <= b * 0.03
+        ? `Dein Schnitt der 30 Tage davor: ${de(b)} Stunden. Diese Woche liegt genau dort.`
+        : `Dein Schnitt der 30 Tage davor: ${de(b)} Stunden. Diese Woche ${de(Math.abs(d))} ${d > 0 ? "darüber" : "darunter"}.`);
+    }
     if (h < 7) {
       besser.push(`Unter sieben Stunden Schlaf im Schnitt.`);
       tipps.push({ rang: 5, text: `Stell dir eine feste Uhrzeit, ab der das Handy weg ist, und halt sie an fünf Abenden.` });

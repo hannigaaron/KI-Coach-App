@@ -149,7 +149,26 @@ export function wahlPasst(r: Rezept, w: BuchWahl): boolean {
   return rezeptGesperrt(r, e) == null;
 }
 
-export interface Tisch { erwachsene: number; kinder: number }
+export interface Tisch {
+  erwachsene: number;
+  kinder: number;
+  /** Größe einer Erwachsenenportion, 1 ist die im Rezept. Wer 3000 kcal am Tag braucht, isst keine 1600er Portion. */
+  portion?: number;
+}
+
+export const PORTION_MIN = 0.5;
+export const PORTION_MAX = 3;
+
+/**
+ * Wie groß die Portion sein muss, damit der Tag des Plans auf das Tagesziel
+ * kommt. Auf fünf Hundertstel gerundet und begrenzt: unter der Hälfte oder
+ * über dem Dreifachen ist es kein Rezept mehr, sondern ein anderes Essen.
+ */
+export function portionFuerZiel(schnittKcal: number, zielKcal: number): number | null {
+  if (!(schnittKcal > 0) || !(zielKcal > 0)) return null;
+  const roh = Math.round((zielKcal / schnittKcal) * 20) / 20;
+  return Math.min(PORTION_MAX, Math.max(PORTION_MIN, roh));
+}
 
 export function tischBereinigen(t: unknown): Tisch {
   const o = (t && typeof t === "object" ? t : {}) as Record<string, unknown>;
@@ -160,12 +179,14 @@ export function tischBereinigen(t: unknown): Tisch {
   let erwachsene = zahl(o.erwachsene, 2, 1);
   let kinder = zahl(o.kinder, 2, 0);
   if (erwachsene + kinder > PERSONEN_MAX) kinder = Math.max(0, PERSONEN_MAX - erwachsene);
-  return { erwachsene, kinder };
+  const p = Number(o.portion);
+  const portion = Number.isFinite(p) && p > 0 ? Math.min(PORTION_MAX, Math.max(PORTION_MIN, Math.round(p * 20) / 20)) : undefined;
+  return { erwachsene, kinder, ...(portion !== undefined ? { portion } : {}) };
 }
 
 /** Wie viele Erwachsenenportionen am Tisch essen. */
 export function portionenFaktor(t: Tisch): number {
-  return Math.round((t.erwachsene + t.kinder * KIND_FAKTOR) * 100) / 100;
+  return Math.round((t.erwachsene * (t.portion ?? 1) + t.kinder * KIND_FAKTOR) * 100) / 100;
 }
 
 export interface BuchPosten { key: ZutatKey; name: string; gramm: number; menge: string }

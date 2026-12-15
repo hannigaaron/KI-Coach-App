@@ -296,6 +296,7 @@ try {
         <p class="sub" id="bwZiel"></p>
         <p class="fineprint" id="bwStand"></p>
       </section>
+      <button id="aktivitaetOeffnen" class="ghost breit ak-knopf" type="button">Aktivität erfassen</button>
 
       <!--
         Die Tagesnutzung ist eine abgeleitete Zahl und steht deshalb hinter
@@ -767,6 +768,40 @@ try {
     </div>
   </div>
 
+  <div id="aktivitaetBlatt" class="blatt" hidden>
+    <div class="blatt-innen" role="dialog" aria-modal="true" aria-labelledby="akTitel">
+      <header class="blatt-kopf">
+        <h2 id="akTitel">Aktivität erfassen</h2>
+        <button id="akSchliessen" class="icon-btn" aria-label="Schließen"><span class="kreuz"></span></button>
+      </header>
+      <div class="blatt-scroll ak-form">
+        <div class="field"><label for="akName">Aktivität</label>
+          <input id="akName" type="text" list="akListe" autocomplete="off" maxlength="60" placeholder="Aktivität suchen, etwa Volleyball"></div>
+        <datalist id="akListe"></datalist>
+        <div id="akArten" class="pills" role="group" aria-label="Art der Aktivität"></div>
+        <div class="field-row">
+          <div class="field"><label for="akMinuten">Dauer</label>
+            <div class="ak-einheit"><input id="akMinuten" type="number" inputmode="numeric" min="1" step="1"><span>min</span></div></div>
+          <div class="field"><label for="akKcal">Verbrannte Kalorien</label>
+            <div class="ak-einheit"><input id="akKcal" type="number" inputmode="numeric" min="0" step="1"><span>kcal</span></div></div>
+        </div>
+        <div class="field-row">
+          <div class="field"><label for="akSchritte">Schritte</label>
+            <div class="ak-einheit"><input id="akSchritte" type="number" inputmode="numeric" min="0" step="1"></div></div>
+          <div class="field"><label for="akKm">Distanz</label>
+            <div class="ak-einheit"><input id="akKm" type="text" inputmode="decimal"><span>km</span></div></div>
+        </div>
+        <div class="field"><label for="akZeit">Uhrzeit</label><input id="akZeit" type="time"></div>
+        <div class="field"><label for="akNotiz">Notizen</label><textarea id="akNotiz" rows="3" maxlength="300"></textarea></div>
+        <p id="akHinweis" class="feld-hilfe" role="status"></p>
+        <p class="fineprint">Kalorien trägst du selbst ein. daevo schätzt sie nicht, und sie fließen nicht in dein Tagesziel.</p>
+      </div>
+      <div class="rb-knoepfe">
+        <button type="button" id="akSpeichern" class="primary breit">Speichern</button>
+      </div>
+    </div>
+  </div>
+
   <div id="rezeptBlatt" class="blatt" hidden>
     <div class="blatt-innen" role="dialog" aria-modal="true" aria-labelledby="rbTitel">
       <header class="blatt-kopf">
@@ -1079,6 +1114,9 @@ try {
       -->
       <div class="field"><label for="berichtZeitraum">Zeitraum</label>
         <select id="berichtZeitraum"></select></div>
+      <div class="field"><label for="berichtSeit">Ich nutze daevo seit</label>
+        <input id="berichtSeit" type="date">
+        <p class="feld-hilfe">Berichte zählen erst ab diesem Tag. Leer heißt: ab dem ersten Eintrag.</p></div>
       <p class="sub" id="berichtKopf"></p>
       <button type="button" class="kal-show story-start" id="btnBerichtShow">
         <span class="kal-show-balken" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>
@@ -1627,6 +1665,7 @@ try {
         <div id="plAnsicht">
           <div id="plUpdate"></div>
           <div id="plOffen" class="pl-offen" hidden><button type="button" class="pl-knopf haupt" id="plFortsetzen">Training fortsetzen</button></div>
+          <div id="plWoche"></div>
           <div id="plStart"></div>
           <div id="plEinheiten"></div>
           <div id="plStress"></div>

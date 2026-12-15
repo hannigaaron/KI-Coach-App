@@ -1132,3 +1132,30 @@ test("gute Energie nennt keine Ursachen", () => {
   assert.equal(analyse.niedrig, false);
   assert.equal(analyse.ursachen.length, 0);
 });
+
+test("Berichtszeiträume: Monate erst ab dem Starttag, Seit ich daevo nutze, Bericht ohne Vergleich", async () => {
+  const { berichtZeitraeume, berichtFuer, nutztSeit } = await import("./assistant.js");
+  const { store } = await import("./storage.js");
+  const meal = { id: "m", text: "Reis", at: "12:00", source: "hand", entries: [{ name: "Reis", quantity: "100 g", kcal: 130, proteinG: 3, fatG: 0, carbsG: 28 }], feeling: null };
+  for (const tag of ["2025-09-10", "2026-04-02", "2026-11-20", "2026-12-10"]) {
+    const d = store.getDay(tag); d.meals = [{ ...meal, id: `m${tag}` }]; store.setDay(tag, d);
+  }
+  const heute = "2026-12-15";
+  store.setSettings({ ...store.getSettings(), nutztSeit: undefined });
+  assert.equal(nutztSeit(heute), "2025-09-10");
+  store.setSettings({ ...store.getSettings(), nutztSeit: "2026-11-01" });
+  assert.equal(nutztSeit(heute), "2026-11-01");
+  const z = berichtZeitraeume(heute);
+  assert.ok(z.some((x) => x.wert === "seit" && /daevo nutze/.test(x.name)));
+  assert.deepEqual(z.filter((x) => /^\d{4}-\d{2}$/.test(x.wert)).map((x) => x.wert), ["2026-12", "2026-11"]);
+  const b = berichtFuer("seit", heute);
+  assert.equal(b.von, "2026-11-01");
+  assert.equal(b.bis, heute);
+  // Ein Monat beginnt nie vor dem Start.
+  assert.equal(berichtFuer("2026-11", heute).von, "2026-11-01");
+  store.setSettings({ ...store.getSettings(), nutztSeit: "2026-11-10" });
+  assert.equal(berichtFuer("2026-11", heute).von, "2026-11-10");
+  // Ein Starttag in der Zukunft gilt nicht.
+  store.setSettings({ ...store.getSettings(), nutztSeit: "2027-01-01" });
+  assert.equal(nutztSeit(heute), "2025-09-10");
+});

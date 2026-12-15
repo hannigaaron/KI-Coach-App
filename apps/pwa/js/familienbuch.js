@@ -17,7 +17,7 @@
  */
 import {
   BUCH, FAMILIEN_FILTER, WOCHE_TAGE, buchEinkauf, buchFiltern, buchRezept, buchZutaten,
-  portionenFaktor, standBereinigen, PERSONEN_MAX,
+  portionenFaktor, portionFuerZiel, standBereinigen, PERSONEN_MAX, PORTION_MIN, PORTION_MAX,
   airfryerFuer, airfryerKurz, AIRFRYER_HINWEIS, buchWerte, AUSSCHLUESSE, ZEIT_WAHL, GANG_FOLGE, GANG_NAMEN, wahlPasst, ersatzVorschlag,
   SLOTS, SLOT_NAMEN, planFuellen, planLeer, slotPasst,
 } from "@daevo/core";
@@ -52,12 +52,37 @@ const TABS = [
   { id: "favoriten", name: "Favoriten", z: Z.herz(false) },
 ];
 
-export function familienbuchStarten({ wurzel, lesen, schreiben, bild = () => null, coaching = null, toast = () => {}, kopf = "", installiert = false }) {
+export function familienbuchStarten({ wurzel, lesen, schreiben, bild = () => null, coaching = null, toast = () => {}, kopf = "", installiert = false, ziel = () => null }) {
   let stand = standBereinigen(lesen());
   const z = { tab: "rezepte", filter: "alle", suche: "", detail: null, af: false, start: null, zuletzt: null, tag: (new Date().getDay() + 6) % 7, ersatzSeed: 1, wahlAlle: false, koch: null, wahlTag: null, wahlSlot: "abend", wahlSuche: "", wahl: false, planId: null };
   let wake = null;
 
   const sichern = () => schreiben(stand);
+
+  /**
+   * Der Tag des Plans im Schnitt, für eine Erwachsenenportion wie im Rezept.
+   * Nur aus Tagen, an denen alle gewählten Mahlzeiten stehen: ein halber Tag
+   * ergäbe einen Schnitt, der zu keinem Ziel passt.
+   */
+  function tagesSchnitt() {
+    const aktiv = stand.slots;
+    const werte = (id) => buchWerte(buchRezept(id));
+    const volle = aktiv.length > 1 ? [0, 1, 2, 3, 4, 5, 6].filter((i) => aktiv.every((sl) => stand.plan[sl][i])) : [];
+    if (!volle.length) return null;
+    const t = volle.map((i) => aktiv.reduce((a, sl) => { const w = werte(stand.plan[sl][i]); return { k: a.k + w.kcal, p: a.p + w.proteinG }; }, { k: 0, p: 0 }));
+    return { kcal: t.reduce((a, x) => a + x.k, 0) / t.length, protein: t.reduce((a, x) => a + x.p, 0) / t.length, tage: volle.length };
+  }
+  /** Das Tagesziel aus der App, oder null (im Buch für Kunden gibt es keins). */
+  const zielWert = () => { try { const t = ziel(); return t?.kcal > 0 ? t : null; } catch { return null; } };
+  /** Die Größe der Erwachsenenportion: die gewählte, sonst die, die den Plan auf das Ziel bringt, sonst 1. */
+  function portionWert() {
+    if (stand.tisch.portion) return stand.tisch.portion;
+    const t = zielWert(), sch = tagesSchnitt();
+    return (t && sch && portionFuerZiel(sch.kcal, t.kcal)) || 1;
+  }
+  /** Der Tisch mit der wirksamen Portion, für Einkauf und Mengen. */
+  const tischEff = () => ({ ...stand.tisch, portion: portionWert() });
+  const portionText = (f) => `×${String(Math.round(f * 100) / 100).replace(".", ",")}`;
   const istFavorit = (id) => stand.favoriten.includes(id);
   const personenText = () => {
     const { erwachsene: e, kinder: k } = stand.tisch;
@@ -100,9 +125,19 @@ export function familienbuchStarten({ wurzel, lesen, schreiben, bild = () => nul
       <output aria-live="polite">${wert}</output>
       <button type="button" data-fb-tisch="${art}:1" aria-label="${name} mehr" ${wert >= max ? "disabled" : ""}>${Z.plus}</button></div>`;
   }
+  const portionHtml = () => {
+    const f = portionWert();
+    const auto = !stand.tisch.portion;
+    return `<div class="fb-stepper fb-portion"><span>Deine Portion${auto && zielWert() ? " (nach deinem Ziel)" : ""}</span>
+      <button type="button" data-fb-portion="-0.1" aria-label="Portion kleiner" ${f <= PORTION_MIN ? "disabled" : ""}>${Z.minus}</button>
+      <output aria-live="polite">${portionText(f)}</output>
+      <button type="button" data-fb-portion="0.1" aria-label="Portion größer" ${f >= PORTION_MAX ? "disabled" : ""}>${Z.plus}</button></div>
+      ${!auto ? `<p class="fb-hinweis"><button type="button" class="fb-link" data-fb-portion="auto">Wieder nach meinem Ziel</button></p>` : ""}`;
+  };
   const tischHtml = () => `<div class="fb-tisch">
     ${stepper(stand.tisch.erwachsene, "Erwachsene", 1, PERSONEN_MAX - stand.tisch.kinder, "erwachsene")}
-    ${stepper(stand.tisch.kinder, "Kinder", 0, PERSONEN_MAX - stand.tisch.erwachsene, "kinder")}</div>`;
+    ${stepper(stand.tisch.kinder, "Kinder", 0, PERSONEN_MAX - stand.tisch.erwachsene, "kinder")}
+    ${zielWert() ? portionHtml() : ""}</div>`;
 
   // ---------- Seiten ----------
 
@@ -205,7 +240,9 @@ export function familienbuchStarten({ wurzel, lesen, schreiben, bild = () => nul
     const leiste = TAG_KURZ.map((n, t) => `<button type="button" class="${t === i ? "on" : ""}" data-fb-tag="${t}" aria-pressed="${t === i}" aria-label="${WOCHE_TAGE[t]}, ${gefuellt(t)} von ${aktiv.length} Mahlzeiten">
       <b>${n}</b><i class="${gefuellt(t) === aktiv.length ? "voll" : gefuellt(t) ? "teil" : ""}"></i></button>`).join("");
     const ids = aktiv.map((sl) => stand.plan[sl][i]).filter(Boolean);
-    const summe = ids.reduce((a, id) => { const w = buchWerte(buchRezept(id)); return { k: a.k + w.kcal, p: a.p + w.proteinG }; }, { k: 0, p: 0 });
+    const pf = portionWert();
+    const summe0 = ids.reduce((a, id) => { const w = buchWerte(buchRezept(id)); return { k: a.k + w.kcal, p: a.p + w.proteinG }; }, { k: 0, p: 0 });
+    const summe = { k: Math.round(summe0.k * pf), p: Math.round(summe0.p * pf) };
     const wunsch = [...stand.ausschluss.map((id) => AUSSCHLUESSE.find((a) => a.id === id)?.name).filter(Boolean), stand.maxMinuten ? `Bis ${stand.maxMinuten} Min` : null].filter(Boolean);
     const gesetzt = gesetztZahl();
     return `<header class="fb-kopf"><h1>Dein Wochenplan</h1></header>
@@ -214,7 +251,7 @@ export function familienbuchStarten({ wurzel, lesen, schreiben, bild = () => nul
         <div class="fb-tagkopf"><h2>${WOCHE_TAGE[i]}</h2>
           <p>${ids.length ? `${summe.k} kcal, ${summe.p} g Protein` : "Noch nichts geplant"}</p></div>
         ${aktiv.map((sl) => mahlzeitHtml(i, sl)).join("")}
-        ${ids.length ? `<p class="fb-hinweis">Für eine Erwachsenenportion${aktiv.includes("snack") ? "" : ", ohne Snack"}.</p>` : ""}
+        ${ids.length ? `<p class="fb-hinweis">${pf === 1 ? "Für eine Erwachsenenportion" : `Für deine Portion ${portionText(pf)}`}${aktiv.includes("snack") ? "" : ", ohne Snack"}.</p>` : ""}
       </section>
       <div class="fb-aktionen">
         <button type="button" class="fb-knopf" data-fb-fuellen>Freie Plätze füllen</button>
@@ -249,6 +286,12 @@ export function familienbuchStarten({ wurzel, lesen, schreiben, bild = () => nul
       etikett = "je Gericht";
       text = `Schnitt aus ${n} ${n === 1 ? "Gericht" : "Gerichten"}, für eine Erwachsenenportion.`;
     }
+    const pf = portionWert();
+    if (volle.length && pf !== 1) { kcal = Math.round(kcal * pf); protein = Math.round(protein * pf); }
+    const zw = zielWert();
+    if (volle.length && zw) {
+      text = `Schnitt aus ${volle.length} vollständigen ${volle.length === 1 ? "Tag" : "Tagen"}${aktiv.includes("snack") ? "" : ", ohne Snack"}, für deine Portion ${portionText(pf)}. Dein Ziel in daevo: ${zw.kcal} kcal und ${zw.proteinG} g Protein.`;
+    }
     const von = z.zuletzt ?? { kcal: 0, protein: 0 };
     z.zuletzt = { kcal, protein };
     return `<section class="fb-summe" aria-label="Durchschnitt">
@@ -275,7 +318,7 @@ export function familienbuchStarten({ wurzel, lesen, schreiben, bild = () => nul
   }
 
   function einkaufSeite() {
-    const liste = buchEinkauf(stand.plan, stand.tisch);
+    const liste = buchEinkauf(stand.plan, tischEff());
     if (!liste.length) {
       return `<header class="fb-kopf"><h1>Einkaufsliste</h1></header>
         <p class="fb-leer">Die Liste füllt sich, sobald im Wochenplan Gerichte stehen.</p>
@@ -303,7 +346,7 @@ export function familienbuchStarten({ wurzel, lesen, schreiben, bild = () => nul
   // ---------- Detail, Wahl, Kochmodus ----------
 
   function detailHtml(r) {
-    const posten = buchZutaten(r, stand.tisch);
+    const posten = buchZutaten(r, tischEff());
     const url = bild(r.id);
     const afD = airfryerFuer(r.id);
     const af = !!afD && z.af;
@@ -370,7 +413,7 @@ export function familienbuchStarten({ wurzel, lesen, schreiben, bild = () => nul
     const r = buchRezept(z.koch.id);
     const schritte = kochSchritte();
     const n = schritte.length, i = z.koch.i;
-    const zutaten = buchZutaten(r, stand.tisch);
+    const zutaten = buchZutaten(r, tischEff());
     return `<div class="fb-koch-kopf"><button type="button" class="fb-rund" data-fb-kochende aria-label="Kochmodus beenden">${Z.zu}</button>
         <span>${esc(r.name)}</span></div>
       <div class="fb-koch-balken" aria-hidden="true">${schritte.map((_, k) => `<i class="${k <= i ? "an" : ""}"></i>`).join("")}</div>
@@ -471,6 +514,15 @@ export function familienbuchStarten({ wurzel, lesen, schreiben, bild = () => nul
       blattZeichnen(); return;
     }
     if ((t = a("[data-fb-filter]"))) { z.filter = t.dataset.fbFilter; zeichnen(); return; }
+    if ((t = a("[data-fb-portion]"))) {
+      const w = t.dataset.fbPortion;
+      aendern(() => {
+        if (w === "auto") { const { portion, ...rest } = stand.tisch; stand.tisch = rest; return; }
+        const neu = Math.min(PORTION_MAX, Math.max(PORTION_MIN, Math.round((portionWert() + Number(w)) * 20) / 20));
+        stand.tisch = { ...stand.tisch, portion: neu };
+      });
+      return;
+    }
     if ((t = a("[data-fb-tisch]"))) {
       const [art, d] = t.dataset.fbTisch.split(":");
       aendern(() => { stand.tisch = { ...stand.tisch, [art]: stand.tisch[art] + Number(d) }; });
@@ -518,7 +570,7 @@ export function familienbuchStarten({ wurzel, lesen, schreiben, bild = () => nul
     }
     if (a("[data-fb-zuruecksetzen]")) { aendern(() => { stand.gekauft = []; }); return; }
     if (a("[data-fb-teilen]")) {
-      const offen = buchEinkauf(stand.plan, stand.tisch).filter((x) => !stand.gekauft.includes(x.key));
+      const offen = buchEinkauf(stand.plan, tischEff()).filter((x) => !stand.gekauft.includes(x.key));
       const text = ["Einkaufsliste", ...GANG_FOLGE.flatMap((g) => { const l = offen.filter((x) => x.gang === g); return l.length ? ["", GANG_NAMEN[g], ...l.map((x) => `${x.menge} ${x.name}`)] : []; })].join("\n");
       try {
         if (navigator.share) await navigator.share({ text });

@@ -315,6 +315,12 @@ public class GesundheitPlugin: CAPPlugin, CAPBridgedPlugin {
                 if d["kcal"] == nil, let gesamt = w.totalEnergyBurned {
                     d["kcal"] = gesamt.doubleValue(for: .kilocalorie()).rounded()
                 }
+                // Strecke und genaue Dauer für die Übersichtskarte nach dem
+                // Training: Distanz in Kilometern, Dauer in Sekunden.
+                if let strecke = w.totalDistance {
+                    d["distanzKm"] = (strecke.doubleValue(for: HKUnit.meterUnit(with: .kilo)) * 100).rounded() / 100
+                }
+                d["sekunden"] = w.duration.rounded()
                 return d
             }
             sperre.lock()
