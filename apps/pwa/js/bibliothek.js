@@ -530,3 +530,28 @@ export function makroZeile(e) {
   const r = (x) => String(Math.round(Number(x) || 0));
   return `${r(e.carbsG)} K / ${r(e.proteinG)} E / ${r(e.fatG)} F`;
 }
+
+/**
+ * Die Zeilen der Detailansicht eines Treffers: Werte der Menge und, wenn
+ * bekannt, je 100 g. Ballaststoffe, Zucker und Salz stehen nur da, wenn das
+ * Etikett sie nennt: ein fehlender Wert ist unbekannt und keine 0.
+ */
+export function detailZeilen(n, per100 = null, gramm = null) {
+  const z1 = (x) => String(Math.round((Number(x) || 0) * 10) / 10).replace(".", ",");
+  const zeile = (name, wert, einheit, hundert) => ({
+    name,
+    menge: `${z1(wert)} ${einheit}`,
+    ...(hundert !== undefined && hundert !== null ? { je100: `${z1(hundert)} ${einheit}` } : {}),
+  });
+  const p = per100 ?? {};
+  const zeilen = [
+    zeile("Kalorien", n.kcal, "kcal", p.kcal),
+    zeile("Eiweiß", n.proteinG, "g", p.proteinG),
+    zeile("Fett", n.fatG, "g", p.fatG),
+    zeile("Kohlenhydrate", n.carbsG, "g", p.carbsG),
+  ];
+  if (n.faserG !== undefined) zeilen.push(zeile("Ballaststoffe", n.faserG, "g", gramm ? (n.faserG / gramm) * 100 : undefined));
+  if (n.zuckerG !== undefined) zeilen.push(zeile("Zucker", n.zuckerG, "g", gramm ? (n.zuckerG / gramm) * 100 : undefined));
+  if (n.salzG !== undefined) zeilen.push(zeile("Salz", n.salzG, "g", gramm ? (n.salzG / gramm) * 100 : undefined));
+  return zeilen;
+}

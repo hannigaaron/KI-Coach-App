@@ -200,3 +200,15 @@ test("Favoriten: Herz an und aus, gleicher Name ersetzt nicht doppelt, Menge ble
 test("Makrozeile steht in fester Reihenfolge K E F kcal", () => {
   assert.equal(makroZeile({ carbsG: 2.6, proteinG: 13.2, fatG: 11, kcal: 153 }), "3 K / 13 E / 11 F");
 });
+
+import { detailZeilen } from "./bibliothek.js";
+
+test("Detail: Ballaststoffe, Zucker und Salz nur, wenn das Etikett sie nennt", () => {
+  const ohne = detailZeilen({ kcal: 100, proteinG: 5, fatG: 2, carbsG: 10 }, { kcal: 100, proteinG: 5, fatG: 2, carbsG: 10 }, 100);
+  assert.deepEqual(ohne.map((z) => z.name), ["Kalorien", "Eiweiß", "Fett", "Kohlenhydrate"]);
+  const mit = detailZeilen({ kcal: 200, proteinG: 10, fatG: 4, carbsG: 20, faserG: 3, zuckerG: 0, salzG: 0.5 }, null, 200);
+  assert.deepEqual(mit.map((z) => z.name).slice(4), ["Ballaststoffe", "Zucker", "Salz"]);
+  // Zucker 0 ist eine Angabe und bleibt stehen.
+  assert.equal(mit[5].menge, "0 g");
+  assert.equal(mit[6].je100, "0,3 g");
+});

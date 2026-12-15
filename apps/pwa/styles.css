@@ -353,7 +353,7 @@ body { padding-top: env(safe-area-inset-top); }
   border: 1px solid var(--border); color: var(--muted);
 }
 .ek-stand.gekauft { border-color: var(--good); color: var(--good); }
-.ek-stand.zuhause { border-color: var(--accent); color: var(--accent); }
+.ek-stand.zuhause { border-color: var(--accent-text); color: var(--accent-text); }
 .list li.erledigt .li-title { text-decoration: line-through; opacity: 0.55; }
 .list li.erledigt .li-sub { opacity: 0.55; }
 .ek-knoepfe { display: flex; gap: 6px; }
@@ -911,7 +911,7 @@ button.messwert:active { opacity: 0.65; }
   width: auto; flex: 0 0 auto; padding: 0 8px; font-size: 12px; font-weight: 700;
   letter-spacing: 0.02em; color: var(--muted);
 }
-.icon-btn.dump[aria-pressed="true"] { color: var(--accent); }
+.icon-btn.dump[aria-pressed="true"] { color: var(--accent-text); }
 
 .list { list-style: none; padding: 0; margin: 0; }
 .list li {
@@ -969,7 +969,7 @@ button.messwert:active { opacity: 0.65; }
   flex: 0 0 auto; background: var(--panel); border: 1px solid var(--border);
   color: var(--text); font-size: 14px; font-weight: 500; padding: 10px 12px;
 }
-.feelings button.on { border-color: var(--accent); color: var(--accent); }
+.feelings button.on { border-color: var(--accent-text); color: var(--accent-text); }
 
 .card {
   background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius);
@@ -1011,7 +1011,7 @@ button.messwert:active { opacity: 0.65; }
 .rb-zutaten b { font-weight: 600; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .rb-schritte { padding-left: 1.3em; margin: 0; }
 .rb-schritte li { padding: 6px 0; line-height: 1.5; }
-.rb-schritte li::marker { color: var(--accent); font-weight: 700; }
+.rb-schritte li::marker { color: var(--accent-text); font-weight: 700; }
 .rb-knoepfe { display: grid; gap: var(--s-2); padding: var(--s-3) var(--s-4) calc(env(safe-area-inset-bottom) + var(--s-3)); }
 .toast { display: flex; align-items: center; justify-content: center; gap: var(--s-3); }
 .toast[hidden] { display: none; }
@@ -1046,16 +1046,16 @@ body:has([data-view="assistant"]:not([hidden])) .toast {
     --spur: #e4e8ec;
     /* Rot für Text auf hellem Grund: #f85149 lag auf #f5f7fb bei 3,13 zu 1. */
     --bad: #c62828;
-    --accent: var(--brand-deep);
+    --accent: var(--brand);
     --accent-text: var(--brand-text);
-    --on-accent: #ffffff;
+    --on-accent: #0b0d10;
     --schatten-1: 0 1px 2px rgba(20, 26, 36, 0.06);
     --schatten-2: 0 4px 16px -6px rgba(20, 26, 36, 0.14);
     --schatten-3: 0 16px 40px -14px rgba(20, 26, 36, 0.2);
-    --stark: #186688;
-    --auf-stark: #ffffff;
-    --stark-marke: #96d8f0;
-    --auf-stark-marke: #0b0e14;
+    --stark: #96d8f0;
+    --auf-stark: #0b0e14;
+    --stark-marke: #186688;
+    --auf-stark-marke: #ffffff;
 }
 
 @media (prefers-color-scheme: light) {
@@ -1073,17 +1073,17 @@ body:has([data-view="assistant"]:not([hidden])) .toast {
     --spur: #e4e8ec;
     /* Rot für Text auf hellem Grund: #f85149 lag auf #f5f7fb bei 3,13 zu 1. */
     --bad: #c62828;
-    --accent: var(--brand-deep);
+    --accent: var(--brand);
     --accent-text: var(--brand-text);
-    --on-accent: #ffffff;
+    --on-accent: #0b0d10;
     /* Auf hellem Grund trägt der Schatten die Tiefe, nicht das Licht. */
     --schatten-1: 0 1px 2px rgba(20, 26, 36, 0.06);
     --schatten-2: 0 4px 16px -6px rgba(20, 26, 36, 0.14);
     --schatten-3: 0 16px 40px -14px rgba(20, 26, 36, 0.2);
-    --stark: #186688;
-    --auf-stark: #ffffff;
-    --stark-marke: #96d8f0;
-    --auf-stark-marke: #0b0e14;
+    --stark: #96d8f0;
+    --auf-stark: #0b0e14;
+    --stark-marke: #186688;
+    --auf-stark-marke: #ffffff;
   }
 }
 
@@ -1502,13 +1502,13 @@ img.only-light { display: none; }
   display: block; font-size: 15.5px; font-weight: 600; line-height: 1.4; margin-bottom: 3px;
 }
 .wc-frage .wc-hinweis { font-size: 12.5px; color: var(--muted); margin-bottom: 10px; line-height: 1.45; }
-.wc-frage.pflicht > .wc-text::after { content: " *"; color: var(--accent); }
+.wc-frage.pflicht > .wc-text::after { content: " *"; color: var(--accent-text); }
 .wc-frage input[type="text"], .wc-frage textarea, .wc-frage select { width: 100%; margin-top: 8px; }
 .wc-skala { display: flex; align-items: center; gap: 10px; margin-top: 10px; }
 .wc-skala input[type="range"] { flex: 1; min-width: 0; }
 .wc-skala .wc-wert {
   min-width: 46px; text-align: center; font-size: 16px; font-weight: 700;
-  color: var(--accent); font-variant-numeric: tabular-nums;
+  color: var(--accent-text); font-variant-numeric: tabular-nums;
 }
 .wc-enden { display: flex; justify-content: space-between; font-size: 12px; color: var(--muted); margin-top: 2px; }
 .wc-dauer { display: flex; gap: 8px; align-items: center; margin-top: 8px; }
@@ -3170,7 +3170,7 @@ h1,
 
 /* Die Gerätezeile ist die zweite Ebene des Filters: kleiner und beim
    Auswählen nur umrandet, damit sie nicht mit der Muskelgruppe konkurriert. */
-.ue-geraete { margin-top: -6px; }
+.ue-geraete { margin-top: 2px; }
 .ue-geraete .ue-tab { padding: 6px 12px; font-size: 13px; }
 .ue-geraete .ue-tab.on { background: color-mix(in srgb, var(--accent) 14%, transparent); color: var(--accent-text, var(--accent)); border-color: var(--accent); }
 
@@ -4105,6 +4105,19 @@ button small, button .erfassen-sub, button .me-werte, button .me-werte *,
   font-family: var(--schrift-text); letter-spacing: normal;
 }
 .held-zahl { font-family: var(--schrift-akzent); }
+
+/* Alles, was man antippt, steht in Serife: Knöpfe, Reiter, Pillen, Chips.
+   Vorher waren Reiter und die Knöpfe in Listen Satoshi und die Hauptknöpfe
+   Serife, zwei Schriften für dieselbe Sorte Element. Daten bleiben Satoshi:
+   Zeilen mit Namen und Werten, Raster, Wasserknöpfe, Symbole. Reiter und
+   Pillen eine Stufe größer, sonst wirkt die schmale Serife dort blass. */
+button:not(.bib-knopf):not(.icon-btn):not(.bib-herz):not(.bib-plus):not(.balken-zeile):not(.tr-masse):not(.kr-zelle):not(.kr-kopf-tag):not(.pl-verlauf-knopf):not(.tr-ersatz):not([data-water]):not(.fb button) {
+  font-family: var(--schrift-akzent); font-weight: 400;
+}
+button.seg-btn, button[role="tab"], button.pill, .me-reiter button, button.regen-chip {
+  font-family: var(--schrift-akzent); font-weight: 400; font-size: 18px; letter-spacing: 0;
+}
+.bib-detail-knopf, .me-aktionen button, .pl-mini { font-size: 17px; letter-spacing: 0; }
 
 /* Ein Knopf ohne Fläche, für die seltene, destruktive Handlung unter einem
    Formular. Er soll da sein, aber nicht neben dem Speichern konkurrieren. */
@@ -5702,3 +5715,39 @@ button.ghost.breit:active { background: color-mix(in srgb, var(--accent) 12%, tr
   -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='black' d='M12 20.5s-8-4.9-8-11A4.5 4.5 0 0 1 12 7a4.5 4.5 0 0 1 8 2.5c0 6.1-8 11-8 11z'/%3E%3C/svg%3E");
   mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='black' d='M12 20.5s-8-4.9-8-11A4.5 4.5 0 0 1 12 7a4.5 4.5 0 0 1 8 2.5c0 6.1-8 11-8 11z'/%3E%3C/svg%3E");
 }
+
+/* Detail an Treffern */
+.me-treffer > li { position: relative; }
+.bib-detail-knopf {
+  position: absolute; top: var(--s-3); right: var(--s-3); padding: 3px 10px; border-radius: var(--r-pill);
+  border: 1px solid var(--accent-text); background: transparent; box-shadow: none;
+  color: var(--accent-text); font-size: var(--t-sm); font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; cursor: pointer;
+}
+.me-treffer .bib-knopf.me-treffer-knopf { padding-right: 84px; }
+.bib-detail { padding: 0 var(--s-3) var(--s-3); border-radius: 0 0 18px 18px; background: var(--flaeche); margin-top: 2px; }
+.bib-detail-tabelle { width: 100%; border-collapse: collapse; font-size: var(--t-sm); font-variant-numeric: tabular-nums; }
+.bib-detail-tabelle th { text-align: right; color: var(--muted); font-weight: 600; padding: 4px 0; }
+.bib-detail-tabelle td { padding: 5px 0; border-top: 1px solid var(--linie); text-align: right; color: var(--text); }
+.bib-detail-tabelle td:first-child { text-align: left; color: var(--muted); }
+
+/* Aktionen der Mahlzeit */
+.me-aktionen { display: flex; gap: var(--s-2); margin: var(--s-3) 0 0; }
+.me-aktionen button {
+  flex: 1; padding: 10px 14px; border-radius: var(--r-pill); border: 1px solid var(--accent-text);
+  background: transparent; box-shadow: none; color: var(--accent-text); font-size: var(--t-sm); font-weight: 700; cursor: pointer;
+}
+
+/* Wochenleiste im Plan */
+.pl-woche { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; margin: 0 0 var(--s-3); }
+.pl-tag {
+  display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 8px 0 6px; border-radius: 16px;
+  background: var(--flaeche); color: var(--text);
+}
+.pl-tag small { font-size: var(--t-xs); color: var(--muted); font-weight: 600; }
+.pl-tag b { font-size: var(--t-md); font-variant-numeric: tabular-nums; }
+.pl-tag i { width: 6px; height: 6px; border-radius: 50%; background: transparent; }
+.pl-tag.gemacht i { background: var(--accent-text); }
+.pl-tag.heute { background: var(--accent); color: var(--on-accent); }
+.pl-tag.heute small { color: inherit; opacity: 0.8; }
+.pl-tag.heute.gemacht i { background: var(--on-accent); }
+.pl-einheit header p.pl-zuletzt { margin: 2px 0 0; color: var(--accent-text); font-size: var(--t-sm); font-weight: 600; }

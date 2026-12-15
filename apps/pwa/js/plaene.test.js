@@ -305,3 +305,26 @@ test("Zeilen im Plan lassen sich ziehen, im Kurzplan und in der Vorschau ohne Kn
   assert.equal(neu.bearbeitet, true);
   assert.deepEqual(plan.einheiten[0].positionen.map((p) => p.id), ids, "der Ausgangsplan bleibt unverändert");
 });
+
+import { wochenTage, wochenleisteHtml, zuletztText } from "./plaene.js";
+
+test("Wochenleiste: Montag bis Sonntag, Punkt nur an Tagen mit Einheit des Plans", () => {
+  // 14. Dezember 2026 ist ein Montag.
+  assert.deepEqual(wochenTage("2026-12-16"), ["2026-12-14", "2026-12-15", "2026-12-16", "2026-12-17", "2026-12-18", "2026-12-19", "2026-12-20"]);
+  const html = wochenleisteHtml({
+    heute: "2026-12-16",
+    log: [{ datum: "2026-12-15", einheit: "Oberkörper 1" }, { datum: "2026-12-14", einheit: "Fremd" }],
+    einheiten: [{ titel: "Oberkörper 1" }],
+  });
+  assert.equal((html.match(/ gemacht"/g) || []).length, 1);
+  assert.equal((html.match(/trainiert/g) || []).length, 1);
+  assert.match(html, /pl-tag heute/);
+  assert.equal((html.match(/class="pl-tag/g) || []).length, 7);
+});
+
+test("zuletzt: Tage seit der letzten Einheit", () => {
+  const log = [{ datum: "2026-12-05", einheit: "A" }];
+  assert.equal(zuletztText("A", log, "2026-12-14"), "Zuletzt vor 9 Tagen");
+  assert.equal(zuletztText("A", log, "2026-12-06"), "Zuletzt gestern");
+  assert.equal(zuletztText("B", log, "2026-12-14"), "Noch nicht gemacht");
+});
