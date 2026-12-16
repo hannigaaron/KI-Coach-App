@@ -96,6 +96,9 @@ import { berechtigungenFragen, berechtigungenOffen, berechtigungenText, kontenTe
 import { nativAufruf } from "./nativ.js";
 import { spueren } from "./haptik.js";
 import { eanAusBild } from "./ean.js";
+import { supplementsNachZeit, supplementsBereinigen, supplementSpeichern, supplementLoeschen, supplementText, gruppeText, vorschlagZeit, SCHLAF_SUPPLEMENTS } from "@daevo/core";
+import { schlafHinweis, naechteAusSpeicher, ursachenText } from "./schlafursachen.js";
+import { schlafUrsachen as schlafUrsachenRechnen } from "@daevo/core";
 import { kennzahlenAus as karteAus, trainingskarteHtml, trainingTeilen } from "./trainingskarte.js";
 import { dauerVergleich, indexVergleich, schlafBasis } from "./schlafbasis.js";
 import { ARTEN as AK_ARTEN, aktivitaetBauen, aktivitaetVorschlaege, artZuName } from "./aktivitaet.js";
@@ -1062,7 +1065,7 @@ document.addEventListener("visibilitychange", () => {
  * jemand später hinzufügt, bekommt damit einen vernünftigen Übergang, ohne
  * dass er daran denken muss.
  */
-const ANSICHT_TIEFE = ["assistant", "gespraeche", "heute", "essen", "rezepte", "familienbuch", "tag", "todos", "balance", "bereitschaft", "schlaf", "zyklus", "checkin", "wochencheck", "bericht", "profil", "reflexion"];
+const ANSICHT_TIEFE = ["assistant", "gespraeche", "heute", "essen", "rezepte", "familienbuch", "tag", "todos", "supplements", "balance", "bereitschaft", "schlaf", "zyklus", "checkin", "wochencheck", "bericht", "profil", "reflexion"];
 
 let letzteAnsicht = "assistant";
 
@@ -1105,6 +1108,7 @@ function showView(name) {
   if (name === "einkauf") renderEinkauf();
   if (name === "rezepte") rezepte.zeichnen();
   if (name === "familienbuch") familienbuch.neuLesen();
+  if (name === "supplements") renderSupplements();
   if (name === "todos") { renderTodos(); if (todoistVerbunden()) todoistAktualisieren().then(() => { if (document.querySelector('.view[data-view="todos"]:not([hidden])')) renderTodos(); }); }
   // Der Health Abschnitt steht auf der Kalenderseite. Ohne den Aufruf hier
   // blieb sein Stand leer, solange man nicht vorher im Profil war.
@@ -1173,6 +1177,7 @@ function refreshAll() {
   if (name === "einkauf") renderEinkauf();
   if (name === "kalender") renderKalender();
   if (name === "todos") renderTodos();
+  if (name === "supplements") renderSupplements();
   if (name === "tag") {
     renderTag();
     // Ab 17 Uhr steht der Blick auf morgen vorn, morgens das Briefing für heute.
@@ -3696,6 +3701,7 @@ function anamneseFertig(ergebnis) {
   if (ergebnis.bereiche?.length) store.setSettings(bereicheWaehlen(store.getSettings(), ergebnis.bereiche));
   // Was im Bogen als Vorrat angetippt wurde, ist ab sofort der Vorrat. Ohne
   // das müsste der Nutzer dieselbe Liste in der App ein zweites Mal tippen.
+  if (ergebnis.supplements?.length) store.setSettings({ ...store.getSettings(), supplements: ergebnis.supplements });
   if (ergebnis.vorrat?.length) {
     const vorhanden = store.getFridge();
     store.setFridge([...vorhanden, ...ergebnis.vorrat.filter((v) => !vorhanden.includes(v))]);
@@ -8128,12 +8134,120 @@ async function healthNativ() {
     const bericht = await healthkitAbgleichen({ aufruf: nativAufruf, store, heute: todayIso() });
     if (bericht.tage || bericht.trainings || bericht.mahlzeiten || bericht.uebersprungen) refreshAll();
     if (bericht.neueTrainings?.length) await trainingVonDerUhr(bericht.neueTrainings);
+    try { await schlafHinweisSenden(); } catch (e) { console.error(e); }
   } catch {
     // Ohne Erlaubnis oder ohne Health bleibt alles, wie es war. Der Weg über
     // den Export im Profil steht weiter offen.
   } finally {
     healthLaeuft = false;
   }
+}
+
+
+/* ---------- Supplements ---------- */
+
+let suBearbeiten = null;
+const suListe = () => supplementsBereinigen(store.getSettings().supplements);
+const suGenommen = () => (store.getSettings().supplementsGenommen?.[todayIso()] ?? []);
+const suSchlafenszeit = () => store.getProfile()?.sleepTime || "23:00";
+
+function suSpeichernListe(liste) {
+  store.setSettings({ ...store.getSettings(), supplements: liste });
+  try { mitteilungenNeuPlanen()?.catch?.(() => {}); } catch { /* ohne Mitteilungen bleibt die Liste */ }
+}
+
+function renderSupplements() {
+  const liste = suListe();
+  const genommen = new Set(suGenommen());
+  const gruppen = supplementsNachZeit(liste);
+  $("suHeute").innerHTML = gruppen.length
+    ? `<h2 class="abschnitt">Heute</h2>${gruppen.map((g) => `<div class="su-gruppe"><b>${escapeHtml(g.zeit)}</b>${g.eintraege.map((e) => `<button type="button" class="su-zeile${genommen.has(e.id) ? " an" : ""}" data-su-genommen="${escapeHtml(e.id)}" aria-pressed="${genommen.has(e.id)}"><span class="su-haken" aria-hidden="true"></span><span>${escapeHtml(supplementText(e))}</span></button>`).join("")}</div>`).join("")}`
+    : `<p class="sub">Noch nichts eingetragen. Trag unten ein, was du nimmst, wie viel und wann. daevo erinnert dich, wenn du es willst.</p>`;
+  $("suListe").innerHTML = liste.length
+    ? `<h2 class="abschnitt">Alle</h2><ul class="su-alle">${liste.map((e) => `<li><div><b>${escapeHtml(e.name)}</b><small>${escapeHtml([e.dosis, e.zeit, e.erinnern ? "mit Erinnerung" : "ohne Erinnerung"].filter(Boolean).join(" · "))}</small></div><button type="button" class="ghost su-mini" data-su-bearbeiten="${escapeHtml(e.id)}">Ändern</button></li>`).join("")}</ul>`
+    : "";
+  const e = suBearbeiten ? liste.find((x) => x.id === suBearbeiten) : null;
+  $("suFormTitel").textContent = e ? "Supplement ändern" : "Neues Supplement";
+  $("suSpeichern").textContent = e ? "Speichern" : "Hinzufügen";
+  $("suAbbrechen").hidden = !e;
+  $("suLoeschen").hidden = !e;
+  if (e) { $("suName").value = e.name; $("suDosis").value = e.dosis; $("suZeit").value = e.zeit; $("suErinnern").checked = e.erinnern; }
+}
+
+$("suForm").addEventListener("submit", (ev) => {
+  ev.preventDefault();
+  const name = $("suName").value.trim();
+  if (!name) { $("suHinweis").textContent = "Ohne Namen weiß ich nicht, woran ich dich erinnern soll."; return; }
+  if (!$("suZeit").value) { $("suHinweis").textContent = "Die Uhrzeit fehlt."; return; }
+  const id = suBearbeiten ?? newId();
+  suSpeichernListe(supplementSpeichern(suListe(), { id, name, dosis: $("suDosis").value.trim(), zeit: $("suZeit").value, erinnern: $("suErinnern").checked }));
+  spueren("erfolg");
+  suBearbeiten = null;
+  $("suName").value = ""; $("suDosis").value = ""; $("suHinweis").textContent = "";
+  renderSupplements();
+});
+$("suAbbrechen").addEventListener("click", () => { suBearbeiten = null; $("suName").value = ""; $("suDosis").value = ""; renderSupplements(); });
+$("suLoeschen").addEventListener("click", () => {
+  if (!suBearbeiten) return;
+  suSpeichernListe(supplementLoeschen(suListe(), suBearbeiten));
+  suBearbeiten = null; $("suName").value = ""; $("suDosis").value = "";
+  renderSupplements();
+});
+$("suListe").addEventListener("click", (ev) => {
+  const k = ev.target.closest("[data-su-bearbeiten]");
+  if (!k) return;
+  suBearbeiten = k.dataset.suBearbeiten;
+  renderSupplements();
+  $("suForm").scrollIntoView({ behavior: "smooth", block: "start" });
+});
+$("suHeute").addEventListener("click", (ev) => {
+  const k = ev.target.closest("[data-su-genommen]");
+  if (!k) return;
+  const id = k.dataset.suGenommen;
+  const alt = store.getSettings().supplementsGenommen ?? {};
+  const heute = todayIso();
+  const jetzt = new Set(alt[heute] ?? []);
+  if (jetzt.has(id)) jetzt.delete(id); else jetzt.add(id);
+  // Nur die letzten vierzehn Tage, sonst wächst die Sicherung ohne Nutzen.
+  const behalten = Object.fromEntries(Object.entries({ ...alt, [heute]: [...jetzt] }).sort(([a], [b]) => b.localeCompare(a)).slice(0, 14));
+  store.setSettings({ ...store.getSettings(), supplementsGenommen: behalten });
+  spueren("leicht");
+  renderSupplements();
+});
+$("suAnalyse").addEventListener("click", () => {
+  const n = naechteAusSpeicher(store, todayIso());
+  const r = schlafUrsachenRechnen(n);
+  if (!r) {
+    $("suErgebnis").innerHTML = `<p class="sub">Dafür brauche ich mindestens zehn Nächte mit Schlafdaten und zwei schlechte in Folge. ${n.length ? `Bisher sind es ${n.length} Nächte.` : "Schlafdaten kommen aus Apple Health."} Solange das nicht so ist, ist dein Schlaf nicht auffällig.</p>`;
+    return;
+  }
+  const schlaf = suSchlafenszeit();
+  $("suErgebnis").innerHTML = `<p class="su-text">${escapeHtml(ursachenText({ ...r, vorschlaege: [] }, schlaf)).replace(/\n/g, "<br>")}</p>`
+    + `<h3 class="su-klein">Zum Übernehmen</h3>${r.vorschlaege.map((v) => `<div class="su-vorschlag-zeile"><div><b>${escapeHtml(v.name)} ${escapeHtml(v.dosis)}</b><small>um ${escapeHtml(vorschlagZeit(v, schlaf))}, ${escapeHtml(v.wann)}. ${escapeHtml(v.belege)} ${escapeHtml(v.grenze)}</small></div><button type="button" class="ghost su-mini" data-su-uebernehmen="${v.id}">Übernehmen</button></div>`).join("")}`;
+});
+$("suErgebnis").addEventListener("click", (ev) => {
+  const k = ev.target.closest("[data-su-uebernehmen]");
+  if (!k) return;
+  const v = SCHLAF_SUPPLEMENTS.find((x) => x.id === k.dataset.suUebernehmen);
+  if (!v) return;
+  suSpeichernListe(supplementSpeichern(suListe(), { id: newId(), name: v.name, dosis: v.dosis.replace(/ elementares Magnesium/, ""), zeit: vorschlagZeit(v, suSchlafenszeit()), erinnern: true }));
+  toast(`${v.name} ist auf deiner Liste.`);
+  renderSupplements();
+});
+
+/**
+ * Nach einem Abgleich mit Health: war der Schlaf mehrere Nächte in Folge
+ * schlechter als sonst, schreibt daevo von sich aus, was in den Daten auffällt
+ * und was helfen könnte. Einmal je letzter Nacht.
+ */
+async function schlafHinweisSenden() {
+  const h = schlafHinweis(store, todayIso(), { schlafenszeit: suSchlafenszeit() });
+  if (!h) return;
+  store.setSettings({ ...store.getSettings(), schlafHinweisNacht: h.nacht });
+  const chat = store.getChat();
+  chat.push({ role: "assistant", text: h.text, at: new Date().toISOString(), optionen: [{ label: "Supplements ansehen", text: "Zeig mir meine Supplements" }] });
+  store.setChat(chat);
+  renderTranscript();
 }
 
 /**
@@ -8907,6 +9021,8 @@ function impulsOeffnen(daten, { still = false } = {}) {
   // Das Blatt liegt über dem Start: nach "Fertig" steht dort der Assistent und
   // nicht die Seite, auf der die App zuletzt stand.
   if (!still && Object.hasOwn(FRAGE_ARTEN, art)) { showView("assistant"); frageBlatt.oeffnen(art); return; }
+  // Eine eigene Erinnerung an Supplements öffnet die Übersicht, wenn es eine Liste gibt.
+  if (art === "eigene" && suListe().length && /supplement|vitamin|magnesium|kreatin|omega|glycin|theanin/i.test(String(daten?.text ?? daten?.body ?? daten?.titel ?? ""))) { showView("supplements"); return; }
   // Seiten statt Chat, wo es eine Seite gibt, siehe MITTEILUNG_ZIEL.
   const ziel = MITTEILUNG_ZIEL[art];
   if (ziel && ziel.ansicht !== "assistant") {

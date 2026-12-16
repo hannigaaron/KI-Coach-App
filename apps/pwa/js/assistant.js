@@ -124,11 +124,13 @@ import { kontoSicherstellen, kontoToken } from "./konto.js";
 import { kiErlaubt } from "./einwilligung.js";
 import { funktionFrei } from "./abo-funktionen.js";
 import { NACHTRAG_TAGE, tageZurueck } from "./exif.js";
+import { schlafUrsachen, supplementLoeschen, supplementSpeichern, supplementText, supplementsBereinigen, supplementsNachZeit, zeitNormal } from "@daevo/core";
 import { eigeneLebensmittel, eigenerPosten, eigenesIn, lebensmittelSpeichern, rezeptGrenze, rezeptSpeichern } from "./bibliothek.js";
 import { newId, nowTime, store, todayIso } from "./storage.js";
 import { aktiverPlan, bestellteEinheit, planEinheitFuer } from "./vorhaben.js";
 import { gespeicherterPlan, uebungParameterSetzen } from "./plaene.js";
 import { schlafBasis } from "./schlafbasis.js";
+import { naechteAusSpeicher, ursachenText } from "./schlafursachen.js";
 import { LAST_EINHEITEN, MENGE_EINHEITEN, masseAus } from "./masse.js";
 const LAST_NAME = Object.fromEntries(Object.entries(LAST_EINHEITEN).map(([k, v]) => [k, v.name]));
 const MENGE_NAME = Object.fromEntries(Object.entries(MENGE_EINHEITEN).map(([k, v]) => [k, v.name]));
@@ -4700,6 +4702,45 @@ export function buildActions({ onChange, anhaenge = [], anbieter = provider() } 
         }
       }
       return zeilen.join("\n");
+    },
+
+    async supplementsVerwalten({ aktion, name, dosis, uhrzeit, erinnern } = {}) {
+      const liste = supplementsBereinigen(store.getSettings().supplements);
+      const gleich = (a, b) => foldUmlauts(String(a).toLowerCase()) === foldUmlauts(String(b).toLowerCase());
+      const speichern = (neu) => { store.setSettings({ ...store.getSettings(), supplements: neu }); changed(); };
+      if (aktion === "anzeigen") {
+        if (!liste.length) return "Du hast noch keine Supplements eingetragen. Sag mir, was du nimmst, wie viel und wann, oder trag es unter Menü, Alltag, Supplements ein.";
+        return `Deine Supplements:\n${supplementsNachZeit(liste).map((g) => `- ${g.zeit}: ${g.eintraege.map((e) => `${supplementText(e)}${e.erinnern ? "" : " (ohne Erinnerung)"}`).join(", ")}`).join("\n")}`;
+      }
+      if (!name) return `${NICHT_GESPEICHERT} Welches Supplement?`;
+      const treffer = liste.find((x) => gleich(x.name, name));
+      if (aktion === "entfernen") {
+        if (!treffer) return `${NICHT_GESPEICHERT} ${name} steht nicht auf deiner Liste.`;
+        speichern(supplementLoeschen(liste, treffer.id));
+        return `${treffer.name} ist von deiner Liste.`;
+      }
+      const zeit = uhrzeit === undefined ? undefined : zeitNormal(uhrzeit);
+      if (uhrzeit !== undefined && !zeit) return `${NICHT_GESPEICHERT} Die Uhrzeit ${uhrzeit} verstehe ich nicht. Nenn sie als 21:30.`;
+      if (aktion === "aendern") {
+        if (!treffer) return `${NICHT_GESPEICHERT} ${name} steht nicht auf deiner Liste.`;
+        speichern(supplementSpeichern(liste, { ...treffer, ...(dosis !== undefined ? { dosis } : {}), ...(zeit ? { zeit } : {}), ...(erinnern !== undefined ? { erinnern } : {}) }));
+        return `Geändert: ${supplementText({ ...treffer, ...(dosis !== undefined ? { dosis } : {}) })} um ${zeit ?? treffer.zeit}${(erinnern ?? treffer.erinnern) ? ", mit Erinnerung" : ", ohne Erinnerung"}.`;
+      }
+      // hinzufuegen
+      const neu = { id: newId(), name, dosis: dosis ?? "", zeit: zeit ?? "21:30", erinnern: erinnern ?? true };
+      speichern(supplementSpeichern(liste, neu));
+      return `Auf deiner Liste: ${supplementText(neu)} um ${neu.zeit}${neu.erinnern ? ", mit Erinnerung" : ", ohne Erinnerung"}.`;
+    },
+
+    async schlafAnalysieren() {
+      const n = naechteAusSpeicher(store, todayIso());
+      const r = schlafUrsachen(n);
+      if (!r) {
+        return n.length < 10
+          ? `Dafür brauche ich mindestens zehn Nächte mit Schlafdaten, bisher sind es ${n.length}. Schlafdaten kommen aus Apple Health.`
+          : "Dein Schlaf war in den letzten Nächten nicht zwei Mal in Folge schlechter als dein Schnitt. Da gibt es nichts zu suchen.";
+      }
+      return ursachenText(r, store.getProfile()?.sleepTime || "23:00");
     },
 
     async planUebungAendern(eingabe) {

@@ -1342,6 +1342,35 @@ try {
 
   <!-- To-dos: ein Schritt zur Zeit. Die Karte und die Liste darunter baut js/todos.js,
        die Reihenfolge kommt aus dem Rechenkern. -->
+  <section class="view" data-view="supplements" hidden>
+    <header class="bar"><button class="icon-btn back" data-back aria-label="Zurück"><span class="chev"></span></button><h1>Supplements</h1><div class="bar-spacer"></div></header>
+    <div class="scroll">
+      <div id="suHeute"></div>
+      <div id="suListe"></div>
+      <form class="su-form" id="suForm" autocomplete="off">
+        <h2 class="abschnitt" id="suFormTitel">Neues Supplement</h2>
+        <div class="field"><label for="suName">Name</label><input id="suName" type="text" maxlength="40" placeholder="Magnesium"></div>
+        <div class="field-row">
+          <div class="field"><label for="suDosis">Wie viel</label><input id="suDosis" type="text" maxlength="30" placeholder="200 mg"></div>
+          <div class="field"><label for="suZeit">Uhrzeit</label><input id="suZeit" type="time" value="21:30"></div>
+        </div>
+        <label class="su-erinnern"><input id="suErinnern" type="checkbox" checked><span>Erinnere mich daran</span></label>
+        <p id="suHinweis" class="feld-hilfe" role="status"></p>
+        <div class="su-knoepfe">
+          <button type="submit" class="primary" id="suSpeichern">Hinzufügen</button>
+          <button type="button" class="ghost" id="suAbbrechen" hidden>Abbrechen</button>
+          <button type="button" class="ghost su-weg" id="suLoeschen" hidden>Löschen</button>
+        </div>
+      </form>
+      <section class="su-vorschlag">
+        <h2 class="abschnitt">Besser schlafen</h2>
+        <p class="sub">daevo sucht in deinen Daten, woran schlechte Nächte liegen könnten, und schlägt vor, was du ändern oder nehmen könntest.</p>
+        <button type="button" class="ghost breit" id="suAnalyse">Meinen Schlaf analysieren</button>
+        <div id="suErgebnis"></div>
+      </section>
+    </div>
+  </section>
+
   <section class="view" data-view="todos" hidden>
     <header class="bar"><button class="icon-btn back" data-back aria-label="Zurück"><span class="chev"></span></button><h1>To-dos</h1><div class="bar-spacer"></div></header>
     <div class="scroll">
@@ -2145,6 +2174,7 @@ try {
         <button type="button" class="menu-zurueck" data-menu-zurueck><span class="chev"></span>Menü</button>
         <h2 class="menu-seitentitel">Alltag</h2>
         <div class="menu-liste">
+          <button class="menu-zeile" data-go="supplements"><span class="menu-sym" data-sym="idee"></span><span><b>Supplements</b><small>Was du nimmst, wann, Erinnerung</small></span></button>
           <button class="menu-zeile" data-go="todos"><span class="menu-sym" data-sym="haken"></span><span><b>To-dos</b><small>Der nächste Schritt, sortiert</small></span></button>
           <button class="menu-zeile" data-go="tag"><span class="menu-sym" data-sym="sonne"></span><span><b>Dein Tag</b><small>Briefing und Aufgaben</small></span></button>
           <button class="menu-zeile" data-go="kalender"><span class="menu-sym" data-sym="kalender"></span><span><b>Kalender</b><small>Termine, Lücken, Mahlzeiten</small></span></button>

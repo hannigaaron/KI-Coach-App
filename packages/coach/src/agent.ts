@@ -88,6 +88,10 @@ export interface AgentActions {
   einkaufslisteAbhaken(input: { posten: string; stand: "gekauft" | "zuhause" | "offen" }): Promise<string>;
   einkaufslisteErgaenzen(input: { posten: string[] }): Promise<string>;
   trainingsplanAbrufen(input: { inTagen?: number }): Promise<string>;
+  /** Zeigt oder ändert die Supplements: anzeigen, hinzufuegen, aendern, entfernen. */
+  supplementsVerwalten?(input: { aktion: "anzeigen" | "hinzufuegen" | "aendern" | "entfernen"; name?: string; dosis?: string; uhrzeit?: string; erinnern?: boolean }): Promise<string>;
+  /** Sucht Ursachen schlechter Nächte und liefert Änderungen und Vorschläge. */
+  schlafAnalysieren?(): Promise<string>;
   /** Ändert Pause, Sätze, Wiederholungen oder Reserve einer Übung im gespeicherten Trainingsplan. */
   planUebungAendern?(input: { uebung: string; einheit?: string; pauseSek?: number; saetze?: number; wdh?: string; reserve?: number; masse?: { last?: string; menge?: string } }): Promise<string>;
   /**
@@ -998,6 +1002,24 @@ async function execute(
         const ok = !text.startsWith(NICHT_GESPEICHERT);
         return ok ? { text, notiz: "Training für heute bereit" } : { text, fehler: true };
       }
+      case "supplements_verwalten": {
+        if (!actions.supplementsVerwalten) return { text: "Das gibt es in dieser Fassung nicht.", fehler: true };
+        const erlaubt = ["anzeigen", "hinzufuegen", "aendern", "entfernen"] as const;
+        const aktion = erlaubt.find((a) => a === input.aktion) ?? "anzeigen";
+        const text = await actions.supplementsVerwalten({
+          aktion,
+          name: typeof input.name === "string" && input.name.trim() ? input.name.trim() : undefined,
+          dosis: typeof input.dosis === "string" && input.dosis.trim() ? input.dosis.trim() : undefined,
+          uhrzeit: typeof input.uhrzeit === "string" && input.uhrzeit.trim() ? input.uhrzeit.trim() : undefined,
+          erinnern: typeof input.erinnern === "boolean" ? input.erinnern : undefined,
+        });
+        if (text.startsWith(NICHT_GESPEICHERT)) return { text, fehler: true };
+        return aktion === "anzeigen" ? { text } : { text, notiz: "Supplements angepasst" };
+      }
+      case "schlaf_analysieren": {
+        if (!actions.schlafAnalysieren) return { text: "Das gibt es in dieser Fassung nicht.", fehler: true };
+        return { text: await actions.schlafAnalysieren() };
+      }
       case "trainingsplan_uebung_aendern": {
         if (!actions.planUebungAendern) return { text: "Das gibt es in dieser Fassung nicht.", fehler: true };
         const zahl = (x: unknown) => (x === undefined || x === null || x === "" || !Number.isFinite(Number(x)) ? undefined : Number(x));
@@ -1801,6 +1823,16 @@ export async function runOffline(
     const antwort = await actions.lebensmittelAnlegen(neuesLm);
     const ok = !antwort.startsWith(NICHT_GESPEICHERT);
     return { text: antwort, ausgeführt: ok ? ["Lebensmittel angelegt"] : [], source: "offline" };
+  }
+
+  // Supplements zeigen und Schlaf analysieren, ohne Schlüssel. Hinzufügen und
+  // Ändern geht im Regelweg über die Seite Supplements: ein Satz wie "nimm
+  // Magnesium auf meine Liste" ist nicht eindeutig genug für eine Dosis.
+  if (actions.supplementsVerwalten && /\bsupplement\w*|\bnahrungsergaenzung\w*/.test(text) && /\b(zeig\w*|welche|liste|anzeigen|was nehme|nehm ich|nehme ich|uebersicht)\b/.test(text)) {
+    return { text: await actions.supplementsVerwalten({ aktion: "anzeigen" }), ausgeführt: [], source: "offline" };
+  }
+  if (actions.schlafAnalysieren && /\bschlaf\w*/.test(text) && /\b(analys\w*|ursache\w*|woran liegt|warum schlaf\w*|wieso schlaf\w*|besser schlafen)\b/.test(text)) {
+    return { text: await actions.schlafAnalysieren(), ausgeführt: [], source: "offline" };
   }
 
   // "Meine Periode hat heute angefangen", "meine Tage sind vorbei", "hab

@@ -4111,7 +4111,7 @@ button small, button .erfassen-sub, button .me-werte, button .me-werte *,
    Serife, zwei Schriften für dieselbe Sorte Element. Daten bleiben Satoshi:
    Zeilen mit Namen und Werten, Raster, Wasserknöpfe, Symbole. Reiter und
    Pillen eine Stufe größer, sonst wirkt die schmale Serife dort blass. */
-button:not(.bib-knopf):not(.icon-btn):not(.bib-herz):not(.bib-plus):not(.balken-zeile):not(.tr-masse):not(.kr-zelle):not(.kr-kopf-tag):not(.pl-verlauf-knopf):not(.tr-ersatz):not(.pl-tag):not(.pl-wt):not(.fb button) {
+button:not(.bib-knopf):not(.icon-btn):not(.bib-herz):not(.bib-plus):not(.balken-zeile):not(.tr-masse):not(.kr-zelle):not(.kr-kopf-tag):not(.pl-verlauf-knopf):not(.tr-ersatz):not(.pl-tag):not(.pl-wt):not(.su-zeile):not(.fb button) {
   font-family: var(--schrift-akzent); font-weight: 400;
 }
 button.seg-btn, button[role="tab"], button.pill, .me-reiter button, button.regen-chip {
@@ -5823,3 +5823,26 @@ button.tk-teilen { margin-top: var(--s-4); min-height: 0; padding: 10px 18px; bo
   background: #96d8f0; color: #0b0e14; box-shadow: none; cursor: pointer; }
 button.bw-bild { margin-left: auto; min-height: 0; padding: 4px 12px; border-radius: 999px; border: 1px solid var(--accent-text);
   background: transparent; box-shadow: none; color: var(--accent-text); font-size: 15px; cursor: pointer; }
+
+/* Supplements */
+.su-gruppe { margin: 0 0 var(--s-3); }
+.su-gruppe > b { display: block; margin: 0 0 var(--s-2); color: var(--accent-text); font-size: var(--t-md); font-variant-numeric: tabular-nums; }
+button.su-zeile { display: flex; align-items: center; gap: var(--s-3); width: 100%; min-height: 0; margin: 0 0 6px; padding: 12px 14px; border: 0; border-radius: 16px; background: var(--flaeche); box-shadow: none; text-align: left; color: var(--text); font-family: var(--schrift-text); font-weight: 600; cursor: pointer; }
+.su-haken { flex: none; width: 22px; height: 22px; border-radius: 50%; border: 2px solid var(--accent-text); box-sizing: border-box; }
+button.su-zeile.an { color: var(--muted); }
+button.su-zeile.an .su-haken { background: var(--stark); border-color: var(--stark); }
+.su-alle { list-style: none; margin: 0 0 var(--s-4); padding: 0; }
+.su-alle li { display: flex; align-items: center; gap: var(--s-3); padding: 10px 0; border-bottom: 1px solid var(--linie); }
+.su-alle li > div { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.su-alle small, .su-vorschlag-zeile small { color: var(--muted); font-size: var(--t-sm); }
+button.su-mini { min-height: 0; padding: 6px 14px; font-size: 16px; }
+.su-form { margin: var(--s-4) 0; padding: var(--s-4); border-radius: 20px; background: var(--flaeche); }
+.su-erinnern { display: flex; align-items: center; gap: var(--s-2); margin: var(--s-2) 0; }
+.su-knoepfe { display: flex; gap: var(--s-2); flex-wrap: wrap; }
+.su-weg { color: var(--bad) !important; }
+.su-vorschlag { margin: var(--s-5) 0; }
+.su-text { line-height: 1.5; }
+.su-klein { margin: var(--s-3) 0 var(--s-2); font-size: var(--t-md); }
+.su-vorschlag-zeile { display: flex; align-items: flex-start; gap: var(--s-3); padding: 10px 0; border-top: 1px solid var(--linie); }
+.su-vorschlag-zeile > div { flex: 1; display: flex; flex-direction: column; gap: 4px; }
+.su-erinnern input[type="checkbox"] { flex: none; width: 22px; height: 22px; padding: 0; }

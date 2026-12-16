@@ -13,7 +13,7 @@
  *
  * Kein `document`, kein `window`: das Modul läuft auch in den Tests.
  */
-import { ABEND_VORLAUF_MIN, CHECKIN_BOEGEN, abendplan, stundenText, LUECKE_UHRZEIT, nachfrageUhrzeit, erinnerungAmTag, erinnerungUhrzeit, impulseFuerTag, impulsNoetig, erledigteImpulse, waterTargetMl, morgenUhrzeit, rueckblickArt, nachfrageNoetig, schlafenszeitAusKalender, tagesrandFuer, wochentagVon } from "@daevo/core";
+import { ABEND_VORLAUF_MIN, CHECKIN_BOEGEN, abendplan, stundenText, LUECKE_UHRZEIT, nachfrageUhrzeit, erinnerungAmTag, erinnerungUhrzeit, impulseFuerTag, impulsNoetig, erledigteImpulse, waterTargetMl, morgenUhrzeit, rueckblickArt, nachfrageNoetig, schlafenszeitAusKalender, tagesrandFuer, wochentagVon, supplementsNachZeit, supplementsBereinigen, gruppeText } from "@daevo/core";
 
 /**
  * Aufsteh und Schlafenszeit eines Tages für die Mitteilungen. Was der Nutzer
@@ -96,6 +96,8 @@ export const MITTEILUNG_ZIEL = {
   pause: { ansicht: "assistant", aktion: "frage" },
   training: { ansicht: "assistant" },
   schlaf: { ansicht: "schlaf" },
+  // Supplements: ein Tipp öffnet die Übersicht mit dem, was jetzt dran ist.
+  supplements: { ansicht: "supplements" },
   antwort: { ansicht: "assistant" },
   // Das Training liegt im Kalender, ein Tipp auf die Meldung zur
   // Überschneidung soll dorthin und nicht auf die Startseite.
@@ -175,6 +177,11 @@ export function mitteilungsPlan({ store, jetzt, luecke = null, vorausblicke = []
       const uhrzeit = e.bezug ? (rand ? erinnerungUhrzeit(e, rand) : null) : e.uhrzeit;
       if (!uhrzeit) continue;
       plan.push({ id: `eigene-${e.id}-${tag}`, tag, uhrzeit, titel: "Erinnerung", text: e.text, art: "eigene" });
+    }
+    // Supplements: eine Mitteilung je Uhrzeit mit allem, was dann dran ist, nur
+    // für die mit Erinnerung. Die Einnahmen des Tages stehen auf der Seite.
+    for (const g of supplementsNachZeit(supplementsBereinigen(store.getSettings().supplements).filter((x) => x.erinnern))) {
+      plan.push({ id: `supp-${g.zeit.replace(":", "")}-${tag}`, tag, uhrzeit: g.zeit, titel: "Supplements", text: gruppeText(g), art: "supplements" });
     }
     if (!aus.impulse) {
       const lage = i === 0 ? impulsLage(store, tag) : null;

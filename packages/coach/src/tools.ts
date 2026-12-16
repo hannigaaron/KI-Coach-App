@@ -924,6 +924,37 @@ export const AGENT_TOOLS: ToolDefinition[] = [
     },
   },
   {
+    name: "supplements_verwalten",
+    description:
+      "Zeigt oder ändert die Supplements des Nutzers: was er nimmt, wie viel und um wie viel Uhr, und ob daevo daran erinnert. " +
+      "anzeigen: die Liste nennen. hinzufuegen: ein neues eintragen, zum Beispiel 'Magnesium 200 mg um 21:30'. " +
+      "aendern: Dosis, Uhrzeit oder Erinnerung eines bestehenden ändern, name nennt es. entfernen: von der Liste nehmen. " +
+      "Nicht nach Erlaubnis fragen, speichern und sagen, was jetzt gilt. Dosierungen aus eigenem Wissen schlägst du nie vor: " +
+      "für Empfehlungen gibt es schlaf_analysieren, dessen Tabelle hat Quelle und Grenze. Nennt der Nutzer selbst eine Dosis, trägst du sie ein.",
+    input_schema: {
+      type: "object",
+      properties: {
+        aktion: { type: "string", enum: ["anzeigen", "hinzufuegen", "aendern", "entfernen"] },
+        name: { type: "string", description: "Name des Supplements, so wie gesagt." },
+        dosis: { type: "string", description: "Wie viel, als Text: \"200 mg\", \"3 g\", \"2 Kapseln\". Nur wenn genannt." },
+        uhrzeit: { type: "string", description: "HH:MM. Ohne Angabe bei hinzufuegen 21:30." },
+        erinnern: { type: "boolean", description: "true, wenn daevo erinnern soll, false, wenn nicht. Ohne Angabe bei hinzufuegen true." },
+      },
+      required: ["aktion"],
+    },
+  },
+  {
+    name: "schlaf_analysieren",
+    description:
+      "Sucht in den Daten des Nutzers, woran schlechte Nächte liegen könnten: spätes Einschlafen, spätes Essen, spätes Training. " +
+      "Liefert dazu Änderungen für Abendroutine, Essen und Tagesplanung und, als Orientierung mit Quelle, Dosis und Uhrzeit " +
+      "passender Supplements. Nehmen, wenn der Nutzer fragt, warum er schlecht schläft, was er für besseren Schlaf tun oder nehmen soll, " +
+      "oder wenn er von schlechten Nächten erzählt. Es braucht zehn Nächte mit Schlafdaten und zwei schlechte in Folge, sonst sagt das " +
+      "Werkzeug das. Zahlen, Dosen und Uhrzeiten nennst du nur aus dem Ergebnis, nie aus dem Gedächtnis. Was das Werkzeug als Frage stellt, " +
+      "stellst du dem Nutzer, statt zu raten. Übernimmt er einen Vorschlag, trägst du ihn mit supplements_verwalten ein.",
+    input_schema: { type: "object", properties: {} },
+  },
+  {
     name: "trainingsplan_uebung_aendern",
     description:
       "Ändert dauerhaft Pause, Sätze, Wiederholungen oder Reserve einer Übung im gespeicherten Trainingsplan und " +
