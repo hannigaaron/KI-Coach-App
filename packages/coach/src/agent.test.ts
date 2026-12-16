@@ -1400,3 +1400,26 @@ test("ein blosses Ja oder Nein trägt nichts ein und sagt, dass die Frage fehlt"
     assert.equal(reply.ausgeführt.length, 0, satz);
   }
 });
+
+import { fragetagAus } from "./agent.js";
+import { systemBloecke, systemPrompt } from "./persona.js";
+
+test("Fragetag: morgen und Wochentage sind ein Tag, Guten Morgen und heute Morgen nicht", () => {
+  const jetzt = new Date("2026-12-15T22:37:00");
+  assert.equal(fragetagAus("Briefing für morgen", jetzt)?.tag, "2026-12-16");
+  assert.equal(fragetagAus("Tagesbriefing für MORGEN bitte", jetzt)?.tag, "2026-12-16");
+  assert.equal(fragetagAus("Was steht übermorgen an?", jetzt)?.tag, "2026-12-17");
+  assert.equal(fragetagAus("Guten Morgen", jetzt), undefined);
+  assert.equal(fragetagAus("heute Morgen hatte ich Eier", jetzt), undefined);
+  assert.equal(fragetagAus("Was steht heute an?", jetzt), undefined);
+});
+
+test("Prompt: Fragt die Nachricht nach morgen, steht oben, dass nichts von heute hineingehört", () => {
+  const basis = { modus: "standard" as const, zeit: "Dienstag 22:37", profil: "p", tag: "t", gedächtnis: "g" };
+  const bloecke = systemBloecke({ ...basis, fragetag: { tag: "2026-12-16", wort: "morgen", lang: "Mittwoch, 16. Dezember" } });
+  // Im wechselnden Block ganz oben, der zwischengespeicherte bleibt unberührt.
+  assert.ok(bloecke[1]!.text.startsWith("ACHTUNG, diese Nachricht fragt nach Mittwoch, 16. Dezember (morgen)"));
+  assert.doesNotMatch(bloecke[0]!.text, /ACHTUNG, diese Nachricht fragt/);
+  assert.match(bloecke[1]!.text, /Heute laut Kalender/);
+  assert.doesNotMatch(systemPrompt(basis), /ACHTUNG, diese Nachricht fragt/);
+});

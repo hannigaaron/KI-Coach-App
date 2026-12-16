@@ -1,4 +1,4 @@
-import { erinnerungAus, planAenderungAus, kalenderAuftragAus, tagesfrageAus, tagAusText, ARTEN } from "@daevo/core";
+import { erinnerungAus, planAenderungAus, kalenderAuftragAus, tagesfrageAus, tagAusText, tagLang, ARTEN } from "@daevo/core";
 import type { KalenderAuftrag } from "@daevo/core";
 import type { PlanAenderung, TrainingType } from "@daevo/core";
 import { fehlerErklaerung } from "./fehler.js";
@@ -35,6 +35,18 @@ export function diktatListe(v: unknown): DiktatUebung[] {
       ...(x.masse && typeof x.masse === "object" ? { masse: { last: String((x.masse as Record<string, unknown>).last ?? ""), menge: String((x.masse as Record<string, unknown>).menge ?? "") } } : {}),
       ...(x.superset ? { superset: String(x.superset).slice(0, 60) } : {}),
     }));
+}
+
+/**
+ * Der Tag, nach dem eine Nachricht fragt, wenn es nicht heute ist. Der Agent
+ * schreibt ihn in den Prompt, damit Zeilen von heute nicht in der Antwort über
+ * morgen landen. "Guten Morgen" und "heute Morgen" sind kein Tag.
+ */
+export function fragetagAus(nachricht: string, jetzt: Date = new Date()): { tag: string; wort: string; lang: string } | undefined {
+  const heute = `${jetzt.getFullYear()}-${String(jetzt.getMonth() + 1).padStart(2, "0")}-${String(jetzt.getDate()).padStart(2, "0")}`;
+  const g = tagAusText(nachricht, heute);
+  if (!g || g.tag === heute) return undefined;
+  return { tag: g.tag, wort: g.wort, lang: tagLang(g.tag) };
 }
 
 export interface AgentContext {
@@ -331,6 +343,7 @@ export class Agent {
       tag: params.kontext.tag,
       gedächtnis: params.kontext.gedächtnis,
       eigeneAnweisungen: params.kontext.eigeneAnweisungen,
+      fragetag: fragetagAus(params.nachricht),
     });
 
     // Anhänge stehen vor dem Text. Sonst liest das Modell die Frage, bevor es

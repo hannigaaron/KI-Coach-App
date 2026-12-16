@@ -763,9 +763,9 @@ function lageText() {
   // abends nach einem Rezept fragt, soll hören, dass morgen mittags keine
   // Lücke ist.
   const heuteBlick = vorausblickText(vorausblickFuer(todayIso()));
-  if (heuteBlick) zeilen.push(`Heute laut Kalender, gerechnet: ${heuteBlick}`);
+  if (heuteBlick) zeilen.push(`Heute (${tagLang(todayIso())}) laut Kalender, gerechnet: ${heuteBlick}`);
   const morgenBlick = vorausblickText(vorausblickFuer(tagPlusIso(todayIso(), 1)));
-  if (morgenBlick) zeilen.push(`Morgen laut Kalender, gerechnet: ${morgenBlick}`);
+  if (morgenBlick) zeilen.push(`Morgen (${tagLang(tagPlusIso(todayIso(), 1))}) laut Kalender, gerechnet: ${morgenBlick}`);
 
   // Der heutige Tagesablauf, falls ein Kalender verbunden ist. Ohne das müsste
   // der Coach für jede Frage nach Zeit erst ein Werkzeug rufen, und für die
@@ -774,7 +774,7 @@ function lageText() {
   if (heuteTermine.length > 0) {
     const a = ablaufFuer(todayIso());
     zeilen.push(
-      `Heute im Kalender: ${a.termine.length} Termine mit Uhrzeit, ${a.belegtMinuten} Minuten verplant, ` +
+      `Heute (${tagLang(todayIso())}) im Kalender: ${a.termine.length} Termine mit Uhrzeit, ${a.belegtMinuten} Minuten verplant, ` +
       `${Math.round(a.auslastung * 100)} Prozent des Wachtags. ` +
       (a.fokusblock ? `Längster freier Block ${uhrzeitVon(a.fokusblock.von)} bis ${uhrzeitVon(a.fokusblock.bis)}. ` : "") +
       "Für Details tagesablauf_planen benutzen.",
