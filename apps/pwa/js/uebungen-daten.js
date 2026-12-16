@@ -4393,5 +4393,217 @@ export const UEBUNGEN = [
    "Überkreuztes Trizepsstrecken",
    "Trizeps Extension Kabel"
   ]
+ },
+ {
+  "id": "landmine-press-einarmig",
+  "name": "Landmine Press einarmig",
+  "nameEn": "Single Arm Landmine Press",
+  "pattern": "vertical_push",
+  "primaryMuscles": [
+   "vordere Schulter",
+   "obere Brust"
+  ],
+  "secondaryMuscles": [
+   "Trizeps",
+   "Rumpf"
+  ],
+  "equipment": "barbell",
+  "level": "intermediate",
+  "mechanics": "compound",
+  "repRange": "6-12",
+  "gruppe": "schultern",
+  "steps": [
+   "Stangenende in der Landmine, Ende mit einer Hand auf Schulterhöhe halten, Füße hüftbreit oder im Ausfallschritt",
+   "Rumpf anspannen, Rippen unten",
+   "Stange schräg nach vorn oben wegdrücken, bis der Arm fast gestreckt ist",
+   "Kontrolliert zurück zur Schulter"
+  ],
+  "alias": [
+   "Landmine Schulterdrücken",
+   "Landmine Overhead Press",
+   "Schrägdrücken Landmine"
+  ],
+  "video": {
+   "quelle": "suche",
+   "id": "Landmine Press einarmig",
+   "kanal": "Suche auf YouTube"
+  }
+ },
+ {
+  "id": "ausfallschritt-rueckwaerts",
+  "name": "Ausfallschritt rückwärts (Kurzhantel)",
+  "nameEn": "Dumbbell Reverse Lunge",
+  "pattern": "unilateral_legs",
+  "primaryMuscles": [
+   "Quadrizeps",
+   "Gluteus"
+  ],
+  "secondaryMuscles": [
+   "Beinbeuger",
+   "Adduktoren"
+  ],
+  "equipment": "dumbbell",
+  "level": "beginner",
+  "mechanics": "compound",
+  "repRange": "8-12",
+  "gruppe": "beine",
+  "steps": [
+   "Je eine Kurzhantel seitlich am Körper, aufrecht stehen",
+   "Einen großen Schritt nach hinten, auf dem Ballen aufsetzen",
+   "Hinteres Knie kurz über den Boden senken, vorderes Schienbein fast senkrecht",
+   "Mit dem vorderen Bein zurück in den Stand drücken"
+  ],
+  "alias": [
+   "Reverse Lunge",
+   "Rückwärtsausfallschritt",
+   "Ausfallschritt nach hinten",
+   "Lunge rückwärts"
+  ],
+  "video": {
+   "quelle": "suche",
+   "id": "Ausfallschritt rückwärts (Kurzhantel)",
+   "kanal": "Suche auf YouTube"
+  }
+ },
+ {
+  "id": "pendlay-row",
+  "name": "Pendlay Row",
+  "nameEn": "Pendlay Row",
+  "pattern": "horizontal_pull",
+  "primaryMuscles": [
+   "Latissimus",
+   "oberer Rücken"
+  ],
+  "secondaryMuscles": [
+   "hintere Schulter",
+   "Bizeps",
+   "Rückenstrecker"
+  ],
+  "equipment": "barbell",
+  "level": "advanced",
+  "mechanics": "compound",
+  "repRange": "5-8",
+  "gruppe": "ruecken",
+  "steps": [
+   "Stange über der Fußmitte, Oberkörper fast waagerecht, Rücken gerade, Stange liegt auf dem Boden",
+   "Griff etwas breiter als schulterbreit im Obergriff",
+   "Stange explosiv zum unteren Brustbein ziehen",
+   "Kontrolliert wieder auf dem Boden ablegen, jede Wiederholung neu starten"
+  ],
+  "alias": [
+   "Pendlay Rudern",
+   "Rudern vom Boden",
+   "Explosives Langhantelrudern"
+  ],
+  "video": {
+   "quelle": "suche",
+   "id": "Pendlay Row",
+   "kanal": "Suche auf YouTube"
+  }
+ },
+ {
+  "id": "push-press",
+  "name": "Push Press",
+  "nameEn": "Barbell Push Press",
+  "pattern": "vertical_push",
+  "primaryMuscles": [
+   "vordere Schulter",
+   "Quadrizeps"
+  ],
+  "secondaryMuscles": [
+   "Trizeps",
+   "Gluteus",
+   "Rumpf"
+  ],
+  "equipment": "barbell",
+  "level": "advanced",
+  "mechanics": "compound",
+  "repRange": "3-6",
+  "gruppe": "schultern",
+  "steps": [
+   "Stange vor den Schultern auf dem Rack-Griff, Ellbogen leicht vor der Stange",
+   "Kurz und tief ansetzen, Knie und Hüfte etwa eine Handbreit beugen",
+   "Beine explosiv strecken und die Stange über den Kopf treiben",
+   "Arme ganz strecken, Stange über der Schulter fangen und kontrolliert zurück"
+  ],
+  "alias": [
+   "Stoßdrücken",
+   "Schwungdrücken",
+   "Overhead Push Press"
+  ],
+  "video": {
+   "quelle": "suche",
+   "id": "Push Press",
+   "kanal": "Suche auf YouTube"
+  }
+ },
+ {
+  "id": "copenhagen-plank",
+  "name": "Copenhagen Plank",
+  "nameEn": "Copenhagen Plank",
+  "pattern": "core_anti_lateral",
+  "primaryMuscles": [
+   "Adduktoren",
+   "Seitliche Bauchmuskeln"
+  ],
+  "secondaryMuscles": [
+   "Rumpf",
+   "Gluteus medius"
+  ],
+  "equipment": "bodyweight",
+  "level": "intermediate",
+  "mechanics": "isometric",
+  "repRange": "15-40s",
+  "gruppe": "rumpf",
+  "steps": [
+   "Seitlich neben eine Bank legen, oberes Bein mit der Innenseite des Knies auf die Bank",
+   "Mit dem Unterarm abstützen und die Hüfte hochdrücken, bis der Körper eine Linie ist",
+   "Unteres Bein darunter hängen lassen oder anwinkeln",
+   "Position halten, dann ablegen und die Seite wechseln"
+  ],
+  "alias": [
+   "Kopenhagener Planke",
+   "Adduktoren Plank",
+   "Copenhagen Seitstütz"
+  ],
+  "video": {
+   "quelle": "suche",
+   "id": "Copenhagen Plank",
+   "kanal": "Suche auf YouTube"
+  }
+ },
+ {
+  "id": "hip-thrust-einbeinig",
+  "name": "Hip Thrust einbeinig",
+  "nameEn": "Single Leg Hip Thrust",
+  "pattern": "hip_dominant",
+  "primaryMuscles": [
+   "Gluteus"
+  ],
+  "secondaryMuscles": [
+   "Beinbeuger",
+   "Rumpf"
+  ],
+  "equipment": "bodyweight",
+  "level": "intermediate",
+  "mechanics": "compound",
+  "repRange": "8-12",
+  "gruppe": "beine",
+  "steps": [
+   "Oberen Rücken an die Bank lehnen, ein Fuß am Boden, das andere Bein gestreckt oder angewinkelt in der Luft",
+   "Rippen unten, Kinn leicht zur Brust",
+   "Hüfte hochdrücken, bis Oberschenkel und Rumpf eine Linie bilden",
+   "Oben kurz anspannen, langsam absenken"
+  ],
+  "alias": [
+   "Single Leg Hip Thrust",
+   "Einbeiniges Hüftheben",
+   "Einbeinige Glute Bridge Bank"
+  ],
+  "video": {
+   "quelle": "suche",
+   "id": "Hip Thrust einbeinig",
+   "kanal": "Suche auf YouTube"
+  }
  }
 ];

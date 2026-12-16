@@ -52,6 +52,8 @@ test("Zu jeder Übung gibt es ein Foto und eine Vorschau, und beide sind klein g
 
 test("Jede Übung verweist auf ein Video mit gültiger Kennung", () => {
   for (const u of UEBUNGEN) {
+    // Eine Übung ohne geprüftes Video führt auf die YouTube Suche. Geraten wird keine Kennung.
+    if (u.video.quelle === "suche") { assert.ok(u.video.id, `${u.id}: Suchbegriff`); continue; }
     assert.match(u.video.id, u.video.quelle === "drive" ? /^[A-Za-z0-9_-]{25,44}$/ : /^[A-Za-z0-9_-]{11}$/, `${u.id}: Videokennung`);
     assert.ok(u.video.titel && u.video.kanal, `${u.id}: Titel oder Kanal fehlt`);
     if (u.video.quelle !== "drive") assert.equal(videoLink(u), `https://www.youtube.com/watch?v=${u.video.id}`);
