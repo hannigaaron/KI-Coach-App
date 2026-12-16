@@ -172,7 +172,7 @@ export interface UrsachenNacht {
   stress: number | null;
 }
 
-/** Eine Nacht gilt als schlecht, wenn sie 45 Minuten oder 10 Prozent unter dem eigenen Schnitt liegt. */
+/** Eine Nacht gilt als schlecht, wenn sie 45 Minuten oder 10 Prozent unter dem eigenen Schnitt der Nächte davor liegt. */
 export function schlechteNacht(schlafMin: number | null | undefined, schnittMin: number | null | undefined): boolean {
   if (!(schlafMin! > 0) || !(schnittMin! > 0)) return false;
   return schnittMin! - schlafMin! >= Math.max(45, schnittMin! * 0.1);
@@ -199,7 +199,7 @@ export interface SchlafUrsachen {
 }
 
 const MIN_FOLGE = 2;
-const MIN_NAECHTE = 10;
+const MIN_NAECHTE = 9;
 
 const mittel = (xs: number[]) => xs.reduce((a, b) => a + b, 0) / xs.length;
 
@@ -207,7 +207,7 @@ const mittel = (xs: number[]) => xs.reduce((a, b) => a + b, 0) / xs.length;
  * Sucht, was an schlechten Nächten anders war als an den übrigen, aus
  * Daten, die daevo hat: wann eingeschlafen wurde, wann zuletzt gegessen, ob
  * abends trainiert wurde, wie der Stress war. Es braucht mindestens zwei
- * schlechte Nächte in Folge und zehn Nächte insgesamt. Ein Befund zählt nur,
+ * schlechte Nächte in Folge und neun Nächte insgesamt (sieben davor als Maßstab). Ein Befund zählt nur,
  * wenn er an mindestens zwei schlechten Nächten steht und mehr als doppelt
  * so oft wie an den übrigen: sonst wäre es Zufall mit einer Erklärung.
  * Koffein und Alkohol kennt daevo nicht, sie stehen als Fragen da.

@@ -8240,9 +8240,20 @@ $("suErgebnis").addEventListener("click", (ev) => {
  * schlechter als sonst, schreibt daevo von sich aus, was in den Daten auffällt
  * und was helfen könnte. Einmal je letzter Nacht.
  */
-async function schlafHinweisSenden() {
-  const h = schlafHinweis(store, todayIso(), { schlafenszeit: suSchlafenszeit() });
-  if (!h) return;
+async function schlafHinweisSenden({ erzwingen = false } = {}) {
+  const h = schlafHinweis(store, todayIso(), { schlafenszeit: suSchlafenszeit(), erzwingen });
+  if (!h) {
+    // Auf einen Tipp auf die Mitteilung gehört eine Antwort, auch wenn die App
+    // nichts findet: das Handy meldete zwei schlechte Nächte, die App rechnet
+    // anders und kommt zu einem anderen Ergebnis.
+    if (erzwingen) {
+      const chat = store.getChat();
+      chat.push({ role: "assistant", text: "Ich habe deinen Schlaf angesehen. In meinen Daten waren die letzten zwei Nächte nicht beide deutlich schlechter als dein Schnitt der zehn Nächte davor, oder es fehlen mir Nächte zum Vergleichen. Ich sage dir Bescheid, wenn es sich häuft.", at: new Date().toISOString() });
+      store.setChat(chat);
+      renderTranscript();
+    }
+    return;
+  }
   store.setSettings({ ...store.getSettings(), schlafHinweisNacht: h.nacht });
   const chat = store.getChat();
   chat.push({ role: "assistant", text: h.text, at: new Date().toISOString(), optionen: [{ label: "Supplements ansehen", text: "Zeig mir meine Supplements" }] });
@@ -9011,6 +9022,7 @@ let offeneFrage = null;
 function impulsOeffnen(daten, { still = false } = {}) {
   const art = daten?.art;
   if (!art) return;
+  if (art === "schlafanalyse") { showView("assistant"); schlafHinweisSenden({ erzwingen: true }).catch((e) => console.error(e)); return; }
   if (art === "morgen") { morgen.oeffnen(); return; }
   if (art === "runterfahren") { abend.oeffnen(); return; }
   if (art === "nachfrage") { morgen.nachfrage(); return; }

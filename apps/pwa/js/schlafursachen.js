@@ -27,8 +27,16 @@ export function naechteAusSpeicher(store, heute, { tage = 30 } = {}) {
     roh.push({ tag, min, beginn: g?.nacht?.beginn ?? null });
   }
   if (!roh.length) return [];
-  const schnitt = roh.reduce((s, x) => s + x.min, 0) / roh.length;
-  return roh.map((x) => {
+  // Maßstab sind die bis zu zehn Nächte davor, mindestens sieben. Für die
+  // letzten zwei Nächte sind es die zehn vor ihnen: sonst höbe die erste
+  // schlechte Nacht den Maßstab der zweiten an und drückte ihn nach unten.
+  const massstab = (i) => {
+    const bis = i >= roh.length - 2 ? roh.length - 2 : i;
+    const fenster = roh.slice(Math.max(0, bis - 10), bis);
+    return fenster.length >= 7 ? fenster.reduce((sum, x) => sum + x.min, 0) / fenster.length : null;
+  };
+  return roh.map((x, i) => {
+    const schnitt = massstab(i);
     const abend = store.getDay(tagMinus(x.tag, 1));
     const essen = (abend.meals || []).filter((m) => (m.entries || []).length && m.source !== "health")
       .map((m) => hhmmMin(m.at)).filter((m) => m !== null);
@@ -36,7 +44,7 @@ export function naechteAusSpeicher(store, heute, { tage = 30 } = {}) {
     const bekannt = essen.length > 0 || (abend.trainings || []).length > 0;
     return {
       tag: x.tag,
-      schlecht: schlechteNacht(x.min, schnitt),
+      schlecht: schnitt === null ? false : schlechteNacht(x.min, schnitt),
       einschlafMin: x.beginn ? nachSechs(new Date(x.beginn).getHours() * 60 + new Date(x.beginn).getMinutes()) : null,
       letztesEssenMin: essen.length ? Math.max(0, nachSechs(Math.max(...essen)) >= 1000 ? 0 : nachSechs(Math.max(...essen))) : null,
       trainingEndeMin: training.length ? Math.max(...training) - 18 * 60 : bekannt ? 0 : null,
@@ -49,10 +57,10 @@ const kurz = (u) => `${u.schlecht.n} von ${u.schlecht.von} schlechten Nächten, 
 
 /** Der Chat Text zum Befund. Nur das, was die Daten hergeben, und was daevo nicht sieht, als Frage. */
 export function ursachenText(r, schlafenszeit = "23:00") {
-  const teile = [`Dein Schlaf war die letzten ${r.folge} Nächte schlechter als dein Schnitt der letzten ${r.nachts} Nächte.`];
+  const teile = [`Ich habe deinen Schlaf analysiert. Er war die letzten ${r.folge} Nächte schlechter als dein Schnitt der zehn Nächte davor.`];
   if (r.ursachen.length) {
-    teile.push(`Das fällt in deinen Daten auf:\n${r.ursachen.map((u) => `- ${u.text} (${kurz(u)})`).join("\n")}`);
-    if (r.routine.length) teile.push(`Das würde ich ändern:\n${r.routine.map((t) => `- ${t}`).join("\n")}`);
+    teile.push(`Ich glaube, es liegt daran:\n${r.ursachen.map((u) => `- ${u.text} (${kurz(u)})`).join("\n")}`);
+    if (r.routine.length) teile.push(`Probier mal:\n${r.routine.map((t) => `- ${t}`).join("\n")}`);
   } else {
     teile.push("In deinen Daten finde ich keinen klaren Grund. Meist liegt es an etwas, das ich nicht sehe:");
     teile.push(r.fragen.map((t) => `- ${t}`).join("\n"));
@@ -66,11 +74,11 @@ export function ursachenText(r, schlafenszeit = "23:00") {
 }
 
 /** Gibt es heute etwas zu sagen? Der Text oder null, und nie zweimal für dieselbe letzte Nacht. */
-export function schlafHinweis(store, heute, { schlafenszeit = "23:00" } = {}) {
+export function schlafHinweis(store, heute, { schlafenszeit = "23:00", erzwingen = false } = {}) {
   const n = naechteAusSpeicher(store, heute);
   const r = schlafUrsachen(n);
   if (!r) return null;
   const letzte = n[n.length - 1]?.tag ?? "";
-  if (store.getSettings().schlafHinweisNacht === letzte) return null;
+  if (!erzwingen && store.getSettings().schlafHinweisNacht === letzte) return null;
   return { text: ursachenText(r, schlafenszeit), nacht: letzte, ergebnis: r };
 }
