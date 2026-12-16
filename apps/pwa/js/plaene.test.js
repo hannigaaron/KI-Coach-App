@@ -412,3 +412,17 @@ test("masseAus und artZuName lesen keine Namen der Prototyp-Kette", async () => 
   assert.equal(masseAus({ last: "constructor", menge: "toString" }), null);
   assert.equal(artZuName("constructor"), null);
 });
+
+test("Kurzer Name trifft nicht mehrere verschiedene Übungen, ein genauer gewinnt", async () => {
+  const { naechsteNachWochentagen } = await import("./plaene.js");
+  const basis = planFuer(wunschPruefen({}));
+  const mit = (namen) => ({ ...basis, einheiten: [{ ...basis.einheiten[0], positionen: namen.map((n) => ({ ...basis.einheiten[0].positionen[0], name: n })) }] });
+  const viele = uebungParameterSetzen(mit(["Bizeps Curl", "Hammer Curl"]), { uebung: "curl", saetze: 4 });
+  assert.match(viele.fehler, /mehrere/);
+  const genau = uebungParameterSetzen(mit(["Curl", "Hammer Curl"]), { uebung: "curl", saetze: 4 });
+  assert.equal(genau.geaendert.length, 1);
+  assert.equal(genau.geaendert[0].name, "Curl");
+  // Montag 2026-11-23: B liegt am Dienstag, A am Freitag. Die Reihe sagt A, die Wochentage B.
+  const wp = { einheiten: [{ titel: "A", tage: [5], positionen: [] }, { titel: "B", tage: [2], positionen: [] }] };
+  assert.equal(naechsteNachWochentagen(wp, "2026-11-23", []), 1);
+});

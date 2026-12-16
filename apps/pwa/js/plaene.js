@@ -243,11 +243,18 @@ export function uebungParameterSetzen(plan, { uebung, einheit, pauseSek, saetze,
   const alle = gesucht === "alle";
   let neu = plan;
   const geaendert = [];
+  // Ein genauer Name gewinnt. Sonst trifft "curl" Bizeps Curl und Hammer Curl
+  // zugleich, und das wäre eine Änderung, die niemand gewollt hat.
+  const trifft = (n, genau) => !!n && (genau ? n === gesucht : (n.includes(gesucht) || gesucht.includes(n)));
+  const gibtGenau = !alle && plan.einheiten.some((e) => e.positionen.some((p) => trifft(normName(p.name), true)));
+  if (!alle && !gibtGenau && !einheit) {
+    const namen = new Set(plan.einheiten.flatMap((e) => e.positionen.filter((p) => trifft(normName(p.name), false)).map((p) => p.name)));
+    if (namen.size > 1) return { fehler: `"${uebung}" passt auf mehrere Übungen: ${[...namen].slice(0, 5).join(", ")}. Sag den genauen Namen.` };
+  }
   plan.einheiten.forEach((e, ei) => {
     if (einheit && !normName(e.titel).includes(normName(einheit))) return;
     e.positionen.forEach((p, pi) => {
-      const n = normName(p.name);
-      if (!alle && !(n === gesucht || n.includes(gesucht) || gesucht.includes(n))) return;
+      if (!alle && !trifft(normName(p.name), gibtGenau)) return;
       neu = mitEinheit(neu, ei, (pos) => { pos[pi] = { ...pos[pi], ...aenderung }; return pos; });
       geaendert.push({ einheit: e.titel, name: p.name });
     });
@@ -396,6 +403,20 @@ export function planWoche(plan, heute) {
 
 /** Steht in `vorhaben.js`, damit Briefing und Coach dieselbe Einheit nennen. */
 export { naechsteEinheit, einheitAmTag, hatWochentage };
+
+/**
+ * Bei festen Wochentagen ist die nächste Einheit die, deren nächster Termin am
+ * frühesten liegt, nicht die nächste der Reihe. Null ohne Wochentage.
+ */
+export function naechsteNachWochentagen(plan, heute, log) {
+  if (!hatWochentage(plan)) return null;
+  let best = null;
+  plan.einheiten.forEach((e, i) => {
+    const n = naechsteAusfuehrung(e.tage, heute, (log ?? []).some((x) => x.einheit === e.titel && x.datum === heute));
+    if (n && (!best || n.tage < best.tage)) best = { tage: n.tage, i };
+  });
+  return best ? best.i : null;
+}
 
 const TAG_MS = 86_400_000;
 const addTage = (iso, n) => new Date(Date.parse(`${iso}T12:00:00Z`) + n * TAG_MS).toISOString().slice(0, 10);
@@ -852,7 +873,7 @@ export function plaeneStarten({
       $("plStress").innerHTML = "";
     } else {
       if (gewaehlterTag && !wochenTage(heute()).includes(gewaehlterTag)) gewaehlterTag = null;
-      $("plStart").innerHTML = planKopfHtml(plan, { woche: planWoche(gespeichert, heute()), naechste: naechsteEinheit(plan, log()), kurz: aktiv });
+      $("plStart").innerHTML = planKopfHtml(plan, { woche: planWoche(gespeichert, heute()), naechste: naechsteNachWochentagen(plan, heute(), log()) ?? naechsteEinheit(plan, log()), kurz: aktiv });
       $("plWoche").innerHTML = tagesansichtHtml({ heute: heute(), gewaehlt: gewaehlterTag, log: log(), einheiten: plan.einheiten, geplant: einheitFuer, kurz: aktiv });
       // Der Kurzplan lässt sich nicht bearbeiten, nur starten. Er ist ein
       // Notfallplan, und wer ihn anders will, legt ihn unten neu an.
