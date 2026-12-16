@@ -1828,7 +1828,7 @@ export async function runOffline(
   // Supplements zeigen und Schlaf analysieren, ohne Schlüssel. Hinzufügen und
   // Ändern geht im Regelweg über die Seite Supplements: ein Satz wie "nimm
   // Magnesium auf meine Liste" ist nicht eindeutig genug für eine Dosis.
-  if (actions.supplementsVerwalten && /\bsupplement\w*|\bnahrungsergaenzung\w*/.test(text) && /\b(zeig\w*|welche|liste|anzeigen|was nehme|nehm ich|nehme ich|uebersicht)\b/.test(text)) {
+  if (actions.supplementsVerwalten && /\bsupplement\w*|\bnahrungsergaenzung\w*/.test(text) && /\b(zeig\w*|liste|anzeigen|was nehme|nehm ich|nehme ich|uebersicht)\b/.test(text)) {
     return { text: await actions.supplementsVerwalten({ aktion: "anzeigen" }), ausgeführt: [], source: "offline" };
   }
   if (actions.schlafAnalysieren && /\bschlaf\w*/.test(text) && /\b(analys\w*|ursache\w*|woran liegt|warum schlaf\w*|wieso schlaf\w*|besser schlafen)\b/.test(text)) {

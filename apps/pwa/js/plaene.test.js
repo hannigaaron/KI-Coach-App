@@ -405,3 +405,10 @@ test("Plan ändern: Maße einer Übung, nur gültige", () => {
   assert.equal(r.plan.einheiten[0].positionen[0].wdh, "60");
   assert.match(uebungParameterSetzen(plan, { uebung: name, masse: { last: "x", menge: "y" } }).fehler, /Maße/);
 });
+
+test("masseAus und artZuName lesen keine Namen der Prototyp-Kette", async () => {
+  const { masseAus } = await import("./masse.js");
+  const { artZuName } = await import("./aktivitaet.js");
+  assert.equal(masseAus({ last: "constructor", menge: "toString" }), null);
+  assert.equal(artZuName("constructor"), null);
+});

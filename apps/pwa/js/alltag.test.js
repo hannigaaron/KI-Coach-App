@@ -223,3 +223,17 @@ test("Ein Tag ohne Training im Plan bekommt einen freien Platz statt einer Erfin
   assert.match(t, /kein Training/);
   assert.match(t, /frei/);
 });
+
+test("Widget Inhalt: nächste Termine ab jetzt, To-dos in der Reihenfolge von daevo, Training des Tages", async () => {
+  await einrichten();
+  const { widgetInhalt } = await import("./assistant.js");
+  const jetzt = um(heute, "12:00");
+  const w = widgetInhalt(jetzt);
+  // Der Termin von 10 bis 11 Uhr ist vorbei, der von 20 Uhr kommt noch.
+  assert.deepEqual(w.termine.map((t) => t.titel), ["Heute Papiermüll raus"]);
+  assert.equal(w.termine[0].uhrzeit, "20:00");
+  assert.ok(w.todos.length <= 5);
+  assert.ok(w.todos.some((t) => /Reel schneiden/.test(t)));
+  // Termine von morgen gehören nicht in das Widget von heute.
+  assert.ok(!w.termine.some((t) => /Morgen|Übermorgen/.test(t.titel)));
+});

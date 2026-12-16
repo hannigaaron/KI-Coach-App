@@ -94,13 +94,15 @@ export function supplementsAusText(text: unknown, { erinnern = true, standardZei
   stuecke.forEach((roh, i) => {
     let rest = roh;
     let zeit: string | null = null;
-    const hhmm = /\b(?:um\s+)?(\d{1,2})[:.](\d{2})\s*(?:uhr)?\b/i.exec(rest);
+    const hhmm = /\b(?:(\d{1,2}):(\d{2})|um\s+(\d{1,2})\.(\d{2}))\s*(?:uhr)?\b/i.exec(rest);
     const voll = /\bum\s+(\d{1,2})\s*uhr\b/i.exec(rest) ?? /\b(\d{1,2})\s*uhr\b/i.exec(rest);
-    if (hhmm && zeitNormal(`${hhmm[1]}:${hhmm[2]}`)) { zeit = zeitNormal(`${hhmm[1]}:${hhmm[2]}`); rest = rest.replace(hhmm[0], " "); }
+    // Ein Punkt allein ist ein Dezimalpunkt ("0.25 g"), eine Uhrzeit nur nach "um".
+    const hhmmZeit = hhmm ? zeitNormal(`${hhmm[1] ?? hhmm[3]}:${hhmm[2] ?? hhmm[4]}`) : null;
+    if (hhmm && hhmmZeit) { zeit = hhmmZeit; rest = rest.replace(hhmm[0], " "); }
     else if (voll && Number(voll[1]) <= 23) { zeit = zeitNormal(`${voll[1]}:00`); rest = rest.replace(voll[0], " "); }
     let dosis = "";
     const d = /(\d+(?:[.,]\d+)?)\s*(mg|g|µg|mcg|ie|i\.e\.|ml|tropfen|kapseln?|tabletten?|tabs?|stück|x)\b/i.exec(rest);
-    if (d) { dosis = `${d[1]} ${/^i\.?e\.?$/i.test(d[2]!) ? "IE" : d[2]!.toLowerCase() === "mcg" ? "µg" : d[2]!.toLowerCase().replace(/^tabs?$/, "Tabletten")}`.replace(/(\d)\.(\d)/, "$1,$2"); rest = rest.replace(d[0], " "); }
+    if (d) { const zahlText = /^\d{1,3}\.\d{3}$/.test(d[1]!) ? d[1]!.replace(".", "") : d[1]!; dosis = `${zahlText} ${/^i\.?e\.?$/i.test(d[2]!) ? "IE" : d[2]!.toLowerCase() === "mcg" ? "µg" : d[2]!.toLowerCase().replace(/^tabs?$/, "Tabletten")}`.replace(/(\d)\.(\d)/, "$1,$2"); rest = rest.replace(d[0], " "); }
     const name = rest.replace(/\b(um|uhr|je|pro|täglich|taeglich)\b/gi, " ").replace(/[()]/g, " ").replace(/\s+/g, " ").trim();
     if (!name || /^\d/.test(name)) return;
     aus.push({ id: id(i), name: name.slice(0, 40), dosis, zeit: zeit ?? standardZeit, erinnern });
@@ -216,7 +218,13 @@ export function schlafUrsachen(naechte: UrsachenNacht[], _opt: Record<string, un
   const n = [...naechte].sort((a, b) => a.tag.localeCompare(b.tag));
   if (n.length < MIN_NAECHTE) return null;
   let folge = 0;
-  for (let i = n.length - 1; i >= 0 && n[i]!.schlecht; i--) folge++;
+  // Nächte ohne Daten liegen dazwischen: zwei schlechte Zeilen mit einer Lücke
+  // dazwischen sind keine zwei Nächte in Folge.
+  const tageZwischen = (a: string, b: string) => Math.round((Date.parse(`${b}T12:00:00Z`) - Date.parse(`${a}T12:00:00Z`)) / 86_400_000);
+  for (let i = n.length - 1; i >= 0 && n[i]!.schlecht; i--) {
+    if (i < n.length - 1 && tageZwischen(n[i]!.tag, n[i + 1]!.tag) !== 1) break;
+    folge++;
+  }
   if (folge < MIN_FOLGE) return null;
 
   const schlecht = n.filter((x) => x.schlecht);

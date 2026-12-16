@@ -851,6 +851,7 @@ export function plaeneStarten({
       $("plEinheiten").innerHTML = "";
       $("plStress").innerHTML = "";
     } else {
+      if (gewaehlterTag && !wochenTage(heute()).includes(gewaehlterTag)) gewaehlterTag = null;
       $("plStart").innerHTML = planKopfHtml(plan, { woche: planWoche(gespeichert, heute()), naechste: naechsteEinheit(plan, log()), kurz: aktiv });
       $("plWoche").innerHTML = tagesansichtHtml({ heute: heute(), gewaehlt: gewaehlterTag, log: log(), einheiten: plan.einheiten, geplant: einheitFuer, kurz: aktiv });
       // Der Kurzplan lässt sich nicht bearbeiten, nur starten. Er ist ein

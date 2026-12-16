@@ -129,8 +129,10 @@ export function entzerren(liste, spaetestens = () => 1380) {
   for (const m of liste) nachTag.set(m.tag, [...(nachTag.get(m.tag) || []), m]);
   const aus = [];
   for (const [tag, tagListe] of nachTag) {
-    const fest = tagListe.filter((m) => m.art === "eigene" || m.art === "nachfrage");
-    const rest = tagListe.filter((m) => m.art !== "eigene" && m.art !== "nachfrage")
+    // Supplements legt der Nutzer mit Uhrzeit selbst an, wie eigene Erinnerungen.
+    const istFest = (m) => m.art === "eigene" || m.art === "nachfrage" || m.art === "supplements";
+    const fest = tagListe.filter(istFest);
+    const rest = tagListe.filter((m) => !istFest(m))
       .sort((a, b) => rang(b) - rang(a) || minuten(a.uhrzeit) - minuten(b.uhrzeit))
       .slice(0, MAX_JE_TAG);
     const belegt = fest.map((m) => minuten(m.uhrzeit));
@@ -324,7 +326,7 @@ export function mitteilungsPlan({ store, jetzt, luecke = null, vorausblicke = []
   // dem Training einen Abend nach einem Gespräch über Scham wäre Lärm.
   const belastetBis = store.getSettings()?.belastetBis ?? 0;
   if (belastetBis > Date.now()) {
-    const bleibt = new Set(["eigene", "nachfrage", "runterfahren", "kalender", "morgen", "antwort"]);
+    const bleibt = new Set(["eigene", "nachfrage", "supplements", "runterfahren", "kalender", "morgen", "antwort"]);
     // Nur was vor dem Ende der 24 Stunden liegt: spätere Tage planen wieder alles.
     const vorEnde = (m) => new Date(`${m.tag}T${m.uhrzeit}:00`).getTime() < belastetBis;
     for (let i = plan.length - 1; i >= 0; i--) if (!bleibt.has(plan[i].art) && vorEnde(plan[i])) plan.splice(i, 1);
@@ -334,7 +336,7 @@ export function mitteilungsPlan({ store, jetzt, luecke = null, vorausblicke = []
   // Wachzeit dieses Tages. Wer um 11 aufsteht, braucht um 9 keinen Eiweiss
   // Impuls, und nach der Schlafenszeit fragt niemand nach der Energie.
   const imWachfenster = (m) => {
-    if (m.art === "eigene" || !profil) return true;
+    if (m.art === "eigene" || m.art === "supplements" || !profil) return true;
     const rand = randMitKalender(profil, m.tag, termine);
     const von = minuten(rand.wakeTime);
     let bis = minuten(rand.sleepTime);

@@ -864,7 +864,10 @@ export function berichtTage(von, bis) {
 export function nutztSeit(heute = todayIso()) {
   const gesetzt = store.getSettings().nutztSeit;
   if (/^\d{4}-\d{2}-\d{2}$/.test(String(gesetzt ?? "")) && gesetzt <= heute) return gesetzt;
-  const erster = store.allDays().filter((t) => t <= heute).sort()[0];
+  // Ein Health Abgleich schreibt Schlaf und Schritte bis zu zwei Jahre zurück.
+  // Als Beginn zählt erst ein Tag, an dem der Nutzer selbst etwas eingetragen hat.
+  const eigener = (t) => { const d = store.getDay(t); return (d.meals?.length || d.trainings?.length || d.checkins?.length || d.weightKg != null || d.waterMl > 0); };
+  const erster = store.allDays().filter((t) => t <= heute && eigener(t)).sort()[0];
   return erster ?? heute;
 }
 
@@ -2390,6 +2393,30 @@ function datumLang(tagIso) {
 }
 
 /** Das Training eines Tages für das Briefing, mit der Einheit aus dem gespeicherten Plan. */
+/**
+ * Was das iPhone Widget zusätzlich zu den Zahlen zeigen kann: die nächsten
+ * Termine, die To-dos in der Reihenfolge, in der daevo sie sortiert hat, und
+ * das Training des Tages. Das Widget rechnet nichts, es zeigt nur, was hier
+ * steht. Termine nur ab jetzt, höchstens fünf, To-dos höchstens fünf.
+ */
+export function widgetInhalt(jetzt = Date.now()) {
+  const heute = todayIso();
+  const uhr = (ms) => { const d = new Date(ms); return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`; };
+  const termine = termineFuer(heute)
+    .filter((t) => Number(t.bis ?? t.von) >= jetzt)
+    .sort((a, b) => a.von - b.von)
+    .slice(0, 5)
+    .map((t) => ({ uhrzeit: uhr(t.von), titel: String(t.titel || "Termin").slice(0, 60) }));
+  let todos = [];
+  try { todos = (aufgabenPlan(jetzt).heute || []).filter((a) => !a.erledigt).slice(0, 5).map((a) => String(a.text).slice(0, 80)); } catch { /* ohne Aufgaben bleibt die Liste leer */ }
+  let training = null;
+  try {
+    const t = trainingFuerBriefing(heute);
+    if (t && !t.gestrichen) training = { titel: String(t.titel).slice(0, 60), ...(t.um ? { uhrzeit: String(t.um) } : {}), erledigt: (store.getDay(heute).trainings || []).length > 0 };
+  } catch { /* ohne Training bleibt das Feld leer */ }
+  return { termine, todos, ...(training ? { training } : {}) };
+}
+
 function trainingFuerBriefing(tagIso) {
   const profile = store.getProfile();
   const wochentag = new Date(`${tagIso}T12:00:00`).getDay();
@@ -2566,7 +2593,7 @@ export function tagesbriefingFuer(artVorgabe = "morgen", jetzt = Date.now(), fue
     ablauf: hatKalender ? ablaufFuer(tag) : null,
     essen: tagesessenFuer(tag, jetzt),
     vorausblick: hatKalender && profile
-      ? vorausblick({ morgen: ablaufFuer(tag), termine: store.getKalender().termine, profile, fuer: tag === heute ? "heute" : "morgen" })
+      ? vorausblick({ morgen: ablaufFuer(tag), termine: store.getKalender().termine, profile, fuer: tag === heute ? "heute" : "morgen", tagName: tag === heute || tag === tagVerschieben(heute, 1) ? undefined : tagWort(tag, heute) })
       : null,
     training: trainingFuerBriefing(tag),
     aufgaben,
@@ -5407,7 +5434,8 @@ export function wochenrueckblickFuer(heute = todayIso()) {
     if (!g) return null;
     if (g.nacht) {
       const w = schlafwert({ tag: t, ...g.nacht }, schlafZiel(tagesrandFuer(profil, vorher(t)).sleepTime, tagesrandFuer(profil, t).wakeTime));
-      return { min: w.schlafMin };
+      // Unter einer Stunde gibt `schlafwert` null: dann zählt die Dauer allein.
+      return w ? { min: w.schlafMin } : (Number.isFinite(g.schlafMinuten) ? { min: g.schlafMinuten } : null);
     }
     return Number.isFinite(g.schlafMinuten) ? { min: g.schlafMinuten } : null;
   });

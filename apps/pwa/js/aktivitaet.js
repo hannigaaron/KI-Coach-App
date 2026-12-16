@@ -32,7 +32,7 @@ const norm = (t) => String(t ?? "").toLowerCase().replace(/ä/g, "ae").replace(/
 export function artZuName(name) {
   const k = norm(name);
   if (!k) return null;
-  if (AKTIVITAETEN[k]) return AKTIVITAETEN[k];
+  if (Object.hasOwn(AKTIVITAETEN, k)) return AKTIVITAETEN[k];
   const treffer = Object.keys(AKTIVITAETEN).find((n) => k.startsWith(n));
   return treffer ? AKTIVITAETEN[treffer] : null;
 }
@@ -40,7 +40,7 @@ export function artZuName(name) {
 /** Namen für die Auswahl, nach Anfang des Getippten. */
 export function aktivitaetVorschlaege(begriff, anzahl = 6) {
   const k = norm(begriff);
-  const namen = Object.keys(AKTIVITAETEN).map((n) => n[0].toUpperCase() + n.slice(1).replace("fussball", "ußball"));
+  const namen = Object.keys(AKTIVITAETEN).map((n) => (n === "fussball" ? "fußball" : n)[0].toUpperCase() + (n === "fussball" ? "fußball" : n).slice(1));
   const liste = namen.map((n) => ({ n, k: norm(n) }));
   const sicher = (k ? liste.filter((x) => x.k.startsWith(k)) : liste);
   return sicher.slice(0, anzahl).map((x) => x.n);

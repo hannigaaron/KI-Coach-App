@@ -73,3 +73,12 @@ test("Uhrzeit eines Vorschlags: Minuten vor der Schlafenszeit, über Mitternacht
   assert.equal(vorschlagZeit(mg, "00:30"), "23:00");
   assert.equal(vorschlagZeit(mg, "kaputt"), "21:30");
 });
+
+test("Dosis mit Punkt ist keine Uhrzeit, Tausenderpunkt bleibt eine Zahl", () => {
+  const [z] = supplementsAusText("Zink 0.25 g um 20 Uhr");
+  assert.equal(z?.zeit, "20:00");
+  assert.equal(z?.dosis, "0,25 g");
+  const [v] = supplementsAusText("Vitamin C 1.000 mg um 8:00");
+  assert.equal(v?.dosis, "1000 mg");
+  assert.equal(v?.zeit, "08:00");
+});

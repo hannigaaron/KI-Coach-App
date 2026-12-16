@@ -49,3 +49,14 @@ test("nur Fragen nach einem Tag werden erkannt, Befehle und Einträge nicht", ()
   assert.equal(f("Guten Morgen"), null);
   assert.equal(f("Wie wird das Wetter morgen?"), null);
 });
+
+test("Guten Morgen im Satz sperrt ein echtes morgen nicht", () => {
+  assert.equal(tagAusText("Guten Morgen, was steht morgen an?", HEUTE)?.tag, "2026-11-24");
+  assert.equal(tagAusText("Guten Morgen, Briefing für morgen bitte", HEUTE)?.tag, "2026-11-24");
+});
+
+test("Morgen als Tageszeit ist kein Tag", () => {
+  assert.equal(tagAusText("Guten Morgen", HEUTE), null);
+  assert.equal(tagAusText("Wie schlafe ich jeden Morgen?", HEUTE), null);
+  assert.equal(tagAusText("Was steht am Morgen an", HEUTE), null);
+});

@@ -82,9 +82,11 @@ export function tagAusText(text: string, heute: string): Tagwahl | null {
   if (/\bgestern\b/.test(t)) return { tag: tagVerschieben(heute, -1), wort: "gestern" };
 
   // "heute morgen" ist der Morgen von heute und nicht der Tag danach.
-  const heuteMorgen = /\bheute\s+morgen\b/.test(t);
-  const gutenMorgen = /\b(guten|guter)\s+morgen\b/.test(t);
-  if (/\bmorgen\b/.test(t) && !heuteMorgen && !gutenMorgen) return { tag: tagVerschieben(heute, 1), wort: "morgen" };
+  // "Guten Morgen", "heute Morgen" und "jeden Morgen" meinen die Tageszeit.
+  // Nur diese Wendungen fallen weg: "Guten Morgen, was steht morgen an?"
+  // fragt trotzdem nach morgen.
+  const ohneTageszeit = t.replace(/\b(guten|guter|heute|jeden|jedem|diesen|diesem|am|dem|den|des|frueh|früh)\s+morgen\b/g, " ");
+  if (/\bmorgen\b/.test(ohneTageszeit)) return { tag: tagVerschieben(heute, 1), wort: "morgen" };
   if (/\bmorgige[nrms]?\b/.test(t)) return { tag: tagVerschieben(heute, 1), wort: "morgen" };
   if (/\bheute\b|\bheutige[nrms]?\b/.test(t)) return { tag: heute, wort: "heute" };
 

@@ -79,6 +79,9 @@ export function schlafHinweis(store, heute, { schlafenszeit = "23:00", erzwingen
   const r = schlafUrsachen(n);
   if (!r) return null;
   const letzte = n[n.length - 1]?.tag ?? "";
+  // Die letzte Nacht muss die von heute oder gestern sein, sonst ist der
+  // Hinweis über Tage alt und sagt nichts über jetzt.
+  if (!erzwingen && letzte < tagMinus(heute, 1)) return null;
   if (!erzwingen && store.getSettings().schlafHinweisNacht === letzte) return null;
   return { text: ursachenText(r, schlafenszeit), nacht: letzte, ergebnis: r };
 }

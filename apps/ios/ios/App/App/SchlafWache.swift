@@ -70,17 +70,32 @@ final class SchlafWache {
         store.execute(abfrage)
     }
 
-    /// Der Schlaf der letzten 13 Tage in Minuten je Nacht, nach dem Tag, an dem die Nacht endet.
-    /// Gezählt wird alles, was Apple Health als Schlaf führt, nicht das Wachliegen im Bett.
+    /// Der Schlaf der letzten Tage in Minuten je Nacht, nach dem Tag des Aufwachens.
+    /// Gleich gerechnet wie `GesundheitPlugin`: nur Proben, die Schlaf sind
+    /// (`schlafWerte`, auch auf iOS 15), überlappende Zeiten verschiedener Quellen
+    /// zu einer Zeit vereinigt, damit Watch und Oura dieselbe Nacht nicht doppelt
+    /// zählen. Die Nacht gehört zu dem Tag, an dem ihr Ende plus zwölf Stunden
+    /// liegt: ein Wachliegen um 23:50 trennt sie nicht in zwei Tage.
     private func naechte(_ typ: HKCategoryType, _ antwort: @escaping ([(tag: String, minuten: Double)]) -> Void) {
         let ende = Date()
-        let anfang = Calendar.current.date(byAdding: .day, value: -13, to: Calendar.current.startOfDay(for: ende)) ?? ende
+        let tagesanfang = Calendar.current.startOfDay(for: ende)
+        let anfang = Calendar.current.date(byAdding: .day, value: -15, to: tagesanfang) ?? ende
         let filter = HKQuery.predicateForSamples(withStart: anfang, end: ende)
         let abfrage = HKSampleQuery(sampleType: typ, predicate: filter, limit: HKObjectQueryNoLimit, sortDescriptors: nil) { [weak self] _, proben, _ in
             guard let self, let proben = proben as? [HKCategorySample] else { antwort([]); return }
+            let werte = GesundheitPlugin.schlafWerte()
+            let sortiert = proben.filter { werte.contains($0.value) }.sorted { $0.startDate < $1.startDate }
+            var zusammen: [(Date, Date)] = []
+            for p in sortiert {
+                if let letzter = zusammen.last, p.startDate <= letzter.1 {
+                    zusammen[zusammen.count - 1].1 = max(letzter.1, p.endDate)
+                } else {
+                    zusammen.append((p.startDate, p.endDate))
+                }
+            }
             var jeTag: [String: Double] = [:]
-            for p in proben where p.value != HKCategoryValueSleepAnalysis.inBed.rawValue && p.value != HKCategoryValueSleepAnalysis.awake.rawValue {
-                jeTag[self.tagText(p.endDate), default: 0] += p.endDate.timeIntervalSince(p.startDate) / 60
+            for (von, bis) in zusammen {
+                jeTag[self.tagText(bis.addingTimeInterval(12 * 3600)), default: 0] += bis.timeIntervalSince(von) / 60
             }
             antwort(jeTag.map { (tag: $0.key, minuten: $0.value) }.sorted { $0.tag < $1.tag })
         }

@@ -52,7 +52,7 @@ import {
   briefingTag, essenWahlAusFoto, essenWahlAusText, essenWahlFuer, essenWahlSetzen, geplanteMahlzeitEintragen, fokusKandidaten, fokusWaehlen,
   kostenUebersicht, recommendations, standardsUebersicht, tagesErinnerungen, verlaufPunkte,
   berichtFuer,
-  berichtZeitraeume, nutztSeit,
+  berichtZeitraeume, nutztSeit, widgetInhalt,
   aufgabeErledigen, aufgabeWiederOeffnen, todoistAktualisieren, todoistVerbunden,
   erinnerungenAufgeraeumt, heuteGetauscht, heuteVerschoben,
   vorausblickePlan,
@@ -1817,7 +1817,7 @@ function schlafWerteFuer(tag, profil) {
   const n = g.nacht;
   if (n) {
     const w = schlafwert({ tag, ...n }, schlafZiel(tagesrandFuer(profil, tagVor(tag, 1)).sleepTime, tagesrandFuer(profil, tag).wakeTime));
-    return { min: w.schlafMin, tief: n.tiefMin, rem: n.remMin, kern: n.kernMin, index: w.wert };
+    if (w) return { min: w.schlafMin, tief: n.tiefMin, rem: n.remMin, kern: n.kernMin, index: w.wert };
   }
   return Number.isFinite(g.schlafMinuten) ? { min: g.schlafMinuten } : null;
 }
@@ -9739,6 +9739,7 @@ function widgetSpaeter() {
       nativAufruf("Uhr", "widgetStand", { stand: {
         tag: todayIso(), kcal: r(z.totals.kcal), kcalZiel: r(z.targets.kcal), protein: r(z.totals.proteinG), proteinZiel: r(z.targets.proteinG),
         wasserMl: r(z.totals.waterMl), wasserZiel: r(z.targets.waterMl),
+        ...widgetInhalt(),
       } }).catch(() => {});
     } catch { /* ohne Stand bleibt das Widget beim letzten */ }
   }, 1500);

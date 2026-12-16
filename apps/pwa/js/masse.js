@@ -97,8 +97,8 @@ export function satzText(s, masse = STANDARD_MASSE) {
 export function masseAus(roh) {
   const last = foldUmlauts(String(roh?.last ?? "").toLowerCase()).trim();
   const menge = foldUmlauts(String(roh?.menge ?? "").toLowerCase()).trim();
-  const lastOk = LAST_EINHEITEN[last] ? last : null;
-  const mengeOk = MENGE_EINHEITEN[menge] ? menge : null;
+  const lastOk = Object.hasOwn(LAST_EINHEITEN, last) ? last : null;
+  const mengeOk = Object.hasOwn(MENGE_EINHEITEN, menge) ? menge : null;
   if (!lastOk && !mengeOk) return null;
   return { last: lastOk ?? "kg", menge: mengeOk ?? "wdh" };
 }
