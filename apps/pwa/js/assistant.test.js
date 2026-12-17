@@ -1190,3 +1190,35 @@ test("Ein Rezept mit halber Portion und einem zweiten Lebensmittel im Satz", asy
   assert.ok(posten.includes("25 g Haferflocken"), posten.join(", "));
   assert.ok(posten.some((p) => /Apfel/i.test(p)), posten.join(", "));
 });
+
+test("Zu Hause: alle genannten Posten in einem Aufruf, Vorrat gemerkt, Frage nach Ideen", async () => {
+  frischerTag();
+  store.setShoppingList({ erstelltAm: "2026-12-16T10:00:00Z", tage: 7, items: [
+    { key: "eier", name: "Eier", stand: "offen" },
+    { key: "reis", name: "Reis", stand: "offen" },
+    { key: "kartoffeln", name: "Kartoffeln", stand: "offen" },
+    { key: "suesskartoffeln", name: "Süßkartoffeln", stand: "offen" },
+    { key: "tomaten", name: "Tomaten", stand: "offen" },
+    { key: "huhn", name: "Hähnchenbrust", stand: "offen" },
+  ] });
+  const antwort = await buildActions({}).einkaufslisteAbhaken({ posten: "Eier, Reis, Kartoffeln, Tomate, Tofu", stand: "zuhause" });
+  const stand = Object.fromEntries(store.getShoppingList().items.map((i) => [i.name, i.stand]));
+  assert.equal(stand.Eier, "zuhause");
+  assert.equal(stand.Reis, "zuhause");
+  assert.equal(stand.Kartoffeln, "zuhause");
+  assert.equal(stand.Tomaten, "zuhause");
+  // Kartoffeln trifft nicht die Süßkartoffeln, und Hähnchenbrust bleibt offen.
+  assert.equal(stand["Süßkartoffeln"], "offen");
+  assert.equal(stand["Hähnchenbrust"], "offen");
+  assert.match(antwort, /Nicht auf der Liste: Tofu/);
+  assert.match(antwort, /Soll ich dir Ideen geben/);
+  assert.ok(store.getFridge().includes("Tofu"));
+  assert.ok(store.getFridge().includes("Eier"));
+});
+
+test("Einzelner Posten gekauft: die kurze Antwort bleibt", async () => {
+  frischerTag();
+  store.setShoppingList({ erstelltAm: "2026-12-16T10:00:00Z", tage: 7, items: [{ key: "reis", name: "Reis", stand: "offen" }, { key: "eier", name: "Eier", stand: "offen" }] });
+  const antwort = await buildActions({}).einkaufslisteAbhaken({ posten: "Reis", stand: "gekauft" });
+  assert.equal(antwort, "Reis: gekauft. Noch 1 Posten offen.");
+});

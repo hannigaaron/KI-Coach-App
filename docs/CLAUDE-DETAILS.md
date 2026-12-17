@@ -3290,6 +3290,22 @@ Mengen und Werte werden mit dem Faktor gerechnet. Die Werkzeugbeschreibung von
 Nicht gelöst: ein Rezept, das der Nutzer anders nennt als gespeichert
 ("Haferbrei" für "Overnight Oats Classic"), wird nicht erkannt.
 
+## Was du zu Hause hast, wird Vorrat
+
+Der Befund "Einkauf steht noch aus" fragt: "Was davon hast du noch zu Hause?".
+Die Antwort ("Eier, Reis, Tofu") geht in `agent.ts` über `zuhauseListeAus`
+ohne Modell in einen Aufruf von `einkaufslisteAbhaken`. Vorher rief das Modell
+den Posten einzeln, und im Betrieb blieb der Reis ohne Hinweis offen.
+
+`einkaufTreffer` in `assistant.js` ordnet Namen den Posten zu: erst gleiche
+Wörter ohne Endung (Tomaten ist Tomate, Kartoffeln trifft nicht
+Süßkartoffeln), dann alle Wörter irgendwo im Posten. Was zu Hause ist, kommt in
+den Vorrat (`store.getFridge`), auch wenn es nicht auf der Liste stand: damit
+rechnen Mahlzeitvorschlag und Rezepte. Die Antwort nennt, was markiert wurde,
+was nicht auf der Liste stand und wie viele Posten offen sind, und endet mit
+`IDEEN_FRAGE`. Ein "ja" darauf ruft `mahlzeitVorschlagen`, ein "nein" lässt es.
+Beides prüft `ideenAntwortAus` am letzten Satz des Coaches, ohne Modell.
+
 ## Der Verlauf der Ernährung
 
 `packages/core/src/essensverlauf.ts` rechnet, `renderVerlauf` in `app.js`
