@@ -4605,5 +4605,826 @@ export const UEBUNGEN = [
    "id": "Hip Thrust einbeinig",
    "kanal": "Suche auf YouTube"
   }
+ },
+ {
+  "id": "band-pull-apart",
+  "name": "Band Pull-Apart",
+  "nameEn": "Band Pull-Apart",
+  "pattern": "shoulder_isolation",
+  "primaryMuscles": [
+   "hintere Schulter",
+   "oberer Rücken"
+  ],
+  "secondaryMuscles": [
+   "Rhomboiden",
+   "Trapez"
+  ],
+  "equipment": "resistance_band",
+  "level": "beginner",
+  "mechanics": "isolation",
+  "repRange": "15-25",
+  "gruppe": "schultern",
+  "steps": [
+   "Band schulterbreit im Obergriff vor der Brust halten, Arme gestreckt",
+   "Schulterblätter zusammenziehen und das Band auf Brusthöhe auseinanderziehen",
+   "Ziehen, bis die Arme zur Seite zeigen und das Band die Brust berührt",
+   "Langsam zurück vor die Brust"
+  ],
+  "alias": [
+   "Pull Apart",
+   "Bandziehen",
+   "Face Pull Band",
+   "Rear Delt Band"
+  ],
+  "video": {
+   "quelle": "suche",
+   "id": "Band Pull-Apart",
+   "kanal": "Suche auf YouTube"
+  }
+ },
+ {
+  "id": "pullover-kurzhantel",
+  "name": "Pullover (Kurzhantel)",
+  "nameEn": "Dumbbell Pullover",
+  "pattern": "vertical_pull",
+  "primaryMuscles": [
+   "Latissimus",
+   "Brust"
+  ],
+  "secondaryMuscles": [
+   "Trizeps (langer Kopf)",
+   "Rumpf"
+  ],
+  "equipment": "dumbbell",
+  "level": "intermediate",
+  "mechanics": "compound",
+  "repRange": "8-12",
+  "gruppe": "ruecken",
+  "steps": [
+   "Quer auf der Bank liegen, oberer Rücken liegt auf, die Hantel mit beiden Händen über der Brust halten",
+   "Arme fast gestreckt, Rippen unten",
+   "Hantel im Bogen hinter den Kopf senken, bis es in Rücken und Brust dehnt",
+   "Im Bogen zurück über die Brust ziehen"
+  ],
+  "alias": [
+   "Pullover",
+   "Dumbbell Pullover",
+   "Kurzhantel Pull Over",
+   "Überzug"
+  ],
+  "video": {
+   "quelle": "suche",
+   "id": "Pullover (Kurzhantel)",
+   "kanal": "Suche auf YouTube"
+  }
+ },
+ {
+  "id": "aussenrotation-liegend",
+  "name": "Außenrotation seitlich liegend (Kurzhantel)",
+  "nameEn": "Side Lying External Rotation",
+  "pattern": "shoulder_isolation",
+  "primaryMuscles": [
+   "Rotatorenmanschette"
+  ],
+  "secondaryMuscles": [
+   "hintere Schulter"
+  ],
+  "equipment": "dumbbell",
+  "level": "beginner",
+  "mechanics": "isolation",
+  "repRange": "12-20",
+  "gruppe": "schultern",
+  "steps": [
+   "Auf die Seite legen, Ellbogen 90 Grad gebeugt am Körper, ein zusammengerolltes Handtuch dazwischen",
+   "Leichte Kurzhantel in der oberen Hand, Unterarm liegt vor dem Bauch",
+   "Unterarm nach oben drehen, der Ellbogen bleibt am Handtuch",
+   "Langsam wieder absenken"
+  ],
+  "alias": [
+   "Side Lying External Rotation",
+   "Außenrotation Kurzhantel",
+   "Rotatorenmanschette liegend",
+   "Schulter Prehab"
+  ],
+  "video": {
+   "quelle": "suche",
+   "id": "Außenrotation seitlich liegend (Kurzhantel)",
+   "kanal": "Suche auf YouTube"
+  }
+ },
+ {
+  "id": "y-raise-schraegbank",
+  "name": "Y-Raise auf der Schrägbank (Kurzhantel)",
+  "nameEn": "Incline Bench Y-Raise",
+  "pattern": "shoulder_isolation",
+  "primaryMuscles": [
+   "Trapez",
+   "hintere Schulter"
+  ],
+  "secondaryMuscles": [
+   "Rotatorenmanschette",
+   "Rhomboiden"
+  ],
+  "equipment": "dumbbell",
+  "level": "intermediate",
+  "mechanics": "isolation",
+  "repRange": "10-15",
+  "gruppe": "schultern",
+  "steps": [
+   "Bauch voran auf die Schrägbank legen, Brust am Polster, leichte Kurzhanteln hängen nach unten",
+   "Daumen zeigen nach oben",
+   "Arme gestreckt in einer Y-Linie schräg nach oben heben",
+   "Oben kurz halten, langsam absenken"
+  ],
+  "alias": [
+   "Y Raise",
+   "Incline Y Raise",
+   "Y-Heben",
+   "Unterer Trapez"
+  ],
+  "video": {
+   "quelle": "suche",
+   "id": "Y-Raise auf der Schrägbank (Kurzhantel)",
+   "kanal": "Suche auf YouTube"
+  }
+ },
+ {
+  "id": "medizinball-rotationswurf",
+  "name": "Medizinball Rotationswurf",
+  "nameEn": "Rotational Medicine Ball Throw",
+  "pattern": "core_rotation",
+  "primaryMuscles": [
+   "Seitliche Bauchmuskeln",
+   "Rumpf"
+  ],
+  "secondaryMuscles": [
+   "Gluteus",
+   "Schulter",
+   "Beinbeuger"
+  ],
+  "equipment": "medicine_ball",
+  "level": "intermediate",
+  "mechanics": "compound",
+  "repRange": "4-8",
+  "gruppe": "ganzkoerper",
+  "steps": [
+   "Seitlich zur Wand stehen, Ball in beiden Händen auf Hüfthöhe hinten",
+   "Hüfte und Rumpf zur Wand eindrehen und den Ball explosiv aus der Hüfte werfen",
+   "Ball prellt von der Wand zurück, Ball mit beiden Händen fangen",
+   "Seite wechseln, gleiche Zahl an Würfen"
+  ],
+  "alias": [
+   "Rotational Throw",
+   "Seitlicher Medizinballwurf",
+   "Rumpfwurf an der Wand",
+   "Rotation Med Ball Throw"
+  ],
+  "video": {
+   "quelle": "suche",
+   "id": "Medizinball Rotationswurf",
+   "kanal": "Suche auf YouTube"
+  }
+ },
+ {
+  "id": "drop-jump",
+  "name": "Drop Jump (Tiefsprung)",
+  "nameEn": "Drop Jump",
+  "pattern": "plyometric",
+  "primaryMuscles": [
+   "Quadrizeps",
+   "Waden"
+  ],
+  "secondaryMuscles": [
+   "Gluteus",
+   "Rumpf"
+  ],
+  "equipment": "bodyweight",
+  "level": "advanced",
+  "mechanics": "compound",
+  "repRange": "3-6",
+  "gruppe": "beine",
+  "steps": [
+   "Auf eine Box von etwa 30 bis 40 Zentimetern stellen",
+   "Vorwärts herabsteigen, nicht springen, und mit beiden Füßen gleichzeitig landen",
+   "Sofort nach der Landung so hoch wie möglich nach oben springen, möglichst kurze Bodenzeit",
+   "Weich landen, zurück auf die Box gehen und neu starten"
+  ],
+  "alias": [
+   "Tiefsprung",
+   "Depth Jump",
+   "Drop Jump Box",
+   "Reaktivsprung"
+  ],
+  "video": {
+   "quelle": "suche",
+   "id": "Drop Jump (Tiefsprung)",
+   "kanal": "Suche auf YouTube"
+  }
+ },
+ {
+  "id": "standweitsprung",
+  "name": "Standweitsprung",
+  "nameEn": "Standing Broad Jump",
+  "pattern": "plyometric",
+  "primaryMuscles": [
+   "Gluteus",
+   "Quadrizeps"
+  ],
+  "secondaryMuscles": [
+   "Beinbeuger",
+   "Waden",
+   "Rumpf"
+  ],
+  "equipment": "bodyweight",
+  "level": "intermediate",
+  "mechanics": "compound",
+  "repRange": "3-6",
+  "gruppe": "beine",
+  "steps": [
+   "Schulterbreit an einer Linie stehen, Arme nach hinten schwingen, Hüfte zurück",
+   "Explosiv Hüfte, Knie und Fußgelenke strecken und die Arme nach vorn schwingen",
+   "So weit wie möglich nach vorn springen und mit beiden Füßen gleichzeitig landen",
+   "Weich abfedern, Schritt zurück und von vorn beginnen"
+  ],
+  "alias": [
+   "Broad Jump",
+   "Weitsprung aus dem Stand",
+   "Standing Long Jump"
+  ],
+  "video": {
+   "quelle": "suche",
+   "id": "Standweitsprung",
+   "kanal": "Suche auf YouTube"
+  }
+ },
+ {
+  "id": "seitlicher-ausfallschritt",
+  "name": "Seitlicher Ausfallschritt (Cossack Squat)",
+  "nameEn": "Lateral Lunge",
+  "pattern": "unilateral_legs",
+  "primaryMuscles": [
+   "Adduktoren",
+   "Gluteus"
+  ],
+  "secondaryMuscles": [
+   "Quadrizeps",
+   "Beinbeuger"
+  ],
+  "equipment": "dumbbell",
+  "level": "intermediate",
+  "mechanics": "compound",
+  "repRange": "6-10",
+  "gruppe": "beine",
+  "steps": [
+   "Eine Kurzhantel vor der Brust halten, Füße deutlich breiter als schulterbreit",
+   "Das Gewicht auf ein Bein verlagern, Hüfte nach hinten und seitlich senken",
+   "Das Standbein bis in die tiefe Hocke beugen, das andere Bein bleibt gestreckt mit der Ferse am Boden",
+   "Aus dem Standbein hochdrücken und die Seite wechseln"
+  ],
+  "alias": [
+   "Cossack Squat",
+   "Lateral Lunge",
+   "Seitausfallschritt",
+   "Seitliche Hocke"
+  ],
+  "video": {
+   "quelle": "suche",
+   "id": "Seitlicher Ausfallschritt (Cossack Squat)",
+   "kanal": "Suche auf YouTube"
+  }
+ },
+ {
+  "id": "wadenheben-einbeinig",
+  "name": "Wadenheben einbeinig (Kurzhantel)",
+  "nameEn": "Single Leg Calf Raise",
+  "pattern": "calves",
+  "primaryMuscles": [
+   "Gastrocnemius",
+   "Soleus"
+  ],
+  "secondaryMuscles": [
+   "Rumpf"
+  ],
+  "equipment": "dumbbell",
+  "level": "beginner",
+  "mechanics": "isolation",
+  "repRange": "10-20",
+  "gruppe": "beine",
+  "steps": [
+   "Mit dem Ballen eines Fußes auf eine Stufe oder Hantelscheibe, das andere Bein anwinkeln",
+   "Kurzhantel in der gleichen Hand wie das Standbein, mit der anderen Hand abstützen",
+   "Ferse tief absenken, bis die Wade dehnt",
+   "Hochdrücken auf die Zehenspitze, oben kurz halten"
+  ],
+  "alias": [
+   "Einbeiniges Wadenheben",
+   "Single Calf Raise",
+   "Wadenheben einbeinig Stufe"
+  ],
+  "video": {
+   "quelle": "suche",
+   "id": "Wadenheben einbeinig (Kurzhantel)",
+   "kanal": "Suche auf YouTube"
+  }
+ },
+ {
+  "id": "tibialis-raise",
+  "name": "Tibialis Raise",
+  "nameEn": "Tibialis Raise",
+  "pattern": "calves",
+  "primaryMuscles": [
+   "Tibialis anterior"
+  ],
+  "secondaryMuscles": [
+   "Waden"
+  ],
+  "equipment": "bodyweight",
+  "level": "beginner",
+  "mechanics": "isolation",
+  "repRange": "15-30",
+  "gruppe": "beine",
+  "steps": [
+   "Mit dem Rücken an eine Wand lehnen, Füße etwa 40 Zentimeter von der Wand entfernt, Beine gestreckt",
+   "Fersen bleiben am Boden, Zehen und Vorfuß so hoch wie möglich ziehen",
+   "Oben kurz halten",
+   "Langsam wieder senken, ohne die Zehen abzusetzen"
+  ],
+  "alias": [
+   "Schienbeinheben",
+   "Tibialis Heber",
+   "Fußheber",
+   "Tib Raise"
+  ],
+  "video": {
+   "quelle": "suche",
+   "id": "Tibialis Raise",
+   "kanal": "Suche auf YouTube"
+  }
+ },
+ {
+  "id": "kabel-woodchop",
+  "name": "Woodchop am Kabel",
+  "nameEn": "Cable Woodchop",
+  "pattern": "core_rotation",
+  "primaryMuscles": [
+   "Seitliche Bauchmuskeln",
+   "Rumpf"
+  ],
+  "secondaryMuscles": [
+   "Schulter",
+   "Gluteus"
+  ],
+  "equipment": "cable",
+  "level": "intermediate",
+  "mechanics": "compound",
+  "repRange": "10-15",
+  "gruppe": "rumpf",
+  "steps": [
+   "Kabel hoch einstellen, seitlich zum Turm stehen, Griff mit beiden Händen über der Schulter",
+   "Arme fast gestreckt, Rumpf anspannen",
+   "Griff diagonal vor dem Körper nach unten zur anderen Hüfte ziehen, mit Rumpf und Hüfte drehen",
+   "Kontrolliert zurück in die Ausgangsposition"
+  ],
+  "alias": [
+   "Holzhacker",
+   "Cable Chop",
+   "Kabel Rotation hoch zu tief",
+   "Wood Chop"
+  ],
+  "video": {
+   "quelle": "suche",
+   "id": "Woodchop am Kabel",
+   "kanal": "Suche auf YouTube"
+  }
+ },
+ {
+  "id": "suitcase-carry",
+  "name": "Suitcase Carry",
+  "nameEn": "Suitcase Carry",
+  "pattern": "carry",
+  "primaryMuscles": [
+   "Seitliche Bauchmuskeln",
+   "Unterarme"
+  ],
+  "secondaryMuscles": [
+   "Trapez",
+   "Rumpf",
+   "Gluteus medius"
+  ],
+  "equipment": "dumbbell",
+  "level": "beginner",
+  "mechanics": "compound",
+  "repRange": "20-40m",
+  "gruppe": "ganzkoerper",
+  "steps": [
+   "Eine schwere Kurzhantel in einer Hand seitlich neben dem Körper greifen",
+   "Aufrecht stehen, Schultern tief, Rippen unten",
+   "Mit festen kleinen Schritten gehen und nicht zur Seite kippen",
+   "Nach der Strecke Hand wechseln"
+  ],
+  "alias": [
+   "Koffertragen",
+   "Einarmiges Tragen",
+   "Unilateral Farmers Walk",
+   "Einarm Farmer Walk"
+  ],
+  "video": {
+   "quelle": "suche",
+   "id": "Suitcase Carry",
+   "kanal": "Suche auf YouTube"
+  }
+ },
+ {
+  "id": "invertiertes-rudern",
+  "name": "Invertiertes Rudern",
+  "nameEn": "Inverted Row",
+  "pattern": "horizontal_pull",
+  "primaryMuscles": [
+   "Latissimus",
+   "oberer Rücken"
+  ],
+  "secondaryMuscles": [
+   "hintere Schulter",
+   "Bizeps",
+   "Rumpf"
+  ],
+  "equipment": "bodyweight",
+  "level": "beginner",
+  "mechanics": "compound",
+  "repRange": "8-15",
+  "gruppe": "ruecken",
+  "steps": [
+   "Stange im Rack oder in der Multipresse etwa auf Hüfthöhe einstellen, darunter auf den Rücken legen",
+   "Stange im Obergriff schulterbreit fassen, Körper als gerade Linie, Fersen am Boden",
+   "Brust zur Stange ziehen, Schulterblätter zusammen",
+   "Langsam wieder strecken"
+  ],
+  "alias": [
+   "Inverted Row",
+   "Australian Pull-up",
+   "Körpergewicht Rudern",
+   "Rudern liegend unter der Stange",
+   "Ringrudern"
+  ],
+  "video": {
+   "quelle": "suche",
+   "id": "Invertiertes Rudern",
+   "kanal": "Suche auf YouTube"
+  }
+ },
+ {
+  "id": "reverse-curl-sz",
+  "name": "Reverse Curl (SZ-Stange)",
+  "nameEn": "EZ Bar Reverse Curl",
+  "pattern": "elbow_flexion",
+  "primaryMuscles": [
+   "Brachialis",
+   "Unterarme"
+  ],
+  "secondaryMuscles": [
+   "Bizeps"
+  ],
+  "equipment": "barbell",
+  "level": "beginner",
+  "mechanics": "isolation",
+  "repRange": "10-15",
+  "gruppe": "arme",
+  "steps": [
+   "SZ-Stange im Obergriff, die Hände auf den schrägen Griffflächen, Arme hängen gestreckt",
+   "Ellbogen bleiben am Körper",
+   "Stange zur Schulter curlen, Handgelenke bleiben gerade",
+   "Langsam wieder senken"
+  ],
+  "alias": [
+   "Reverse Curl",
+   "Obergriff Curl",
+   "Umgekehrter Curl",
+   "Brachioradialis Curl"
+  ],
+  "video": {
+   "quelle": "suche",
+   "id": "Reverse Curl (SZ-Stange)",
+   "kanal": "Suche auf YouTube"
+  }
+ },
+ {
+  "id": "handgelenkcurl",
+  "name": "Handgelenkcurl (Kurzhantel)",
+  "nameEn": "Wrist Curl",
+  "pattern": "grip",
+  "primaryMuscles": [
+   "Unterarme"
+  ],
+  "secondaryMuscles": [],
+  "equipment": "dumbbell",
+  "level": "beginner",
+  "mechanics": "isolation",
+  "repRange": "12-20",
+  "gruppe": "arme",
+  "steps": [
+   "Auf der Bank sitzen, Unterarm mit dem Handrücken nach unten auf dem Oberschenkel auflegen, Hand ragt über das Knie",
+   "Leichte Kurzhantel im Untergriff halten, Handgelenk nach unten sinken lassen",
+   "Hantel mit den Fingern bis zum Handgelenk rollen lassen und wieder aufnehmen",
+   "Handgelenk kräftig nach oben beugen und kurz halten"
+  ],
+  "alias": [
+   "Wrist Curl",
+   "Unterarmcurl",
+   "Unterarm Curls",
+   "Unterarm Training"
+  ],
+  "video": {
+   "quelle": "suche",
+   "id": "Handgelenkcurl (Kurzhantel)",
+   "kanal": "Suche auf YouTube"
+  }
+ },
+ {
+  "id": "kabel-hueftbeugen",
+  "name": "Hüftbeugen stehend am Kabel",
+  "nameEn": "Standing Cable Hip Flexion",
+  "pattern": "core_flexion",
+  "primaryMuscles": [
+   "Hüftbeuger"
+  ],
+  "secondaryMuscles": [
+   "Bauch",
+   "Quadrizeps"
+  ],
+  "equipment": "cable",
+  "level": "intermediate",
+  "mechanics": "isolation",
+  "repRange": "10-15",
+  "gruppe": "beine",
+  "steps": [
+   "Fußschlaufe am Fußgelenk, Kabel auf unterster Rolle, Rücken zum Turm, an einer Stange festhalten",
+   "Standbein leicht gebeugt, Rumpf aufrecht",
+   "Knie nach vorn oben ziehen bis die Hüfte etwa 90 Grad beugt",
+   "Kontrolliert zurückführen ohne das Bein abzusetzen"
+  ],
+  "alias": [
+   "Cable Hip Flexion",
+   "Kniehebe Kabel",
+   "Hüftbeuger Kabel",
+   "Standing Knee Raise Cable"
+  ],
+  "video": {
+   "quelle": "suche",
+   "id": "Hüftbeugen stehend am Kabel",
+   "kanal": "Suche auf YouTube"
+  }
+ },
+ {
+  "id": "kabel-pull-through",
+  "name": "Pull-through am Kabel",
+  "nameEn": "Cable Pull-Through",
+  "pattern": "hip_dominant",
+  "primaryMuscles": [
+   "Gluteus",
+   "Beinbeuger"
+  ],
+  "secondaryMuscles": [
+   "Rückenstrecker",
+   "Rumpf"
+  ],
+  "equipment": "cable",
+  "level": "beginner",
+  "mechanics": "compound",
+  "repRange": "10-15",
+  "gruppe": "beine",
+  "steps": [
+   "Mit dem Rücken zum Turm stehen, Seil an der unteren Rolle zwischen den Beinen nach hinten, Seil mit beiden Händen halten",
+   "Zwei Schritte vom Turm weg, Knie leicht gebeugt",
+   "Hüfte weit nach hinten schieben, Rücken gerade",
+   "Hüfte kräftig nach vorn strecken und den Po anspannen"
+  ],
+  "alias": [
+   "Cable Pull Through",
+   "Kabel Hüftstrecken",
+   "Pull Through Seil",
+   "Hip Hinge Kabel"
+  ],
+  "video": {
+   "quelle": "suche",
+   "id": "Pull-through am Kabel",
+   "kanal": "Suche auf YouTube"
+  }
+ },
+ {
+  "id": "hollow-body-hold",
+  "name": "Hollow Body Hold",
+  "nameEn": "Hollow Body Hold",
+  "pattern": "core_anti_extension",
+  "primaryMuscles": [
+   "Bauch",
+   "Hüftbeuger"
+  ],
+  "secondaryMuscles": [
+   "Rumpf"
+  ],
+  "equipment": "bodyweight",
+  "level": "intermediate",
+  "mechanics": "isometric",
+  "repRange": "20-45s",
+  "gruppe": "rumpf",
+  "steps": [
+   "Auf den Rücken legen, unteren Rücken fest in den Boden drücken",
+   "Arme gestreckt hinter den Kopf, Beine gestreckt",
+   "Schultern und Beine etwa eine Handbreit vom Boden heben, Körper bildet eine Banane",
+   "Position halten und ruhig weiteratmen"
+  ],
+  "alias": [
+   "Hollow Hold",
+   "Hohlkörper Halten",
+   "Hollow Position",
+   "Banane"
+  ],
+  "video": {
+   "quelle": "suche",
+   "id": "Hollow Body Hold",
+   "kanal": "Suche auf YouTube"
+  }
+ },
+ {
+  "id": "bird-dog",
+  "name": "Bird Dog",
+  "nameEn": "Bird Dog",
+  "pattern": "core_anti_rotation",
+  "primaryMuscles": [
+   "Rumpf",
+   "Rückenstrecker"
+  ],
+  "secondaryMuscles": [
+   "Gluteus",
+   "hintere Schulter"
+  ],
+  "equipment": "bodyweight",
+  "level": "beginner",
+  "mechanics": "isometric",
+  "repRange": "8-12",
+  "gruppe": "rumpf",
+  "steps": [
+   "Im Vierfüßlerstand, Hände unter den Schultern, Knie unter der Hüfte",
+   "Rücken neutral, Rumpf fest",
+   "Gegenüberliegenden Arm und Bein gleichzeitig strecken, bis sie auf Rückenhöhe sind",
+   "Kurz halten, zurückführen und die Seite wechseln"
+  ],
+  "alias": [
+   "Vierfüßler Heben",
+   "Birddog",
+   "Arm Bein Heben",
+   "Quadruped Arm Leg Raise"
+  ],
+  "video": {
+   "quelle": "suche",
+   "id": "Bird Dog",
+   "kanal": "Suche auf YouTube"
+  }
+ },
+ {
+  "id": "skater-jump",
+  "name": "Skater Jump (seitlicher Sprung)",
+  "nameEn": "Skater Jump",
+  "pattern": "plyometric",
+  "primaryMuscles": [
+   "Gluteus medius",
+   "Gluteus"
+  ],
+  "secondaryMuscles": [
+   "Quadrizeps",
+   "Waden",
+   "Adduktoren"
+  ],
+  "equipment": "bodyweight",
+  "level": "intermediate",
+  "mechanics": "compound",
+  "repRange": "6-10",
+  "gruppe": "beine",
+  "steps": [
+   "Auf einem Bein stehen, leicht gebeugt",
+   "Seitlich so weit wie möglich auf das andere Bein springen",
+   "Weich landen, Knie und Hüfte beugen und die Landung 1 Sekunde halten",
+   "Zurück zur Gegenseite springen"
+  ],
+  "alias": [
+   "Seitlicher Sprung",
+   "Lateral Bound",
+   "Schlittschuhsprung",
+   "Skaters"
+  ],
+  "video": {
+   "quelle": "suche",
+   "id": "Skater Jump (seitlicher Sprung)",
+   "kanal": "Suche auf YouTube"
+  }
+ },
+ {
+  "id": "beinbeugen-gleiter",
+  "name": "Beinbeugen mit Gleitern",
+  "nameEn": "Slider Leg Curl",
+  "pattern": "knee_flexion",
+  "primaryMuscles": [
+   "Beinbeuger",
+   "Gluteus"
+  ],
+  "secondaryMuscles": [
+   "Rückenstrecker",
+   "Rumpf"
+  ],
+  "equipment": "bodyweight",
+  "level": "intermediate",
+  "mechanics": "compound",
+  "repRange": "6-12",
+  "gruppe": "beine",
+  "steps": [
+   "Auf den Rücken legen, Fersen auf Gleitern oder Handtüchern auf glattem Boden, Hüfte hochdrücken",
+   "Körper bildet eine Linie von Schulter zu Knie",
+   "Fersen langsam nach vorn gleiten lassen und die Beine strecken",
+   "Fersen mit den Beinbeugern wieder heranziehen"
+  ],
+  "alias": [
+   "Slider Leg Curl",
+   "Hamstring Slides",
+   "Gleiter Beinbeuger",
+   "Handtuch Beinbeuger"
+  ],
+  "video": {
+   "quelle": "suche",
+   "id": "Beinbeugen mit Gleitern",
+   "kanal": "Suche auf YouTube"
+  }
+ },
+ {
+  "id": "schlitten-schieben",
+  "name": "Schlitten schieben",
+  "nameEn": "Sled Push",
+  "pattern": "carry",
+  "primaryMuscles": [
+   "Quadrizeps",
+   "Gluteus"
+  ],
+  "secondaryMuscles": [
+   "Waden",
+   "Rumpf",
+   "Schulter"
+  ],
+  "equipment": "sled",
+  "level": "beginner",
+  "mechanics": "compound",
+  "repRange": "10-30m",
+  "gruppe": "ganzkoerper",
+  "steps": [
+   "Hände hoch an die Griffe des beladenen Schlittens, Arme gestreckt, Körper in einer schrägen Linie",
+   "Aus dem Stand kräftig mit den Beinen losdrücken",
+   "Mit kurzen, schnellen Schritten schieben, der Rücken bleibt gerade",
+   "Nach der Strecke abbremsen und kontrolliert anhalten"
+  ],
+  "alias": [
+   "Sled Push",
+   "Prowler Push",
+   "Schlittenschieben",
+   "Prowler"
+  ],
+  "video": {
+   "quelle": "suche",
+   "id": "Schlitten schieben",
+   "kanal": "Suche auf YouTube"
+  }
+ },
+ {
+  "id": "kniebeugesprung",
+  "name": "Kniebeugesprung",
+  "nameEn": "Jump Squat",
+  "pattern": "plyometric",
+  "primaryMuscles": [
+   "Quadrizeps",
+   "Gluteus"
+  ],
+  "secondaryMuscles": [
+   "Waden",
+   "Rumpf"
+  ],
+  "equipment": "bodyweight",
+  "level": "intermediate",
+  "mechanics": "compound",
+  "repRange": "4-8",
+  "gruppe": "beine",
+  "steps": [
+   "Schulterbreit stehen, Hände vor der Brust oder hinter dem Kopf",
+   "Zügig in eine halbe Kniebeuge, Rücken gerade",
+   "Mit voller Kraft nach oben springen, Füße strecken",
+   "Weich über die Zehen und die Fersen landen und gleich abfedern"
+  ],
+  "alias": [
+   "Jump Squat",
+   "Sprungkniebeuge",
+   "Squat Jump",
+   "Kniebeuge mit Sprung"
+  ],
+  "video": {
+   "quelle": "suche",
+   "id": "Kniebeugesprung",
+   "kanal": "Suche auf YouTube"
+  }
  }
 ];
