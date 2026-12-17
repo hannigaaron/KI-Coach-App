@@ -37,6 +37,7 @@ export const GERAETE = {
   medicine_ball: "Medizinball",
   smith_machine: "Multipresse",
   equipment: "Ab Wheel",
+  sled: "Schlitten",
 };
 
 export const NIVEAUS = { beginner: "Einsteiger", intermediate: "Fortgeschritten", advanced: "Erfahren" };
