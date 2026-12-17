@@ -4905,6 +4905,16 @@ dieselbe Mahlzeit beim Aufteilen des Rests Snack und hier Mittagessen.
 Gerundet wird erst beim Anzeigen. Die Summe der Zeilen trifft damit die Zahl
 im Balken, und ein Test hält das für alle vier Werte fest.
 
+Seit Dezember 2026 sieht das Blatt aus wie das Tagebuch einer Ernährungs App:
+eine Gruppe je Mahlzeitart mit Name links und Wert plus Anteil rechts in der
+Akzentfarbe, darunter eine Karte mit einer Zeile je Posten (Bild, Name,
+Menge, Wert). Einträge gleicher Art stehen in einer Gruppe, zwei Mittagessen um
+14:46 hießen vorher zweimal "Mittagessen". Das Bild kommt von `postenBild`,
+ohne Foto steht der Anfangsbuchstabe auf der Farbe des Hauptmakros. Ändern und
+Löschen stehen je Eintrag klein am Ende der Karte. Nach Lebensmittel steht in
+einer eigenen Karte. Vorlage war ein Screenshot von Virtuagym Food, übernommen
+ist die Ordnung, nicht deren Farben oder Bilder.
+
 Jede Mahlzeit im Blatt trägt "Ändern" und "Löschen", jede Zeile in den
 Listen auf Heute und unter Mahlzeiten ein Kreuz. Im Betrieb stand eine
 falsche Mahlzeit mit allen Zahlen im Blatt, und der einzige Weg zum Editor

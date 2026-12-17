@@ -5846,3 +5846,29 @@ button.su-mini { min-height: 0; padding: 6px 14px; font-size: 16px; }
 .su-vorschlag-zeile { display: flex; align-items: flex-start; gap: var(--s-3); padding: 10px 0; border-top: 1px solid var(--linie); }
 .su-vorschlag-zeile > div { flex: 1; display: flex; flex-direction: column; gap: 4px; }
 .su-erinnern input[type="checkbox"] { flex: none; width: 22px; height: 22px; padding: 0; }
+
+/* Woher kommt das: Gruppen je Mahlzeit mit einer Karte, Zeile je Posten. */
+.hk-liste li.hk-gruppe { padding: 0; border-bottom: 0; margin-bottom: var(--s-5); }
+.hk-gruppenkopf { display: flex; align-items: baseline; justify-content: space-between; gap: var(--s-3); margin: 0 var(--s-1) var(--s-2); }
+.hk-gruppenkopf h4 { margin: 0; font-family: var(--schrift-display); font-size: var(--t-lg, 18px); font-weight: 600; color: var(--text); }
+.hk-gruppenkopf span { color: var(--hk-ton, var(--accent)); font-weight: 600; font-size: var(--t-sm); font-variant-numeric: tabular-nums; white-space: nowrap; }
+:root[data-theme="light"] .hk-gruppenkopf span { color: var(--brand-text, var(--accent)); }
+@media (prefers-color-scheme: light) { :root:not([data-theme="dark"]) .hk-gruppenkopf span { color: var(--brand-text, var(--accent)); } }
+.hk-gruppenkopf span em { font-style: normal; color: var(--muted); font-weight: 500; margin-left: 4px; }
+.hk-karte { background: var(--erhoben); border-radius: var(--r-lg); box-shadow: var(--schatten-1); padding: var(--s-1) var(--s-4); }
+.hk-eintrag.folge { border-top: 1px solid var(--linie); margin-top: var(--s-1); }
+.hk-posten { display: flex; align-items: center; gap: var(--s-3); padding: var(--s-3) 0; }
+.hk-posten + .hk-posten { border-top: 1px solid var(--linie); }
+.hk-posten .me-bild { width: 44px; height: 44px; border-radius: 10px; flex: none; margin: 0; }
+.hk-posten-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.hk-posten-text b { font-weight: 600; font-size: var(--t-md, 16px); overflow-wrap: anywhere; line-height: 1.25; }
+.hk-posten-text span { color: var(--muted); font-size: var(--t-sm); }
+.hk-posten-wert { font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; text-align: right; }
+.hk-posten-wert small { color: var(--muted); font-weight: 500; font-size: var(--t-sm); margin-left: 3px; }
+.hk-fuss { display: flex; align-items: center; gap: var(--s-4); padding: var(--s-2) 0 var(--s-3); border-top: 1px solid var(--linie); color: var(--muted); font-size: var(--t-sm); }
+.hk-fuss span { flex: 1; }
+#hkMahlzeiten .hk-fuss button { min-height: 0; padding: 4px 0; border: 0; background: none; color: var(--text); font-family: var(--schrift-text); font-size: var(--t-sm); font-weight: 600; letter-spacing: normal; cursor: pointer; }
+#hkMahlzeiten .hk-fuss button.gefahr { color: var(--bad); }
+#hkLebensmittel { background: var(--erhoben); border-radius: var(--r-lg); box-shadow: var(--schatten-1); padding: 0 var(--s-4); }
+#hkLebensmittel li { padding: var(--s-3) 0; }
+#hkLebensmittel .hk-name { font-weight: 500; }

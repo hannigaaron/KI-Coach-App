@@ -4635,25 +4635,36 @@ function herkunftZeigen() {
     return;
   }
 
-  // Je Mahlzeit stehen alle vier Werte, der gewählte vorn und gross. Wer auf
-  // Protein getippt hat, will wissen, wie viel das Frühstück hatte, und im
-  // selben Blick, was es an Kalorien gekostet hat.
-  $("hkMahlzeiten").innerHTML = h.mahlzeiten.map((m) => {
+  // Wie im Tagebuch einer Ernährungs App: eine Gruppe je Mahlzeit, darin eine
+  // Karte mit einer Zeile je Posten, Bild links, Wert rechts. Mahlzeiten der
+  // gleichen Art stehen in einer Gruppe: zwei Einträge um 14:46 hießen vorher
+  // zweimal "Mittagessen". Ändern und Löschen gelten je Eintrag und stehen
+  // klein am Ende der Einträge, nicht als zwei Knöpfe über jeder Zeile.
+  const gruppen = [];
+  for (const m of h.mahlzeiten) {
     const art = m.art ? ART_NAME[m.art] : "Mahlzeit";
-    const wert = m[herkunftMakro];
-    return `<li>
-      <div class="hk-zeile">
-        <span class="hk-name">${escapeHtml(art)}<span class="hk-zeit">${escapeHtml(m.at)} Uhr</span></span>
-        <span class="hk-wert">${zahl(wert)} ${info.einheit}</span>
-        <span class="hk-anteil">${prozent(m.anteil)}</span>
-      </div>
-      <div class="hk-sub">${escapeHtml(m.titel)}</div>
-      <div class="hk-makros"><b>${zahl(m.kcal)}</b> kcal · Protein <b>${zahl(m.proteinG)}</b> g · Fett <b>${zahl(m.fatG)}</b> g · KH <b>${zahl(m.carbsG)}</b> g</div>
-      <div class="hk-spur"><i style="width:${(m.anteil * 100).toFixed(1)}%"></i></div>
-      <div class="hk-aktionen">
-        <button type="button" class="hk-aktion" data-hk-aendern="${escapeHtml(m.id)}">Ändern</button>
-        <button type="button" class="hk-aktion gefahr" data-hk-loeschen="${escapeHtml(m.id)}">Löschen</button>
-      </div>
+    let g = gruppen.find((x) => x.art === art);
+    if (!g) { g = { art, wert: 0, kcal: 0, anteil: 0, meals: [] }; gruppen.push(g); }
+    g.wert += m[herkunftMakro]; g.kcal += m.kcal; g.anteil += m.anteil; g.meals.push(m);
+  }
+  const einheitText = (v) => `${zahl(v)} ${info.einheit}`;
+  $("hkMahlzeiten").innerHTML = gruppen.map((g) => {
+    const karte = g.meals.map((m, i) => {
+      const daten = n.data.meals.find((x) => x.id === m.id);
+      const posten = (daten?.entries || []).map((e) => `<div class="hk-posten">
+        ${postenBild(e)}
+        <span class="hk-posten-text"><b>${escapeHtml(e.name || "Posten")}</b><span>${escapeHtml(e.quantity || "")}</span></span>
+        <span class="hk-posten-wert">${zahl(e[herkunftMakro])}<small>${info.einheit}</small></span>
+      </div>`).join("") || `<div class="hk-posten"><span class="hk-posten-text"><b>${escapeHtml(m.titel)}</b></span></div>`;
+      return `<div class="hk-eintrag${i > 0 ? " folge" : ""}">${posten}
+        <div class="hk-fuss"><span>${escapeHtml(m.at)} Uhr${herkunftMakro === "kcal" ? "" : ` · ${zahl(m.kcal)} kcal`}</span>
+          <button type="button" data-hk-aendern="${escapeHtml(m.id)}">Ändern</button>
+          <button type="button" class="gefahr" data-hk-loeschen="${escapeHtml(m.id)}">Löschen</button></div>
+      </div>`;
+    }).join("");
+    return `<li class="hk-gruppe">
+      <div class="hk-gruppenkopf"><h4>${escapeHtml(g.art)}</h4><span>${einheitText(g.wert)} <em>${prozent(g.anteil)}</em></span></div>
+      <div class="hk-karte">${karte}</div>
     </li>`;
   }).join("");
 
