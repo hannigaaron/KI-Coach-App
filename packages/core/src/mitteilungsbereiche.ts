@@ -23,8 +23,12 @@ export const BEREICH_ARTEN: Record<string, string[]> = {
   gewicht: ["rueckblick", "protein"],
 };
 
-/** Arten, die nie von der Auswahl abhängen. */
-export const IMMER_ERLAUBT = new Set(["eigene", "nachfrage", "kalender", "antwort", "ueberschneidung", "supplements"]);
+/**
+ * Arten, die nie von der Auswahl abhängen. `erfassen` und `ziel` sind der Grund,
+ * warum daevo sich überhaupt von selbst meldet: drei Abende und ein Anstoß je
+ * Woche höchstens, und mit "Impulse aus" kommen sie nicht.
+ */
+export const IMMER_ERLAUBT = new Set(["eigene", "nachfrage", "kalender", "antwort", "ueberschneidung", "supplements", "erfassen", "ziel"]);
 
 /** Nur bekannte Bereiche, ohne Doppelte, höchstens fünf. */
 export function bereicheBereinigen(ids: unknown): string[] {
