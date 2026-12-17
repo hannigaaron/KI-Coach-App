@@ -10,6 +10,7 @@
 		084CEA140E0B3E0F3A81DC4F /* AppIntents.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 97078DF3C7F2D80E7C93BD37 /* AppIntents.framework */; };
 		0BFB1BB24267B8498C447937 /* daevo Widget.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = C249443ED2E35A90466573E5 /* daevo Widget.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		2FAD9763203C412B000D30F8 /* config.xml in Resources */ = {isa = PBXBuildFile; fileRef = 2FAD9762203C412B000D30F8 /* config.xml */; };
+		4C5302FB8020F87496384EBE /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = FC4DB5573585BB62676B3FDF /* PrivacyInfo.xcprivacy */; };
 		4D22ABE92AF431CB00220026 /* CapApp-SPM in Frameworks */ = {isa = PBXBuildFile; productRef = 4D22ABE82AF431CB00220026 /* CapApp-SPM */; };
 		50379B232058CBB4000EE86E /* capacitor.config.json in Resources */ = {isa = PBXBuildFile; fileRef = 50379B222058CBB4000EE86E /* capacitor.config.json */; };
 		504EC3081FED79650016851F /* AppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 504EC3071FED79650016851F /* AppDelegate.swift */; };
@@ -99,6 +100,7 @@
 		D4E0A0012F00000000000020 /* TrainingWache.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TrainingWache.swift; sourceTree = "<group>"; };
 		D4E0A0012F00000000000022 /* SchlafWache.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SchlafWache.swift; sourceTree = "<group>"; };
 		D4E0A0012F00000000000031 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
+		FC4DB5573585BB62676B3FDF /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; includeInIndex = 1; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -130,6 +132,7 @@
 				04E98C40813B06EA09192474 /* DaevoWidget.swift */,
 				BD976345E58248D4BCD977F6 /* Info.plist */,
 				AAC87012613F1D7382A5F906 /* daevo Widget.entitlements */,
+				FC4DB5573585BB62676B3FDF /* PrivacyInfo.xcprivacy */,
 			);
 			name = "daevo Widget";
 			path = "../../widget/daevo Widget";
@@ -305,6 +308,7 @@
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				4C5302FB8020F87496384EBE /* PrivacyInfo.xcprivacy in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
