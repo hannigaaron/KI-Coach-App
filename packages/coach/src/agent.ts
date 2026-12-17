@@ -1,4 +1,4 @@
-import { erinnerungAus, planAenderungAus, kalenderAuftragAus, tagesfrageAus, tagAusText, ARTEN } from "@daevo/core";
+import { erinnerungAus, planAenderungAus, kalenderAuftragAus, tagesfrageAus, tagAusText, tagLang, ARTEN } from "@daevo/core";
 import type { KalenderAuftrag } from "@daevo/core";
 import type { PlanAenderung, TrainingType } from "@daevo/core";
 import { fehlerErklaerung } from "./fehler.js";
@@ -19,7 +19,7 @@ import { anhangBlock, ohneKaputteDenkbloecke, type Anhang, type ChatMessage, typ
  */
 
 /** Eine Übung, wie der Nutzer sie diktiert hat. Abgeglichen wird in der App. */
-export interface DiktatUebung { name: string; saetze?: number; wdh?: string; reserve?: number; superset?: string }
+export interface DiktatUebung { name: string; saetze?: number; wdh?: string; reserve?: number; pauseSek?: number; masse?: { last?: string; menge?: string }; superset?: string }
 
 /** Liest die diktierten Übungen aus der Eingabe eines Werkzeugs. Höchstens zwanzig. */
 export function diktatListe(v: unknown): DiktatUebung[] {
@@ -31,8 +31,22 @@ export function diktatListe(v: unknown): DiktatUebung[] {
       ...(Number(x.saetze) > 0 ? { saetze: Number(x.saetze) } : {}),
       ...(x.wdh != null && String(x.wdh).trim() ? { wdh: String(x.wdh).trim().slice(0, 10) } : {}),
       ...(x.reserve != null && Number.isFinite(Number(x.reserve)) ? { reserve: Number(x.reserve) } : {}),
+      ...((x.pause ?? x.pauseSek) != null && Number.isFinite(Number(x.pause ?? x.pauseSek)) ? { pauseSek: Number(x.pause ?? x.pauseSek) } : {}),
+      ...(x.masse && typeof x.masse === "object" ? { masse: { last: String((x.masse as Record<string, unknown>).last ?? ""), menge: String((x.masse as Record<string, unknown>).menge ?? "") } } : {}),
       ...(x.superset ? { superset: String(x.superset).slice(0, 60) } : {}),
     }));
+}
+
+/**
+ * Der Tag, nach dem eine Nachricht fragt, wenn es nicht heute ist. Der Agent
+ * schreibt ihn in den Prompt, damit Zeilen von heute nicht in der Antwort über
+ * morgen landen. "Guten Morgen" und "heute Morgen" sind kein Tag.
+ */
+export function fragetagAus(nachricht: string, jetzt: Date = new Date()): { tag: string; wort: string; lang: string } | undefined {
+  const heute = `${jetzt.getFullYear()}-${String(jetzt.getMonth() + 1).padStart(2, "0")}-${String(jetzt.getDate()).padStart(2, "0")}`;
+  const g = tagAusText(nachricht, heute);
+  if (!g || g.tag === heute) return undefined;
+  return { tag: g.tag, wort: g.wort, lang: tagLang(g.tag) };
 }
 
 export interface AgentContext {
@@ -74,6 +88,12 @@ export interface AgentActions {
   einkaufslisteAbhaken(input: { posten: string; stand: "gekauft" | "zuhause" | "offen" }): Promise<string>;
   einkaufslisteErgaenzen(input: { posten: string[] }): Promise<string>;
   trainingsplanAbrufen(input: { inTagen?: number }): Promise<string>;
+  /** Zeigt oder ändert die Supplements: anzeigen, hinzufuegen, aendern, entfernen. */
+  supplementsVerwalten?(input: { aktion: "anzeigen" | "hinzufuegen" | "aendern" | "entfernen"; name?: string; dosis?: string; uhrzeit?: string; erinnern?: boolean }): Promise<string>;
+  /** Sucht Ursachen schlechter Nächte und liefert Änderungen und Vorschläge. */
+  schlafAnalysieren?(): Promise<string>;
+  /** Ändert Pause, Sätze, Wiederholungen oder Reserve einer Übung im gespeicherten Trainingsplan. */
+  planUebungAendern?(input: { uebung: string; einheit?: string; pauseSek?: number; saetze?: number; wdh?: string; reserve?: number; masse?: { last?: string; menge?: string } }): Promise<string>;
   /**
    * Rechnet eine Einheit für heute aus Partien und Minuten, speichert sie und
    * macht sie im Chat startbar. Die Übungen kommen aus dem Rechenkern, nie aus
@@ -327,6 +347,7 @@ export class Agent {
       tag: params.kontext.tag,
       gedächtnis: params.kontext.gedächtnis,
       eigeneAnweisungen: params.kontext.eigeneAnweisungen,
+      fragetag: fragetagAus(params.nachricht),
     });
 
     // Anhänge stehen vor dem Text. Sonst liest das Modell die Frage, bevor es
@@ -980,6 +1001,38 @@ async function execute(
         }
         const ok = !text.startsWith(NICHT_GESPEICHERT);
         return ok ? { text, notiz: "Training für heute bereit" } : { text, fehler: true };
+      }
+      case "supplements_verwalten": {
+        if (!actions.supplementsVerwalten) return { text: "Das gibt es in dieser Fassung nicht.", fehler: true };
+        const erlaubt = ["anzeigen", "hinzufuegen", "aendern", "entfernen"] as const;
+        const aktion = erlaubt.find((a) => a === input.aktion) ?? "anzeigen";
+        const text = await actions.supplementsVerwalten({
+          aktion,
+          name: typeof input.name === "string" && input.name.trim() ? input.name.trim() : undefined,
+          dosis: typeof input.dosis === "string" && input.dosis.trim() ? input.dosis.trim() : undefined,
+          uhrzeit: typeof input.uhrzeit === "string" && input.uhrzeit.trim() ? input.uhrzeit.trim() : undefined,
+          erinnern: typeof input.erinnern === "boolean" ? input.erinnern : undefined,
+        });
+        if (text.startsWith(NICHT_GESPEICHERT)) return { text, fehler: true };
+        return aktion === "anzeigen" ? { text } : { text, notiz: "Supplements angepasst" };
+      }
+      case "schlaf_analysieren": {
+        if (!actions.schlafAnalysieren) return { text: "Das gibt es in dieser Fassung nicht.", fehler: true };
+        return { text: await actions.schlafAnalysieren() };
+      }
+      case "trainingsplan_uebung_aendern": {
+        if (!actions.planUebungAendern) return { text: "Das gibt es in dieser Fassung nicht.", fehler: true };
+        const zahl = (x: unknown) => (x === undefined || x === null || x === "" || !Number.isFinite(Number(x)) ? undefined : Number(x));
+        const text = await actions.planUebungAendern({
+          uebung: String(input.uebung ?? ""),
+          einheit: typeof input.einheit === "string" && input.einheit.trim() ? input.einheit.trim() : undefined,
+          pauseSek: zahl(input.pause),
+          saetze: zahl(input.saetze),
+          wdh: input.wdh != null && String(input.wdh).trim() ? String(input.wdh).trim() : undefined,
+          reserve: zahl(input.reserve),
+          masse: input.masse && typeof input.masse === "object" ? { last: String((input.masse as Record<string, unknown>).last ?? ""), menge: String((input.masse as Record<string, unknown>).menge ?? "") } : undefined,
+        });
+        return text.startsWith(NICHT_GESPEICHERT) ? { text, fehler: true } : { text, notiz: "Trainingsplan angepasst" };
       }
       case "trainingsplan_abrufen": {
         const inTagen = Number.isFinite(Number(input.inTagen)) ? clamp(Number(input.inTagen), 0, 6) : 0;
@@ -1770,6 +1823,16 @@ export async function runOffline(
     const antwort = await actions.lebensmittelAnlegen(neuesLm);
     const ok = !antwort.startsWith(NICHT_GESPEICHERT);
     return { text: antwort, ausgeführt: ok ? ["Lebensmittel angelegt"] : [], source: "offline" };
+  }
+
+  // Supplements zeigen und Schlaf analysieren, ohne Schlüssel. Hinzufügen und
+  // Ändern geht im Regelweg über die Seite Supplements: ein Satz wie "nimm
+  // Magnesium auf meine Liste" ist nicht eindeutig genug für eine Dosis.
+  if (actions.supplementsVerwalten && /\bsupplement\w*|\bnahrungsergaenzung\w*/.test(text) && /\b(zeig\w*|liste|anzeigen|was nehme|nehm ich|nehme ich|uebersicht)\b/.test(text)) {
+    return { text: await actions.supplementsVerwalten({ aktion: "anzeigen" }), ausgeführt: [], source: "offline" };
+  }
+  if (actions.schlafAnalysieren && /\bschlaf\w*/.test(text) && /\b(analys\w*|ursache\w*|woran liegt|warum schlaf\w*|wieso schlaf\w*|besser schlafen)\b/.test(text)) {
+    return { text: await actions.schlafAnalysieren(), ausgeführt: [], source: "offline" };
   }
 
   // "Meine Periode hat heute angefangen", "meine Tage sind vorbei", "hab

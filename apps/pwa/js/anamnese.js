@@ -1,5 +1,6 @@
 import { BODY_FAT_LEVELS, figurBild, skala, stufeText } from "./silhouette.js";
 import { UEBUNGEN } from "./uebungen-daten.js";
+import { supplementText, supplementsAusText } from "@daevo/core";
 
 /**
  * Der Anamnesebogen beim ersten Start.
@@ -294,6 +295,21 @@ export const SCHRITTE = [
       { id: "vegan", titel: "Vegan", text: "Rein pflanzlich", symbol: "keim" },
     ] }],
     tipp: { symbol: "regler", text: "Das lässt sich jederzeit im Chat ändern, ein Satz reicht." },
+  },
+  {
+    id: "supplements",
+    abschnitt: "Dein Alltag",
+    titel: "Nimmst du Supplements?",
+    text: "Schreib auf, was du nimmst, wie viel und wann, eins pro Zeile oder mit Komma. Zum Beispiel: Magnesium 200 mg um 21:30, Kreatin 5 g um 8 Uhr. Ohne Uhrzeit setze ich 21:30.",
+    felder: [
+      { art: "textarea", id: "supplementsText", label: "Was du nimmst", platzhalter: "Magnesium 200 mg um 21:30\nKreatin 5 g um 8 Uhr", optional: true },
+      { art: "auswahl", id: "supplementsErinnern", optional: true, optionen: [
+        { id: "ja", titel: "Ja, erinner mich daran", symbol: "uhr" },
+        { id: "nein", titel: "Nein, nur in der Liste", symbol: "haken" },
+      ] },
+    ],
+    knopfLeer: "Ich nehme keine, weiter",
+    tipp: { symbol: "idee", text: "Du änderst alles später unter Menü, Alltag, Supplements. Dort steht auch, was du heute schon genommen hast." },
   },
   {
     id: "allergien",
@@ -853,7 +869,9 @@ export function auswerten(antworten) {
     add("Hat einen eigenen Trainingsplan und will dabei bleiben.", "praeferenz", 4, ["training"]);
   }
 
-  return { profile, notizen, kraft, sessions, bereiche, planWunsch, vorrat: [...(antworten.vorrat || [])] };
+  const supplements = supplementsAusText(antworten.supplementsText, { erinnern: antworten.supplementsErinnern !== "nein", id: (i) => `anam${Date.now().toString(36)}${i}` });
+  if (supplements.length) add(`Nimmt Supplements: ${supplements.map((x) => supplementText(x)).join(", ")}.`, "fakt", 3, ["supplements", "routine"]);
+  return { profile, notizen, kraft, sessions, bereiche, planWunsch, vorrat: [...(antworten.vorrat || [])], supplements };
 }
 
 /** Nur Zahlen, alles andere fällt weg. Ohne jede Abweichung gibt es keine Korrektur. */

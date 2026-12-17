@@ -256,3 +256,22 @@ test("Ersatz: ein leerer Platz bekommt einen Vorschlag, Wünsche gelten, ohne Tr
   }
   assert.equal(ersatzVorschlag(planLeer(), "snack", 0, { ausschluss: ["vegan", "glutenfrei", "sojafrei", "nussfrei"], maxMinuten: 0 }, 1), null);
 });
+
+import { portionFuerZiel } from "./familienbuch.js";
+
+test("Portion nach Ziel: 3088 kcal gegen 1619 gibt Faktor 1,9, begrenzt, auf 0,05 gerundet", () => {
+  assert.equal(portionFuerZiel(1619, 3088), 1.9);
+  assert.equal(portionFuerZiel(1600, 1600), 1);
+  assert.equal(portionFuerZiel(1000, 9000), 3);
+  assert.equal(portionFuerZiel(3000, 500), 0.5);
+  assert.equal(portionFuerZiel(0, 3000), null);
+  assert.equal(portionFuerZiel(1600, 0), null);
+});
+
+test("Tisch: die Portion skaliert nur die Erwachsenen, Kinder bleiben bei 0,6", () => {
+  assert.equal(portionenFaktor({ erwachsene: 1, kinder: 0 }), 1);
+  assert.equal(portionenFaktor({ erwachsene: 1, kinder: 0, portion: 1.9 }), 1.9);
+  assert.equal(portionenFaktor({ erwachsene: 2, kinder: 1, portion: 1.5 }), 3.6);
+  assert.deepEqual(tischBereinigen({ erwachsene: 1, kinder: 0, portion: 9 }), { erwachsene: 1, kinder: 0, portion: 3 });
+  assert.deepEqual(tischBereinigen({ erwachsene: 1, kinder: 0, portion: "x" }), { erwachsene: 1, kinder: 0 });
+});

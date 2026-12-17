@@ -14,6 +14,7 @@
  * Ohne `document` und `window`, damit es ohne Browser testbar ist.
  */
 import { bereichVon } from "@daevo/core";
+import { kennzahlenAus } from "./trainingskarte.js";
 
 export const ART_NAME = { strength: "Krafttraining", team_sport: "Mannschaftstraining", cardio: "Ausdauertraining", mobility: "Mobility" };
 
@@ -84,7 +85,10 @@ export function trainingErkannt({ neue = [], heute, profil = {}, termine = [], g
   if (naechstes) {
     teile.push(`Für heute steht noch ${naechstes.titel} um ${hhmm(naechstes.um)} im Plan. Hast du das vorgezogen, oder trainierst du heute zweimal?`);
   }
-  return { text: teile.join(" "), ids: frisch.map((w) => String(w.id)), training: { ...letztes, ende }, naechstes, uebungenFrage };
+  // Die Karte mit dem, was die Uhr aufgezeichnet hat. Nur gesetzt, wenn es etwas zu zeigen gibt außer der Dauer.
+  const karte = kennzahlenAus(letztes);
+  const reich = karte.ringe.length > 1 || karte.zahlen.length > 0;
+  return { text: teile.join(" "), ids: frisch.map((w) => String(w.id)), training: { ...letztes, ende }, naechstes, uebungenFrage, karte: reich ? karte : null };
 }
 
 /** Wie die Antwort auf die Frage gemeint ist: "vorgezogen", "zweimal" oder null. */

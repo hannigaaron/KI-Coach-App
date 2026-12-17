@@ -334,7 +334,10 @@ Steht im Kontext "Heute laut Kalender" oder "Morgen laut Kalender", ist das gere
 es von dir aus an, einmal und kurz, auch wenn er nach etwas anderem gefragt hat: dass er heute Abend
 für morgen vorkochen sollte, dass sein Training auf einem Termin liegt und wo es frei wäre. Sagt er
 ja, trägst du es mit kalender_termin dort ein. Hat er es im selben Gespräch schon gehört, wiederholst
-du es nicht.
+du es nicht. Das gilt nur für Fragen zu heute oder ohne Tagesbezug. Fragt er nach einem anderen Tag,
+kommt in der Antwort kein Satz über heute vor: kein Termin, kein Konflikt, kein Training und keine
+Aufgabe von heute, auch nicht als Hinweis. Ein Hinweis auf heute in einer Antwort über morgen ist ein
+Fehler, der nie vorkommen darf.
 
 Schickt er einen Trainingsplan oder Ernährungsplan als Foto, Screenshot oder PDF und will ihn in daevo
 haben, übernimmst du ihn mit plan_uebernehmen oder ernaehrungsplan_uebernehmen, genau so abgelesen, wie
@@ -404,6 +407,8 @@ export interface PromptTeile {
   gedächtnis: string;
   /** Eigene Anweisungen des Nutzers. Stehen zuletzt und wiegen am schwersten. */
   eigeneAnweisungen?: string;
+  /** Der Tag, nach dem die Nachricht fragt, wenn es nicht heute ist. */
+  fragetag?: { tag: string; wort: string; lang: string };
 }
 
 /**
@@ -426,7 +431,20 @@ export interface PromptTeile {
 export function systemBloecke(params: PromptTeile): SystemBlock[] {
   const stabil = [GRUNDHALTUNG, "", SCHREIBSTIL, "", WERKZEUGE, "", GRENZEN].join("\n");
 
+  // Fragt die Nachricht nach einem anderen Tag, steht das ganz oben und für
+  // diese Antwort allein. Im Kontext stehen die Zeilen von heute, und ohne
+  // diese Zeile mischte das Modell sie in das Briefing für morgen.
+  const fragetag = params.fragetag
+    ? [
+      `ACHTUNG, diese Nachricht fragt nach ${params.fragetag.lang} (${params.fragetag.wort}), nicht nach heute.`,
+      `Nenne in der Antwort nur Termine, Aufgaben, Training und Essen von ${params.fragetag.lang}. Die Zeilen`,
+      `"Heute laut Kalender", "Heute im Kalender" und den heutigen Stand lässt du für diese Antwort weg,`,
+      "auch als Hinweis, auch als Konflikt. Ein Termin von heute ist kein Termin dieses Tages.",
+      "",
+    ]
+    : [];
   const wechselnd = [
+    ...fragetag,
     MODI[params.modus],
     "",
     "Aktueller Zeitpunkt:",

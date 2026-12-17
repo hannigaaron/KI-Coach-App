@@ -124,9 +124,16 @@ import { kontoSicherstellen, kontoToken } from "./konto.js";
 import { kiErlaubt } from "./einwilligung.js";
 import { funktionFrei } from "./abo-funktionen.js";
 import { NACHTRAG_TAGE, tageZurueck } from "./exif.js";
+import { schlafUrsachen, supplementLoeschen, supplementSpeichern, supplementText, supplementsBereinigen, supplementsNachZeit, zeitNormal } from "@daevo/core";
 import { eigeneLebensmittel, eigenerPosten, eigenesIn, lebensmittelSpeichern, rezeptGrenze, rezeptSpeichern } from "./bibliothek.js";
 import { newId, nowTime, store, todayIso } from "./storage.js";
 import { aktiverPlan, bestellteEinheit, planEinheitFuer } from "./vorhaben.js";
+import { gespeicherterPlan, uebungParameterSetzen } from "./plaene.js";
+import { schlafBasis } from "./schlafbasis.js";
+import { naechteAusSpeicher, ursachenText } from "./schlafursachen.js";
+import { LAST_EINHEITEN, MENGE_EINHEITEN, masseAus } from "./masse.js";
+const LAST_NAME = Object.fromEntries(Object.entries(LAST_EINHEITEN).map(([k, v]) => [k, v.name]));
+const MENGE_NAME = Object.fromEntries(Object.entries(MENGE_EINHEITEN).map(([k, v]) => [k, v.name]));
 import { randMitKalender } from "./mitteilungen.js";
 
 const WEEKDAYS = ["Sonntag", "Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag"];
@@ -758,9 +765,9 @@ function lageText() {
   // abends nach einem Rezept fragt, soll hören, dass morgen mittags keine
   // Lücke ist.
   const heuteBlick = vorausblickText(vorausblickFuer(todayIso()));
-  if (heuteBlick) zeilen.push(`Heute laut Kalender, gerechnet: ${heuteBlick}`);
+  if (heuteBlick) zeilen.push(`Heute (${tagLang(todayIso())}) laut Kalender, gerechnet: ${heuteBlick}`);
   const morgenBlick = vorausblickText(vorausblickFuer(tagPlusIso(todayIso(), 1)));
-  if (morgenBlick) zeilen.push(`Morgen laut Kalender, gerechnet: ${morgenBlick}`);
+  if (morgenBlick) zeilen.push(`Morgen (${tagLang(tagPlusIso(todayIso(), 1))}) laut Kalender, gerechnet: ${morgenBlick}`);
 
   // Der heutige Tagesablauf, falls ein Kalender verbunden ist. Ohne das müsste
   // der Coach für jede Frage nach Zeit erst ein Werkzeug rufen, und für die
@@ -769,7 +776,7 @@ function lageText() {
   if (heuteTermine.length > 0) {
     const a = ablaufFuer(todayIso());
     zeilen.push(
-      `Heute im Kalender: ${a.termine.length} Termine mit Uhrzeit, ${a.belegtMinuten} Minuten verplant, ` +
+      `Heute (${tagLang(todayIso())}) im Kalender: ${a.termine.length} Termine mit Uhrzeit, ${a.belegtMinuten} Minuten verplant, ` +
       `${Math.round(a.auslastung * 100)} Prozent des Wachtags. ` +
       (a.fokusblock ? `Längster freier Block ${uhrzeitVon(a.fokusblock.von)} bis ${uhrzeitVon(a.fokusblock.bis)}. ` : "") +
       "Für Details tagesablauf_planen benutzen.",
@@ -850,6 +857,21 @@ export function berichtTage(von, bis) {
 }
 
 /**
+ * Der erste Tag, ab dem Berichte zählen: der gesetzte Starttag (`settings.nutztSeit`),
+ * sonst der erste Tag mit einem Eintrag, sonst heute. Ein gesetzter Tag in der
+ * Zukunft gilt nicht.
+ */
+export function nutztSeit(heute = todayIso()) {
+  const gesetzt = store.getSettings().nutztSeit;
+  if (/^\d{4}-\d{2}-\d{2}$/.test(String(gesetzt ?? "")) && gesetzt <= heute) return gesetzt;
+  // Ein Health Abgleich schreibt Schlaf und Schritte bis zu zwei Jahre zurück.
+  // Als Beginn zählt erst ein Tag, an dem der Nutzer selbst etwas eingetragen hat.
+  const eigener = (t) => { const d = store.getDay(t); return (d.meals?.length || d.trainings?.length || d.checkins?.length || d.weightKg != null || d.waterMl > 0); };
+  const erster = store.allDays().filter((t) => t <= heute && eigener(t)).sort()[0];
+  return erster ?? heute;
+}
+
+/**
  * Die wählbaren Zeiträume.
  *
  * Woche und vier Wochen sind gleitend, sie enden heute. Ein Monat ist fest:
@@ -862,16 +884,21 @@ export function berichtTage(von, bis) {
  * benutzt wurde.
  */
 export function berichtZeitraeume(heute = todayIso()) {
+  const seit = nutztSeit(heute);
   const monate = new Set();
   for (const tag of store.allDays()) {
-    if (tag <= heute) monate.add(tag.slice(0, 7));
+    // Tage vor dem Start zählen nicht: Testdaten von vor dem Start machen aus
+    // dem Bericht sonst eine Liste von Monaten, in denen niemand daevo nutzte.
+    if (tag <= heute && tag >= seit) monate.add(tag.slice(0, 7));
   }
+  monate.add(seit.slice(0, 7));
   const NAMEN = ["Januar", "Februar", "März", "April", "Mai", "Juni",
     "Juli", "August", "September", "Oktober", "November", "Dezember"];
 
   return [
     { wert: "7", name: "Letzte Woche" },
     { wert: "28", name: "Letzte vier Wochen" },
+    ...(seit < heute ? [{ wert: "seit", name: "Seit ich daevo nutze" }] : []),
     ...[...monate].sort().reverse().map((m) => {
       const [jahr, monat] = m.split("-");
       // Der laufende Monat heisst so und trägt keine Jahreszahl: niemand
@@ -897,9 +924,16 @@ export function berichtFuer(wahl = "28", heute = todayIso()) {
   let vorherVon;
   let vorherBis;
 
-  if (/^\d{4}-\d{2}$/.test(String(wahl))) {
+  if (wahl === "seit") {
+    // Alles seit dem Start. Ein Vergleich mit "dem Zeitraum davor" gibt es
+    // nicht: davor war daevo nicht in Benutzung.
+    von = nutztSeit(heute);
+    bis = heute;
+  } else if (/^\d{4}-\d{2}$/.test(String(wahl))) {
     const [jahr, monat] = String(wahl).split("-").map(Number);
     von = `${wahl}-01`;
+    // Ein Monat beginnt nie vor dem Start.
+    if (von < nutztSeit(heute)) von = nutztSeit(heute);
     // Tag 0 des Folgemonats ist der letzte des gesuchten. Ein laufender Monat
     // endet heute: die Tage danach gibt es noch nicht, und sie als leer zu
     // zählen würde jeden Schnitt und jede Abdeckung verfälschen.
@@ -919,7 +953,7 @@ export function berichtFuer(wahl = "28", heute = todayIso()) {
   const z = dayNumbers(heute).targets;
   return bericht({
     tage: berichtTage(von, bis),
-    vorher: berichtTage(vorherVon, vorherBis),
+    vorher: wahl === "seit" ? undefined : berichtTage(vorherVon, vorherBis),
     ziele: { kcal: z.kcal, proteinG: z.proteinG, wasserMl: z.waterMl },
     von,
     bis,
@@ -2359,6 +2393,30 @@ function datumLang(tagIso) {
 }
 
 /** Das Training eines Tages für das Briefing, mit der Einheit aus dem gespeicherten Plan. */
+/**
+ * Was das iPhone Widget zusätzlich zu den Zahlen zeigen kann: die nächsten
+ * Termine, die To-dos in der Reihenfolge, in der daevo sie sortiert hat, und
+ * das Training des Tages. Das Widget rechnet nichts, es zeigt nur, was hier
+ * steht. Termine nur ab jetzt, höchstens fünf, To-dos höchstens fünf.
+ */
+export function widgetInhalt(jetzt = Date.now()) {
+  const heute = todayIso();
+  const uhr = (ms) => { const d = new Date(ms); return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`; };
+  const termine = termineFuer(heute)
+    .filter((t) => Number(t.bis ?? t.von) >= jetzt)
+    .sort((a, b) => a.von - b.von)
+    .slice(0, 5)
+    .map((t) => ({ uhrzeit: uhr(t.von), titel: String(t.titel || "Termin").slice(0, 60) }));
+  let todos = [];
+  try { todos = (aufgabenPlan(jetzt).heute || []).filter((a) => !a.erledigt).slice(0, 5).map((a) => String(a.text).slice(0, 80)); } catch { /* ohne Aufgaben bleibt die Liste leer */ }
+  let training = null;
+  try {
+    const t = trainingFuerBriefing(heute);
+    if (t && !t.gestrichen) training = { titel: String(t.titel).slice(0, 60), ...(t.um ? { uhrzeit: String(t.um) } : {}), erledigt: (store.getDay(heute).trainings || []).length > 0 };
+  } catch { /* ohne Training bleibt das Feld leer */ }
+  return { termine, todos, ...(training ? { training } : {}) };
+}
+
 function trainingFuerBriefing(tagIso) {
   const profile = store.getProfile();
   const wochentag = new Date(`${tagIso}T12:00:00`).getDay();
@@ -2535,7 +2593,7 @@ export function tagesbriefingFuer(artVorgabe = "morgen", jetzt = Date.now(), fue
     ablauf: hatKalender ? ablaufFuer(tag) : null,
     essen: tagesessenFuer(tag, jetzt),
     vorausblick: hatKalender && profile
-      ? vorausblick({ morgen: ablaufFuer(tag), termine: store.getKalender().termine, profile, fuer: tag === heute ? "heute" : "morgen" })
+      ? vorausblick({ morgen: ablaufFuer(tag), termine: store.getKalender().termine, profile, fuer: tag === heute ? "heute" : "morgen", tagName: tag === heute || tag === tagVerschieben(heute, 1) ? undefined : tagWort(tag, heute) })
       : null,
     training: trainingFuerBriefing(tag),
     aufgaben,
@@ -4673,6 +4731,63 @@ export function buildActions({ onChange, anhaenge = [], anbieter = provider() } 
       return zeilen.join("\n");
     },
 
+    async supplementsVerwalten({ aktion, name, dosis, uhrzeit, erinnern } = {}) {
+      const liste = supplementsBereinigen(store.getSettings().supplements);
+      const gleich = (a, b) => foldUmlauts(String(a).toLowerCase()) === foldUmlauts(String(b).toLowerCase());
+      const speichern = (neu) => { store.setSettings({ ...store.getSettings(), supplements: neu }); changed(); };
+      if (aktion === "anzeigen") {
+        if (!liste.length) return "Du hast noch keine Supplements eingetragen. Sag mir, was du nimmst, wie viel und wann, oder trag es unter Menü, Alltag, Supplements ein.";
+        return `Deine Supplements:\n${supplementsNachZeit(liste).map((g) => `- ${g.zeit}: ${g.eintraege.map((e) => `${supplementText(e)}${e.erinnern ? "" : " (ohne Erinnerung)"}`).join(", ")}`).join("\n")}`;
+      }
+      if (!name) return `${NICHT_GESPEICHERT} Welches Supplement?`;
+      const treffer = liste.find((x) => gleich(x.name, name));
+      if (aktion === "entfernen") {
+        if (!treffer) return `${NICHT_GESPEICHERT} ${name} steht nicht auf deiner Liste.`;
+        speichern(supplementLoeschen(liste, treffer.id));
+        return `${treffer.name} ist von deiner Liste.`;
+      }
+      const zeit = uhrzeit === undefined ? undefined : zeitNormal(uhrzeit);
+      if (uhrzeit !== undefined && !zeit) return `${NICHT_GESPEICHERT} Die Uhrzeit ${uhrzeit} verstehe ich nicht. Nenn sie als 21:30.`;
+      if (aktion === "aendern") {
+        if (!treffer) return `${NICHT_GESPEICHERT} ${name} steht nicht auf deiner Liste.`;
+        speichern(supplementSpeichern(liste, { ...treffer, ...(dosis !== undefined ? { dosis } : {}), ...(zeit ? { zeit } : {}), ...(erinnern !== undefined ? { erinnern } : {}) }));
+        return `Geändert: ${supplementText({ ...treffer, ...(dosis !== undefined ? { dosis } : {}) })} um ${zeit ?? treffer.zeit}${(erinnern ?? treffer.erinnern) ? ", mit Erinnerung" : ", ohne Erinnerung"}.`;
+      }
+      // hinzufuegen
+      const neu = { id: newId(), name, dosis: dosis ?? "", zeit: zeit ?? "21:30", erinnern: erinnern ?? true };
+      speichern(supplementSpeichern(liste, neu));
+      return `Auf deiner Liste: ${supplementText(neu)} um ${neu.zeit}${neu.erinnern ? ", mit Erinnerung" : ", ohne Erinnerung"}.`;
+    },
+
+    async schlafAnalysieren() {
+      const n = naechteAusSpeicher(store, todayIso());
+      const r = schlafUrsachen(n);
+      if (!r) {
+        return n.length < 10
+          ? `Dafür brauche ich mindestens zehn Nächte mit Schlafdaten, bisher sind es ${n.length}. Schlafdaten kommen aus Apple Health.`
+          : "Dein Schlaf war in den letzten Nächten nicht zwei Mal in Folge schlechter als dein Schnitt. Da gibt es nichts zu suchen.";
+      }
+      return ursachenText(r, store.getProfile()?.sleepTime || "23:00");
+    },
+
+    async planUebungAendern(eingabe) {
+      const plan = gespeicherterPlan(store.getSettings().plan);
+      if (!plan) return `${NICHT_GESPEICHERT} Es ist noch kein Trainingsplan gespeichert. Leg unter Training einen an, dann ändere ich ihn.`;
+      const r = uebungParameterSetzen(plan, eingabe);
+      if (r.fehler) return `${NICHT_GESPEICHERT} ${r.fehler}`;
+      store.setSettings({ ...store.getSettings(), plan: r.plan });
+      changed();
+      const was = [
+        r.aenderung.pauseSek ? `Pause ${r.aenderung.pauseSek >= 90 ? `${String(r.aenderung.pauseSek / 60).replace(".", ",")} Minuten` : `${r.aenderung.pauseSek} Sekunden`}` : "",
+        r.aenderung.saetze ? `${r.aenderung.saetze} Sätze` : "",
+        r.aenderung.wdh ? `${r.aenderung.wdh} Wiederholungen` : "",
+        r.aenderung.reserve !== undefined ? `${r.aenderung.reserve} in Reserve` : "",
+        r.aenderung.masse ? `Maße ${LAST_NAME[r.aenderung.masse.last]} und ${MENGE_NAME[r.aenderung.masse.menge]}` : "",
+      ].filter(Boolean).join(", ");
+      const wo = r.geaendert.map((g) => `${g.name} (${g.einheit})`).join(", ");
+      return `Im Plan gespeichert: ${was}. Geändert bei: ${wo}.`;
+    },
+
     async trainingsplanAbrufen({ inTagen = 0 } = {}) {
       const d = new Date(`${todayIso()}T12:00:00`);
       d.setDate(d.getDate() + inTagen);
@@ -5312,7 +5427,19 @@ export function wochenrueckblickFuer(heute = todayIso()) {
         : null,
     });
   }
-  return wochenrueckblick(tage, { art, ziel: store.getProfile()?.goal });
+  // Der eigene Schnitt der 30 Tage vor dieser Woche, nicht mit ihr.
+  const profil = store.getProfile() ?? {};
+  const basis = schlafBasis(wochenbeginn(heute), (t) => {
+    const g = store.getDay(t).gesundheit;
+    if (!g) return null;
+    if (g.nacht) {
+      const w = schlafwert({ tag: t, ...g.nacht }, schlafZiel(tagesrandFuer(profil, vorher(t)).sleepTime, tagesrandFuer(profil, t).wakeTime));
+      // Unter einer Stunde gibt `schlafwert` null: dann zählt die Dauer allein.
+      return w ? { min: w.schlafMin } : (Number.isFinite(g.schlafMinuten) ? { min: g.schlafMinuten } : null);
+    }
+    return Number.isFinite(g.schlafMinuten) ? { min: g.schlafMinuten } : null;
+  });
+  return wochenrueckblick(tage, { art, ziel: store.getProfile()?.goal, basis: { schlafMin: basis.min?.schnitt ?? null } });
 }
 
 /**
@@ -5564,6 +5691,10 @@ export function einheitAusDiktat(posten, wunsch = {}, basis = []) {
     const saetze = zahl(roh.saetze, 1, 10);
     const wdh = wdhText(roh.wdh);
     const reserve = zahl(roh.reserve, 0, 5) ?? (Number(roh.reserve) === 0 ? 0 : null);
+    const pause = zahl(roh.pauseSek ?? roh.pause, 15, 600);
+    if (pause) p.pauseSek = pause;
+    const masse = masseAus(roh.masse);
+    if (masse) p.masse = masse;
     if (saetze) p.saetze = saetze;
     if (wdh) p.wdh = wdh;
     if (reserve !== null) p.reserve = reserve;
@@ -5651,7 +5782,7 @@ async function eigeneEinheitSpeichern({ tag, zukunft, um, jetzt, uebungen, hinzu
   const log = Array.isArray(s.trainingslog) ? s.trainingslog : [];
   for (const p of einheit.positionen) {
     const st = nachId.has(p.id) ? steigerung(letzteEinheit(log, p.id, tag), p.wdh, p.reserve) : null;
-    zeilen.push(`- ${p.name}: ${p.saetze} x ${p.wdh}, ${p.reserve} in Reserve${supersatzZusatz(p, einheit.positionen)}${st ? `. ${st.text}` : ""}`);
+    zeilen.push(`- ${p.name}: ${p.saetze} x ${p.wdh}, Pause ${p.pauseSek} s, ${p.reserve} in Reserve${supersatzZusatz(p, einheit.positionen)}${st ? `. ${st.text}` : ""}`);
   }
   for (const c of cardioNeu) zeilen.push(`- ${cardioText(c)}`);
   // Die Einheit bleibt, wie er sie gesagt hat. Fehlt ein Teil des Muskels,

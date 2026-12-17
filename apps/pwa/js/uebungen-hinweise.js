@@ -144,4 +144,10 @@ export const ACHTUNG = {
   "seagull-row-langhantel": "Die Brust bleibt auf der Bank, breit greifen und die Ellbogen nach außen.",
   "latziehen-einarmig-kniend": "Der Ellbogen zieht zum Becken, der Oberkörper dreht nicht mit.",
   "trizeps-kabel-ueberkreuz": "Die Ellbogen bleiben auf Kopfhöhe, nur die Unterarme strecken.",
+  "landmine-press-einarmig": "Nicht ins Hohlkreuz lehnen, der Rumpf bleibt gerade und die Schulter bleibt unten.",
+  "ausfallschritt-rueckwaerts": "Das Gewicht bleibt auf dem vorderen Bein, das vordere Knie fällt nicht nach innen.",
+  "pendlay-row": "Der Oberkörper bleibt waagerecht und starr, die Stange startet jedes Mal tot vom Boden.",
+  "push-press": "Der Schwung kommt aus den Beinen, der Kopf geht kurz zurück und die Stange läuft in einer senkrechten Linie.",
+  "copenhagen-plank": "Die Hüfte bleibt oben und der Körper eine gerade Linie, nicht nach vorn oder hinten kippen.",
+  "hip-thrust-einbeinig": "Das Becken bleibt waagerecht und dreht nicht zur Seite, oben den Po anspannen und nicht ins Hohlkreuz gehen.",
 };

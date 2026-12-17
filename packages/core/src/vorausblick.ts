@@ -114,11 +114,14 @@ export function vorausblick(p: {
    * "nimm dir etwas mit".
    */
   fuer?: "morgen" | "heute";
+  /** Wort für einen anderen Tag, etwa "Freitag" oder "übermorgen": ersetzt "morgen" in den Sätzen. */
+  tagName?: string;
 }): Vorausblick | null {
   const { morgen, termine, profile } = p;
   const heute = p.fuer === "heute";
-  const Tag = heute ? "Heute" : "Morgen";
-  const tag = heute ? "heute" : "morgen";
+  const wort = heute ? "heute" : (p.tagName?.trim() || "morgen");
+  const tag = wort;
+  const Tag = wort[0]!.toUpperCase() + wort.slice(1);
   // Ohne einen einzigen Termin weiss der Kalender nichts über morgen. Ein
   // leerer Tag ist hier keine Aussage, ein nicht verbundener Kalender auch
   // nicht.
@@ -133,7 +136,7 @@ export function vorausblick(p: {
       art: "vorkochen",
       text: heute
         ? "Heute hast du weder mittags noch abends eine Lücke zum Essen. Pack dir zwei Mahlzeiten ein, bevor du losgehst."
-        : "Morgen hast du weder mittags noch abends eine Lücke zum Essen. Koch heute Abend doppelt und pack "
+        : `${Tag} hast du weder mittags noch abends eine Lücke zum Essen. Koch heute Abend doppelt und pack `
           + "zwei Portionen ein, sonst fallen beide Mahlzeiten aus und der späte Abend wird zu groß.",
       kurz: "Keine Lücke zum Essen",
       tun: heute ? "Zwei Mahlzeiten einpacken" : "Heute Abend doppelt kochen",
@@ -143,7 +146,7 @@ export function vorausblick(p: {
       art: "vorkochen",
       text: heute
         ? "Heute hast du zwischen 11 und 15 Uhr keine 20 Minuten frei. Nimm dir etwas mit oder iss vor 11 Uhr."
-        : "Morgen hast du zwischen 11 und 15 Uhr keine 20 Minuten frei. Koch heute Abend eine Portion mehr "
+        : `${Tag} hast du zwischen 11 und 15 Uhr keine 20 Minuten frei. Koch heute Abend eine Portion mehr `
           + "und nimm sie mit.",
       kurz: "Mittags keine Lücke",
       tun: heute ? "Etwas mitnehmen" : "Eine Portion mehr kochen",
@@ -153,8 +156,8 @@ export function vorausblick(p: {
       art: "vorkochen",
       text: heute
         ? "Heute hast du zwischen 17 und 21 Uhr keine halbe Stunde frei. Iss vorher etwas Richtiges oder nimm dir etwas mit."
-        : "Morgen hast du zwischen 17 und 21 Uhr keine halbe Stunde frei. Bereite das Abendessen heute vor, "
-          + "dann steht es morgen in fünf Minuten auf dem Tisch.",
+        : `${Tag} hast du zwischen 17 und 21 Uhr keine halbe Stunde frei. Bereite das Abendessen heute vor, `
+          + `dann steht es ${tag} in fünf Minuten auf dem Tisch.`,
       kurz: "Abends keine Lücke",
       tun: heute ? "Vorher richtig essen" : "Abendessen heute vorbereiten",
     });

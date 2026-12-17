@@ -59,11 +59,65 @@ final class SchlafWache {
             self.morgenNah(jetzt) { nah in
                 if nah { fertig(); return }
                 defaults.set(heute, forKey: self.schluessel)
-                self.melden(heute)
-                fertig()
+                // Zwei schlechte Nächte in Folge: statt "Deine Nacht ist da" die Mitteilung,
+                // dass daevo den Schlaf angesehen hat. Eine Mitteilung am Morgen, nie zwei.
+                self.zweiSchlechte(typ) { schlecht in
+                    if schlecht { self.analyseMelden(heute) } else { self.melden(heute) }
+                    fertig()
+                }
             }
         }
         store.execute(abfrage)
+    }
+
+    /// Der Schlaf der letzten Tage in Minuten je Nacht, nach dem Tag des Aufwachens.
+    /// Gleich gerechnet wie `GesundheitPlugin`: nur Proben, die Schlaf sind
+    /// (`schlafWerte`, auch auf iOS 15), überlappende Zeiten verschiedener Quellen
+    /// zu einer Zeit vereinigt, damit Watch und Oura dieselbe Nacht nicht doppelt
+    /// zählen. Die Nacht gehört zu dem Tag, an dem ihr Ende plus zwölf Stunden
+    /// liegt: ein Wachliegen um 23:50 trennt sie nicht in zwei Tage.
+    private func naechte(_ typ: HKCategoryType, _ antwort: @escaping ([(tag: String, minuten: Double)]) -> Void) {
+        let ende = Date()
+        let tagesanfang = Calendar.current.startOfDay(for: ende)
+        let anfang = Calendar.current.date(byAdding: .day, value: -15, to: tagesanfang) ?? ende
+        let filter = HKQuery.predicateForSamples(withStart: anfang, end: ende)
+        let abfrage = HKSampleQuery(sampleType: typ, predicate: filter, limit: HKObjectQueryNoLimit, sortDescriptors: nil) { [weak self] _, proben, _ in
+            guard let self, let proben = proben as? [HKCategorySample] else { antwort([]); return }
+            let werte = GesundheitPlugin.schlafWerte()
+            let sortiert = proben.filter { werte.contains($0.value) }.sorted { $0.startDate < $1.startDate }
+            var zusammen: [(Date, Date)] = []
+            for p in sortiert {
+                if let letzter = zusammen.last, p.startDate <= letzter.1 {
+                    zusammen[zusammen.count - 1].1 = max(letzter.1, p.endDate)
+                } else {
+                    zusammen.append((p.startDate, p.endDate))
+                }
+            }
+            var jeTag: [String: Double] = [:]
+            for (von, bis) in zusammen {
+                jeTag[self.tagText(bis.addingTimeInterval(12 * 3600)), default: 0] += bis.timeIntervalSince(von) / 60
+            }
+            antwort(jeTag.map { (tag: $0.key, minuten: $0.value) }.sorted { $0.tag < $1.tag })
+        }
+        store.execute(abfrage)
+    }
+
+    /// Waren die letzten zwei Nächte beide deutlich schlechter als die bis zu zehn davor?
+    /// Dieselbe Regel wie `schlechteNacht` im Kern: 45 Minuten oder 10 Prozent darunter,
+    /// mindestens sieben Nächte als Maßstab. Hier wird nur entschieden, OB die Mitteilung
+    /// kommt. Die Ursache sucht die Web Ansicht beim Tipp: Essen und Training dieser Abende
+    /// liegen nur dort. Zwei Fassungen derselben Schwelle können sich trennen, deshalb
+    /// antwortet die App auf den Tipp auch dann, wenn sie anders rechnet.
+    private func zweiSchlechte(_ typ: HKCategoryType, _ antwort: @escaping (Bool) -> Void) {
+        naechte(typ) { liste in
+            guard liste.count >= 9 else { antwort(false); return }
+            let letzte = Array(liste.suffix(2))
+            let davor = Array(liste.dropLast(2).suffix(10))
+            guard davor.count >= 7, letzte.allSatisfy({ $0.minuten > 0 }) else { antwort(false); return }
+            let schnitt = davor.reduce(0) { $0 + $1.minuten } / Double(davor.count)
+            let schwelle = max(45, schnitt * 0.1)
+            antwort(letzte.allSatisfy { schnitt - $0.minuten >= schwelle })
+        }
     }
 
     /// Ob eine Mitteilung der Art `morgen` in den letzten oder nächsten zwei Stunden liegt.
@@ -85,6 +139,15 @@ final class SchlafWache {
                 antwort(gleich)
             }
         }
+    }
+
+    private func analyseMelden(_ heute: String) {
+        let inhalt = UNMutableNotificationContent()
+        inhalt.title = "Ich habe deinen Schlaf analysiert"
+        inhalt.body = "Zwei Nächte in Folge schlechter als sonst. Tipp hier, dann sage ich dir, woran es liegen könnte und was du probieren kannst."
+        inhalt.sound = .default
+        inhalt.userInfo = ["art": "schlafanalyse"]
+        UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: "daevo.schlafanalyse.\(heute)", content: inhalt, trigger: nil))
     }
 
     private func melden(_ heute: String) {

@@ -863,7 +863,10 @@ export const AGENT_TOOLS: ToolDefinition[] = [
       "Nennt der Nutzer selbst Übungen, Sätze, Wiederholungen oder einen Supersatz, baut uebungen genau diese Einheit, in " +
       "seiner Reihenfolge und mit seinen Zahlen, ohne Partien. Jede genannte Übung einzeln, auch Wiederholungen derselben " +
       "Übung nicht zusammenfassen, und nichts weglassen oder dazuerfinden. Sagt er nur, dass etwas dazukommt oder sich " +
-      "eine Satzzahl ändert, hinzufuegen statt uebungen. Ausdauer wie Fahrrad oder Laufband gehört in cardio und nie in uebungen.",
+      "eine Satzzahl ändert, hinzufuegen statt uebungen. Pausen zwischen den Sätzen setzt du mit pause an der Übung, in Sekunden, " +
+      "auch bei hinzufuegen für eine Übung, die schon in der Einheit steht. Sag nie, dass du eine Pause nicht hinterlegen kannst. " +
+      "Gilt eine Änderung dauerhaft für den Plan, nimmst du trainingsplan_uebung_aendern. " +
+      "Ausdauer wie Fahrrad oder Laufband gehört in cardio und nie in uebungen.",
     input_schema: {
       type: "object",
       properties: {
@@ -888,6 +891,8 @@ export const AGENT_TOOLS: ToolDefinition[] = [
               saetze: { type: "number", description: "Sätze, nur wenn genannt." },
               wdh: { type: "string", description: "Wiederholungen, \"8\" oder \"8-12\", nur wenn genannt." },
               reserve: { type: "number", description: "Wiederholungen in Reserve, nur wenn genannt." },
+              pause: { type: "number", description: "Pause zwischen den Sätzen in Sekunden, 15 bis 600, nur wenn genannt: \"90 Sekunden\" ist 90, \"2 Minuten\" ist 120." },
+              masse: { type: "object", description: "Was die Spalten bedeuten, wenn nicht Kilo und Wiederholungen. last: kg, ohne, stufe (Intensität), kmh, km oder watt. menge: wdh, sek, min oder m. Beispiele: Plank 60 Sekunden ist last ohne, menge sek und wdh \"60\". Ergometer 20 Minuten auf Stufe 12 ist last stufe, menge min und wdh \"20\". Nur setzen, wenn der Nutzer Zeit, Dauer oder Intensität statt Kilo und Wiederholungen meint.", properties: { last: { type: "string", enum: ["kg", "ohne", "stufe", "kmh", "km", "watt"] }, menge: { type: "string", enum: ["wdh", "sek", "min", "m"] } } },
               superset: { type: "string", description: "Name der Partnerübung, wenn beide im Supersatz laufen. An beiden Übungen setzen." },
             },
             required: ["name"],
@@ -899,7 +904,8 @@ export const AGENT_TOOLS: ToolDefinition[] = [
           items: {
             type: "object",
             properties: {
-              name: { type: "string" }, saetze: { type: "number" }, wdh: { type: "string" }, reserve: { type: "number" }, superset: { type: "string" },
+              name: { type: "string" }, saetze: { type: "number" }, wdh: { type: "string" }, reserve: { type: "number" }, pause: { type: "number", description: "Pause zwischen den Sätzen in Sekunden, 15 bis 600, nur wenn genannt: \"90 Sekunden\" ist 90, \"2 Minuten\" ist 120." },
+              masse: { type: "object", description: "Was die Spalten bedeuten, wenn nicht Kilo und Wiederholungen. last: kg, ohne, stufe (Intensität), kmh, km oder watt. menge: wdh, sek, min oder m. Beispiele: Plank 60 Sekunden ist last ohne, menge sek und wdh \"60\". Ergometer 20 Minuten auf Stufe 12 ist last stufe, menge min und wdh \"20\". Nur setzen, wenn der Nutzer Zeit, Dauer oder Intensität statt Kilo und Wiederholungen meint.", properties: { last: { type: "string", enum: ["kg", "ohne", "stufe", "kmh", "km", "watt"] }, menge: { type: "string", enum: ["wdh", "sek", "min", "m"] } } }, superset: { type: "string" },
             },
             required: ["name"],
           },
@@ -915,6 +921,60 @@ export const AGENT_TOOLS: ToolDefinition[] = [
         },
       },
       required: [],
+    },
+  },
+  {
+    name: "supplements_verwalten",
+    description:
+      "Zeigt oder ändert die Supplements des Nutzers: was er nimmt, wie viel und um wie viel Uhr, und ob daevo daran erinnert. " +
+      "anzeigen: die Liste nennen. hinzufuegen: ein neues eintragen, zum Beispiel 'Magnesium 200 mg um 21:30'. " +
+      "aendern: Dosis, Uhrzeit oder Erinnerung eines bestehenden ändern, name nennt es. entfernen: von der Liste nehmen. " +
+      "Nicht nach Erlaubnis fragen, speichern und sagen, was jetzt gilt. Dosierungen aus eigenem Wissen schlägst du nie vor: " +
+      "für Empfehlungen gibt es schlaf_analysieren, dessen Tabelle hat Quelle und Grenze. Nennt der Nutzer selbst eine Dosis, trägst du sie ein.",
+    input_schema: {
+      type: "object",
+      properties: {
+        aktion: { type: "string", enum: ["anzeigen", "hinzufuegen", "aendern", "entfernen"] },
+        name: { type: "string", description: "Name des Supplements, so wie gesagt." },
+        dosis: { type: "string", description: "Wie viel, als Text: \"200 mg\", \"3 g\", \"2 Kapseln\". Nur wenn genannt." },
+        uhrzeit: { type: "string", description: "HH:MM. Ohne Angabe bei hinzufuegen 21:30." },
+        erinnern: { type: "boolean", description: "true, wenn daevo erinnern soll, false, wenn nicht. Ohne Angabe bei hinzufuegen true." },
+      },
+      required: ["aktion"],
+    },
+  },
+  {
+    name: "schlaf_analysieren",
+    description:
+      "Sucht in den Daten des Nutzers, woran schlechte Nächte liegen könnten: spätes Einschlafen, spätes Essen, spätes Training. " +
+      "Liefert dazu Änderungen für Abendroutine, Essen und Tagesplanung und, als Orientierung mit Quelle, Dosis und Uhrzeit " +
+      "passender Supplements. Nehmen, wenn der Nutzer fragt, warum er schlecht schläft, was er für besseren Schlaf tun oder nehmen soll, " +
+      "oder wenn er von schlechten Nächten erzählt. Es braucht zehn Nächte mit Schlafdaten und zwei schlechte in Folge, sonst sagt das " +
+      "Werkzeug das. Zahlen, Dosen und Uhrzeiten nennst du nur aus dem Ergebnis, nie aus dem Gedächtnis. Was das Werkzeug als Frage stellt, " +
+      "stellst du dem Nutzer, statt zu raten. Übernimmt er einen Vorschlag, trägst du ihn mit supplements_verwalten ein.",
+    input_schema: { type: "object", properties: {} },
+  },
+  {
+    name: "trainingsplan_uebung_aendern",
+    description:
+      "Ändert dauerhaft Pause, Sätze, Wiederholungen oder Reserve einer Übung im gespeicherten Trainingsplan und " +
+      "speichert sofort. Nehmen, sobald der Nutzer sagt, dass sich etwas an einer Übung im Plan ändern soll: " +
+      "\"bei den Klimmzügen 2 Minuten Pause\", \"Rudern nur 90 Sekunden\", \"mach überall 3 Sätze\". " +
+      "uebung ist der Name, wie der Nutzer ihn sagt, oder \"alle\" für jede Übung. einheit nur, wenn die Änderung nur in " +
+      "einer Einheit gelten soll. Nicht nach Erlaubnis fragen, speichern und sagen, was jetzt gilt. Für die Einheit " +
+      "von heute allein gibt es training_heute mit pause an der Übung. Sag nie, dass du eine Pause nicht hinterlegen kannst.",
+    input_schema: {
+      type: "object",
+      properties: {
+        uebung: { type: "string", description: "Name der Übung oder \"alle\"." },
+        einheit: { type: "string", description: "Titel der Einheit, etwa \"Oberkörper 1\". Ohne Angabe in allen Einheiten." },
+        pause: { type: "number", description: "Pause in Sekunden, 15 bis 600." },
+        saetze: { type: "number", description: "Sätze, 1 bis 10." },
+        wdh: { type: "string", description: "Wiederholungen, \"8\" oder \"8-12\"." },
+        reserve: { type: "number", description: "Wiederholungen in Reserve, 0 bis 5." },
+        masse: { type: "object", description: "Was die Spalten bedeuten, wenn nicht Kilo und Wiederholungen. last: kg, ohne, stufe (Intensität), kmh, km oder watt. menge: wdh, sek, min oder m. Beispiele: Plank 60 Sekunden ist last ohne, menge sek und wdh \"60\". Ergometer 20 Minuten auf Stufe 12 ist last stufe, menge min und wdh \"20\". Nur setzen, wenn der Nutzer Zeit, Dauer oder Intensität statt Kilo und Wiederholungen meint.", properties: { last: { type: "string", enum: ["kg", "ohne", "stufe", "kmh", "km", "watt"] }, menge: { type: "string", enum: ["wdh", "sek", "min", "m"] } } },
+      },
+      required: ["uebung"],
     },
   },
   {

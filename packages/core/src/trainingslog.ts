@@ -83,6 +83,32 @@ export function letzteEinheit(log: LogEintrag[], uebung: string, vor?: string): 
   return v[v.length - 1] ?? null;
 }
 
+export interface BestesGewicht {
+  kg: number;
+  wdh: number;
+  datum: string;
+}
+
+/**
+ * Der schwerste Satz einer Übung, den es je gab. Bei gleichem Gewicht zählt
+ * der mit mehr Wiederholungen, dann der jüngere. Nur Einheiten mit Kilo in
+ * der ersten Spalte: bei Sekunden, Watt oder Stufe wäre "kg" der falsche
+ * Name, dafür gibt es den Verlauf. Ein Satz ohne Gewicht zählt nicht.
+ */
+export function bestesGewicht(log: LogEintrag[], uebung: string, vor?: string): BestesGewicht | null {
+  let best: BestesGewicht | null = null;
+  for (const e of Array.isArray(log) ? log : []) {
+    if (e.uebung !== uebung || (vor && !(e.datum < vor))) continue;
+    if (e.masse && e.masse.last !== "kg") continue;
+    for (const s of e.saetze ?? []) {
+      if (!gueltig(s) || !(s.kg > 0) || (s.menge !== undefined && s.menge > 0)) continue;
+      const besser = !best || s.kg > best.kg || (s.kg === best.kg && (s.wdh > best.wdh || (s.wdh === best.wdh && e.datum > best.datum)));
+      if (besser) best = { kg: s.kg, wdh: s.wdh, datum: e.datum };
+    }
+  }
+  return best;
+}
+
 export interface Fortschritt {
   uebung: string;
   einheiten: number;

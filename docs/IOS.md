@@ -159,22 +159,26 @@ Meldungen der Plugins stehen dort im Klartext.
 
 ## Widget auf dem Homebildschirm und Sperrbildschirm
 
-Quelle: `apps/ios/widget/daevo Widget/DaevoWidget.swift`. Zeigt offene
-Kalorien als Ring, dazu Eiweiss und Wasser, auf dem Sperrbildschirm den Ring
-allein. Die App schreibt den Stand über `UhrPlugin.widgetStand` in die App
-Group `group.de.daevo.app`, das Widget liest ihn und rechnet nichts.
+Quelle: `apps/ios/widget/daevo Widget/DaevoWidget.swift`. Der Nutzer wählt
+lange auf das Widget, "Widget bearbeiten", und legt bis zu drei Bausteine fest:
+Kalorien, Eiweiß, Wasser, Schlaf, Termine von heute, To-dos in der Reihenfolge
+von daevo, Training von heute. Voreinstellung: Kalorien, Termine, To-dos. Auf
+dem Sperrbildschirm steht kompakt der erste Baustein (rund) oder bis zu drei
+Zeilen (rechteckig). Die App schreibt den Stand über `UhrPlugin.widgetStand`
+(`widgetInhalt` in `assistant.js`) in die App Group `group.de.daevo.app`, das
+Widget liest ihn und rechnet nichts. Auswahl per AppIntents, deshalb iOS 17.
 
-Einmal in Xcode anlegen:
+Das Ziel ist im Xcode Projekt angelegt. `ruby apps/ios/widget-anlegen.rb`
+(Gem `xcodeproj`) trägt es idempotent in `project.pbxproj` ein, samt Entitlements
+und Einbettung in die App. Zwei Schritte bleiben dem Betreiber:
 
-1. File, New, Target, Widget Extension, Name `daevo Widget`, "Include Live
-   Activity" und "Include Configuration App Intent" abwählen.
-2. Die erzeugte Swift Datei löschen und `DaevoWidget.swift` aus
-   `apps/ios/widget/daevo Widget` ins Ziel ziehen.
-3. Bei App und Widget unter Signing & Capabilities App Groups hinzufügen,
-   `group.de.daevo.app`, dieselbe wie bei der Uhr.
-4. Bundle Kennung `de.daevo.app.widget`, iOS Mindestversion wie die App.
+1. In Xcode bei App und Widget unter Signing & Capabilities das Team wählen.
+2. Die App Group `group.de.daevo.app` im Entwicklerkonto anlegen lassen
+   (automatisches Signing erledigt das, dieselbe wie bei der Uhr).
 
-Ungeprüft: hier gibt es kein Xcode, die Datei ist nicht kompiliert.
+Ungeprüft: hier gibt es kein Xcode. Weder Projektdatei noch Swift Code sind
+kompiliert, auf einem Gerät lief nichts. Ob das Layout im kleinen und mittleren
+Widget passt, ist nicht gesehen.
 
 
 ## Widget mit Knöpfen

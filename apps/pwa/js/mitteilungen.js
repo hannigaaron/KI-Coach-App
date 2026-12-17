@@ -13,7 +13,7 @@
  *
  * Kein `document`, kein `window`: das Modul läuft auch in den Tests.
  */
-import { ABEND_VORLAUF_MIN, CHECKIN_BOEGEN, abendplan, stundenText, LUECKE_UHRZEIT, nachfrageUhrzeit, erinnerungAmTag, erinnerungUhrzeit, impulseFuerTag, impulsNoetig, erledigteImpulse, waterTargetMl, morgenUhrzeit, rueckblickArt, nachfrageNoetig, schlafenszeitAusKalender, tagesrandFuer, wochentagVon } from "@daevo/core";
+import { ABEND_VORLAUF_MIN, CHECKIN_BOEGEN, abendplan, stundenText, LUECKE_UHRZEIT, nachfrageUhrzeit, erinnerungAmTag, erinnerungUhrzeit, impulseFuerTag, impulsNoetig, erledigteImpulse, waterTargetMl, morgenUhrzeit, rueckblickArt, nachfrageNoetig, schlafenszeitAusKalender, tagesrandFuer, wochentagVon, supplementsNachZeit, supplementsBereinigen, gruppeText } from "@daevo/core";
 
 /**
  * Aufsteh und Schlafenszeit eines Tages für die Mitteilungen. Was der Nutzer
@@ -96,6 +96,8 @@ export const MITTEILUNG_ZIEL = {
   pause: { ansicht: "assistant", aktion: "frage" },
   training: { ansicht: "assistant" },
   schlaf: { ansicht: "schlaf" },
+  // Supplements: ein Tipp öffnet die Übersicht mit dem, was jetzt dran ist.
+  supplements: { ansicht: "supplements" },
   antwort: { ansicht: "assistant" },
   // Das Training liegt im Kalender, ein Tipp auf die Meldung zur
   // Überschneidung soll dorthin und nicht auf die Startseite.
@@ -127,8 +129,10 @@ export function entzerren(liste, spaetestens = () => 1380) {
   for (const m of liste) nachTag.set(m.tag, [...(nachTag.get(m.tag) || []), m]);
   const aus = [];
   for (const [tag, tagListe] of nachTag) {
-    const fest = tagListe.filter((m) => m.art === "eigene" || m.art === "nachfrage");
-    const rest = tagListe.filter((m) => m.art !== "eigene" && m.art !== "nachfrage")
+    // Supplements legt der Nutzer mit Uhrzeit selbst an, wie eigene Erinnerungen.
+    const istFest = (m) => m.art === "eigene" || m.art === "nachfrage" || m.art === "supplements";
+    const fest = tagListe.filter(istFest);
+    const rest = tagListe.filter((m) => !istFest(m))
       .sort((a, b) => rang(b) - rang(a) || minuten(a.uhrzeit) - minuten(b.uhrzeit))
       .slice(0, MAX_JE_TAG);
     const belegt = fest.map((m) => minuten(m.uhrzeit));
@@ -175,6 +179,11 @@ export function mitteilungsPlan({ store, jetzt, luecke = null, vorausblicke = []
       const uhrzeit = e.bezug ? (rand ? erinnerungUhrzeit(e, rand) : null) : e.uhrzeit;
       if (!uhrzeit) continue;
       plan.push({ id: `eigene-${e.id}-${tag}`, tag, uhrzeit, titel: "Erinnerung", text: e.text, art: "eigene" });
+    }
+    // Supplements: eine Mitteilung je Uhrzeit mit allem, was dann dran ist, nur
+    // für die mit Erinnerung. Die Einnahmen des Tages stehen auf der Seite.
+    for (const g of supplementsNachZeit(supplementsBereinigen(store.getSettings().supplements).filter((x) => x.erinnern))) {
+      plan.push({ id: `supp-${g.zeit.replace(":", "")}-${tag}`, tag, uhrzeit: g.zeit, titel: "Supplements", text: gruppeText(g), art: "supplements" });
     }
     if (!aus.impulse) {
       const lage = i === 0 ? impulsLage(store, tag) : null;
@@ -317,7 +326,7 @@ export function mitteilungsPlan({ store, jetzt, luecke = null, vorausblicke = []
   // dem Training einen Abend nach einem Gespräch über Scham wäre Lärm.
   const belastetBis = store.getSettings()?.belastetBis ?? 0;
   if (belastetBis > Date.now()) {
-    const bleibt = new Set(["eigene", "nachfrage", "runterfahren", "kalender", "morgen", "antwort"]);
+    const bleibt = new Set(["eigene", "nachfrage", "supplements", "runterfahren", "kalender", "morgen", "antwort"]);
     // Nur was vor dem Ende der 24 Stunden liegt: spätere Tage planen wieder alles.
     const vorEnde = (m) => new Date(`${m.tag}T${m.uhrzeit}:00`).getTime() < belastetBis;
     for (let i = plan.length - 1; i >= 0; i--) if (!bleibt.has(plan[i].art) && vorEnde(plan[i])) plan.splice(i, 1);
@@ -327,7 +336,7 @@ export function mitteilungsPlan({ store, jetzt, luecke = null, vorausblicke = []
   // Wachzeit dieses Tages. Wer um 11 aufsteht, braucht um 9 keinen Eiweiss
   // Impuls, und nach der Schlafenszeit fragt niemand nach der Energie.
   const imWachfenster = (m) => {
-    if (m.art === "eigene" || !profil) return true;
+    if (m.art === "eigene" || m.art === "supplements" || !profil) return true;
     const rand = randMitKalender(profil, m.tag, termine);
     const von = minuten(rand.wakeTime);
     let bis = minuten(rand.sleepTime);

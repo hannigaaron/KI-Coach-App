@@ -7,7 +7,8 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
-		D4E0A0012F00000000000032 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = D4E0A0012F00000000000031 /* PrivacyInfo.xcprivacy */; };
+		084CEA140E0B3E0F3A81DC4F /* AppIntents.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 97078DF3C7F2D80E7C93BD37 /* AppIntents.framework */; };
+		0BFB1BB24267B8498C447937 /* daevo Widget.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = C249443ED2E35A90466573E5 /* daevo Widget.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		2FAD9763203C412B000D30F8 /* config.xml in Resources */ = {isa = PBXBuildFile; fileRef = 2FAD9762203C412B000D30F8 /* config.xml */; };
 		4D22ABE92AF431CB00220026 /* CapApp-SPM in Frameworks */ = {isa = PBXBuildFile; productRef = 4D22ABE82AF431CB00220026 /* CapApp-SPM */; };
 		50379B232058CBB4000EE86E /* capacitor.config.json in Resources */ = {isa = PBXBuildFile; fileRef = 50379B222058CBB4000EE86E /* capacitor.config.json */; };
@@ -16,7 +17,10 @@
 		504EC30F1FED79650016851F /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 504EC30E1FED79650016851F /* Assets.xcassets */; };
 		504EC3121FED79650016851F /* LaunchScreen.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = 504EC3101FED79650016851F /* LaunchScreen.storyboard */; };
 		50B271D11FEDC1A000F3C39B /* public in Resources */ = {isa = PBXBuildFile; fileRef = 50B271D01FEDC1A000F3C39B /* public */; };
+		5BA6A8706DDC18B08358E7A3 /* Foundation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 3DF8F0EAA813D74700911B5F /* Foundation.framework */; };
 		9582B6832FE993A70072D4E8 /* SceneDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9582B6822FE993A50072D4E8 /* SceneDelegate.swift */; };
+		B08E35931CB6FDAB29A1EEBF /* SwiftUI.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 8FE9C51ABB028D4CAC1F427C /* SwiftUI.framework */; };
+		B29121CE4306A198B53036A0 /* DaevoWidget.swift in Sources */ = {isa = PBXBuildFile; fileRef = 04E98C40813B06EA09192474 /* DaevoWidget.swift */; };
 		D4E0A0012F00000000000011 /* DaevoBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = D4E0A0012F00000000000001 /* DaevoBridge.swift */; };
 		D4E0A0012F00000000000012 /* SpeicherPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = D4E0A0012F00000000000002 /* SpeicherPlugin.swift */; };
 		D4E0A0012F00000000000013 /* GesundheitPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = D4E0A0012F00000000000003 /* GesundheitPlugin.swift */; };
@@ -24,18 +28,45 @@
 		D4E0A0012F00000000000016 /* SprachePlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = D4E0A0012F00000000000006 /* SprachePlugin.swift */; };
 		D4E0A0012F00000000000017 /* DiktatPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = D4E0A0012F00000000000007 /* DiktatPlugin.swift */; };
 		D4E0A0012F00000000000018 /* HaptikPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = D4E0A0012F00000000000008 /* HaptikPlugin.swift */; };
+		D4E0A0012F00000000000019 /* KalenderPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = D4E0A0012F00000000000009 /* KalenderPlugin.swift */; };
+		D4E0A0012F0000000000001A /* AnmeldungPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = D4E0A0012F0000000000000A /* AnmeldungPlugin.swift */; };
+		D4E0A0012F0000000000001B /* AboPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = D4E0A0012F0000000000000B /* AboPlugin.swift */; };
 		D4E0A0012F0000000000001D /* UhrPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = D4E0A0012F0000000000001C /* UhrPlugin.swift */; };
 		D4E0A0012F0000000000001F /* ScannerPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = D4E0A0012F0000000000001E /* ScannerPlugin.swift */; };
 		D4E0A0012F00000000000021 /* TrainingWache.swift in Sources */ = {isa = PBXBuildFile; fileRef = D4E0A0012F00000000000020 /* TrainingWache.swift */; };
 		D4E0A0012F00000000000023 /* SchlafWache.swift in Sources */ = {isa = PBXBuildFile; fileRef = D4E0A0012F00000000000022 /* SchlafWache.swift */; };
-		D4E0A0012F00000000000019 /* KalenderPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = D4E0A0012F00000000000009 /* KalenderPlugin.swift */; };
-		D4E0A0012F0000000000001A /* AnmeldungPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = D4E0A0012F0000000000000A /* AnmeldungPlugin.swift */; };
-		D4E0A0012F0000000000001B /* AboPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = D4E0A0012F0000000000000B /* AboPlugin.swift */; };
+		D4E0A0012F00000000000032 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = D4E0A0012F00000000000031 /* PrivacyInfo.xcprivacy */; };
+		E78E57E2107CF3386E98FC6B /* WidgetKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 8B30C5B08FE9A2A920DB6B43 /* WidgetKit.framework */; };
 /* End PBXBuildFile section */
 
+/* Begin PBXContainerItemProxy section */
+		28849AF8ED55F6D098C3E9C8 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 504EC2FC1FED79650016851F /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 1677A639D9ECB8EBF661C30A;
+			remoteInfo = "daevo Widget";
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXCopyFilesBuildPhase section */
+		8CD6301C1DC2BE5BB287E479 /* Embed Foundation Extensions */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			files = (
+				0BFB1BB24267B8498C447937 /* daevo Widget.appex in Embed Foundation Extensions */,
+			);
+			name = "Embed Foundation Extensions";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
+
 /* Begin PBXFileReference section */
-		D4E0A0012F00000000000031 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
+		04E98C40813B06EA09192474 /* DaevoWidget.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = DaevoWidget.swift; sourceTree = "<group>"; };
 		2FAD9762203C412B000D30F8 /* config.xml */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = config.xml; sourceTree = "<group>"; };
+		3DF8F0EAA813D74700911B5F /* Foundation.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Foundation.framework; path = Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS26.0.sdk/System/Library/Frameworks/Foundation.framework; sourceTree = DEVELOPER_DIR; };
 		50379B222058CBB4000EE86E /* capacitor.config.json */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.json; path = capacitor.config.json; sourceTree = "<group>"; };
 		504EC3041FED79650016851F /* App.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = App.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		504EC3071FED79650016851F /* AppDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppDelegate.swift; sourceTree = "<group>"; };
@@ -44,26 +75,44 @@
 		504EC3111FED79650016851F /* Base */ = {isa = PBXFileReference; lastKnownFileType = file.storyboard; name = Base; path = Base.lproj/LaunchScreen.storyboard; sourceTree = "<group>"; };
 		504EC3131FED79650016851F /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		50B271D01FEDC1A000F3C39B /* public */ = {isa = PBXFileReference; lastKnownFileType = folder; path = public; sourceTree = "<group>"; };
+		8B30C5B08FE9A2A920DB6B43 /* WidgetKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = WidgetKit.framework; path = Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS26.0.sdk/System/Library/Frameworks/WidgetKit.framework; sourceTree = DEVELOPER_DIR; };
+		8FE9C51ABB028D4CAC1F427C /* SwiftUI.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = SwiftUI.framework; path = Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS26.0.sdk/System/Library/Frameworks/SwiftUI.framework; sourceTree = DEVELOPER_DIR; };
 		9582B6822FE993A50072D4E8 /* SceneDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SceneDelegate.swift; sourceTree = "<group>"; };
 		958DCC722DB07C7200EA8C5F /* debug.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; name = debug.xcconfig; path = ../debug.xcconfig; sourceTree = SOURCE_ROOT; };
+		97078DF3C7F2D80E7C93BD37 /* AppIntents.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = AppIntents.framework; path = Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS26.0.sdk/System/Library/Frameworks/AppIntents.framework; sourceTree = DEVELOPER_DIR; };
+		AAC87012613F1D7382A5F906 /* daevo Widget.entitlements */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.entitlements; path = "daevo Widget.entitlements"; sourceTree = "<group>"; };
+		BD976345E58248D4BCD977F6 /* Info.plist */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		C249443ED2E35A90466573E5 /* daevo Widget.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = "daevo Widget.appex"; sourceTree = BUILT_PRODUCTS_DIR; };
 		D4E0A0012F00000000000001 /* DaevoBridge.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DaevoBridge.swift; sourceTree = "<group>"; };
 		D4E0A0012F00000000000002 /* SpeicherPlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SpeicherPlugin.swift; sourceTree = "<group>"; };
 		D4E0A0012F00000000000003 /* GesundheitPlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GesundheitPlugin.swift; sourceTree = "<group>"; };
 		D4E0A0012F00000000000004 /* MitteilungenPlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MitteilungenPlugin.swift; sourceTree = "<group>"; };
+		D4E0A0012F00000000000005 /* App.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = App.entitlements; sourceTree = "<group>"; };
 		D4E0A0012F00000000000006 /* SprachePlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SprachePlugin.swift; sourceTree = "<group>"; };
 		D4E0A0012F00000000000007 /* DiktatPlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DiktatPlugin.swift; sourceTree = "<group>"; };
 		D4E0A0012F00000000000008 /* HaptikPlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HaptikPlugin.swift; sourceTree = "<group>"; };
+		D4E0A0012F00000000000009 /* KalenderPlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KalenderPlugin.swift; sourceTree = "<group>"; };
+		D4E0A0012F0000000000000A /* AnmeldungPlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AnmeldungPlugin.swift; sourceTree = "<group>"; };
+		D4E0A0012F0000000000000B /* AboPlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AboPlugin.swift; sourceTree = "<group>"; };
 		D4E0A0012F0000000000001C /* UhrPlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UhrPlugin.swift; sourceTree = "<group>"; };
 		D4E0A0012F0000000000001E /* ScannerPlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScannerPlugin.swift; sourceTree = "<group>"; };
 		D4E0A0012F00000000000020 /* TrainingWache.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TrainingWache.swift; sourceTree = "<group>"; };
 		D4E0A0012F00000000000022 /* SchlafWache.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SchlafWache.swift; sourceTree = "<group>"; };
-		D4E0A0012F00000000000009 /* KalenderPlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KalenderPlugin.swift; sourceTree = "<group>"; };
-		D4E0A0012F0000000000000A /* AnmeldungPlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AnmeldungPlugin.swift; sourceTree = "<group>"; };
-		D4E0A0012F0000000000000B /* AboPlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AboPlugin.swift; sourceTree = "<group>"; };
-		D4E0A0012F00000000000005 /* App.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = App.entitlements; sourceTree = "<group>"; };
+		D4E0A0012F00000000000031 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
+		2725DAEA2C4C257AC5D70D7A /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				5BA6A8706DDC18B08358E7A3 /* Foundation.framework in Frameworks */,
+				E78E57E2107CF3386E98FC6B /* WidgetKit.framework in Frameworks */,
+				B08E35931CB6FDAB29A1EEBF /* SwiftUI.framework in Frameworks */,
+				084CEA140E0B3E0F3A81DC4F /* AppIntents.framework in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		504EC3011FED79650016851F /* Frameworks */ = {
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
@@ -75,12 +124,33 @@
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
+		2D6A079C7E5C9083BE01D241 /* daevo Widget */ = {
+			isa = PBXGroup;
+			children = (
+				04E98C40813B06EA09192474 /* DaevoWidget.swift */,
+				BD976345E58248D4BCD977F6 /* Info.plist */,
+				AAC87012613F1D7382A5F906 /* daevo Widget.entitlements */,
+			);
+			name = "daevo Widget";
+			path = "../../widget/daevo Widget";
+			sourceTree = "<group>";
+		};
+		2EC6527B5FF8780BC095A95B /* Frameworks */ = {
+			isa = PBXGroup;
+			children = (
+				E8CBE3D412C6F6AA9B54A271 /* iOS */,
+			);
+			name = Frameworks;
+			sourceTree = "<group>";
+		};
 		504EC2FB1FED79650016851F = {
 			isa = PBXGroup;
 			children = (
 				958DCC722DB07C7200EA8C5F /* debug.xcconfig */,
 				504EC3061FED79650016851F /* App */,
 				504EC3051FED79650016851F /* Products */,
+				2EC6527B5FF8780BC095A95B /* Frameworks */,
+				2D6A079C7E5C9083BE01D241 /* daevo Widget */,
 			);
 			sourceTree = "<group>";
 		};
@@ -88,6 +158,7 @@
 			isa = PBXGroup;
 			children = (
 				504EC3041FED79650016851F /* App.app */,
+				C249443ED2E35A90466573E5 /* daevo Widget.appex */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -124,9 +195,37 @@
 			path = App;
 			sourceTree = "<group>";
 		};
+		E8CBE3D412C6F6AA9B54A271 /* iOS */ = {
+			isa = PBXGroup;
+			children = (
+				3DF8F0EAA813D74700911B5F /* Foundation.framework */,
+				8B30C5B08FE9A2A920DB6B43 /* WidgetKit.framework */,
+				8FE9C51ABB028D4CAC1F427C /* SwiftUI.framework */,
+				97078DF3C7F2D80E7C93BD37 /* AppIntents.framework */,
+			);
+			name = iOS;
+			sourceTree = "<group>";
+		};
 /* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
+		1677A639D9ECB8EBF661C30A /* daevo Widget */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 7F0177CCE9056A678515B7E0 /* Build configuration list for PBXNativeTarget "daevo Widget" */;
+			buildPhases = (
+				84240EF15EC29E2AFC3C74EE /* Sources */,
+				2725DAEA2C4C257AC5D70D7A /* Frameworks */,
+				AB1591F513B59097C35C8A2D /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = "daevo Widget";
+			productName = "daevo Widget";
+			productReference = C249443ED2E35A90466573E5 /* daevo Widget.appex */;
+			productType = "com.apple.product-type.app-extension";
+		};
 		504EC3031FED79650016851F /* App */ = {
 			isa = PBXNativeTarget;
 			buildConfigurationList = 504EC3161FED79650016851F /* Build configuration list for PBXNativeTarget "App" */;
@@ -134,10 +233,12 @@
 				504EC3001FED79650016851F /* Sources */,
 				504EC3011FED79650016851F /* Frameworks */,
 				504EC3021FED79650016851F /* Resources */,
+				8CD6301C1DC2BE5BB287E479 /* Embed Foundation Extensions */,
 			);
 			buildRules = (
 			);
 			dependencies = (
+				130CFCC0FB30198A83F45D29 /* PBXTargetDependency */,
 			);
 			name = App;
 			packageProductDependencies = (
@@ -180,6 +281,7 @@
 			projectRoot = "";
 			targets = (
 				504EC3031FED79650016851F /* App */,
+				1677A639D9ECB8EBF661C30A /* daevo Widget */,
 			);
 		};
 /* End PBXProject section */
@@ -196,6 +298,13 @@
 				504EC30D1FED79650016851F /* Main.storyboard in Resources */,
 				2FAD9763203C412B000D30F8 /* config.xml in Resources */,
 				D4E0A0012F00000000000032 /* PrivacyInfo.xcprivacy in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		AB1591F513B59097C35C8A2D /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -225,7 +334,24 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		84240EF15EC29E2AFC3C74EE /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				B29121CE4306A198B53036A0 /* DaevoWidget.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		130CFCC0FB30198A83F45D29 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			name = "daevo Widget";
+			target = 1677A639D9ECB8EBF661C30A /* daevo Widget */;
+			targetProxy = 28849AF8ED55F6D098C3E9C8 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
 
 /* Begin PBXVariantGroup section */
 		504EC30B1FED79650016851F /* Main.storyboard */ = {
@@ -247,6 +373,34 @@
 /* End PBXVariantGroup section */
 
 /* Begin XCBuildConfiguration section */
+		15E2D3B7E61786036BD38411 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CLANG_ENABLE_OBJC_WEAK = NO;
+				CODE_SIGN_ENTITLEMENTS = "../../widget/daevo Widget/daevo Widget.entitlements";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = "../../widget/daevo Widget/Info.plist";
+				INFOPLIST_KEY_CFBundleDisplayName = daevo;
+				INFOPLIST_KEY_NSHumanReadableCopyright = "";
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = de.daevo.app.widget;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				VALIDATE_PRODUCT = YES;
+			};
+			name = Release;
+		};
 		504EC3141FED79650016851F /* Debug */ = {
 			isa = XCBuildConfiguration;
 			baseConfigurationReference = 958DCC722DB07C7200EA8C5F /* debug.xcconfig */;
@@ -402,6 +556,33 @@
 			};
 			name = Release;
 		};
+		DE24632B61E06A5967537688 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CLANG_ENABLE_OBJC_WEAK = NO;
+				CODE_SIGN_ENTITLEMENTS = "../../widget/daevo Widget/daevo Widget.entitlements";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = "../../widget/daevo Widget/Info.plist";
+				INFOPLIST_KEY_CFBundleDisplayName = daevo;
+				INFOPLIST_KEY_NSHumanReadableCopyright = "";
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = de.daevo.app.widget;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -419,6 +600,15 @@
 			buildConfigurations = (
 				504EC3171FED79650016851F /* Debug */,
 				504EC3181FED79650016851F /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		7F0177CCE9056A678515B7E0 /* Build configuration list for PBXNativeTarget "daevo Widget" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				15E2D3B7E61786036BD38411 /* Release */,
+				DE24632B61E06A5967537688 /* Debug */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
