@@ -205,6 +205,28 @@ export interface RezeptEingabe {
   ernaehrung?: Ernaehrung;
   vorrat?: string[];
   rezepte?: Rezept[];
+  /**
+   * Zutaten, die der Nutzer in den letzten Wochen wirklich gegessen hat, als
+   * Schlüssel. Ab `GEWOHNT_MIN` Einträgen rutschen Gerichte nach hinten, deren
+   * Eiweißquelle oder Beilage er nie gegessen hat: wer nie Linsen oder
+   * Vollkornnudeln eingetragen hat, bekommt sie nicht als Vorschlag.
+   */
+  gewohnt?: string[];
+}
+
+/** Ab so vielen bekannten Zutaten sagt die Gewohnheit etwas. Davor ist es keine Datenlage. */
+export const GEWOHNT_MIN = 6;
+/** Abzug je ungewohnter Hauptzutat. Groß genug, dass es nur gewinnt, wenn nichts Bekanntes passt. */
+export const UNGEWOHNT_MALUS = 40;
+
+/** Wie viele Hauptzutaten (Eiweiß, Beilage) eines Gerichts der Nutzer nie gegessen hat. */
+export function ungewohnteZutaten(posten: Posten[], gewohnt?: string[]): number {
+  if (!gewohnt || gewohnt.length < GEWOHNT_MIN) return 0;
+  const bekannt = new Set(gewohnt);
+  return posten.filter((p) => {
+    const rolle = zutatRolle(p.key);
+    return (rolle === "eiweiss" || rolle === "beilage") && !bekannt.has(p.key);
+  }).length;
 }
 
 export interface RezeptErgebnis {
@@ -241,7 +263,8 @@ export function rezeptEmpfehlungen(e: RezeptEingabe): RezeptErgebnis {
   // Eine Mahlzeit unter dem Mindestprotein rückt ebenfalls nach hinten,
   // `EIWEISS_MIN_G`. Eine Regel von Coach Aaron: 25 g in jede Mahlzeit.
   const rang = (x: RezeptEmpfehlung) => x.passung - huelsenMalus(x.posten, e.ernaehrung)
-    - (x.summe.proteinG < EIWEISS_MIN_G[x.rezept.art] ? 15 : 0);
+    - (x.summe.proteinG < EIWEISS_MIN_G[x.rezept.art] ? 15 : 0)
+    - UNGEWOHNT_MALUS * Math.min(2, ungewohnteZutaten(x.posten, e.gewohnt));
   empfehlungen.sort((a, b) => {
     const d = rang(b) - rang(a);
     if (Math.abs(d) > 3) return d;

@@ -29,6 +29,8 @@ export interface EssensplanEingabe {
   arten?: MahlzeitArt[];
   ernaehrung?: Ernaehrung;
   vorrat?: string[];
+  /** Was der Nutzer wirklich isst, siehe `RezeptEingabe.gewohnt`. */
+  gewohnt?: string[];
   /** Erster Tag als JJJJ-MM-TT. */
   start: string;
   tage?: number;
@@ -227,7 +229,7 @@ export function essensplanBauen(e: EssensplanEingabe): Essensplan {
     const listen = anteile.map((anteil, i) => {
       const ziel = { kcal: anteil.kcal, proteinG: anteil.proteinG, fatG: anteil.fatG, carbsG: anteil.carbsG };
       const tagesRezepte = e.trainingstag?.(datum) ? rezepte : ohneZucker;
-      const { empfehlungen } = rezeptEmpfehlungen({ ziel, art: anteil.art, ernaehrung: e.ernaehrung, vorrat: e.vorrat, rezepte: tagesRezepte });
+      const { empfehlungen } = rezeptEmpfehlungen({ ziel, art: anteil.art, ernaehrung: e.ernaehrung, vorrat: e.vorrat, gewohnt: e.gewohnt, rezepte: tagesRezepte });
       // Der zweite Tag eines Paars isst, was am Vortag doppelt gekocht wurde,
       // mit der Portion für sein eigenes Ziel. Fehlt das Gericht heute in der
       // Liste, gilt der Tag wie jeder andere.
