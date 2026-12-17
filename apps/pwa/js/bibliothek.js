@@ -166,6 +166,80 @@ export function eigeneRezepte(settings) {
   return Array.isArray(settings?.eigeneRezepte) ? settings.eigeneRezepte : [];
 }
 
+/**
+ * Findet ein gespeichertes Rezept im Satz, den der Nutzer sagt oder tippt.
+ *
+ * Wer "meine Overnight Oats Classic" sagt, meint die Mengen, die er selbst
+ * hinterlegt hat, und niemand, der sie schätzt. Gesucht wird auf ganze
+ * Wörter, der längste Name zuerst. Fehlt am Ende ein Wort ("Overnight Oats"
+ * für "Overnight Oats Classic"), gilt das Rezept, wenn nur eines so beginnt:
+ * bei zwei Treffern ist unklar, welches gemeint ist, und dann gewinnt keins.
+ * Gibt `{ rezept, faktor, rest }`: `rest` ist der Satz ohne den Namen, `faktor`
+ * die Portion ("halbe", "doppelte", "2 Portionen", "2x").
+ */
+export function rezeptIn(text, settings) {
+  const wort = (t) => norm(t).replace(/[^a-z0-9 ]+/g, " ").split(" ").filter(Boolean);
+  const woerter = wort(text);
+  if (!woerter.length) return null;
+  const finde = (phrase) => {
+    for (let i = 0; i + phrase.length <= woerter.length; i++) {
+      if (phrase.every((w, k) => woerter[i + k] === w)) return i;
+    }
+    return -1;
+  };
+  const liste = eigeneRezepte(settings)
+    .map((r) => ({ r, w: wort(r.name) }))
+    .filter((x) => x.w.join("").length >= 3 && x.r.posten?.length);
+  let treffer = null;
+  for (const x of [...liste].sort((a, b) => b.w.length - a.w.length || b.r.name.length - a.r.name.length)) {
+    const i = finde(x.w);
+    if (i >= 0) { treffer = { ...x, i, n: x.w.length }; break; }
+  }
+  if (!treffer) {
+    // Nur der Anfang des Namens: genau ein Rezept darf so beginnen.
+    const kandidaten = [];
+    for (const x of liste) {
+      for (let n = x.w.length - 1; n >= 2; n--) {
+        const i = finde(x.w.slice(0, n));
+        if (i >= 0) { kandidaten.push({ ...x, i, n }); break; }
+      }
+    }
+    if (kandidaten.length === 1) treffer = kandidaten[0];
+    else if (kandidaten.length > 1) {
+      const besser = Math.max(...kandidaten.map((k) => k.n));
+      const beste = kandidaten.filter((k) => k.n === besser);
+      if (beste.length === 1) treffer = beste[0];
+    }
+  }
+  if (!treffer) return null;
+  const rest = [...woerter.slice(0, treffer.i), ...woerter.slice(treffer.i + treffer.n)];
+  const t = rest.join(" ");
+  const zahlen = { ein: 1, eine: 1, einen: 1, zwei: 2, drei: 3, vier: 4 };
+  let faktor = 1;
+  const mal = /\b(\d+(?:[.,]\d+)?|ein|eine|zwei|drei|vier)\s*(?:x|mal|portionen?)\b/.exec(` ${t} `.replace(/\s+/g, " "));
+  if (/\b(halbe[nsmr]?|halb)\b/.test(t)) faktor = 0.5;
+  else if (/\b(doppelte[nsmr]?|doppelt)\b/.test(t)) faktor = 2;
+  else if (mal) {
+    const v = zahlen[mal[1]] ?? Number(mal[1].replace(",", "."));
+    if (Number.isFinite(v) && v > 0 && v <= 6) faktor = v;
+  }
+  return { rezept: treffer.r, faktor, rest: t };
+}
+
+/** Die Posten eines Rezepts mit einem Faktor auf Mengen und Werte. */
+export function rezeptPosten(rezept, faktor = 1) {
+  const f = Number.isFinite(faktor) && faktor > 0 ? faktor : 1;
+  const zahl = (x) => Math.round((Number(x) || 0) * f * 10) / 10;
+  return (rezept.posten || []).map((p) => {
+    const menge = String(p.quantity ?? "");
+    const quantity = f === 1 ? menge : menge.replace(/^\s*(\d+(?:[.,]\d+)?)/, (_, n) => {
+      const v = Number(n.replace(",", ".")) * f;
+      return String(Math.round(v * 10) / 10).replace(".", ",");
+    });
+    return { ...p, quantity, kcal: Math.round((Number(p.kcal) || 0) * f), proteinG: zahl(p.proteinG), fatG: zahl(p.fatG), carbsG: zahl(p.carbsG) };
+  });
+}
+
 /** Summe der Werte über alle Posten. */
 export function summe(posten) {
   return posten.reduce(

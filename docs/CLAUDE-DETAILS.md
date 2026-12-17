@@ -3269,6 +3269,27 @@ gespeichert und der Unterschied genannt, denn der Nutzer hat die Packung vor
 sich und die App nicht. Gleicher Name ersetzt. Höchstens 500, ohne Grenze
 je Abo: das ist Grundausstattung beim Tracken.
 
+## Gespeicherte Rezepte beim Erfassen
+
+`rezeptIn` und `rezeptPosten` in `bibliothek.js`, `parseMitRezepten` in
+`assistant.js`. Wer "meine Overnight Oats Classic" sagt, hat die Mengen selbst
+hinterlegt. Vorher kannte der Erfassen Weg nur eigene Lebensmittel: das Modell
+bekam den Namen, erfand Zutaten und fragte danach, wie viel Milch und Joghurt
+es war. Jetzt gilt ein gespeichertes Rezept vor jeder Schätzung. Der Satz geht
+in zwei Teile: das Rezept kommt mit seinen Mengen und Werten, der Rest geht
+wie sonst durch das Modell. Das Modell sieht den Namen nie. Die einzige
+Rückfrage ist, ob die Mengen wie immer waren.
+
+Gesucht wird auf ganze Wörter, der längste Name zuerst. Fehlt am Ende ein
+Wort ("Overnight Oats" für "Overnight Oats Classic"), gilt das Rezept nur,
+wenn genau eines so beginnt. Bei zwei Treffern gewinnt keins und das Modell
+schätzt wie bisher. Portion: halbe, doppelte, "2 Portionen", "2x" (bis 6),
+Mengen und Werte werden mit dem Faktor gerechnet. Die Werkzeugbeschreibung von
+`mahlzeit_erfassen` sagt dem Modell, den Namen unverändert zu übernehmen.
+
+Nicht gelöst: ein Rezept, das der Nutzer anders nennt als gespeichert
+("Haferbrei" für "Overnight Oats Classic"), wird nicht erkannt.
+
 ## Der Verlauf der Ernährung
 
 `packages/core/src/essensverlauf.ts` rechnet, `renderVerlauf` in `app.js`

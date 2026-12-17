@@ -1159,3 +1159,34 @@ test("Berichtszeiträume: Monate erst ab dem Starttag, Seit ich daevo nutze, Ber
   store.setSettings({ ...store.getSettings(), nutztSeit: "2027-01-01" });
   assert.equal(nutztSeit(heute), "2025-09-10");
 });
+
+test("Ein gespeichertes Rezept wird mit den hinterlegten Mengen eingetragen, ohne Zutatenfrage", async () => {
+  const tag = frischerTag();
+  store.setSettings({
+    ...store.getSettings(),
+    eigeneRezepte: [{ id: "r1", name: "Overnight Oats Classic", posten: [
+      { name: "Haferflocken", quantity: "50 g", kcal: 186, proteinG: 6.8, fatG: 3.3, carbsG: 30 },
+      { name: "Milch", quantity: "150 ml", kcal: 71, proteinG: 5, fatG: 2.5, carbsG: 7 },
+      { name: "Joghurt", quantity: "150 g", kcal: 110, proteinG: 6, fatG: 4, carbsG: 7 },
+    ] }],
+  });
+  const antwort = await buildActions({}).mahlzeitErfassen("Heute Morgen meine Overnight Oats Classic gegessen");
+  assert.equal(kcalVon(tag), 367);
+  assert.deepEqual(postenVon(tag), ["50 g Haferflocken", "150 ml Milch", "150 g Joghurt"]);
+  assert.match(antwort, /wie immer/);
+  assert.doesNotMatch(antwort, /wie viel (Milch|Joghurt|Haferflocken)/i);
+});
+
+test("Ein Rezept mit halber Portion und einem zweiten Lebensmittel im Satz", async () => {
+  const tag = frischerTag();
+  store.setSettings({
+    ...store.getSettings(),
+    eigeneRezepte: [{ id: "r1", name: "Overnight Oats Classic", posten: [
+      { name: "Haferflocken", quantity: "50 g", kcal: 186, proteinG: 6.8, fatG: 3.3, carbsG: 30 },
+    ] }],
+  });
+  await buildActions({}).mahlzeitErfassen("halbe Overnight Oats Classic und 1 Apfel");
+  const posten = postenVon(tag);
+  assert.ok(posten.includes("25 g Haferflocken"), posten.join(", "));
+  assert.ok(posten.some((p) => /Apfel/i.test(p)), posten.join(", "));
+});

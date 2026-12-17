@@ -18,6 +18,9 @@ export const AGENT_TOOLS: ToolDefinition[] = [
       "Ein ausdrückliches trag ein gilt immer, sofort, ohne Rückfrage. " +
       "Nicht nehmen für Pläne für später oder Fragen wie was soll ich essen. " +
       "Nur das eintragen, was der Nutzer in DIESER Nachricht neu nennt. " +
+      "Nennt er ein gespeichertes Rezept beim Namen (etwa Overnight Oats Classic), den Namen unverändert in die " +
+      "Beschreibung schreiben. Keine Zutaten ergänzen, keine Mengen schätzen, nicht nach Zutaten fragen: die App " +
+      "trägt die Mengen aus seinem Rezept selbst ein. " +
       "Nie wiederholen, was heute schon eingetragen ist, auch nicht, wenn er nach dem Tagesstand fragt " +
       "oder seine Mahlzeit aufzählt. Doppelt Eingetragenes verfälscht seinen ganzen Tag.",
     input_schema: {
