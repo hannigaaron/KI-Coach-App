@@ -212,3 +212,48 @@ test("Detail: Ballaststoffe, Zucker und Salz nur, wenn das Etikett sie nennt", (
   assert.equal(mit[5].menge, "0 g");
   assert.equal(mit[6].je100, "0,3 g");
 });
+
+import { rezeptIn, rezeptPosten } from "./bibliothek.js";
+
+const OATS = {
+  eigeneRezepte: [
+    { id: "1", name: "Overnight Oats Classic", posten: [
+      { name: "Haferflocken", quantity: "50 g", kcal: 186, proteinG: 6.8, fatG: 3.3, carbsG: 30 },
+      { name: "Milch", quantity: "150 ml", kcal: 71, proteinG: 5, fatG: 2.5, carbsG: 7 },
+    ] },
+    { id: "2", name: "Overnight Oats Beeren", posten: [{ name: "Beeren", quantity: "100 g", kcal: 40, proteinG: 1, fatG: 0, carbsG: 8 }] },
+    { id: "3", name: "Pasta", posten: [{ name: "Nudeln", quantity: "100 g", kcal: 350, proteinG: 12, fatG: 1.5, carbsG: 70 }] },
+  ],
+};
+
+test("Ein gespeichertes Rezept wird am Namen erkannt, auch mitten im Satz", () => {
+  const f = rezeptIn("Ich habe heute Morgen meine Overnight Oats Classic gegessen", OATS);
+  assert.equal(f.rezept.name, "Overnight Oats Classic");
+  assert.equal(f.faktor, 1);
+  assert.ok(!f.rest.includes("overnight"));
+});
+
+test("Fehlt ein Wort am Ende des Namens, gilt das Rezept nur, wenn es eindeutig ist", () => {
+  // Zwei Rezepte beginnen mit Overnight Oats: unklar, also keins.
+  assert.equal(rezeptIn("Overnight Oats gegessen", OATS), null);
+  const eins = { eigeneRezepte: [OATS.eigeneRezepte[0], OATS.eigeneRezepte[2]] };
+  assert.equal(rezeptIn("Overnight Oats gegessen", eins).rezept.name, "Overnight Oats Classic");
+});
+
+test("Rezept: ein Teil des Namens in einem anderen Wort trifft nicht", () => {
+  assert.equal(rezeptIn("Pastasalat gegessen", OATS), null);
+  assert.equal(rezeptIn("Ich esse Reis", OATS), null);
+});
+
+test("Rezept: Portion aus dem Satz und Skalierung der Posten", () => {
+  assert.equal(rezeptIn("halbe Pasta", OATS).faktor, 0.5);
+  assert.equal(rezeptIn("doppelte Pasta", OATS).faktor, 2);
+  assert.equal(rezeptIn("2 Portionen Pasta", OATS).faktor, 2);
+  const p = rezeptPosten(OATS.eigeneRezepte[0], 2);
+  assert.equal(p[0].quantity, "100 g");
+  assert.equal(p[0].kcal, 372);
+  assert.equal(p[1].quantity, "300 ml");
+  const gleich = rezeptPosten(OATS.eigeneRezepte[0], 1);
+  assert.equal(gleich[0].kcal, 186);
+  assert.equal(gleich[0].quantity, "50 g");
+});

@@ -125,7 +125,7 @@ import { kiErlaubt } from "./einwilligung.js";
 import { funktionFrei } from "./abo-funktionen.js";
 import { NACHTRAG_TAGE, tageZurueck } from "./exif.js";
 import { schlafUrsachen, supplementLoeschen, supplementSpeichern, supplementText, supplementsBereinigen, supplementsNachZeit, zeitNormal } from "@daevo/core";
-import { eigeneLebensmittel, eigenerPosten, eigenesIn, lebensmittelSpeichern, rezeptGrenze, rezeptSpeichern } from "./bibliothek.js";
+import { eigeneLebensmittel, eigenerPosten, eigenesIn, lebensmittelSpeichern, rezeptGrenze, rezeptIn, rezeptPosten, rezeptSpeichern } from "./bibliothek.js";
 import { newId, nowTime, store, todayIso } from "./storage.js";
 import { aktiverPlan, bestellteEinheit, planEinheitFuer } from "./vorhaben.js";
 import { gespeicherterPlan, uebungParameterSetzen } from "./plaene.js";
@@ -398,6 +398,45 @@ export function mitEigenenLebensmitteln(parsed, settings, satz = "") {
   }
   if (!ersetzt.length) return parsed;
   return { ...parsed, entries, unresolved: offen, followUpQuestion: offen.length ? parsed.followUpQuestion : "" };
+}
+
+/**
+ * Gespeicherte Rezepte gelten vor jeder Schätzung. Der Satz geht in zwei
+ * Teile: was ein Rezept ist, kommt mit den hinterlegten Mengen, und was
+ * übrig bleibt, geht wie sonst durch das Modell. Das Modell sieht den Namen
+ * des Rezepts nie und kann deshalb weder Zutaten erfinden noch nach ihnen
+ * fragen. Die Rückfrage ist eine einzige, ob die Menge wie immer war.
+ */
+const FUELLWORTE = new Set(["ich", "hab", "habe", "hatte", "heute", "gestern", "morgen", "fruh", "frueh", "mittag", "abend", "nachmittag", "vormittag", "fruhstuck", "fruehstueck", "mittagessen", "abendessen", "zum", "zu", "zur", "als", "mein", "meine", "meinen", "meinem", "meiner", "das", "die", "der", "den", "dem", "rezept", "gegessen", "gefruehstueckt", "gegessen", "gehabt", "und", "noch", "dazu", "es", "gab", "gerade", "grad", "eben", "vorhin", "um", "uhr", "mal", "nur", "dann", "danach", "davor", "trag", "ein", "eine", "einen", "bitte", "esse", "iss", "gegessen", "von", "mit", "aus", "im", "in", "am", "an", "auf", "halbe", "halben", "halber", "halbes", "doppelte", "doppelten", "doppelter", "doppeltes", "portion", "portionen", "x", "wie", "immer"]);
+
+export async function parseMitRezepten(coach, text, settings) {
+  const funde = [];
+  let rest = String(text ?? "");
+  for (let i = 0; i < 4; i++) {
+    const f = rezeptIn(rest, settings);
+    if (!f) break;
+    funde.push(f);
+    rest = f.rest;
+  }
+  if (!funde.length) return mitEigenenLebensmitteln(await coach.parseMeal(text), settings, text);
+  const posten = funde.flatMap((f) => rezeptPosten(f.rezept, f.faktor));
+  const sinn = rest.split(" ").filter((w) => w && !/^\d+$/.test(w) && !FUELLWORTE.has(w));
+  let weitere = { entries: [], followUpQuestion: "", warnings: [], source: "offline", assumption: "" };
+  if (sinn.length) {
+    const p = mitEigenenLebensmitteln(await coach.parseMeal(rest), settings, rest);
+    // Was daneben noch genannt wurde, kommt dazu. Findet sich nichts, war es Füllwerk.
+    if (p.entries.length) weitere = p;
+  }
+  const namen = funde.map((f) => (f.faktor === 1 ? f.rezept.name : `${f.rezept.name} (${String(f.faktor).replace(".", ",")} Portionen)`));
+  const gleich = namen.length === 1 ? `Waren die Mengen bei ${namen[0]} wie immer?` : `Waren die Mengen bei ${namen.join(" und ")} wie immer?`;
+  return {
+    ...weitere,
+    entries: [...posten, ...weitere.entries],
+    assumption: `Mengen aus deinem gespeicherten Rezept: ${namen.join(", ")}.`,
+    followUpQuestion: [`Mit den Mengen aus deinem Rezept eingetragen. ${gleich} Sag mir, was anders war, dann ändere ich es.`, weitere.followUpQuestion].filter(Boolean).join(" "),
+    unresolved: weitere.unresolved,
+    rezepte: funde.map((f) => f.rezept.name),
+  };
 }
 
 const zyklusDatum = (iso) => new Date(`${iso}T12:00:00`).toLocaleDateString("de-DE", { day: "numeric", month: "long" });
@@ -2329,7 +2368,7 @@ export function geplanteMahlzeitEintragen(art, jetzt = Date.now()) {
 /** Text oder Diktat zu Posten, über denselben Weg wie beim Eintragen, ohne etwas einzutragen. */
 export async function essenWahlAusText(tagIso, art, text) {
   const coach = new Coach(provider({ ohneZaehlung: true }));
-  const parsed = mitEigenenLebensmitteln(await coach.parseMeal(text), store.getSettings(), text);
+  const parsed = await parseMitRezepten(coach, text, store.getSettings());
   if (!parsed.entries.length) return { ok: false, text: parsed.followUpQuestion || "Daraus konnte ich kein Essen lesen. Sag es mit Menge, etwa 200 g Reis mit Hähnchen." };
   essenWahlSetzen(tagIso, art, { name: text, posten: parsed.entries });
   return { ok: true, text: parsed.followUpQuestion || "" };
@@ -3487,7 +3526,7 @@ export function buildActions({ onChange, anhaenge = [], anbieter = provider() } 
       const zeit = nachtragZeit(tagIso, zeitAngabe ?? (tagIso && tagIso !== heute ? "12:00" : undefined));
       const day = zeit.day;
       const nachtrag = day !== heute || zeit.at !== nowTime();
-      const parsed = await offeneNachschlagen(mitEigenenLebensmitteln(await coach.parseMeal(beschreibung), store.getSettings(), beschreibung));
+      const parsed = await offeneNachschlagen(await parseMitRezepten(coach, beschreibung, store.getSettings()));
       // Lief das Modell nicht, steht das in der Antwort, mit Grund. Vorher
       // fiel die App still auf die Tabelle zurück, und ein Satz mit sechs
       // Lebensmitteln kam mit zweien an, ohne dass jemand es merkte.
