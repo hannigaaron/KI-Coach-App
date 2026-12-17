@@ -3290,6 +3290,36 @@ Mengen und Werte werden mit dem Faktor gerechnet. Die Werkzeugbeschreibung von
 Nicht gelöst: ein Rezept, das der Nutzer anders nennt als gespeichert
 ("Haferbrei" für "Overnight Oats Classic"), wird nicht erkannt.
 
+## Plan aus dem Vorrat, und was der Nutzer wirklich isst
+
+`packages/coach/src/vorratsplan.ts`, Werkzeug `vorratsplan_erstellen`, Regelweg
+in `agent.ts`. Im Betrieb bekam jemand auf "mach mir einen Plan aus meinem
+Kühlschrank" Linsen und Vollkornnudeln, die nie im Haus waren, und das Modell
+baute daraus Kartoffeln zum Frühstück und Tofu mittags und abends. Der
+Rezeptplan kannte den Vorrat nur als Gleichstand beim Sortieren.
+
+Jetzt gilt nur der Vorrat, und die Regeln einer Mahlzeit stehen im Code:
+Frühstück aus Ei, Skyr, Quark, Joghurt oder Tofu mit Gemüse oder Obst und, wenn
+da, Brot oder Haferflocken, nie Reis, Kartoffeln, Fisch oder Hack. Mittag und
+Abend: eine Eiweißquelle, eine Beilage, Gemüse, Öl zum Braten gilt als
+vorhanden. Am selben Tag nie dieselbe Eiweißquelle oder dieselbe Beilage
+zweimal, und was gestern in derselben Mahlzeit dran war, kommt nicht wieder.
+Mengen kommen aus dem Ziel der Mahlzeit in Schritten von 5 Gramm. Reicht der
+Vorrat nicht, sagt der Plan, was fehlt, und wie viel Kalorien am Tag offen
+bleiben, statt Mengen zu erfinden. Geschätzte Werte (TK Gemüse als
+Pfannengemüse, Fisch als Kabeljau) stehen am Ende des Plans. Das Modell gibt
+den Plan unverändert wieder, so steht es in der Werkzeugbeschreibung. Gratis,
+anders als der Wochenplan unter Rezepte.
+
+`gewohnteZutaten` in `assistant.js` liest aus den Einträgen der letzten 60 Tage,
+welche Zutaten der Rezeptdatenbank der Nutzer wirklich isst. Ab sechs
+bekannten Zutaten (`GEWOHNT_MIN`) bekommt ein Gericht in `rezeptEmpfehlungen`
+40 Punkte Abzug je Hauptzutat (Eiweiß oder Beilage, höchstens zwei), die er nie
+gegessen hat. Es fällt nichts weg: gibt es nichts Bekanntes, das passt, steht
+das Ungewohnte trotzdem da. Wirkt auf Rezeptvorschläge und den Wochenplan.
+Nicht angefasst: das Tagesessen nach dem Kalender (`tagesessen.ts`) kennt
+`gewohnt` noch nicht.
+
 ## Der Verlauf der Ernährung
 
 `packages/core/src/essensverlauf.ts` rechnet, `renderVerlauf` in `app.js`

@@ -1190,3 +1190,52 @@ test("Ein Rezept mit halber Portion und einem zweiten Lebensmittel im Satz", asy
   assert.ok(posten.includes("25 g Haferflocken"), posten.join(", "));
   assert.ok(posten.some((p) => /Apfel/i.test(p)), posten.join(", "));
 });
+
+test("Plan aus dem Vorrat: nur Vorrat, Frühstück ohne Kartoffeln, nie dieselbe Eiweißquelle zweimal am Tag", async () => {
+  frischerTag();
+  store.setFridge(["Eier", "Reis", "Kartoffeln", "Süßkartoffeln", "Paprika", "Tomaten", "TK Gemüse", "Putenhackfleisch", "Tofu", "Fisch"]);
+  const text = await buildActions({}).vorratsplanErstellen({ tage: 3 });
+  assert.doesNotMatch(text.split("Das Frühstück bleibt klein")[0], /Linsen|Kichererbsen|Kidneybohnen|Vollkorn|Spinat|Haferflocken/);
+  const tage = text.split(/\n(?=\w+, \d+\. )/).filter((t) => /^\w+, \d+\. /.test(t));
+  assert.equal(tage.length, 3);
+  for (const t of tage) {
+    const frueh = /Frühstück: ([^.]+)\./.exec(t)?.[1] ?? "";
+    assert.doesNotMatch(frueh, /Kartoffel|Reis|Fisch|Putenhack/, `Frühstück: ${frueh}`);
+    const zeilen = t.split("\n").filter((l) => /^(Frühstück|Mittag|Abend):/.test(l));
+    assert.equal(zeilen.length, 3);
+    const eiweiss = zeilen.map((l) => (/Tofu/.test(l) ? "tofu" : /Eier|Rührei/.test(l) ? "ei" : /Putenhack/.test(l) ? "pute" : /Fisch/.test(l) ? "fisch" : "?"));
+    assert.equal(new Set(eiweiss).size, 3, `dieselbe Eiweißquelle am selben Tag: ${eiweiss.join(",")}`);
+    const hauptBeilagen = zeilen.slice(1).map((l) => (/Reis/.test(l) ? "reis" : /Süßkartoffel/.test(l) ? "sk" : /Kartoffeln/.test(l) ? "k" : "?"));
+    assert.notEqual(hauptBeilagen[0], hauptBeilagen[1], "dieselbe Beilage zu Mittag und Abend");
+  }
+  // Mittag von Tag eins und zwei sind nicht gleich.
+  const mittag = tage.map((t) => /Mittag: ([^.]+)\./.exec(t)?.[1]);
+  assert.notEqual(mittag[0], mittag[1]);
+});
+
+test("Plan aus dem Vorrat: leerer Vorrat, nicht Erkanntes und fehlende Frühstückszutat werden gesagt", async () => {
+  frischerTag();
+  assert.match(await buildActions({}).vorratsplanErstellen({}), /Vorrat ist leer/);
+  store.setFridge(["Reis", "Hähnchenbrust", "Brokkoli", "Zaubermehl"]);
+  const text = await buildActions({}).vorratsplanErstellen({ tage: 1 });
+  assert.match(text, /Fürs Frühstück ist nichts im Vorrat/);
+  assert.match(text, /Nicht erkannt und nicht verplant: Zaubermehl/);
+  assert.match(text, /Mittag: Hähnchenbrust/);
+});
+
+test("Gewohnte Zutaten: nur was in den letzten Wochen eingetragen wurde", async () => {
+  const tag = frischerTag();
+  const { gewohnteZutaten } = await import("./assistant.js");
+  const d = store.getDay(tag);
+  d.meals = [{ id: "m", text: "x", at: "12:00", source: "hand", feeling: null, entries: [
+    { name: "Hähnchenbrust", quantity: "200 g", kcal: 220, proteinG: 46, fatG: 2, carbsG: 0 },
+    { name: "Reis", quantity: "250 g", kcal: 325, proteinG: 7, fatG: 1, carbsG: 70 },
+    { name: "Ei", quantity: "3", kcal: 215, proteinG: 19, fatG: 14, carbsG: 1 },
+  ] }];
+  store.setDay(tag, d);
+  const keys = gewohnteZutaten();
+  assert.ok(keys.includes("reis"), keys.join(","));
+  assert.ok(keys.includes("ei"));
+  assert.ok(!keys.includes("linsen"));
+  assert.ok(!keys.includes("kichererbsen"));
+});
