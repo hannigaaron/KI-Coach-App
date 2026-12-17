@@ -4268,6 +4268,34 @@ dort fast immer, dass nichts eingetragen war.
 
 Einzige Ausnahme ist das Training, siehe die Trainingslücke.
 
+## Anstöße: daevo meldet sich von selbst
+
+`packages/core/src/anstoss.ts`, `zielFuerPlan` und der Block `erfassen` in
+`apps/pwa/js/mitteilungen.js`. Der Nutzer wollte, dass daevo nicht nur wartet.
+Zwei Arten, beide selten und nur in der iPhone App, denn sie hängen am Plan,
+den die App bei iOS einplant.
+
+`erfassen`: Di, Do und Sa um 20:00 die Frage, ob alles eingetragen ist, was
+gegessen wurde, mit den Knöpfen zum Tippen oder Diktieren. Der Text sagt nie,
+dass etwas fehlt: ein Tag ohne Eintrag ist kein Tag ohne Essen. Heute entfällt
+sie, wenn schon drei Mahlzeiten dastehen. Drei Texte, über das Datum gewählt.
+
+`ziel`: höchstens einmal in sieben Tagen (`settings.zielAm`), wenn drei Tage in
+Folge kein Training zu sehen war, aus allen Quellen wie bei der Lücke
+(`trainingsTageAusQuellen`), und mindestens ein Training in den 60 Tagen davor.
+Um 18:45, nach 18:45 erst am nächsten Tag, der Zustelltag steht an
+`settings.zielGeplant`. Ein Training seit dem Planen, ein Ruhetag oder Krank
+lassen sie wegfallen. Der Text nennt die Tage nicht, denn bis zur Zustellung
+kann sich der Stand geändert haben. Hat der Nutzer im Bogen geschrieben, warum
+ihm das Ziel wichtig ist (`Das Ziel ist wichtig, weil: ...` in den Notizen),
+steht dieser Satz in seinen Worten darin, sonst "Vergiss nicht, warum du
+angefangen hast". Ohne Vorwurf: die Trainingslücke ab vier Tagen fragt weiter
+nach dem, was dazwischen kam.
+
+Beide stehen in `IMMER_ERLAUBT`, kommen also auch ohne gewählte Bereiche, und
+verstummen mit "Impulse aus". Nach einem belastenden Gespräch (`belastetBis`)
+entfallen sie. Auf dem Gerät ungeprüft.
+
 ## Die Trainingslücke
 
 `packages/core/src/trainingsluecke.ts`, `workers/push/src/auftrag.ts`,
