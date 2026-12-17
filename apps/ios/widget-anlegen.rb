@@ -33,9 +33,33 @@ end
 entitlements_schreiben(File.join(HIER, 'ios', 'App', 'App', 'App.entitlements'))
 entitlements_schreiben(File.join(QUELLE, "#{NAME}.entitlements"))
 
-if proj.targets.any? { |t| t.name == NAME }
+# Das Widget liest UserDefaults der App Group. Apple verlangt für diese API
+# einen Grund im Privacy Manifest jedes Pakets, das sie nutzt, auch einer
+# Erweiterung. Ohne das Manifest meldet App Store Connect nach dem Hochladen
+# "Missing API declaration".
+def manifest_sicherstellen(proj, ziel, gruppe_pfad)
+  pfad = File.join(gruppe_pfad, 'PrivacyInfo.xcprivacy')
+  inhalt = {
+    'NSPrivacyTracking' => false,
+    'NSPrivacyTrackingDomains' => [],
+    'NSPrivacyCollectedDataTypes' => [],
+    'NSPrivacyAccessedAPITypes' => [{
+      'NSPrivacyAccessedAPIType' => 'NSPrivacyAccessedAPICategoryUserDefaults',
+      'NSPrivacyAccessedAPITypeReasons' => ['CA92.1', '1C8F.1'],
+    }],
+  }
+  Xcodeproj::Plist.write_to_path(inhalt, pfad) unless File.exist?(pfad)
+  gruppe = proj.main_group.children.find { |g| g.display_name == NAME }
+  return unless gruppe
+  ref = gruppe.files.find { |f| f.display_name == 'PrivacyInfo.xcprivacy' } || gruppe.new_file('PrivacyInfo.xcprivacy')
+  ziel.resources_build_phase.add_file_reference(ref, true) unless ziel.resources_build_phase.files_references.include?(ref)
+end
+
+vorhanden = proj.targets.find { |t| t.name == NAME }
+if vorhanden
+  manifest_sicherstellen(proj, vorhanden, QUELLE)
   proj.save
-  puts "Ziel \"#{NAME}\" gibt es schon. Entitlements sind aktuell."
+  puts "Ziel \"#{NAME}\" gibt es schon. Entitlements und Privacy Manifest sind aktuell."
   exit
 end
 
@@ -84,5 +108,6 @@ einbetten.symbol_dst_subfolder_spec = :plug_ins
 datei = einbetten.add_file_reference(widget.product_reference, true)
 datei.settings = { 'ATTRIBUTES' => ['RemoveHeadersOnCopy'] }
 
+manifest_sicherstellen(proj, widget, QUELLE)
 proj.save
 puts "Ziel \"#{NAME}\" angelegt. In Xcode bei App und #{NAME} unter Signing & Capabilities das Team wählen."

@@ -1,6 +1,6 @@
 # daevo in TestFlight
 
-Stand: 5. Dezember 2026. Reihenfolge von oben nach unten. Was Claude schon
+Stand: 17. Dezember 2026. Reihenfolge von oben nach unten. Was Claude schon
 erledigt hat, steht in Teil 1. Alles ab Teil 2 geht nur mit deinem Apple
 Konto oder deinem Mac.
 
@@ -21,6 +21,12 @@ Konto oder deinem Mac.
 - Tests und beide Builds sind grün. Nicht geprüft werden konnte alles, was
   einen Mac verlangt: kein Swift wurde hier kompiliert, nichts lief auf
   einem Gerät.
+
+- Das Widget ist als Ziel `daevo Widget` im Xcode Projekt angelegt (Skript
+  `apps/ios/widget-anlegen.rb`), mit App Group, Einbettung in die App und
+  eigenem Privacy Manifest. Version 1.0 und Build 1 stehen wie bei der App.
+  Es braucht iOS 17 auf dem Gerät, die App selbst läuft ab iOS 15. Nur das
+  Team musst du in Xcode wählen. Weder Projekt noch Widget wurden kompiliert.
 
 ## Teil 2: Konten, einmalig
 
@@ -49,8 +55,9 @@ manage signing an. Folgende Fähigkeiten müssen dastehen:
 - In-App Purchase
 - App Groups, `group.de.daevo.app`
 
-Beim Ziel der Uhr, der Komplikation und des Widgets jeweils App Groups mit
-derselben Gruppe, bei der Uhr zusätzlich HealthKit.
+Beim Ziel der Uhr und der Komplikation jeweils App Groups mit derselben
+Gruppe, bei der Uhr zusätzlich HealthKit. Das Widget hat die Gruppe schon,
+sein Team wählst du wie bei der App.
 
 Reiter General, bei jedem der Ziele (App, Uhr, Komplikation, Widget):
 
