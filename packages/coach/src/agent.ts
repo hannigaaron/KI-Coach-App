@@ -2,6 +2,7 @@ import { erinnerungAus, planAenderungAus, kalenderAuftragAus, tagesfrageAus, tag
 import type { KalenderAuftrag } from "@daevo/core";
 import type { PlanAenderung, TrainingType } from "@daevo/core";
 import { fehlerErklaerung } from "./fehler.js";
+import { linkHinweis, linksAus } from "./links.js";
 import { AGENT_TOOLS } from "./tools.js";
 import { modellFuer, SONNET } from "./modelle.js";
 import { parseMealOffline } from "./parse-offline.js";
@@ -304,6 +305,8 @@ export class Agent {
     tempo?: Tempo | boolean;
     /** Nimmt die Antwort entgegen, während sie entsteht. */
     strom?: Strom;
+    /** Ob Links gelesen werden dürfen (Pro). Ohne Angabe ja. */
+    linkLesen?: boolean;
   }): Promise<AgentReply> {
     // Die Antwort auf die Einkaufsfrage ("Eier, Reis, Tofu") und auf die Frage
     // nach Ideen danach laufen ohne Modell: ein Aufruf für alle Posten, kein
@@ -407,6 +410,7 @@ export class Agent {
     modellWahl?: string;
     tempo?: Tempo | boolean;
     strom?: Strom;
+    linkLesen?: boolean;
   }): Promise<AgentReply> {
     const tempo = params.tempo ?? "normal";
     const tiefe = tiefeAnheben(denktiefe(params.nachricht, Boolean(params.anhaenge?.length)), tempo);
@@ -415,7 +419,13 @@ export class Agent {
     const wahl = params.modellWahl ?? "auto";
     const schnellerWeg = wahl === "auto" ? modellFuerTempo(tiefe.modus, tempo) : null;
     const modell = modellFuer(tiefe.modus, schnellerWeg ?? wahl);
+    // Das Werkzeug zum Öffnen einer Seite gibt es nur, wenn die Nachricht selbst
+    // einen Link trägt. Ohne Pro bekommt das Modell keinen Zugriff, aber den
+    // Hinweis, das ehrlich zu sagen.
+    const links = linksAus(params.nachricht);
+    const linkOffen = params.linkLesen !== false;
     const system = systemBloecke({
+      linkHinweis: links.length ? linkHinweis(links, linkOffen) : undefined,
       modus: tiefe.modus,
       zeit: params.kontext.zeit,
       profil: params.kontext.profil,
@@ -455,6 +465,7 @@ export class Agent {
         maxTokens: tiefe.maxTokens,
         modell: modell.id,
         ohneEffort: !modell.kannEffort,
+        ...(links.length && linkOffen ? { linkLesen: links.length } : {}),
         ...(params.strom ? { onText: (stueck: string) => params.strom?.text(stueck) } : {}),
       });
       const toolUses = response.content.filter(
@@ -471,6 +482,13 @@ export class Agent {
           ausgeführt,
           source: "model",
         };
+      }
+      // Das Öffnen einer Seite läuft auf dem Server der API. Erreicht es sein
+      // Zeitfenster, kommt pause_turn, und dieselbe Antwort setzt fort. Ohne
+      // diesen Zweig bliebe der Nutzer mit dem halben Satz stehen.
+      if (response.stopReason === "pause_turn") {
+        messages.push({ role: "assistant", content: response.content });
+        continue;
       }
       if (toolUses.length === 0 || response.stopReason !== "tool_use") {
         return { text: textOf(response.content), ausgeführt, source: "model" };
@@ -1897,6 +1915,18 @@ export async function runOffline(
       text:
         "Das Bild kann ich ohne KI nicht ansehen, Bilder auswerten geht nur mit ihr. " +
         "Schreib mir, was drauf ist, dann rechne ich es aus.",
+      ausgeführt,
+      source: "offline",
+    };
+  }
+
+  // Eine Seite zu lesen braucht das Modell. Ehrlich sagen, statt aus der
+  // Adresse zu raten, worum es geht.
+  if (linksAus(nachricht).length) {
+    return {
+      text:
+        "Eine Seite öffnen und lesen kann ich nur mit KI. Kopier den Text hier herein, " +
+        "dann sage ich dir, was davon für dich gilt.",
       ausgeführt,
       source: "offline",
     };

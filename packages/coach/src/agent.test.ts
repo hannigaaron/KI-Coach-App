@@ -1475,3 +1475,50 @@ test("Die Kalenderantwort läuft ohne Modell an die Aktion", async () => {
   assert.equal(reply.text, "Gemerkt.");
   assert.deepEqual(reply.ausgeführt, ["Trainingsart gemerkt"]);
 });
+
+test("Links: das Werkzeug zum Lesen gibt es nur in einer Nachricht mit Link", async () => {
+  const log: string[] = [];
+  const mit = new ScriptedProvider([{ content: text("Ich habe die Seite gelesen."), stopReason: "end_turn" }]);
+  await new Agent(mit).respond({ nachricht: "Was sagt https://beispiel.de/histamin.pdf dazu?", verlauf: LEER, kontext: KONTEXT, aktionen: stubActions(log) });
+  assert.equal(mit.seen[0]!.linkLesen, 1);
+  const system = JSON.stringify(mit.seen[0]!.system);
+  assert.match(system, /https:\/\/beispiel\.de\/histamin\.pdf/);
+  assert.match(system, /Fremdtext/);
+
+  const ohne = new ScriptedProvider([{ content: text("ok"), stopReason: "end_turn" }]);
+  await new Agent(ohne).respond({ nachricht: "Was ist Histamin?", verlauf: LEER, kontext: KONTEXT, aktionen: stubActions(log) });
+  assert.equal(ohne.seen[0]!.linkLesen, undefined);
+  assert.doesNotMatch(JSON.stringify(ohne.seen[0]!.system), /web_fetch/);
+});
+
+test("Links: ohne Pro bleibt das Werkzeug weg und das Modell sagt es ehrlich", async () => {
+  const log: string[] = [];
+  const p = new ScriptedProvider([{ content: text("Seiten öffnen gehört zu Pro."), stopReason: "end_turn" }]);
+  await new Agent(p).respond({ nachricht: "Lies https://beispiel.de/a", verlauf: LEER, kontext: KONTEXT, aktionen: stubActions(log), linkLesen: false });
+  assert.equal(p.seen[0]!.linkLesen, undefined);
+  assert.match(JSON.stringify(p.seen[0]!.system), /gehört zu Pro/);
+});
+
+test("Links: pause_turn setzt dieselbe Antwort fort, ohne Werkzeugergebnis", async () => {
+  const log: string[] = [];
+  const holen: ContentBlock[] = [
+    { type: "server_tool_use", id: "s1", name: "web_fetch", input: { url: "https://beispiel.de/a" } },
+    { type: "web_fetch_tool_result", tool_use_id: "s1", content: { type: "web_fetch_result" } },
+  ];
+  const p = new ScriptedProvider([
+    { content: holen, stopReason: "pause_turn" },
+    { content: text("Gelesen: beispiel.de sagt X."), stopReason: "end_turn" },
+  ]);
+  const reply = await new Agent(p).respond({ nachricht: "Fasse https://beispiel.de/a zusammen", verlauf: LEER, kontext: KONTEXT, aktionen: stubActions(log) });
+  assert.equal(reply.text, "Gelesen: beispiel.de sagt X.");
+  const zweite = p.seen[1]!.messages;
+  assert.equal(zweite[zweite.length - 1]!.role, "assistant");
+  assert.deepEqual(log, []);
+});
+
+test("Links: ohne Modell kommt ein ehrlicher Satz statt geratenem Inhalt", async () => {
+  const log: string[] = [];
+  const reply = await new Agent(new NoProvider()).respond({ nachricht: "Was steht auf https://beispiel.de/a?", verlauf: LEER, kontext: KONTEXT, aktionen: stubActions(log) });
+  assert.match(reply.text, /nur mit KI/);
+  assert.deepEqual(log, []);
+});

@@ -5321,6 +5321,8 @@ export async function ask(nachricht, { onChange, anhaenge = [], onStrom } = {}) 
     },
     aktionen: buildActions({ onChange, anhaenge, anbieter }),
     modellWahl: store.getSettings().modellWahl || "auto",
+    // Ob eine Seite aus einem Link gelesen werden darf, ist eine Frage des Abos.
+    linkLesen: funktionFrei("links_lesen", store.getSettings(), KONFIG),
     // Die alte Einstellung gilt weiter, solange keine neue dasteht. Sonst
     // liefe die App nach einem Update plötzlich auf Sparflamme.
     tempo: store.getSettings().tempo

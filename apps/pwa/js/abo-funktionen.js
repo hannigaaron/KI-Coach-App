@@ -23,6 +23,7 @@ export const ABO_FUNKTIONEN = [
   { id: "haushalt", name: "Für Familie kochen: Mengen und Einkaufsliste für alle", plus: false, pro: true, werbung: "Für die Familie kochen, mit Portionsgrößen für Kinder" },
   { id: "plan_bearbeiten", name: "Plan bearbeiten: Gerichte tauschen, Portion ändern", plus: false, pro: true, werbung: "Gerichte tauschen und Portionen ändern, wie du willst" },
   { id: "stress_tage", name: "Stressige Tage mit schnellen Gerichten", plus: false, pro: true, werbung: "Stressige Tage: Gerichte bis 15 Minuten" },
+  { id: "links_lesen", name: "Links im Chat lesen", plus: false, pro: true, werbung: "Links im Chat lesen: Artikel, Studien und PDFs, aus denen daevo antwortet" },
   { id: "plan_druck", name: "Plan als PDF drucken", plus: false, pro: true, werbung: "Plan als PDF für den Kühlschrank" },
 ];
 

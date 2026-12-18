@@ -315,6 +315,7 @@ Abschnitte dort:
 - Das Foto, bevor es rausgeht
 - Wann gegessen wurde, steht im Satz
 - Nachtragen aus der Mediathek
+- Links im Chat lesen
 - Woher kommt das
 - Die Gewichtskurve
 - Denkblöcke im Verlauf
