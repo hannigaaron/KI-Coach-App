@@ -4608,6 +4608,8 @@ const HERKUNFT = {
   fatG: { name: "Fett", einheit: "g", ziel: "fatG", ton: "var(--makro-fett)", frage: "Woher kommt dein Fett" },
   carbsG: { name: "Kohlenhydrate", einheit: "g", ziel: "carbsG", ton: "var(--makro-kohlenhydrate)", frage: "Woher kommen deine Kohlenhydrate" },
 };
+/** Eine Farbe je Mahlzeit im Tagesband, aus den vorhandenen Tönen. */
+const HK_TOENE = ["var(--accent)", "var(--makro-protein)", "var(--makro-kohlenhydrate)", "var(--makro-fett)"];
 const ART_NAME = Object.fromEntries(MAHLZEITEN.map((m) => [m.art, m.name]));
 let herkunftMakro = "proteinG";
 let herkunftAusloeser = null;
@@ -4626,7 +4628,29 @@ function herkunftZeigen() {
     knopf.setAttribute("aria-selected", String(an));
   }
   $("herkunftBlatt").style.setProperty("--hk-ton", info.ton);
-  $("hkSumme").innerHTML = `<b>${zahl(h.gesamt)} ${info.einheit}</b>von ${zahl(n.targets[info.ziel])} ${info.einheit} Ziel`;
+  const ziel = n.targets[info.ziel];
+  // Gruppen vorab, damit Band, Punkte und Karten dieselbe Farbe je Mahlzeit tragen.
+  const gruppen = [];
+  for (const m of h.mahlzeiten) {
+    const art = m.art ? ART_NAME[m.art] : "Mahlzeit";
+    let g = gruppen.find((x) => x.art === art);
+    if (!g) { g = { art, wert: 0, kcal: 0, anteil: 0, meals: [], ton: HK_TOENE[gruppen.length % HK_TOENE.length] }; gruppen.push(g); }
+    g.wert += m[herkunftMakro]; g.kcal += m.kcal; g.anteil += m.anteil; g.meals.push(m);
+  }
+  // Das Tagesband: der Tag als eine Leiste, ein Abschnitt je Mahlzeit, Länge nach
+  // Anteil am Ziel. Über dem Ziel wächst die Skala mit, und ein Strich zeigt, wo
+  // das Ziel lag. Wer den Tag nicht lesen will, sieht an der Leiste, wo er liegt.
+  const skala = Math.max(ziel, h.gesamt, 1);
+  const segmente = gruppen.map((g, i) => `<i style="--w:${((g.wert / skala) * 100).toFixed(2)}%;--c:${g.ton};--i:${i}" title="${escapeHtml(g.art)}"></i>`).join("");
+  const zielStrich = h.gesamt > ziel ? `<u style="left:${((ziel / skala) * 100).toFixed(2)}%" title="Ziel"></u>` : "";
+  const legende = gruppen.map((g) => `<span><i style="background:${g.ton}"></i>${escapeHtml(g.art)} <b>${zahl(g.wert)}</b></span>`).join("");
+  const rest = ziel - h.gesamt;
+  const spitze = h.lebensmittel[0];
+  const spitzeText = spitze ? `Größter Posten: <b>${escapeHtml(spitze.name)}</b>, ${zahl(spitze.wert)} ${info.einheit}, ${prozent(spitze.anteil)} vom Tag.` : "";
+  $("hkSumme").innerHTML = `<div class="hk-held"><b>${zahl(h.gesamt)}</b><span>${info.einheit} von ${zahl(ziel)} Ziel</span></div>
+    <div class="hk-band" role="img" aria-label="${escapeHtml(info.name)} nach Mahlzeit">${segmente}${zielStrich}</div>
+    <div class="hk-legende">${legende}</div>
+    <p class="hk-rest">${rest >= 0 ? `Noch ${zahl(rest)} ${info.einheit} bis zum Ziel.` : `${zahl(-rest)} ${info.einheit} über dem Ziel.`} ${spitzeText}</p>`;
 
   if (n.data.meals.length === 0) {
     const leer = `<li class="hk-leer">Heute ist noch nichts eingetragen.</li>`;
@@ -4640,30 +4664,29 @@ function herkunftZeigen() {
   // gleichen Art stehen in einer Gruppe: zwei Einträge um 14:46 hießen vorher
   // zweimal "Mittagessen". Ändern und Löschen gelten je Eintrag und stehen
   // klein am Ende der Einträge, nicht als zwei Knöpfe über jeder Zeile.
-  const gruppen = [];
-  for (const m of h.mahlzeiten) {
-    const art = m.art ? ART_NAME[m.art] : "Mahlzeit";
-    let g = gruppen.find((x) => x.art === art);
-    if (!g) { g = { art, wert: 0, kcal: 0, anteil: 0, meals: [] }; gruppen.push(g); }
-    g.wert += m[herkunftMakro]; g.kcal += m.kcal; g.anteil += m.anteil; g.meals.push(m);
-  }
   const einheitText = (v) => `${zahl(v)} ${info.einheit}`;
   $("hkMahlzeiten").innerHTML = gruppen.map((g) => {
     const karte = g.meals.map((m, i) => {
       const daten = n.data.meals.find((x) => x.id === m.id);
-      const posten = (daten?.entries || []).map((e) => `<div class="hk-posten">
+      const posten = (daten?.entries || []).map((e) => `<div class="hk-posten" style="--anteil:${g.wert > 0 ? Math.min(100, (e[herkunftMakro] / g.wert) * 100).toFixed(1) : 0}%">
         ${postenBild(e)}
         <span class="hk-posten-text"><b>${escapeHtml(e.name || "Posten")}</b><span>${escapeHtml(e.quantity || "")}</span></span>
         <span class="hk-posten-wert">${zahl(e[herkunftMakro])}<small>${info.einheit}</small></span>
       </div>`).join("") || `<div class="hk-posten"><span class="hk-posten-text"><b>${escapeHtml(m.titel)}</b></span></div>`;
-      return `<div class="hk-eintrag${i > 0 ? " folge" : ""}">${posten}
+      // Woraus die Mahlzeit besteht: Protein, Fett und Kohlenhydrate nach ihrem
+      // Anteil an den Kalorien (4, 9 und 4 je Gramm), in den Farben der Makrobalken.
+      const pk = m.proteinG * 4, fk = m.fatG * 9, kk = m.carbsG * 4, sk = pk + fk + kk || 1;
+      const verteilung = `<div class="hk-verteilung"><div class="hk-vband" role="img" aria-label="Protein, Fett, Kohlenhydrate">
+          <i class="protein" style="--w:${((pk / sk) * 100).toFixed(1)}%"></i><i class="fett" style="--w:${((fk / sk) * 100).toFixed(1)}%"></i><i class="kohlenhydrate" style="--w:${((kk / sk) * 100).toFixed(1)}%"></i></div>
+        <span><i class="protein"></i>${zahl(m.proteinG)} g P</span><span><i class="fett"></i>${zahl(m.fatG)} g F</span><span><i class="kohlenhydrate"></i>${zahl(m.carbsG)} g KH</span></div>`;
+      return `<div class="hk-eintrag${i > 0 ? " folge" : ""}">${posten}${verteilung}
         <div class="hk-fuss"><span>${escapeHtml(m.at)} Uhr${herkunftMakro === "kcal" ? "" : ` · ${zahl(m.kcal)} kcal`}</span>
           <button type="button" data-hk-aendern="${escapeHtml(m.id)}">Ändern</button>
           <button type="button" class="gefahr" data-hk-loeschen="${escapeHtml(m.id)}">Löschen</button></div>
       </div>`;
     }).join("");
-    return `<li class="hk-gruppe">
-      <div class="hk-gruppenkopf"><h4>${escapeHtml(g.art)}</h4><span>${einheitText(g.wert)} <em>${prozent(g.anteil)}</em></span></div>
+    return `<li class="hk-gruppe" style="--c:${g.ton}">
+      <div class="hk-gruppenkopf"><h4><i></i>${escapeHtml(g.art)}</h4><span>${einheitText(g.wert)} <em>${prozent(g.anteil)}</em></span></div>
       <div class="hk-karte">${karte}</div>
     </li>`;
   }).join("");

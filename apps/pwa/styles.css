@@ -3360,7 +3360,6 @@ input:not([type="range"]):not([type="checkbox"]):not([type="radio"]):focus, sele
 .hk-wahl { display: flex; margin-bottom: var(--s-4); }
 .hk-wahl button { flex: 1; }
 .hk-summe { margin: 0 0 var(--s-5); color: var(--muted); }
-.hk-summe b { font-family: var(--schrift-display); font-size: var(--t-2xl, 24px); font-weight: 600; color: var(--text); margin-right: 6px; }
 .hk-abschnitt {
   margin: var(--s-5) 0 var(--s-2); font-size: var(--t-xs, 12px); font-weight: 600;
   letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted);
@@ -5872,3 +5871,32 @@ button.su-mini { min-height: 0; padding: 6px 14px; font-size: 16px; }
 #hkLebensmittel { background: var(--erhoben); border-radius: var(--r-lg); box-shadow: var(--schatten-1); padding: 0 var(--s-4); }
 #hkLebensmittel li { padding: var(--s-3) 0; }
 #hkLebensmittel .hk-name { font-weight: 500; }
+
+/* ---------- Woher kommt das: Tagesband, Farbe je Mahlzeit, Verteilung ---------- */
+.hk-held { display: flex; align-items: baseline; gap: var(--s-2); margin-bottom: var(--s-3); }
+.hk-held b { font-family: var(--schrift-display); font-size: var(--t-4xl, 44px); line-height: 1; font-weight: 600; letter-spacing: -0.02em; color: var(--text); font-variant-numeric: tabular-nums; }
+.hk-held span { color: var(--muted); font-size: var(--t-md, 16px); }
+.hk-band { position: relative; display: flex; gap: 2px; height: 14px; border-radius: 7px; background: var(--spur, var(--flaeche)); overflow: hidden; }
+.hk-band > i { display: block; flex: none; width: var(--w); background: var(--c); border-radius: 3px; transform-origin: left; animation: hk-wachsen 600ms cubic-bezier(.2,.8,.2,1) both; animation-delay: calc(var(--i, 0) * 90ms); }
+.hk-band > i:first-child { border-radius: 7px 3px 3px 7px; }
+.hk-band > u { position: absolute; top: -2px; bottom: -2px; width: 2px; background: var(--text); text-decoration: none; opacity: .7; }
+.hk-legende { display: flex; flex-wrap: wrap; gap: var(--s-2) var(--s-4); margin-top: var(--s-3); color: var(--muted); font-size: var(--t-sm); }
+.hk-legende span { display: inline-flex; align-items: center; gap: 6px; }
+.hk-legende i { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
+.hk-legende b { color: var(--text); font-weight: 600; font-variant-numeric: tabular-nums; }
+.hk-rest { margin: var(--s-3) 0 0; color: var(--muted); font-size: var(--t-sm); line-height: 1.45; }
+.hk-rest b { color: var(--text); font-weight: 600; }
+.hk-gruppenkopf h4 { display: flex; align-items: center; gap: var(--s-2); }
+.hk-gruppenkopf h4 i { width: 10px; height: 10px; border-radius: 50%; background: var(--c); flex: none; }
+.hk-gruppe .hk-karte { box-shadow: inset 3px 0 0 var(--c), var(--schatten-1); }
+.hk-posten-text::after { content: ""; display: block; height: 3px; border-radius: 2px; margin-top: 6px; width: max(var(--anteil, 0%), 4px); background: var(--c, var(--accent)); opacity: .55; }
+.hk-verteilung { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-1) var(--s-3); padding: var(--s-2) 0 var(--s-3); color: var(--muted); font-size: var(--t-xs, 12px); font-variant-numeric: tabular-nums; }
+.hk-vband { display: flex; gap: 2px; flex: 1 0 100%; height: 6px; border-radius: 3px; overflow: hidden; }
+.hk-vband > i { display: block; width: var(--w); border-radius: 2px; transform-origin: left; animation: hk-wachsen 500ms cubic-bezier(.2,.8,.2,1) both; }
+.hk-verteilung > span { display: inline-flex; align-items: center; gap: 5px; }
+.hk-verteilung > span > i { width: 7px; height: 7px; border-radius: 50%; display: inline-block; }
+.hk-verteilung i.protein { background: var(--makro-protein); }
+.hk-verteilung i.fett { background: var(--makro-fett); }
+.hk-verteilung i.kohlenhydrate { background: var(--makro-kohlenhydrate); }
+@keyframes hk-wachsen { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+@media (prefers-reduced-motion: reduce) { .hk-band > i, .hk-vband > i { animation: none; } }

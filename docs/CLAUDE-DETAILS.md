@@ -4926,6 +4926,16 @@ Stelle und nimmt bei Apple Health die Sperre aus `healthEntfernt` wieder
 weg. Auch "Mahlzeit löschen" im Editor läuft so und nicht mehr über
 `confirm`.
 
+Das Blatt hat einen Helden: die Zahl des Tages, 40 Pixel. Darunter das
+Tagesband, eine Leiste mit einem Abschnitt je Mahlzeit, Länge nach Anteil am
+Ziel. Über dem Ziel wächst die Skala mit, ein Strich zeigt das Ziel. Jede
+Mahlzeit trägt dieselbe Farbe in Band, Punkt vor dem Namen und Streifen an der
+Karte (`HK_TOENE`, aus vorhandenen Tönen). Je Posten zeigt ein dünner Balken
+seinen Anteil an der Mahlzeit, je Eintrag eine Leiste die Verteilung von
+Protein, Fett und Kohlenhydrate nach Kalorien (4, 9, 4 je Gramm) in den Farben
+der Makrobalken. Die Balken wachsen beim Öffnen von links, bei weniger
+Bewegung stehen sie sofort. Gesehen nur im Browser, nicht auf dem iPhone.
+
 ## Die Gewichtskurve
 
 `apps/pwa/js/gewichtkurve.js`, auf Heute unter Gewicht. Jede Wiegung ist ein
