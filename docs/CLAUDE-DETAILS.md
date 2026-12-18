@@ -6314,6 +6314,13 @@ Geprüft wird gerendert: ein Skript öffnet jede Ansicht und jeden Reiter in
 Check-in und Training, und misst, ob ein Textstück über den Rand seines
 Knopfs reicht. Wer einen Knopf mit fester Höhe baut, nimmt `min-height`.
 
+Ein Wort im Knopf wird nie getrennt, ganz wichtig für den Nutzer: `button` hat
+`overflow-wrap: normal` und `hyphens: none`, umbrochen wird nur zwischen Wörtern.
+Passt ein Wort nicht, wird die Schrift kleiner oder der Knopf breiter, so bei
+den Karten im Familienbuch auf schmalen Geräten. `scripts/knoepfe-pruefen.cjs`
+misst das gerendert und findet gebrochene Wörter und Wörter über dem Rand. Die
+Zeilen der Übungsliste kürzen mit Auslassungspunkten und zählen nicht.
+
 ## Satoshi mit Serife als Akzent
 
 Satoshi trägt die ganze App, Text und Zahlen, als eine variable Datei von

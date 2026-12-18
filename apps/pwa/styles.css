@@ -364,11 +364,20 @@ body { padding-top: env(safe-area-inset-top); }
 .std-quote {
   display: flex; align-items: center; gap: 8px; margin-top: 6px;
 }
+/* Eine Karte je Standard: Streifen links in der Farbe des Stands, die Leiste
+   über die ganze Breite, damit alle gleich lang sind und die Prozent an
+   derselben Stelle stehen. */
+#standardList li.std-eintrag { --stand: var(--makro-protein); flex-wrap: wrap; box-shadow: inset 3px 0 0 var(--stand), var(--haarlinie), var(--glanz), var(--tief-karte); }
+#standardList li.std-eintrag.schwach { --stand: var(--warn); }
+#standardList li.std-eintrag.rot { --stand: var(--bad); }
+.std-eintrag .li-main { flex: 1 1 0; }
+.std-eintrag .std-quote { flex: 1 0 100%; margin-top: 2px; }
+#standardList .std-eintrag .aufgabe-knopf { color: var(--muted); min-width: 44px; min-height: 44px; }
 .std-bar { flex: 1; height: 6px; border-radius: 3px; background: var(--border); overflow: hidden; }
 .std-bar i { display: block; height: 100%; background: var(--accent); }
 .std-bar i.schwach { background: var(--warn); }
 .std-bar i.rot { background: var(--bad); }
-.std-zahl { font-size: 12px; color: var(--muted); min-width: 42px; text-align: right; }
+.std-zahl { font-size: 12px; color: var(--muted); width: 3.4em; text-align: right; font-variant-numeric: tabular-nums; }
 
 /* Onboarding */
 /* Spalte, nicht Zeile. Der Einstieg über eine Sicherung steht unter dem
@@ -783,7 +792,7 @@ button.messwert:active { opacity: 0.65; }
 .quick { display: flex; gap: 9px; margin-top: 16px; }
 .chip {
   flex: 1; background: var(--panel); border: 1px solid var(--border); color: var(--text);
-  font-size: 14.5px; font-weight: 600; padding: 11px 6px;
+  font-size: 14.5px; font-weight: 600; padding: 14px 6px;
 }
 
 /* Menuegruppen */
@@ -1159,7 +1168,7 @@ img.only-light { display: none; }
 }
 
 .icon-btn {
-  width: 40px; height: 40px; flex: 0 0 40px;
+  width: 44px; height: 44px; flex: 0 0 44px;
   display: grid; place-items: center;
   background: none; border: none; padding: 0; color: var(--text);
 }
@@ -3344,6 +3353,7 @@ input:not([type="range"]):not([type="checkbox"]):not([type="radio"]):focus, sele
  * Dass man tippen kann, zeigt der Druckzustand und der Winkel am Wert.
  */
 #makroGruppe button.balken-zeile {
+  min-height: 44px;
   display: block; width: 100%; margin: 0 0 var(--s-3); padding: 0;
   background: none; border: 0; box-shadow: none; color: inherit; font: inherit; text-align: left;
   border-radius: var(--r-sm); cursor: pointer;
@@ -3843,7 +3853,7 @@ i.sw-ist { background: var(--accent); }
 /* Der tägliche Check-in mit zehn Stufen in einer Reihe. Kleiner als die fünf
    des Morgens, damit zehn auf 390 Pixel passen, ohne umzubrechen. */
 .ci-skala { display: grid; grid-template-columns: repeat(10, minmax(0, 1fr)); gap: 4px; }
-.ci-skala .mg-punkt { height: 40px; min-width: 0; padding: 0; font-size: var(--t-sm); }
+.ci-skala .mg-punkt { height: 44px; min-width: 0; padding: 0; font-size: var(--t-sm); }
 .sub + .ci-stufen { margin-top: var(--s-4); }
 
 /* Der Vorschlag für heute steht über dem letzten Mal, ohne eigene Karte:
@@ -4514,7 +4524,10 @@ button.hoert:not(.co-btn) { background: var(--stark); color: var(--auf-stark); a
    um und macht den Knopf höher, statt unter dem Rand herauszuhängen. Im
    Betrieb stand "Andere Übungen" halb unter der Pille. Geprüft wird das
    gerendert, jede Ansicht in zwei Breiten und beiden Modi. */
-button { overflow-wrap: anywhere; text-wrap: balance; }
+/* Ein Wort im Knopf bleibt ganz und steht in einer Zeile. Umbrochen wird nur
+   zwischen Wörtern. Passt ein Wort nicht, wird der Knopf breiter oder die
+   Schrift kleiner, das Wort wird nie getrennt. */
+button { overflow-wrap: normal; word-break: normal; hyphens: none; -webkit-hyphens: none; text-wrap: balance; }
 
 /* Fortschritt einer Übung, Detailseite und Trainingsmodus. Keine Karte mit
    Rahmen: die Kurve trägt den Abschnitt. Das Urteil ist die einzige Farbe,
@@ -5164,13 +5177,15 @@ button.pf-zeile { display: flex; align-items: center; gap: 14px; width: 100%; mi
 button.tag-rest-knopf { min-height: 0; padding: 6px 0; border: 0; background: none; box-shadow: none; color: var(--accent-text); font-family: var(--schrift-text); font-size: 14px; cursor: pointer; }
 .ci-kachel.ci-breit { grid-column: 1 / -1; width: 100%; min-height: 0; margin-top: var(--s-3); }
 button.tag-meta, .tag-aufgabe .li-sub { display: block; margin-top: 3px; padding: 0; border: 0; background: none; box-shadow: none; color: var(--muted); font-family: var(--schrift-text); font-size: 14px; text-align: left; cursor: pointer; }
-button.tag-haken { flex: none; width: 26px; height: 26px; min-height: 0; padding: 0; border: 2px solid var(--muted); border-radius: 50%; background: none; box-shadow: none; cursor: pointer; transition: background var(--dauer-kurz, .18s), border-color var(--dauer-kurz, .18s); }
+button.tag-haken { position: relative; flex: none; width: 26px; height: 26px; min-height: 0; padding: 0; border: 2px solid var(--muted); border-radius: 50%; background: none; box-shadow: none; cursor: pointer; transition: background var(--dauer-kurz, .18s), border-color var(--dauer-kurz, .18s); }
 .tag-aufgabe:first-child button.tag-haken { border-color: var(--brand); }
 .tag-aufgabe.erledigt button.tag-haken { background: var(--brand); border-color: var(--brand); }
 .tag-aufgabe.erledigt .li-title { text-decoration: line-through; color: var(--muted); }
 .tag-marke { flex: none; padding: 4px 10px; border-radius: 999px; background: color-mix(in srgb, var(--brand) 14%, transparent); color: var(--accent-text); font-size: 13px; font-weight: 600; }
 .tag-marke.zuerst { background: color-mix(in srgb, var(--warn) 18%, transparent); color: color-mix(in srgb, var(--warn) 80%, var(--text)); }
-button.tag-mehr { flex: none; display: inline-flex; gap: 3px; align-items: center; justify-content: center; width: 28px; height: 28px; min-height: 0; padding: 0; border: 0; border-radius: 50%; background: none; box-shadow: none; cursor: pointer; }
+button.tag-mehr { position: relative; flex: none; display: inline-flex; gap: 3px; align-items: center; justify-content: center; width: 28px; height: 28px; min-height: 0; padding: 0; border: 0; border-radius: 50%; background: none; box-shadow: none; cursor: pointer; }
+/* Tippfläche 44 Pixel, ohne dass der Haken oder die drei Punkte größer aussehen. */
+button.tag-haken::after, button.tag-mehr::after { content: ""; position: absolute; inset: -9px; }
 .tag-mehr i { width: 4px; height: 4px; border-radius: 50%; background: var(--muted); }
 .tag-aufgabe .verschieben { flex-basis: 100%; margin-left: 40px; }
 .tag-streichen { color: var(--danger, #e5534b); }
@@ -5186,7 +5201,7 @@ button.tag-neu-knopf { display: grid; place-items: center; width: 40px; height: 
 .tag-karte-kopf span { color: var(--muted); font-size: 14px; }
 .tag-karte #mittagSub { margin: 4px 0 0; }
 .ci-skala.fuenf { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; }
-.ci-skala.fuenf .mg-punkt { width: auto; height: 40px; border-radius: 12px; }
+.ci-skala.fuenf .mg-punkt { width: auto; height: 44px; border-radius: 12px; }
 .tag-werkzeuge { margin-top: var(--s-5); }
 .ci-kachel.an { background: color-mix(in srgb, var(--brand) 14%, var(--flaeche)); }
 .tag-werkzeug > h2.abschnitt:first-child { margin-top: var(--s-4); }
@@ -5591,8 +5606,10 @@ button.kr-zelle { display: grid; grid-template-rows: auto 1fr; justify-items: ce
 @media (max-width: 380px) { .kr-werk .ghost { padding: 8px 10px; } .kr-modus .seg-btn { padding-inline: 6px; } }
 /* Ein langer Satz im Toast: bei left 50 Prozent schrumpfte die Breite auf die halbe Seite, und mit Pille wurde daraus ein Ei. */
 .toast { width: max-content; border-radius: 22px; }
-.tag-kopf-zeile { display: flex; align-items: center; justify-content: space-between; gap: var(--s-3); }
-.tag-kopf-zeile .tag-kopf { margin: 0; }
+.tag-kopf-zeile { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2) var(--s-3); margin-top: var(--s-4); }
+/* Die Überschrift hat die Zeile für sich, die Knöpfe stehen darunter. Daneben
+   wurde sie auf drei Zeilen gedrückt. */
+.tag-kopf-zeile .tag-kopf { margin: 0; flex: 1 0 100%; }
 .kr-mini { min-height: 34px; padding: 4px 12px; font-size: var(--t-sm); white-space: nowrap; }
 
 /* Entscheidungen im Chat als Knöpfe */
@@ -5630,7 +5647,7 @@ button.kr-zelle { display: grid; grid-template-rows: auto 1fr; justify-items: ce
 .td-knopf { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 50px; padding: 0 20px; border-radius: 999px; border: 0; font: inherit; font-weight: 700; font-size: 16px; cursor: pointer; }
 .td-knopf.voll { flex: 1; background: #0b0d10; color: var(--brand); }
 .td-knopf.leise { background: rgba(11, 13, 16, .12); color: #0b0d10; }
-.td-streichen { display: block; margin: 10px auto 0; border: 0; background: none; color: rgba(11, 13, 16, .6); font: inherit; font-size: 13px; text-decoration: underline; cursor: pointer; padding: 6px 10px; }
+.td-streichen { display: block; margin: 10px auto 0; border: 0; background: none; color: rgba(11, 13, 16, .72); font: inherit; font-size: 13px; text-decoration: underline; cursor: pointer; padding: 14px 16px; }
 .td-weg { opacity: 0; transform: translateY(-14px) scale(.98); }
 .td-neu { animation: td-rein .32s var(--kurve, ease) both; }
 @keyframes td-rein { from { opacity: 0; transform: translateY(16px); } to { opacity: 1; transform: none; } }
@@ -5648,10 +5665,10 @@ button.kr-zelle { display: grid; grid-template-rows: auto 1fr; justify-items: ce
 .td-leer span, .td-fertig span { color: var(--muted); line-height: 1.45; }
 @media (prefers-reduced-motion: reduce) { .td-karte, .td-neu { transition: none; animation: none; } }
 /* Logoblau trägt auf hellem Grund keinen Text (1,57 zu 1), dort gilt das dunkle Blau. */
-:root[data-theme="light"] .td-etikett, :root[data-theme="light"] .td-fuss { color: #1e7fa8; }
+:root[data-theme="light"] .td-etikett, :root[data-theme="light"] .td-fuss { color: var(--brand-text, #1a6f96); }
 :root[data-theme="light"] .td-etikett i, :root[data-theme="light"] .td-fuss i { background: #1e7fa8; }
 @media (prefers-color-scheme: light) {
-  :root:not([data-theme="dark"]) .td-etikett, :root:not([data-theme="dark"]) .td-fuss { color: #1e7fa8; }
+  :root:not([data-theme="dark"]) .td-etikett, :root:not([data-theme="dark"]) .td-fuss { color: var(--brand-text, #1a6f96); }
   :root:not([data-theme="dark"]) .td-etikett i, :root:not([data-theme="dark"]) .td-fuss i { background: #1e7fa8; }
 }
 
