@@ -2421,6 +2421,7 @@ export function tagesessenFuer(tagIso = todayIso(), jetzt = Date.now()) {
     trainings: trainingAusProfil(profile.sessions, tagIso),
     ernaehrung: ernaehrungMitNotizen(profile),
     vorrat: store.getFridge(),
+    gewohnt: gewohnteZutaten(),
     essenszeiten: profile.essenszeiten,
     gewaehlt: essenWahlFuer(tagIso),
   });
