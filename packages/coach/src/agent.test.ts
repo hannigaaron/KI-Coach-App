@@ -1423,3 +1423,35 @@ test("Prompt: Fragt die Nachricht nach morgen, steht oben, dass nichts von heute
   assert.match(bloecke[1]!.text, /Heute laut Kalender/);
   assert.doesNotMatch(systemPrompt(basis), /ACHTUNG, diese Nachricht fragt/);
 });
+
+import { IDEEN_FRAGE, ZUHAUSE_FRAGE, ideenAntwortAus, zuhauseListeAus } from "./agent.js";
+
+const NACH_FRAGE: ChatMessage[] = [{ role: "assistant", content: `Einkauf steht noch aus. ${ZUHAUSE_FRAGE}\n\nSag mir, was gilt.` }];
+
+test("Antwort auf die Einkaufsfrage: eine Aufzählung wird erkannt, ein Satz nicht", () => {
+  assert.deepEqual(zuhauseListeAus("Eier, Reis, Kartoffeln, Süßkartoffeln, TK Gemüse und Tofu", NACH_FRAGE),
+    ["Eier", "Reis", "Kartoffeln", "Süßkartoffeln", "TK Gemüse", "Tofu"]);
+  assert.equal(zuhauseListeAus("nichts", NACH_FRAGE), "nichts");
+  assert.equal(zuhauseListeAus("Was soll ich heute kochen, wenn ich Eier habe?", NACH_FRAGE), null);
+  assert.equal(zuhauseListeAus("Ich habe gestern bei meiner Mutter lange gegessen und viel geredet", NACH_FRAGE), null);
+  // Ohne die Frage davor gilt nichts davon.
+  assert.equal(zuhauseListeAus("Eier, Reis", LEER), null);
+});
+
+test("Die Aufzählung läuft ohne Modell in einem Aufruf und stellt keine Zutatenfrage", async () => {
+  const log: string[] = [];
+  const reply = await new Agent(new DeadProvider()).respond({ nachricht: "Eier, Reis, Tofu", verlauf: NACH_FRAGE, kontext: KONTEXT, aktionen: stubActions(log) });
+  assert.deepEqual(log, ["einkauf:Eier, Reis, Tofu=zuhause"]);
+  assert.deepEqual(reply.ausgeführt, ["Einkaufsliste aktualisiert"]);
+});
+
+test("Nach der Ideenfrage: ja holt einen Vorschlag, nein lässt es", async () => {
+  const frage: ChatMessage[] = [{ role: "assistant", content: `Als zu Hause markiert: Eier. ${IDEEN_FRAGE}` }];
+  assert.equal(ideenAntwortAus("Ja gerne", frage), "ja");
+  assert.equal(ideenAntwortAus("nein danke", frage), "nein");
+  assert.equal(ideenAntwortAus("ja", LEER), null);
+  const log: string[] = [];
+  const reply = await new Agent(new DeadProvider()).respond({ nachricht: "ja", verlauf: frage, kontext: KONTEXT, aktionen: stubActions(log) });
+  assert.deepEqual(log, ["vorschlag:"]);
+  assert.equal(reply.text, "Reis mit Ei.");
+});

@@ -233,6 +233,44 @@ const MAX_STEPS = 12;
 /** Womit eine Aktion beginnt, die nichts geschrieben hat, weil etwas fehlt. */
 export const NICHT_GESPEICHERT = "Noch nicht gespeichert.";
 
+/** Die Frage, die der Einkauf Befund stellt, und die, die nach der Antwort darauf kommt. */
+export const ZUHAUSE_FRAGE = "Was davon hast du noch zu Hause?";
+export const IDEEN_FRAGE = "Soll ich dir Ideen geben, wie du aus dem, was du zu Hause hast, Mahlzeiten zusammenstellst?";
+
+function letzteAntwort(verlauf: ChatMessage[]): string {
+  const m = [...verlauf].reverse().find((x) => x.role === "assistant");
+  if (!m) return "";
+  return typeof m.content === "string" ? m.content : m.content.map((b) => ("text" in b && typeof b.text === "string" ? b.text : "")).join(" ");
+}
+
+/**
+ * Die Antwort auf "Was davon hast du noch zu Hause?": eine bloße Aufzählung
+ * wie "Eier, Reis, Tofu", ohne Verb. Sie gehört der Einkaufsliste und dem
+ * Vorrat, und das Modell hat dabei einen Posten übersehen. Gilt nur, wenn die
+ * letzte Antwort diese Frage war und die Nachricht kurz ist, ohne Fragezeichen.
+ * `"nichts"` heisst: nichts davon.
+ */
+export function zuhauseListeAus(nachricht: string, verlauf: ChatMessage[]): string[] | "nichts" | null {
+  if (!letzteAntwort(verlauf).includes(ZUHAUSE_FRAGE)) return null;
+  const t = nachricht.trim().replace(/[.!]+$/, "");
+  if (!t || t.length > 300 || /\?/.test(t)) return null;
+  if (/^(nichts|nix|nichts davon|gar nichts|nein)$/i.test(foldUmlauts(t))) return "nichts";
+  const teile = t.split(/\s*,\s*|\s+und\s+|\s+sowie\s+|\n/i).map((p) => p.replace(/^(?:noch|auch|die|den|das|der|ich hab(?:e)?|hab(?:e)? ich)\s+/i, "").trim()).filter(Boolean);
+  if (!teile.length || teile.length > 25) return null;
+  // Eine Aufzählung hat kurze Teile. Ein Satz mit Verb ist keine.
+  if (teile.some((p) => p.split(/\s+/).length > 4 || p.length > 40)) return null;
+  return teile;
+}
+
+/** Die Antwort auf die Frage nach Ideen: ja, nein oder keins von beiden. */
+export function ideenAntwortAus(nachricht: string, verlauf: ChatMessage[]): "ja" | "nein" | null {
+  if (!letzteAntwort(verlauf).includes(IDEEN_FRAGE)) return null;
+  const t = foldUmlauts(nachricht.toLowerCase()).trim().replace(/[.!]+$/, "");
+  if (/^(ja|jap|jo|gerne|gern|klar|bitte|ja bitte|ja gerne|ja klar|mach das|los|okay|ok|sehr gerne|unbedingt|auf jeden fall)$/.test(t)) return "ja";
+  if (/^(nein|nee|nope|nicht jetzt|jetzt nicht|spaeter|heute nicht|nein danke|lieber nicht)$/.test(t)) return "nein";
+  return null;
+}
+
 export class Agent {
   constructor(private readonly provider: CoachProvider) {}
 
@@ -250,6 +288,18 @@ export class Agent {
     /** Nimmt die Antwort entgegen, während sie entsteht. */
     strom?: Strom;
   }): Promise<AgentReply> {
+    // Die Antwort auf die Einkaufsfrage ("Eier, Reis, Tofu") und auf die Frage
+    // nach Ideen danach laufen ohne Modell: ein Aufruf für alle Posten, kein
+    // Posten wird übersehen, und es kostet keine Anfrage.
+    const zuhause = zuhauseListeAus(params.nachricht, params.verlauf);
+    if (zuhause === "nichts") return { text: "Dann bleibt die Liste, wie sie ist.", ausgeführt: [], source: "offline" };
+    if (zuhause) {
+      const text = await params.aktionen.einkaufslisteAbhaken({ posten: zuhause.join(", "), stand: "zuhause" });
+      return { text, ausgeführt: ["Einkaufsliste aktualisiert"], source: "offline" };
+    }
+    const ideen = ideenAntwortAus(params.nachricht, params.verlauf);
+    if (ideen === "nein") return { text: "Alles klar. Sag Bescheid, wenn du Ideen willst.", ausgeführt: [], source: "offline" };
+    if (ideen === "ja") return { text: await params.aktionen.mahlzeitVorschlagen(undefined), ausgeführt: [], source: "offline" };
     // Eindeutige Kurzbefehle gehen gar nicht erst ans Modell. Für "500 ml
     // Wasser" rechnet die App ohnehin selbst, das Modell würde nur den Satz
     // drumherum schreiben, für zwei bis vier Sekunden und eine Anfrage aus
