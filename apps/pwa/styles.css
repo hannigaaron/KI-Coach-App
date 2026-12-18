@@ -5899,3 +5899,20 @@ button.su-mini { min-height: 0; padding: 6px 14px; font-size: 16px; }
 .hk-verteilung i.kohlenhydrate { background: var(--makro-kohlenhydrate); }
 @keyframes hk-wachsen { from { transform: scaleX(0); } to { transform: scaleX(1); } }
 @media (prefers-reduced-motion: reduce) { .hk-band > i, .hk-vband > i { animation: none; } }
+/* Essen sieht in jeder Tagesliste anders aus als ein Termin: eine eigene
+ * Farbe hinterlegt und der Name in Serife. Gilt für die sortierte Reihe
+ * (Chat, Check-in, Kalender) und die Zeitleiste. Nach dem Wunsch des
+ * Nutzers, die Mahlzeiten nicht wie alle anderen Termine zu zeigen. */
+.so .so-punkt.so-essen:not(.so-erster) {
+  background: color-mix(in srgb, var(--makro-fett) 13%, transparent);
+  box-shadow: inset 3px 0 0 color-mix(in srgb, var(--makro-fett) 70%, transparent);
+}
+.so .so-essen .so-zeit { color: color-mix(in srgb, var(--makro-fett) 72%, var(--text)); }
+.so .so-essen .so-was b { font-family: var(--schrift-akzent); font-weight: 400; font-size: calc(1em + 3px); line-height: 1.2; letter-spacing: 0; }
+.so .so-essen:not(.so-erster) .so-was small { color: color-mix(in srgb, var(--makro-fett) 45%, var(--muted)); }
+.kz-essen .kz-karte {
+  background: color-mix(in srgb, var(--makro-fett) 12%, var(--flaeche));
+  box-shadow: inset 3px 0 0 color-mix(in srgb, var(--makro-fett) 70%, transparent);
+}
+.kz-essen time { color: color-mix(in srgb, var(--makro-fett) 72%, var(--text)); }
+.kz-essen .kz-text b { font-family: var(--schrift-akzent); font-weight: 400; font-size: 19px; line-height: 1.2; }

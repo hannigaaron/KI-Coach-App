@@ -6299,6 +6299,12 @@ Nutzer hat das nach Screenshots so festgelegt, Lebensmittelnamen in
 Serife wirkten im Vergleich falsch. Darüber hinaus bekommen neue Stellen
 Satoshi, die Serife nur nach Absprache.
 
+Ausnahme, vom Nutzer im Dezember 2026 verlangt: In den Tagesleisten (sortierte
+Reihe `.so`, Zeitleiste `.kz`) stehen Mahlzeiten in Serife, mit Farbe
+hinterlegt (`--makro-fett`, 13 Prozent) und einem Streifen am linken Rand. Ein
+Essen soll dort nicht aussehen wie ein Termin. Das gilt nur für diese Listen:
+in Knöpfen und in den Posten im Blatt "Woher kommt das" bleibt Satoshi.
+
 Satoshi steht unter der ITF Free Font License. Sie erlaubt die Auslieferung
 in der eigenen App, verbietet aber die Weitergabe über ein öffentliches
 Repository, Teilmengen und Formatwechsel. Deshalb liegt sie nicht im Baum:
