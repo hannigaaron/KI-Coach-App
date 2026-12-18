@@ -12,6 +12,7 @@ const SCHRITTE = {
   pwa: ["npm", ["run", "build:pwa"]],
   demo: ["npm", ["run", "build:demo"]],
   buch: ["npm", ["run", "build:buch"]],
+  ios: ["node", ["scripts/ios-pruefen.mjs"]],
 };
 const wahl = process.argv.slice(2);
 const namen = wahl.length ? wahl : Object.keys(SCHRITTE);
