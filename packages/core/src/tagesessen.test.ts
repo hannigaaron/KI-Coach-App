@@ -213,3 +213,14 @@ test("Abendessen um 22 Uhr ohne Eintrag ist nicht vorbei", () => {
   const p = tagesessen({ ablauf, ziele: ZIELE, trainings: [], jetzt });
   assert.ok(p.mahlzeiten.some((m) => m.art === "abendessen"), "Abendessen fehlt");
 });
+
+test("Gewohnte Zutaten: das Tagesessen nimmt dieselben Rezepte weniger mit Ungewohntem", async () => {
+  const { ungewohnteZutaten } = await import("./rezepte.js");
+  const gewohnt = ["haehnchen", "reis", "ei", "kartoffeln", "brokkoli", "paprika", "tomate", "pute", "lachs", "haferflocken"];
+  const termine = [t("09:00", "12:00", "Kunden"), t("13:00", "17:00", "Kunden")];
+  const ohne = plan(termine);
+  const mit = plan(termine, { gewohnt });
+  const fremd = (p: typeof ohne) => p.mahlzeiten.reduce((s, m) => s + (m.rezept ? ungewohnteZutaten(m.rezept.posten, gewohnt) : 0), 0);
+  assert.ok(fremd(mit) <= fremd(ohne), `mit ${fremd(mit)}, ohne ${fremd(ohne)}`);
+  assert.equal(mit.mahlzeiten.length, ohne.mahlzeiten.length);
+});

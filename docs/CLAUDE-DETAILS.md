@@ -3333,8 +3333,8 @@ bekannten Zutaten (`GEWOHNT_MIN`) bekommt ein Gericht in `rezeptEmpfehlungen`
 40 Punkte Abzug je Hauptzutat (Eiweiß oder Beilage, höchstens zwei), die er nie
 gegessen hat. Es fällt nichts weg: gibt es nichts Bekanntes, das passt, steht
 das Ungewohnte trotzdem da. Wirkt auf Rezeptvorschläge und den Wochenplan.
-Nicht angefasst: das Tagesessen nach dem Kalender (`tagesessen.ts`) kennt
-`gewohnt` noch nicht.
+Das Tagesessen nach dem Kalender (`tagesessen.ts`) bekommt `gewohnt` ebenfalls,
+über `tagesessenFuer` in `assistant.js`.
 
 ## Der Verlauf der Ernährung
 

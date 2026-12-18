@@ -168,6 +168,8 @@ export function tagesessen(p: {
   trainings?: Array<{ von: number; bis: number; titel: string }>;
   ernaehrung?: Ernaehrung;
   vorrat?: string[];
+  /** Hauptzutaten, die der Nutzer wirklich isst, siehe `rezeptEmpfehlungen`. */
+  gewohnt?: string[];
   rezepte?: Rezept[];
   /**
    * Die eigenen Essenszeiten aus dem Fragebogen: Minuten vom Aufstehen bis
@@ -443,7 +445,7 @@ export function tagesessen(p: {
 
     const ergebnis = rezeptEmpfehlungen({
       ziel: { kcal: anteil.kcal, proteinG: anteil.proteinG, fatG: anteil.fatG, carbsG: anteil.carbsG },
-      art, ernaehrung: p.ernaehrung, vorrat: p.vorrat, rezepte: p.rezepte ?? REZEPTE,
+      art, ernaehrung: p.ernaehrung, vorrat: p.vorrat, gewohnt: p.gewohnt, rezepte: p.rezepte ?? REZEPTE,
     }).empfehlungen;
     // Snacks nach der Liste von Coach Aaron, schneller Zucker nur ums
     // Training. Im Betrieb kam spät abends Hüttenkäse auf Reiswaffeln, obwohl
