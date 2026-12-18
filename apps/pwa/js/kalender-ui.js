@@ -258,14 +258,17 @@ export function kalenderUiStarten({ heute, toast, toastAktion, spueren, nachAend
   raster.addEventListener("scroll", (e) => { if (e.target.id === "krScroll") scrollMerk = e.target.scrollTop; }, true);
 
   raster.addEventListener("click", (e) => {
+    if (e.target.closest("[data-kr-tagoeffnen]")) { modusSetzen("tag"); return; }
     const zelle = e.target.closest("[data-kr-tag]");
     if (zelle) {
       tag = zelle.dataset.krTag;
       spueren("leicht");
-      modusSetzen("tag");
+      // Im Monat wird der Tag nur gewählt, die Termine stehen darunter. In der
+      // Woche öffnet der Tipp auf den Tag wie bisher die Tagesansicht.
+      if (modus === "monat") zeichnen(); else modusSetzen("tag");
       return;
     }
-    const ev = e.target.closest(".kr-ev");
+    const ev = e.target.closest(".kr-ev, .kr-agenda-ev");
     if (ev) {
       const t = finden(ev.dataset.krEv);
       if (t) blattOeffnen({ t });
@@ -279,7 +282,7 @@ export function kalenderUiStarten({ heute, toast, toastAktion, spueren, nachAend
   });
   raster.addEventListener("keydown", (e) => {
     if (e.key !== "Enter" && e.key !== " ") return;
-    const ev = e.target.closest(".kr-ev");
+    const ev = e.target.closest(".kr-ev, .kr-agenda-ev");
     if (!ev) return;
     e.preventDefault();
     const t = finden(ev.dataset.krEv);

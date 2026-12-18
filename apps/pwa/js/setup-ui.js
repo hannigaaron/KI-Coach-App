@@ -332,7 +332,7 @@ export class SetupFlow {
       <div class="setup-body${richtung ? ` rein-${richtung}` : ""}">
         ${this.index === 0 ? LOCKUP : ""}
         <h1 class="setup-frage">${escapeHtml(s.titel)}</h1>
-        <p class="lead">${escapeHtml(s.text)}</p>
+        ${s.text ? `<p class="lead">${escapeHtml(s.text)}</p>` : ""}
         ${s.felder.filter((feld) => this.sichtbar(feld)).map((feld) => this.feldHtml(feld)).join("")}
         <div class="setup-hinweis" role="status"></div>
         ${this.tippHtml(s.tipp)}

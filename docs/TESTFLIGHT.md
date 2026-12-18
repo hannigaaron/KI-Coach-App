@@ -22,6 +22,17 @@ Konto oder deinem Mac.
   einen Mac verlangt: kein Swift wurde hier kompiliert, nichts lief auf
   einem Gerät.
 
+- `App.entitlements` trägt jetzt auch Sign in with Apple. Vorher hing es nur an
+  der Fähigkeit, die du in Xcode hinzufügst. `npm run pruefen -- ios` prüft
+  ohne Mac die Verdrahtung: jede Swift Datei steht im Projekt, jedes Plugin ist
+  angemeldet, jeder Aufruf aus dem Web trifft eine Methode, die es gibt, die
+  Info.plist begründet jeden Zugriff, Version und Build sind bei allen Zielen
+  gleich. Das ersetzt keinen Build in Xcode.
+- Die Uhr (Ordner `apps/ios/watch`) steht im Xcode Projekt dieses Repositorys
+  nicht als Ziel. Hast du sie auf deinem Mac selbst eingerichtet, steht sie nur
+  dort, nicht im Repository. Für den ersten TestFlight Upload brauchst du sie
+  nicht: App und Widget reichen. Hast du keine eingerichtet, lass sie weg und
+  richte sie erst nach dem ersten Upload ein.
 - Das Widget ist als Ziel `daevo Widget` im Xcode Projekt angelegt (Skript
   `apps/ios/widget-anlegen.rb`), mit App Group, Einbettung in die App und
   eigenem Privacy Manifest. Version 1.0 und Build 1 stehen wie bei der App.
@@ -55,7 +66,7 @@ manage signing an. Folgende Fähigkeiten müssen dastehen:
 - In-App Purchase
 - App Groups, `group.de.daevo.app`
 
-Beim Ziel der Uhr und der Komplikation jeweils App Groups mit derselben
+Falls du die Uhr eingerichtet hast: beim Ziel der Uhr und der Komplikation jeweils App Groups mit derselben
 Gruppe, bei der Uhr zusätzlich HealthKit. Das Widget hat die Gruppe schon,
 sein Team wählst du wie bei der App.
 

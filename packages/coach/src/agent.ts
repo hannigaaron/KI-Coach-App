@@ -2,6 +2,7 @@ import { erinnerungAus, planAenderungAus, kalenderAuftragAus, tagesfrageAus, tag
 import type { KalenderAuftrag } from "@daevo/core";
 import type { PlanAenderung, TrainingType } from "@daevo/core";
 import { fehlerErklaerung } from "./fehler.js";
+import { linkHinweis, linksAus } from "./links.js";
 import { AGENT_TOOLS } from "./tools.js";
 import { modellFuer, SONNET } from "./modelle.js";
 import { parseMealOffline } from "./parse-offline.js";
@@ -104,6 +105,8 @@ export interface AgentActions {
     uebungen?: DiktatUebung[]; hinzufuegen?: DiktatUebung[]; cardio?: Array<{ art: string; minuten?: number; km?: number }>;
   }): Promise<string>;
   essensplanAbrufen?(input: { inTagen?: number }): Promise<string>;
+  /** Merkt, was ein Termin wie "Training" im Kalender wirklich ist, etwa Volleyball. */
+  kalenderTrainingMerken?(input: { titel: string; antwort: string }): Promise<string>;
   /** Ein Plan nur aus dem Vorrat, nach festen Regeln. */
   vorratsplanErstellen?(input: { tage?: number }): Promise<string>;
   wochenrueckblick?(): Promise<string>;
@@ -233,6 +236,59 @@ const MAX_STEPS = 12;
 /** Womit eine Aktion beginnt, die nichts geschrieben hat, weil etwas fehlt. */
 export const NICHT_GESPEICHERT = "Noch nicht gespeichert.";
 
+/** Die Frage, die der Einkauf Befund stellt, und die, die nach der Antwort darauf kommt. */
+export const ZUHAUSE_FRAGE = "Was davon hast du noch zu Hause?";
+export const IDEEN_FRAGE = "Soll ich dir Ideen geben, wie du aus dem, was du zu Hause hast, Mahlzeiten zusammenstellst?";
+
+function letzteAssistentenAntwort(verlauf: ChatMessage[]): string {
+  const m = [...verlauf].reverse().find((x) => x.role === "assistant");
+  if (!m) return "";
+  return typeof m.content === "string" ? m.content : m.content.map((b) => ("text" in b && typeof b.text === "string" ? b.text : "")).join(" ");
+}
+
+/**
+ * Die Antwort auf "Was davon hast du noch zu Hause?": eine bloße Aufzählung
+ * wie "Eier, Reis, Tofu", ohne Verb. Sie gehört der Einkaufsliste und dem
+ * Vorrat, und das Modell hat dabei einen Posten übersehen. Gilt nur, wenn die
+ * letzte Antwort diese Frage war und die Nachricht kurz ist, ohne Fragezeichen.
+ * `"nichts"` heisst: nichts davon.
+ */
+export function zuhauseListeAus(nachricht: string, verlauf: ChatMessage[]): string[] | "nichts" | null {
+  if (!letzteAssistentenAntwort(verlauf).includes(ZUHAUSE_FRAGE)) return null;
+  const t = nachricht.trim().replace(/[.!]+$/, "");
+  if (!t || t.length > 300 || /\?/.test(t)) return null;
+  if (/^(nichts|nix|nichts davon|gar nichts|nein)$/i.test(foldUmlauts(t))) return "nichts";
+  const teile = t.split(/\s*,\s*|\s+und\s+|\s+sowie\s+|\n/i).map((p) => p.replace(/^(?:noch|auch|die|den|das|der|ich hab(?:e)?|hab(?:e)? ich)\s+/i, "").trim()).filter(Boolean);
+  if (!teile.length || teile.length > 25) return null;
+  // Eine Aufzählung hat kurze Teile. Ein Satz mit Verb ist keine.
+  if (teile.some((p) => p.split(/\s+/).length > 4 || p.length > 40)) return null;
+  return teile;
+}
+
+/** Die Antwort auf die Frage nach Ideen: ja, nein oder keins von beiden. */
+export function ideenAntwortAus(nachricht: string, verlauf: ChatMessage[]): "ja" | "nein" | null {
+  if (!letzteAssistentenAntwort(verlauf).includes(IDEEN_FRAGE)) return null;
+  const t = foldUmlauts(nachricht.toLowerCase()).trim().replace(/[.!]+$/, "");
+  if (/^(ja|jap|jo|gerne|gern|klar|bitte|ja bitte|ja gerne|ja klar|mach das|los|okay|ok|sehr gerne|unbedingt|auf jeden fall)$/.test(t)) return "ja";
+  if (/^(nein|nee|nope|nicht jetzt|jetzt nicht|spaeter|heute nicht|nein danke|lieber nicht)$/.test(t)) return "nein";
+  return null;
+}
+
+/**
+ * Die Antwort auf "Im Kalender steht „Training“. Was für ein Training ist das?".
+ * Der Titel steht in den Anführungszeichen der Frage. Eine kurze Antwort
+ * ("Volleyball", "Krafttraining") geht ohne Modell an die Aktion, die sie
+ * speichert. Ein längerer Satz bleibt beim Modell, das nach dem Werkzeug
+ * `kalender_training_merken` greifen kann.
+ */
+export function kalenderTrainingAntwortAus(nachricht: string, verlauf: ChatMessage[]): { titel: string; antwort: string } | null {
+  const m = /Im Kalender steht „([^“]{1,80})“\. Was für ein Training ist das\?/.exec(letzteAssistentenAntwort(verlauf));
+  if (!m) return null;
+  const t = nachricht.trim().replace(/[.!]+$/, "");
+  if (!t || /\?/.test(t) || t.split(/\s+/).length > 4 || t.length > 40) return null;
+  return { titel: m[1]!, antwort: t };
+}
+
 export class Agent {
   constructor(private readonly provider: CoachProvider) {}
 
@@ -249,7 +305,21 @@ export class Agent {
     tempo?: Tempo | boolean;
     /** Nimmt die Antwort entgegen, während sie entsteht. */
     strom?: Strom;
+    /** Ob Links gelesen werden dürfen (Pro). Ohne Angabe ja. */
+    linkLesen?: boolean;
   }): Promise<AgentReply> {
+    // Die Antwort auf die Einkaufsfrage ("Eier, Reis, Tofu") und auf die Frage
+    // nach Ideen danach laufen ohne Modell: ein Aufruf für alle Posten, kein
+    // Posten wird übersehen, und es kostet keine Anfrage.
+    const zuhause = zuhauseListeAus(params.nachricht, params.verlauf);
+    if (zuhause === "nichts") return { text: "Dann bleibt die Liste, wie sie ist.", ausgeführt: [], source: "offline" };
+    if (zuhause) {
+      const text = await params.aktionen.einkaufslisteAbhaken({ posten: zuhause.join(", "), stand: "zuhause" });
+      return { text, ausgeführt: ["Einkaufsliste aktualisiert"], source: "offline" };
+    }
+    const ideen = ideenAntwortAus(params.nachricht, params.verlauf);
+    if (ideen === "nein") return { text: "Alles klar. Sag Bescheid, wenn du Ideen willst.", ausgeführt: [], source: "offline" };
+    if (ideen === "ja") return { text: await params.aktionen.mahlzeitVorschlagen(undefined), ausgeführt: [], source: "offline" };
     // Eindeutige Kurzbefehle gehen gar nicht erst ans Modell. Für "500 ml
     // Wasser" rechnet die App ohnehin selbst, das Modell würde nur den Satz
     // drumherum schreiben, für zwei bis vier Sekunden und eine Anfrage aus
@@ -257,6 +327,12 @@ export class Agent {
     if (this.provider.available && !params.anhaenge?.length && schnellweg(params.nachricht)) {
       const sofort = await runOffline(params.nachricht, params.aktionen);
       if (sofort.ausgeführt.length) return sofort;
+    }
+    // Die Antwort auf die Frage nach dem Training im Kalender geht ohne Modell
+    // an die Aktion, die sie speichert.
+    const kalTraining = params.aktionen.kalenderTrainingMerken ? kalenderTrainingAntwortAus(params.nachricht, params.verlauf) : null;
+    if (kalTraining) {
+      return { text: await params.aktionen.kalenderTrainingMerken!(kalTraining), ausgeführt: ["Trainingsart gemerkt"], source: "offline" };
     }
     if (this.provider.available) {
       // Ein abgerissenes Netz oder eine überlastete Schnittstelle ist oft nach
@@ -334,6 +410,7 @@ export class Agent {
     modellWahl?: string;
     tempo?: Tempo | boolean;
     strom?: Strom;
+    linkLesen?: boolean;
   }): Promise<AgentReply> {
     const tempo = params.tempo ?? "normal";
     const tiefe = tiefeAnheben(denktiefe(params.nachricht, Boolean(params.anhaenge?.length)), tempo);
@@ -342,7 +419,13 @@ export class Agent {
     const wahl = params.modellWahl ?? "auto";
     const schnellerWeg = wahl === "auto" ? modellFuerTempo(tiefe.modus, tempo) : null;
     const modell = modellFuer(tiefe.modus, schnellerWeg ?? wahl);
+    // Das Werkzeug zum Öffnen einer Seite gibt es nur, wenn die Nachricht selbst
+    // einen Link trägt. Ohne Pro bekommt das Modell keinen Zugriff, aber den
+    // Hinweis, das ehrlich zu sagen.
+    const links = linksAus(params.nachricht);
+    const linkOffen = params.linkLesen !== false;
     const system = systemBloecke({
+      linkHinweis: links.length ? linkHinweis(links, linkOffen) : undefined,
       modus: tiefe.modus,
       zeit: params.kontext.zeit,
       profil: params.kontext.profil,
@@ -382,6 +465,7 @@ export class Agent {
         maxTokens: tiefe.maxTokens,
         modell: modell.id,
         ohneEffort: !modell.kannEffort,
+        ...(links.length && linkOffen ? { linkLesen: links.length } : {}),
         ...(params.strom ? { onText: (stueck: string) => params.strom?.text(stueck) } : {}),
       });
       const toolUses = response.content.filter(
@@ -398,6 +482,13 @@ export class Agent {
           ausgeführt,
           source: "model",
         };
+      }
+      // Das Öffnen einer Seite läuft auf dem Server der API. Erreicht es sein
+      // Zeitfenster, kommt pause_turn, und dieselbe Antwort setzt fort. Ohne
+      // diesen Zweig bliebe der Nutzer mit dem halben Satz stehen.
+      if (response.stopReason === "pause_turn") {
+        messages.push({ role: "assistant", content: response.content });
+        continue;
       }
       if (toolUses.length === 0 || response.stopReason !== "tool_use") {
         return { text: textOf(response.content), ausgeführt, source: "model" };
@@ -1060,6 +1151,13 @@ async function execute(
         const inTagen = Number.isFinite(Number(input.inTagen)) ? clamp(Number(input.inTagen), 0, 6) : 0;
         if (!actions.essensplanAbrufen) return { text: "Den Essensplan gibt es in dieser Fassung nicht.", fehler: true };
         return { text: await actions.essensplanAbrufen({ inTagen }) };
+      }
+      case "kalender_training_merken": {
+        if (!actions.kalenderTrainingMerken) return { text: "Das gibt es in dieser Fassung nicht.", fehler: true };
+        const titel = String(input.titel ?? "").trim();
+        const antwort = String(input.antwort ?? "").trim();
+        if (!titel || !antwort) return { text: "Ich brauche den Titel im Kalender und was für ein Training das ist.", fehler: true };
+        return { text: await actions.kalenderTrainingMerken({ titel, antwort }), notiz: "Trainingsart gemerkt" };
       }
       case "vorratsplan_erstellen": {
         if (!actions.vorratsplanErstellen) return { text: "Einen Plan aus dem Vorrat gibt es in dieser Fassung nicht.", fehler: true };
@@ -1817,6 +1915,18 @@ export async function runOffline(
       text:
         "Das Bild kann ich ohne KI nicht ansehen, Bilder auswerten geht nur mit ihr. " +
         "Schreib mir, was drauf ist, dann rechne ich es aus.",
+      ausgeführt,
+      source: "offline",
+    };
+  }
+
+  // Eine Seite zu lesen braucht das Modell. Ehrlich sagen, statt aus der
+  // Adresse zu raten, worum es geht.
+  if (linksAus(nachricht).length) {
+    return {
+      text:
+        "Eine Seite öffnen und lesen kann ich nur mit KI. Kopier den Text hier herein, " +
+        "dann sage ich dir, was davon für dich gilt.",
       ausgeführt,
       source: "offline",
     };

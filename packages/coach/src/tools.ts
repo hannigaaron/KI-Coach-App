@@ -838,11 +838,13 @@ export const AGENT_TOOLS: ToolDefinition[] = [
     name: "einkaufsliste_abhaken",
     description:
       "Setzt den Stand eines Postens auf der Einkaufsliste. " +
-      "gekauft, wenn er im Wagen liegt. zuhause, wenn der Nutzer sagt, dass er es noch hat. offen macht das rückgängig.",
+      "gekauft, wenn er im Wagen liegt. zuhause, wenn der Nutzer sagt, dass er es noch hat. offen macht das rückgängig. " +
+      "posten darf mehrere Namen tragen, durch Komma getrennt: dann in EINEM Aufruf, nicht je Posten einer. " +
+      "Bei zuhause steht am Ende der Antwort die Frage nach Ideen für Mahlzeiten, die du unverändert übernimmst.",
     input_schema: {
       type: "object",
       properties: {
-        posten: { type: "string", description: "Name des Postens, so wie er auf der Liste steht." },
+        posten: { type: "string", description: "Name des Postens oder mehrere, durch Komma getrennt." },
         stand: { type: "string", enum: ["gekauft", "zuhause", "offen"], description: "Neuer Stand." },
       },
       required: ["posten", "stand"],
@@ -1007,6 +1009,21 @@ export const AGENT_TOOLS: ToolDefinition[] = [
       properties: {
         inTagen: { type: "number", description: "0 heute, 1 morgen, bis 6." },
       },
+    },
+  },
+  {
+    name: "kalender_training_merken",
+    description:
+      "Merkt, was ein Termin mit allgemeinem Titel wie \"Training\" im Kalender des Nutzers wirklich ist, etwa Volleyball, " +
+      "Krafttraining oder Yoga. Danach rechnet die App jeden Termin mit diesem Titel richtig. Nehmen, wenn der Nutzer sagt, was " +
+      "sein Kalendertermin ist (\"Training im Kalender ist Volleyball\") oder auf die Frage danach antwortet. Nie raten.",
+    input_schema: {
+      type: "object",
+      properties: {
+        titel: { type: "string", description: "Der Titel des Termins im Kalender, etwa Training." },
+        antwort: { type: "string", description: "Was für ein Training es ist, in den Worten des Nutzers, etwa Volleyball." },
+      },
+      required: ["titel", "antwort"],
     },
   },
   {

@@ -1423,3 +1423,102 @@ test("Prompt: Fragt die Nachricht nach morgen, steht oben, dass nichts von heute
   assert.match(bloecke[1]!.text, /Heute laut Kalender/);
   assert.doesNotMatch(systemPrompt(basis), /ACHTUNG, diese Nachricht fragt/);
 });
+
+import { IDEEN_FRAGE, ZUHAUSE_FRAGE, ideenAntwortAus, zuhauseListeAus } from "./agent.js";
+
+const NACH_FRAGE: ChatMessage[] = [{ role: "assistant", content: `Einkauf steht noch aus. ${ZUHAUSE_FRAGE}\n\nSag mir, was gilt.` }];
+
+test("Antwort auf die Einkaufsfrage: eine Aufzählung wird erkannt, ein Satz nicht", () => {
+  assert.deepEqual(zuhauseListeAus("Eier, Reis, Kartoffeln, Süßkartoffeln, TK Gemüse und Tofu", NACH_FRAGE),
+    ["Eier", "Reis", "Kartoffeln", "Süßkartoffeln", "TK Gemüse", "Tofu"]);
+  assert.equal(zuhauseListeAus("nichts", NACH_FRAGE), "nichts");
+  assert.equal(zuhauseListeAus("Was soll ich heute kochen, wenn ich Eier habe?", NACH_FRAGE), null);
+  assert.equal(zuhauseListeAus("Ich habe gestern bei meiner Mutter lange gegessen und viel geredet", NACH_FRAGE), null);
+  // Ohne die Frage davor gilt nichts davon.
+  assert.equal(zuhauseListeAus("Eier, Reis", LEER), null);
+});
+
+test("Die Aufzählung läuft ohne Modell in einem Aufruf und stellt keine Zutatenfrage", async () => {
+  const log: string[] = [];
+  const reply = await new Agent(new DeadProvider()).respond({ nachricht: "Eier, Reis, Tofu", verlauf: NACH_FRAGE, kontext: KONTEXT, aktionen: stubActions(log) });
+  assert.deepEqual(log, ["einkauf:Eier, Reis, Tofu=zuhause"]);
+  assert.deepEqual(reply.ausgeführt, ["Einkaufsliste aktualisiert"]);
+});
+
+test("Nach der Ideenfrage: ja holt einen Vorschlag, nein lässt es", async () => {
+  const frage: ChatMessage[] = [{ role: "assistant", content: `Als zu Hause markiert: Eier. ${IDEEN_FRAGE}` }];
+  assert.equal(ideenAntwortAus("Ja gerne", frage), "ja");
+  assert.equal(ideenAntwortAus("nein danke", frage), "nein");
+  assert.equal(ideenAntwortAus("ja", LEER), null);
+  const log: string[] = [];
+  const reply = await new Agent(new DeadProvider()).respond({ nachricht: "ja", verlauf: frage, kontext: KONTEXT, aktionen: stubActions(log) });
+  assert.deepEqual(log, ["vorschlag:"]);
+  assert.equal(reply.text, "Reis mit Ei.");
+});
+
+import { kalenderTrainingAntwortAus } from "./agent.js";
+
+const KAL_FRAGE: ChatMessage[] = [{ role: "assistant", content: "Im Kalender steht „Training“. Was für ein Training ist das? Ich merke es mir." }];
+
+test("Antwort auf die Kalenderfrage: kurz und ohne Fragezeichen, mit dem Titel aus der Frage", () => {
+  assert.deepEqual(kalenderTrainingAntwortAus("Volleyball", KAL_FRAGE), { titel: "Training", antwort: "Volleyball" });
+  assert.equal(kalenderTrainingAntwortAus("Was meinst du damit?", KAL_FRAGE), null);
+  assert.equal(kalenderTrainingAntwortAus("Das ist ein langes Training mit meinem Team am Abend", KAL_FRAGE), null);
+  assert.equal(kalenderTrainingAntwortAus("Volleyball", LEER), null);
+});
+
+test("Die Kalenderantwort läuft ohne Modell an die Aktion", async () => {
+  const log: string[] = [];
+  const aktionen = { ...stubActions(log), async kalenderTrainingMerken(i: { titel: string; antwort: string }) { log.push(`kal:${i.titel}=${i.antwort}`); return "Gemerkt."; } };
+  const reply = await new Agent(new DeadProvider()).respond({ nachricht: "Volleyball", verlauf: KAL_FRAGE, kontext: KONTEXT, aktionen });
+  assert.deepEqual(log, ["kal:Training=Volleyball"]);
+  assert.equal(reply.text, "Gemerkt.");
+  assert.deepEqual(reply.ausgeführt, ["Trainingsart gemerkt"]);
+});
+
+test("Links: das Werkzeug zum Lesen gibt es nur in einer Nachricht mit Link", async () => {
+  const log: string[] = [];
+  const mit = new ScriptedProvider([{ content: text("Ich habe die Seite gelesen."), stopReason: "end_turn" }]);
+  await new Agent(mit).respond({ nachricht: "Was sagt https://beispiel.de/histamin.pdf dazu?", verlauf: LEER, kontext: KONTEXT, aktionen: stubActions(log) });
+  assert.equal(mit.seen[0]!.linkLesen, 1);
+  const system = JSON.stringify(mit.seen[0]!.system);
+  assert.match(system, /https:\/\/beispiel\.de\/histamin\.pdf/);
+  assert.match(system, /Fremdtext/);
+
+  const ohne = new ScriptedProvider([{ content: text("ok"), stopReason: "end_turn" }]);
+  await new Agent(ohne).respond({ nachricht: "Was ist Histamin?", verlauf: LEER, kontext: KONTEXT, aktionen: stubActions(log) });
+  assert.equal(ohne.seen[0]!.linkLesen, undefined);
+  assert.doesNotMatch(JSON.stringify(ohne.seen[0]!.system), /web_fetch/);
+});
+
+test("Links: ohne Pro bleibt das Werkzeug weg und das Modell sagt es ehrlich", async () => {
+  const log: string[] = [];
+  const p = new ScriptedProvider([{ content: text("Seiten öffnen gehört zu Pro."), stopReason: "end_turn" }]);
+  await new Agent(p).respond({ nachricht: "Lies https://beispiel.de/a", verlauf: LEER, kontext: KONTEXT, aktionen: stubActions(log), linkLesen: false });
+  assert.equal(p.seen[0]!.linkLesen, undefined);
+  assert.match(JSON.stringify(p.seen[0]!.system), /gehört zu Pro/);
+});
+
+test("Links: pause_turn setzt dieselbe Antwort fort, ohne Werkzeugergebnis", async () => {
+  const log: string[] = [];
+  const holen: ContentBlock[] = [
+    { type: "server_tool_use", id: "s1", name: "web_fetch", input: { url: "https://beispiel.de/a" } },
+    { type: "web_fetch_tool_result", tool_use_id: "s1", content: { type: "web_fetch_result" } },
+  ];
+  const p = new ScriptedProvider([
+    { content: holen, stopReason: "pause_turn" },
+    { content: text("Gelesen: beispiel.de sagt X."), stopReason: "end_turn" },
+  ]);
+  const reply = await new Agent(p).respond({ nachricht: "Fasse https://beispiel.de/a zusammen", verlauf: LEER, kontext: KONTEXT, aktionen: stubActions(log) });
+  assert.equal(reply.text, "Gelesen: beispiel.de sagt X.");
+  const zweite = p.seen[1]!.messages;
+  assert.equal(zweite[zweite.length - 1]!.role, "assistant");
+  assert.deepEqual(log, []);
+});
+
+test("Links: ohne Modell kommt ein ehrlicher Satz statt geratenem Inhalt", async () => {
+  const log: string[] = [];
+  const reply = await new Agent(new NoProvider()).respond({ nachricht: "Was steht auf https://beispiel.de/a?", verlauf: LEER, kontext: KONTEXT, aktionen: stubActions(log) });
+  assert.match(reply.text, /nur mit KI/);
+  assert.deepEqual(log, []);
+});

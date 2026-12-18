@@ -56,7 +56,14 @@ export type ContentBlock =
    * den Block ab.
    */
   | { type: "thinking"; thinking: string; signature: string }
-  | { type: "redacted_thinking"; data: string };
+  | { type: "redacted_thinking"; data: string }
+  /**
+   * Aufruf und Ergebnis eines Werkzeugs, das auf dem Server der API läuft
+   * (Seite öffnen). Beide gehen unverändert zurück, wenn die Antwort mit
+   * pause_turn fortgesetzt wird. Der Agent führt sie nie selbst aus.
+   */
+  | { type: "server_tool_use"; id: string; name: string; input: unknown }
+  | { type: "web_fetch_tool_result"; tool_use_id: string; content: unknown };
 
 /**
  * Ein Denkblock, der so nicht zurückgeschickt werden darf.
@@ -147,6 +154,12 @@ export interface ConverseRequest {
    * Haiku 4.5 lehnt die Angabe mit einem Fehler ab.
    */
   ohneEffort?: boolean;
+  /**
+   * Wie viele Seiten das Modell in dieser Anfrage öffnen darf. 0 oder nichts
+   * heisst: kein Werkzeug dafür. Gesetzt wird es nur, wenn die Nachricht selbst
+   * einen Link trägt, siehe links.ts.
+   */
+  linkLesen?: number;
   /**
    * Wird während der Antwort mit jedem Stück Text gerufen.
    *

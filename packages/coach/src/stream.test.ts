@@ -221,3 +221,35 @@ test("ein Denkblock ohne Text, aber mit Signatur bleibt im Verlauf", async () =>
     { type: "text", text: "Fertig." },
   ]);
 });
+
+test("Seiten lesen: das Werkzeug geht nur mit linkLesen mit, der Aufruf auf dem Server bleibt im Verlauf", async () => {
+  const bodies: Array<{ tools: Array<{ type?: string; name: string; max_uses?: number; max_content_tokens?: number }> }> = [];
+  const strom = [
+    ereignis({ type: "message_start", message: { usage: { input_tokens: 10 } } }),
+    ereignis({ type: "content_block_start", index: 0, content_block: { type: "server_tool_use", id: "s1", name: "web_fetch", input: {} } }),
+    ereignis({ type: "content_block_delta", index: 0, delta: { type: "input_json_delta", partial_json: "{\"url\":\"https://a.de" } }),
+    ereignis({ type: "content_block_delta", index: 0, delta: { type: "input_json_delta", partial_json: "/x\"}" } }),
+    ereignis({ type: "content_block_stop", index: 0 }),
+    ereignis({ type: "content_block_start", index: 1, content_block: { type: "web_fetch_tool_result", tool_use_id: "s1", content: { type: "web_fetch_result" } } }),
+    ereignis({ type: "content_block_stop", index: 1 }),
+    ereignis({ type: "message_delta", delta: { stop_reason: "pause_turn" }, usage: { output_tokens: 3 } }),
+  ];
+  const p = new AnthropicProvider({
+    apiKey: "sk-test",
+    model: "claude-sonnet-5-5",
+    fetchImpl: async (_url, init) => { bodies.push(JSON.parse(String(init?.body))); return sse(strom); },
+  });
+  const r = await p.converse({ system: "s", messages: [{ role: "user", content: "x" }], tools: [], linkLesen: 2, onText: () => {} });
+  assert.equal(r.stopReason, "pause_turn");
+  const web = bodies[0]!.tools.find((t) => t.name === "web_fetch");
+  assert.equal(web?.type, "web_fetch_20260318");
+  assert.equal(web?.max_uses, 2);
+  assert.ok((web?.max_content_tokens ?? 0) > 0);
+  const aufruf = r.content[0] as { type: string; input: { url: string } };
+  assert.equal(aufruf.type, "server_tool_use");
+  assert.equal(aufruf.input.url, "https://a.de/x");
+  assert.equal(r.content[1]!.type, "web_fetch_tool_result");
+
+  await p.converse({ system: "s", messages: [{ role: "user", content: "x" }], tools: [], onText: () => {} });
+  assert.equal(bodies[1]!.tools.some((t) => t.name === "web_fetch"), false);
+});

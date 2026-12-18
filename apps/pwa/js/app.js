@@ -15,6 +15,7 @@ import {
   spanneKurz,
   restText,
   makroHerkunft,
+  artZurUhrzeit,
   MAX_EIGENE,
   erinnerungZeile,
   istEinmalig,
@@ -102,6 +103,7 @@ import { schlafUrsachen as schlafUrsachenRechnen } from "@daevo/core";
 import { kennzahlenAus as karteAus, trainingskarteHtml, trainingTeilen } from "./trainingskarte.js";
 import { dauerVergleich, indexVergleich, schlafBasis } from "./schlafbasis.js";
 import { ARTEN as AK_ARTEN, aktivitaetBauen, aktivitaetVorschlaege, artZuName } from "./aktivitaet.js";
+import { kalenderTrainingFrage, kalenderTrainingGefragtMerken, kalenderTrainingOffen } from "./kalender-training.js";
 import { detailZeilen, favoriten, favoritUmschalten, istFavorit, makroZeile, einheitenAnwenden, einheitenMerken, anteilAmZiel, eigeneLebensmittel, eigeneSuche, eigenerPosten, lebensmittelLoeschen, lebensmittelSpeichern, eigeneRezepte, essensplanFrei, proFrei, hauptMakro, rezeptGrenze, rezeptLoeschen, rezeptSpeichern, summe as postenSumme, tabellenBild, tabellenPosten, tabellenSuche, zuletztGegessen, vorschlaege, produktGemerkt, produktPosten } from "./bibliothek.js";
 import { abschlussDaten, abschlussHtml, storyTeilen } from "./abschluss.js";
 import { UEBUNGEN } from "./uebungen-daten.js";
@@ -1240,7 +1242,7 @@ function messwert({ name, wert, zusatz = "", anteil, ton, ziel, ueber = false })
   const fuellung = document.createElement("i");
   // Über hundert Prozent wird gedeckelt, sonst läuft der Balken aus seiner
   // Spur. Dass es mehr war, steht in der Zahl daneben und zusätzlich als
-  // Schraffur: eine volle Spur allein sieht aus wie genau erreicht.
+  // helle Kappe am Ende: eine volle Spur allein sieht aus wie genau erreicht.
   fuellung.style.width = `${Math.max(0, Math.min(1, anteil)) * 100}%`;
   if (ueber || anteil > 1) fuellung.classList.add("drueber");
   spur.appendChild(fuellung);
@@ -1961,6 +1963,8 @@ function renderRegeneration() {
   ohne.innerHTML = "";
   const ohneListe = partien.filter((p) => p.stand === "keine" && !p.gefuehl);
   ohne.hidden = !ohneListe.length;
+  // Die Chips stehen hinter einem Tipp: siebzehn Stück auf einmal waren eine unruhige Fläche.
+  $("regenOhneKlapp").hidden = ohne.hidden;
   if (ohneListe.length) ohne.insertAdjacentHTML("afterbegin", `<small>${bekannt.length ? "Nicht trainiert in 4 Wochen" : "Muskelkater? Tippe die Partie an"}</small>`);
   for (const p of [...partien].sort((a, b) => rang[a.stand] - rang[b.stand] || (a.prozent ?? 101) - (b.prozent ?? 101))) {
     const chip = ohneListe.includes(p);
@@ -1989,7 +1993,7 @@ function renderBereitschaft() {
   renderRegeneration();
   const last = belastung({ tage: tageFuerBelastung(), heute: todayIso() });
   const lk = belastungKurz(last);
-  $("belastungZahl").textContent = lk.prozent === null ? "–" : `${lk.prozent} %`;
+  $("belastungZahl").textContent = lk.prozent === null ? "–" : lk.prozent > 200 ? "über 200 %" : `${lk.prozent} %`;
   $("belastungZahl").dataset.lage = lk.lage ?? "";
   $("belastungUrteil").textContent = lk.urteil;
   $("belastungSatz").textContent = lk.satz;
@@ -2300,13 +2304,13 @@ function renderMeals(targetId, tag = day) {
         const items = meal.source === "health" ? meal.text : meal.entries.map((e) => `${e.quantity} ${e.name}`).join(", ");
         // Antippbar, weil Korrigieren der häufigste Handgriff beim Tracken
         // ist. Ohne Hinweis darauf findet ihn niemand.
-        return `<li data-meal="${meal.id}" class="tippbar"><div class="li-main">` +
+        return `<li data-meal="${meal.id}" class="tippbar mahlzeit-karte" style="--c:${ART_TON[artZurUhrzeit(meal.at)] || "var(--muted)"}"><div class="li-main">` +
           `<div class="li-title">${escapeHtml(items || meal.text)}</div>` +
           `<div class="li-sub">${meal.at} Uhr, ${protein} g Protein` +
           (meal.feeling ? `, danach ${escapeHtml(meal.feeling)}` : "") +
           (meal.source === "offline" ? ", Tabellenwert" : "") +
           (meal.source === "health" && meal.text !== `Mahlzeit aus ${meal.quelle}` ? `, aus ${escapeHtml(meal.quelle || "Apple Health")}` : "") +
-          `</div></div><div class="li-side"><b>${kcal}</b>kcal</div>` +
+          `</div></div><div class="li-side"><b>${kcal}</b> <small>kcal</small></div>` +
           `<button type="button" class="aufgabe-knopf meal-weg" data-meal-weg="${meal.id}" title="Löschen" aria-label="Mahlzeit löschen">` +
           `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg></button></li>`;
       }).join("")
@@ -2548,6 +2552,11 @@ const EK_TITEL = {
   protein: "Protein", kohlenhydrate: "Kohlenhydrate", gemuese: "Gemüse",
   obst: "Obst", fett: "Fett", sonstiges: "Sonstiges",
 };
+/** Die Kategorie der Einkaufsliste als Streifen links, dieselben Töne wie bei den Makros. */
+const EK_TON = {
+  protein: "var(--makro-protein)", kohlenhydrate: "var(--makro-kohlenhydrate)", gemuese: "var(--bereich-fitness)",
+  obst: "var(--makro-fett)", fett: "var(--makro-wasser)", sonstiges: "var(--muted)",
+};
 const EK_STAND = { offen: "offen", gekauft: "gekauft", zuhause: "hab ich" };
 
 function renderEinkauf() {
@@ -2579,10 +2588,10 @@ function renderEinkauf() {
   let kategorie = "";
   el.innerHTML = liste.items.map((item) => {
     const erledigt = item.stand !== "offen";
-    const kopf = item.kategorie !== kategorie ? `<li class="ek-gruppe">${EK_TITEL[item.kategorie]}</li>` : "";
+    const kopf = item.kategorie !== kategorie ? `<li class="ek-gruppe" style="--k:${EK_TON[item.kategorie] || "var(--muted)"}">${EK_TITEL[item.kategorie]}</li>` : "";
     kategorie = item.kategorie;
     const zusatz = [item.menge, item.stand === "zuhause" ? "hab ich zuhause" : ""].filter(Boolean).join(" · ");
-    return `${kopf}<li class="ek-zeile${erledigt ? " erledigt" : ""}">
+    return `${kopf}<li class="ek-zeile${erledigt ? " erledigt" : ""}" style="--k:${EK_TON[item.kategorie] || "var(--muted)"}">
       <button type="button" class="tag-haken" data-ek="${item.key}" data-stand="${erledigt ? "offen" : "gekauft"}" aria-label="${erledigt ? "Wieder offen" : "Gekauft"}: ${escapeHtml(item.name)}"></button>
       <div class="li-main">
         <div class="li-title">${escapeHtml(item.name)}</div>
@@ -2606,18 +2615,18 @@ function renderStandards() {
     const prozent = Math.round(s.quote * 100);
     const klasse = prozent >= 80 ? "" : prozent >= 40 ? "schwach" : "rot";
     const messbar = ["protein", "wasser", "schritte", "erfassen"].includes(s.standard.kind);
-    return `<li>
+    return `<li class="std-eintrag ${klasse || "gut"}">
       <div class="li-main">
         <div class="li-title">${escapeHtml(s.standard.text)}</div>
         <div class="li-sub">${escapeHtml(s.zahlen)}</div>
-        <div class="std-quote">
-          <div class="std-bar"><i class="${klasse}" style="width:${prozent}%"></i></div>
-          <span class="std-zahl">${prozent} %</span>
-        </div>
       </div>
       <div class="li-side ek-knoepfe">
         ${messbar ? "" : `<button class="ghost" data-std-ok="${s.standard.id}">${s.aktuell ? "Gehalten" : "Heute ok"}</button>`}
         <button class="aufgabe-knopf" data-std-del="${s.standard.id}" title="Entfernen" aria-label="Standard entfernen"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg></button>
+      </div>
+      <div class="std-quote">
+        <div class="std-bar"><i class="${klasse}" style="width:${prozent}%"></i></div>
+        <span class="std-zahl">${prozent} %</span>
       </div>
     </li>`;
   }).join("");
@@ -2984,7 +2993,7 @@ function eintragHtml(g, aktiv, stelle = "") {
     ? datum.toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" })
     : datum.toLocaleDateString("de-DE", { day: "numeric", month: "short" });
   const ordner = ORDNER.find((o) => o.id === g.ordner) ?? ORDNER[ORDNER.length - 1];
-  return `<div class="gs-eintrag${g.id === aktiv ? " on" : ""}">
+  return `<div class="gs-eintrag${g.id === aktiv ? " on" : ""}" style="--c:${ordner.farbe}">
     <div class="gs-text" data-oeffnen="${g.id}" role="button" tabindex="0">
       <b>${escapeHtml(g.titel)}</b>
       <span class="gs-meta"><span class="punkt" style="background:${ordner.farbe}"></span>`
@@ -4608,8 +4617,16 @@ const HERKUNFT = {
   fatG: { name: "Fett", einheit: "g", ziel: "fatG", ton: "var(--makro-fett)", frage: "Woher kommt dein Fett" },
   carbsG: { name: "Kohlenhydrate", einheit: "g", ziel: "carbsG", ton: "var(--makro-kohlenhydrate)", frage: "Woher kommen deine Kohlenhydrate" },
 };
-/** Eine Farbe je Mahlzeit im Tagesband, aus den vorhandenen Tönen. */
-const HK_TOENE = ["var(--accent)", "var(--makro-protein)", "var(--makro-kohlenhydrate)", "var(--makro-fett)"];
+/**
+ * Eine Farbe je Mahlzeitart, aus den vorhandenen Tönen. Sie hängt an der Art und
+ * nicht an der Reihenfolge: wer nicht frühstückt, soll das Mittagessen nicht in
+ * der Farbe des Frühstücks sehen. Dieselben Farben tragen die Karten auf Heute.
+ */
+const ART_TON = {
+  fruehstueck: "var(--accent)", mittagessen: "var(--makro-protein)",
+  snack: "var(--makro-fett)", abendessen: "var(--makro-kohlenhydrate)",
+};
+const HK_TOENE = Object.values(ART_TON);
 const ART_NAME = Object.fromEntries(MAHLZEITEN.map((m) => [m.art, m.name]));
 let herkunftMakro = "proteinG";
 let herkunftAusloeser = null;
@@ -4634,7 +4651,7 @@ function herkunftZeigen() {
   for (const m of h.mahlzeiten) {
     const art = m.art ? ART_NAME[m.art] : "Mahlzeit";
     let g = gruppen.find((x) => x.art === art);
-    if (!g) { g = { art, wert: 0, kcal: 0, anteil: 0, meals: [], ton: HK_TOENE[gruppen.length % HK_TOENE.length] }; gruppen.push(g); }
+    if (!g) { g = { art, wert: 0, kcal: 0, anteil: 0, meals: [], ton: ART_TON[m.art] || HK_TOENE[gruppen.length % HK_TOENE.length] }; gruppen.push(g); }
     g.wert += m[herkunftMakro]; g.kcal += m.kcal; g.anteil += m.anteil; g.meals.push(m);
   }
   // Das Tagesband: der Tag als eine Leiste, ein Abschnitt je Mahlzeit, Länge nach
@@ -6373,6 +6390,7 @@ $("btnKalAbo").addEventListener("click", async () => {
 
 $("btnKalAbgleich").addEventListener("click", async () => {
   abgleichMelden(await kalenderAbgleichen({ zwang: true }));
+  kalenderTrainingFragenSenden();
   renderKalender();
   refreshAll();
 });
@@ -6383,6 +6401,7 @@ async function kalenderStill() {
   if (!s.appleKalender && !kalenderAbos(s).length) return;
   try {
     const r = await kalenderAbgleichen();
+    kalenderTrainingFragenSenden();
     // Der Plan aus dem Profil gehört auch in den echten Kalender.
     if (s.appleKalender) {
       const { planInDenKalender } = await import("./kalender-schreiben.js");
@@ -8274,6 +8293,23 @@ $("suErgebnis").addEventListener("click", (ev) => {
  * schlechter als sonst, schreibt daevo von sich aus, was in den Daten auffällt
  * und was helfen könnte. Einmal je letzter Nacht.
  */
+/**
+ * Fragt einmal je allgemeinem Kalendertitel ("Training"), was das für ein
+ * Training ist, mit Antworten zum Antippen. Eine Frage je Abgleich, damit bei
+ * mehreren Titeln nicht alles auf einmal kommt. Die Antwort speichert
+ * `kalenderTrainingMerken` in `assistant.js`.
+ */
+function kalenderTrainingFragenSenden() {
+  const o = kalenderTrainingOffen(store)[0];
+  if (!o) return;
+  kalenderTrainingGefragtMerken(store, o.schluessel);
+  const f = kalenderTrainingFrage(o.titel);
+  const chat = store.getChat();
+  chat.push({ role: "assistant", text: f.text, at: new Date().toISOString(), optionen: f.optionen });
+  store.setChat(chat);
+  renderTranscript();
+}
+
 async function schlafHinweisSenden({ erzwingen = false } = {}) {
   const h = schlafHinweis(store, todayIso(), { schlafenszeit: suSchlafenszeit(), erzwingen });
   if (!h) {
@@ -8795,9 +8831,27 @@ function aboStufenZeigen() {
   const s = ABO_STUFEN.find((x) => x.id === aboWahl);
   const haken = $("aboHaken");
   haken.innerHTML = "";
-  for (const p of s.punkte) {
+  // Drei Punkte stehen da, der Rest hinter einem Tipp. Sieben Zeilen auf einmal
+  // liest niemand, und der Preis liegt darunter.
+  for (const p of s.punkte.slice(0, 3)) {
     const li = document.createElement("li");
     li.textContent = p;
+    haken.append(li);
+  }
+  if (s.punkte.length > 3) {
+    const li = document.createElement("li");
+    li.className = "abo-mehr";
+    const d = document.createElement("details");
+    const sum = document.createElement("summary");
+    sum.textContent = `Noch ${s.punkte.length - 3} Punkte`;
+    const rest = document.createElement("ul");
+    for (const p of s.punkte.slice(3)) {
+      const r = document.createElement("li");
+      r.textContent = p;
+      rest.append(r);
+    }
+    d.append(sum, rest);
+    li.append(d);
     haken.append(li);
   }
   const p = aboPreis(s, aboTakt);

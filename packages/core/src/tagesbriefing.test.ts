@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { tagesablauf } from "./tagesablauf.js";
 import { tagesessen, trainingAusProfil } from "./tagesessen.js";
-import { naechsterPunkt, tagesbriefing } from "./tagesbriefing.js";
+import { briefingPunkte, naechsterPunkt, tagesbriefing } from "./tagesbriefing.js";
 import { vorausblick } from "./vorausblick.js";
 import type { Termin } from "./ical.js";
 import type { MacroTargets, UserProfile } from "./types.js";
@@ -142,4 +142,15 @@ test("Überschneidung: beide Punkte der Zeitachse tragen den Titel des anderen",
   assert.deepEqual(call.konflikt, ["Krafttraining Ganzkörper"]);
   assert.deepEqual(training.konflikt, ["Martina Call"]);
   assert.equal(b.punkte.find((p) => p.titel === "Kunde")!.konflikt, undefined);
+});
+
+test("Überschneidung: ein Frühstück um 06:40 endet vor einem Termin um 07:00, um 06:50 nicht", () => {
+  const ablauf = tagesablauf({ tag: TAG, termine: [t("07:00", "08:00", "Kunde Müller")], profile: PROFIL, ziele: ZIELE });
+  const um = (hm: string) => new Date(`${TAG}T${hm}:00`).getTime();
+  const mahlzeit = (hm: string) => ({ um: um(hm), name: "Frühstück", art: "fruehstueck", kcal: 600, proteinG: 40 });
+  for (const [hm, konflikt] of [["06:40", false], ["06:50", true]] as const) {
+    const punkte = briefingPunkte({ ablauf, essen: { mahlzeiten: [mahlzeit(hm)] } as never, vorausblick: null, training: null, aufgaben: [], ziele: ZIELE } as never);
+    const essen = punkte.find((p) => p.art === "essen")!;
+    assert.equal(Boolean(essen.konflikt), konflikt, hm);
+  }
 });
