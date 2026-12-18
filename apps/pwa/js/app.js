@@ -4668,7 +4668,7 @@ function herkunftZeigen() {
   $("hkMahlzeiten").innerHTML = gruppen.map((g) => {
     const karte = g.meals.map((m, i) => {
       const daten = n.data.meals.find((x) => x.id === m.id);
-      const posten = (daten?.entries || []).map((e) => `<div class="hk-posten" style="--anteil:${g.wert > 0 ? Math.min(100, (e[herkunftMakro] / g.wert) * 100).toFixed(1) : 0}%">
+      const posten = (daten?.entries || []).map((e) => `<div class="hk-posten">
         ${postenBild(e)}
         <span class="hk-posten-text"><b>${escapeHtml(e.name || "Posten")}</b><span>${escapeHtml(e.quantity || "")}</span></span>
         <span class="hk-posten-wert">${zahl(e[herkunftMakro])}<small>${info.einheit}</small></span>
