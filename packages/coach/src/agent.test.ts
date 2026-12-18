@@ -1423,3 +1423,23 @@ test("Prompt: Fragt die Nachricht nach morgen, steht oben, dass nichts von heute
   assert.match(bloecke[1]!.text, /Heute laut Kalender/);
   assert.doesNotMatch(systemPrompt(basis), /ACHTUNG, diese Nachricht fragt/);
 });
+
+import { kalenderTrainingAntwortAus } from "./agent.js";
+
+const KAL_FRAGE: ChatMessage[] = [{ role: "assistant", content: "Im Kalender steht „Training“. Was für ein Training ist das? Ich merke es mir." }];
+
+test("Antwort auf die Kalenderfrage: kurz und ohne Fragezeichen, mit dem Titel aus der Frage", () => {
+  assert.deepEqual(kalenderTrainingAntwortAus("Volleyball", KAL_FRAGE), { titel: "Training", antwort: "Volleyball" });
+  assert.equal(kalenderTrainingAntwortAus("Was meinst du damit?", KAL_FRAGE), null);
+  assert.equal(kalenderTrainingAntwortAus("Das ist ein langes Training mit meinem Team am Abend", KAL_FRAGE), null);
+  assert.equal(kalenderTrainingAntwortAus("Volleyball", LEER), null);
+});
+
+test("Die Kalenderantwort läuft ohne Modell an die Aktion", async () => {
+  const log: string[] = [];
+  const aktionen = { ...stubActions(log), async kalenderTrainingMerken(i: { titel: string; antwort: string }) { log.push(`kal:${i.titel}=${i.antwort}`); return "Gemerkt."; } };
+  const reply = await new Agent(new DeadProvider()).respond({ nachricht: "Volleyball", verlauf: KAL_FRAGE, kontext: KONTEXT, aktionen });
+  assert.deepEqual(log, ["kal:Training=Volleyball"]);
+  assert.equal(reply.text, "Gemerkt.");
+  assert.deepEqual(reply.ausgeführt, ["Trainingsart gemerkt"]);
+});

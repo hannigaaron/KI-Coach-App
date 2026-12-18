@@ -1010,6 +1010,21 @@ export const AGENT_TOOLS: ToolDefinition[] = [
     },
   },
   {
+    name: "kalender_training_merken",
+    description:
+      "Merkt, was ein Termin mit allgemeinem Titel wie \"Training\" im Kalender des Nutzers wirklich ist, etwa Volleyball, " +
+      "Krafttraining oder Yoga. Danach rechnet die App jeden Termin mit diesem Titel richtig. Nehmen, wenn der Nutzer sagt, was " +
+      "sein Kalendertermin ist (\"Training im Kalender ist Volleyball\") oder auf die Frage danach antwortet. Nie raten.",
+    input_schema: {
+      type: "object",
+      properties: {
+        titel: { type: "string", description: "Der Titel des Termins im Kalender, etwa Training." },
+        antwort: { type: "string", description: "Was für ein Training es ist, in den Worten des Nutzers, etwa Volleyball." },
+      },
+      required: ["titel", "antwort"],
+    },
+  },
+  {
     name: "vorratsplan_erstellen",
     description:
       "Baut einen Essensplan für die nächsten Tage NUR aus dem, was der Nutzer zu Hause hat (Vorrat), mit Mengen je " +
