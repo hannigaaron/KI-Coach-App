@@ -104,6 +104,8 @@ export interface AgentActions {
     uebungen?: DiktatUebung[]; hinzufuegen?: DiktatUebung[]; cardio?: Array<{ art: string; minuten?: number; km?: number }>;
   }): Promise<string>;
   essensplanAbrufen?(input: { inTagen?: number }): Promise<string>;
+  /** Ein Plan nur aus dem Vorrat, nach festen Regeln. */
+  vorratsplanErstellen?(input: { tage?: number }): Promise<string>;
   wochenrueckblick?(): Promise<string>;
   trainingsverlaufAbrufen?(input: { tage?: number }): Promise<string>;
   /** Was an einem früheren Tag gegessen wurde, oder der Schnitt einer Woche. */
@@ -713,7 +715,7 @@ export const NUR_LESEN = new Set([
   "tagesstand_abrufen", "verlauf_abrufen", "kalender_abrufen", "gespraeche_durchsuchen",
   "produkt_nachschlagen", "balance_abrufen", "muster_erkennen", "bericht_erstellen",
   "belastung_abrufen", "bereitschaft_abrufen", "widersprueche_pruefen",
-  "trainingsplan_abrufen", "essensplan_abrufen", "wochenrueckblick", "essensverlauf_abrufen", "standards_abrufen", "gedaechtnis_durchsuchen", "uebungen_suchen",
+  "trainingsplan_abrufen", "essensplan_abrufen", "vorratsplan_erstellen", "wochenrueckblick", "essensverlauf_abrufen", "standards_abrufen", "gedaechtnis_durchsuchen", "uebungen_suchen",
 ]);
 
 async function execute(
@@ -1108,6 +1110,11 @@ async function execute(
         const inTagen = Number.isFinite(Number(input.inTagen)) ? clamp(Number(input.inTagen), 0, 6) : 0;
         if (!actions.essensplanAbrufen) return { text: "Den Essensplan gibt es in dieser Fassung nicht.", fehler: true };
         return { text: await actions.essensplanAbrufen({ inTagen }) };
+      }
+      case "vorratsplan_erstellen": {
+        if (!actions.vorratsplanErstellen) return { text: "Einen Plan aus dem Vorrat gibt es in dieser Fassung nicht.", fehler: true };
+        const tage = Number.isFinite(Number(input.tage)) && Number(input.tage) > 0 ? clamp(Number(input.tage), 1, 7) : undefined;
+        return { text: await actions.vorratsplanErstellen({ tage }) };
       }
       case "zyklus": {
         if (!actions.zyklus) return { text: "Die Zyklus Funktion gibt es in dieser Fassung nicht.", fehler: true };
@@ -2057,6 +2064,15 @@ export async function runOffline(
   if (actions.essensverlaufAbrufen) {
     const verlauf = essensverlaufAus(text);
     if (verlauf) return { text: await actions.essensverlaufAbrufen(verlauf), ausgeführt: [], source: "offline" };
+  }
+
+  // "Mach mir einen Plan aus meinem Kühlschrank": der Vorrat entscheidet, nicht
+  // der Rezeptplan. Gebaut von `vorratsplanBauen`, nach festen Regeln.
+  if (actions.vorratsplanErstellen && /\b(plan|essensplan|mahlzeiten)\w*\b/.test(text) && /\b(kuehlschrank|vorrat|zu ?hause|daheim|was ich (da )?hab\w*|was ich im)\b/.test(text)
+    && /\b(erstell\w*|mach\w*|bau\w*|zusammenstell\w*|plan\w*|gib|schreib\w*)\b/.test(text)) {
+    const n = /\b(\d+)\s*tage?\b/.exec(text);
+    const tage = n ? Math.min(7, Math.max(1, Number(n[1]))) : undefined;
+    return { text: await actions.vorratsplanErstellen({ tage }), ausgeführt: [], source: "offline" };
   }
 
   // "Was esse ich morgen laut Plan" und "was soll ich heute essen" lesen den

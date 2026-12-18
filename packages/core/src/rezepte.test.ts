@@ -156,3 +156,22 @@ test("Ohne Eiweissquelle kommt ein Hinweis mit Ausweg", () => {
   assert.equal(eiweissHinweis(linsen, "hauptmahlzeit", { form: "vegan" }), null);
 });
 
+
+import { GEWOHNT_MIN, ungewohnteZutaten } from "./rezepte.js";
+
+test("Gewohnheit: Gerichte mit Zutaten, die nie gegessen wurden, rutschen nach hinten", () => {
+  const ziel = { kcal: 800, proteinG: 45, fatG: 25, carbsG: 90 };
+  const gewohnt = ["haehnchen", "reis", "ei", "kartoffeln", "brokkoli", "paprika", "tomate", "pute", "lachs", "haferflocken"];
+  assert.ok(gewohnt.length >= GEWOHNT_MIN);
+  const ohne = rezeptEmpfehlungen({ ziel, art: "mittagessen" }).empfehlungen;
+  const mit = rezeptEmpfehlungen({ ziel, art: "mittagessen", gewohnt }).empfehlungen;
+  const vorn = (liste: typeof mit) => liste.slice(0, 5).flatMap((x) => x.posten.map((p) => p.key));
+  assert.ok(!vorn(mit).some((k) => ["linsen", "roteLinsen", "kichererbsen", "kidneybohnen", "dinkelnudeln", "quinoa"].includes(k)), "Ungewohntes steht vorn");
+  assert.ok(ohne.length === mit.length, "es fällt nichts weg, es rutscht nur");
+});
+
+test("Gewohnheit: ohne genug Daten gilt nichts als ungewohnt", () => {
+  const posten = [{ key: "linsen", name: "Linsen", gramm: 100, menge: "100 g", kcal: 0, proteinG: 0, fatG: 0, carbsG: 0 }] as never;
+  assert.equal(ungewohnteZutaten(posten, ["reis", "ei"]), 0);
+  assert.equal(ungewohnteZutaten(posten, undefined), 0);
+});

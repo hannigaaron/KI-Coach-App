@@ -3306,6 +3306,36 @@ was nicht auf der Liste stand und wie viele Posten offen sind, und endet mit
 `IDEEN_FRAGE`. Ein "ja" darauf ruft `mahlzeitVorschlagen`, ein "nein" lässt es.
 Beides prüft `ideenAntwortAus` am letzten Satz des Coaches, ohne Modell.
 
+## Plan aus dem Vorrat, und was der Nutzer wirklich isst
+
+`packages/coach/src/vorratsplan.ts`, Werkzeug `vorratsplan_erstellen`, Regelweg
+in `agent.ts`. Im Betrieb bekam jemand auf "mach mir einen Plan aus meinem
+Kühlschrank" Linsen und Vollkornnudeln, die nie im Haus waren, und das Modell
+baute daraus Kartoffeln zum Frühstück und Tofu mittags und abends. Der
+Rezeptplan kannte den Vorrat nur als Gleichstand beim Sortieren.
+
+Jetzt gilt nur der Vorrat, und die Regeln einer Mahlzeit stehen im Code:
+Frühstück aus Ei, Skyr, Quark, Joghurt oder Tofu mit Gemüse oder Obst und, wenn
+da, Brot oder Haferflocken, nie Reis, Kartoffeln, Fisch oder Hack. Mittag und
+Abend: eine Eiweißquelle, eine Beilage, Gemüse, Öl zum Braten gilt als
+vorhanden. Am selben Tag nie dieselbe Eiweißquelle oder dieselbe Beilage
+zweimal, und was gestern in derselben Mahlzeit dran war, kommt nicht wieder.
+Mengen kommen aus dem Ziel der Mahlzeit in Schritten von 5 Gramm. Reicht der
+Vorrat nicht, sagt der Plan, was fehlt, und wie viel Kalorien am Tag offen
+bleiben, statt Mengen zu erfinden. Geschätzte Werte (TK Gemüse als
+Pfannengemüse, Fisch als Kabeljau) stehen am Ende des Plans. Das Modell gibt
+den Plan unverändert wieder, so steht es in der Werkzeugbeschreibung. Gratis,
+anders als der Wochenplan unter Rezepte.
+
+`gewohnteZutaten` in `assistant.js` liest aus den Einträgen der letzten 60 Tage,
+welche Zutaten der Rezeptdatenbank der Nutzer wirklich isst. Ab sechs
+bekannten Zutaten (`GEWOHNT_MIN`) bekommt ein Gericht in `rezeptEmpfehlungen`
+40 Punkte Abzug je Hauptzutat (Eiweiß oder Beilage, höchstens zwei), die er nie
+gegessen hat. Es fällt nichts weg: gibt es nichts Bekanntes, das passt, steht
+das Ungewohnte trotzdem da. Wirkt auf Rezeptvorschläge und den Wochenplan.
+Nicht angefasst: das Tagesessen nach dem Kalender (`tagesessen.ts`) kennt
+`gewohnt` noch nicht.
+
 ## Der Verlauf der Ernährung
 
 `packages/core/src/essensverlauf.ts` rechnet, `renderVerlauf` in `app.js`
@@ -4283,6 +4313,34 @@ raus und steht nur noch auf der Balance Seite: ein leerer Bereich hiess
 dort fast immer, dass nichts eingetragen war.
 
 Einzige Ausnahme ist das Training, siehe die Trainingslücke.
+
+## Anstöße: daevo meldet sich von selbst
+
+`packages/core/src/anstoss.ts`, `zielFuerPlan` und der Block `erfassen` in
+`apps/pwa/js/mitteilungen.js`. Der Nutzer wollte, dass daevo nicht nur wartet.
+Zwei Arten, beide selten und nur in der iPhone App, denn sie hängen am Plan,
+den die App bei iOS einplant.
+
+`erfassen`: Di, Do und Sa um 20:00 die Frage, ob alles eingetragen ist, was
+gegessen wurde, mit den Knöpfen zum Tippen oder Diktieren. Der Text sagt nie,
+dass etwas fehlt: ein Tag ohne Eintrag ist kein Tag ohne Essen. Heute entfällt
+sie, wenn schon drei Mahlzeiten dastehen. Drei Texte, über das Datum gewählt.
+
+`ziel`: höchstens einmal in sieben Tagen (`settings.zielAm`), wenn drei Tage in
+Folge kein Training zu sehen war, aus allen Quellen wie bei der Lücke
+(`trainingsTageAusQuellen`), und mindestens ein Training in den 60 Tagen davor.
+Um 18:45, nach 18:45 erst am nächsten Tag, der Zustelltag steht an
+`settings.zielGeplant`. Ein Training seit dem Planen, ein Ruhetag oder Krank
+lassen sie wegfallen. Der Text nennt die Tage nicht, denn bis zur Zustellung
+kann sich der Stand geändert haben. Hat der Nutzer im Bogen geschrieben, warum
+ihm das Ziel wichtig ist (`Das Ziel ist wichtig, weil: ...` in den Notizen),
+steht dieser Satz in seinen Worten darin, sonst "Vergiss nicht, warum du
+angefangen hast". Ohne Vorwurf: die Trainingslücke ab vier Tagen fragt weiter
+nach dem, was dazwischen kam.
+
+Beide stehen in `IMMER_ERLAUBT`, kommen also auch ohne gewählte Bereiche, und
+verstummen mit "Impulse aus". Nach einem belastenden Gespräch (`belastetBis`)
+entfallen sie. Auf dem Gerät ungeprüft.
 
 ## Die Trainingslücke
 

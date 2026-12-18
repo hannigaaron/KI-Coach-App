@@ -1002,11 +1002,28 @@ export const AGENT_TOOLS: ToolDefinition[] = [
       "Liefert den Essensplan eines Tages aus dem Wochenplan unter Rezepte: Gerichte je Mahlzeit mit Kalorien " +
       "und Protein, die Ergänzung des Tages und welches Abendessen doppelt gekocht oder vom Vortag ist. Nehmen bei " +
       "\"was esse ich heute laut Plan\" oder \"was koche ich morgen\". Gerichte und Mengen nie selbst erfinden, " +
-      "sie stehen im Plan und sind auf das Tagesziel gerechnet.",
+      "sie stehen im Plan und sind auf das Tagesziel gerechnet. Nicht nehmen, wenn der Nutzer einen Plan aus seinem " +
+      "Kühlschrank oder Vorrat will: dafür vorratsplan_erstellen.",
     input_schema: {
       type: "object",
       properties: {
         inTagen: { type: "number", description: "0 heute, 1 morgen, bis 6." },
+      },
+    },
+  },
+  {
+    name: "vorratsplan_erstellen",
+    description:
+      "Baut einen Essensplan für die nächsten Tage NUR aus dem, was der Nutzer zu Hause hat (Vorrat), mit Mengen je " +
+      "Mahlzeit gegen sein Tagesziel. Nehmen bei \"mach mir einen Plan aus meinem Kühlschrank\", \"was kann ich die " +
+      "nächsten Tage aus dem machen, was ich habe\" oder \"Essensplan aus meinem Vorrat\". Die App wählt die Gerichte " +
+      "nach festen Regeln: Frühstück ohne Reis und Kartoffeln, nie dieselbe Eiweißquelle zweimal am Tag. Den Plan " +
+      "unverändert wiedergeben, keine Gerichte, Zutaten oder Mengen ändern oder dazuerfinden, auch keine Linsen, " +
+      "Kichererbsen oder Vollkornprodukte, die nicht im Vorrat stehen. Fehlt etwas, steht es am Ende des Plans.",
+    input_schema: {
+      type: "object",
+      properties: {
+        tage: { type: "number", description: "Wie viele Tage ab heute, 1 bis 7. Fehlt es, bis Sonntag, mindestens drei." },
       },
     },
   },

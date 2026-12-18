@@ -2,9 +2,9 @@ import {
   Agent, AnthropicProvider, Coach, checkinKarte, karteText, addiere, buildShoppingList, cacheQuote, denktiefe, dollarText,
   einstufeAufgabe, einstufungText, ersparnis, extractGrams, parseMealOffline, HAIKU, NICHT_GESPEICHERT, fehlerErklaerung, hochrechnung, kopfLeeren, kopfText, leereSumme,
   mahlzeitAusFoto, modellFuerBilder, naehrwerteImNetz, produktPerBarcode, produkteSuchen, summiere, vorratAusFoto,
-  todoistAbhaken, todoistAnlegen, todoistAufgaben, todoistIdVon, todoistWiederOeffnen, PERSONA_TEILE, IDEEN_FRAGE,
+  todoistAbhaken, todoistAnlegen, todoistAufgaben, todoistIdVon, todoistWiederOeffnen, PERSONA_TEILE, IDEEN_FRAGE, vorratsplanBauen, vorratsplanText,
 } from "@daevo/coach";
-import { zyklusStand, essenszeitAus, foldUmlauts, schlafwert, schlafZiel, wochenrueckblick, wochenbeginn, wochenschnitt, wochenschnittText, tagKurz, tagStand, rueckblickArt, periodeBeenden, periodeBeginnen, suchWoerter, symptomUmschalten, trefferWerten, zyklusText, SYMPTOME, uebungErlaubt, vorausblick, vorausblickText, vorausblickUhrzeit, tagesessen, tagesessenText, trainingAusProfil, tagesbriefing, freienPlatzFinden, platzText, tagLang, tagWort, tagAufloesen, tagVerschieben, tagAusText, aufgabeStufe, vernachlaessigteBereiche, bereichDerAufgabe, familienNamenAus, anheben, einzeltrainingBauen, abdeckungsLuecken, FOKUS_NAME, alternativen, planNachrechnen, positionFuer, regeneration, regenText, koerperlage, koerperlageText,
+import { ZUTATEN, vorratTrifft, zyklusStand, essenszeitAus, foldUmlauts, schlafwert, schlafZiel, wochenrueckblick, wochenbeginn, wochenschnitt, wochenschnittText, tagKurz, tagStand, rueckblickArt, periodeBeenden, periodeBeginnen, suchWoerter, symptomUmschalten, trefferWerten, zyklusText, SYMPTOME, uebungErlaubt, vorausblick, vorausblickText, vorausblickUhrzeit, tagesessen, tagesessenText, trainingAusProfil, tagesbriefing, freienPlatzFinden, platzText, tagLang, tagWort, tagAufloesen, tagVerschieben, tagAusText, aufgabeStufe, vernachlaessigteBereiche, bereichDerAufgabe, familienNamenAus, anheben, einzeltrainingBauen, abdeckungsLuecken, FOKUS_NAME, alternativen, planNachrechnen, positionFuer, regeneration, regenText, koerperlage, koerperlageText,
 } from "@daevo/core";
 import { REGIONEN } from "./muskelkarte.js";
 import { regenTrainings, regenGefuehlHeute } from "./regeneration-daten.js";
@@ -2690,6 +2690,25 @@ export async function schluesselPruefen() {
  * Abend zusammen. Ist die gewünschte Art schon vorbei, zählt sie trotzdem mit:
  * wer um 21 Uhr ein Frühstück für morgen sucht, soll eines bekommen.
  */
+/**
+ * Welche Zutaten der Rezeptdatenbank der Nutzer in den letzten 60 Tagen
+ * gegessen hat, als Schlüssel. Aus den Namen der eingetragenen Posten, über
+ * dieselbe Zuordnung wie beim Vorrat. Wer nie Linsen oder Vollkornnudeln
+ * eingetragen hat, bekommt sie nicht als Vorschlag.
+ */
+export function gewohnteZutaten(tage = 60) {
+  const heute = todayIso();
+  const woerter = new Set();
+  for (let i = 0; i < tage; i++) {
+    const d = store.getDay(tagPlusIso(heute, -i));
+    for (const m of d.meals || []) for (const e of m.entries || []) {
+      for (const w of foldUmlauts(String(e.name || "").toLowerCase()).split(/[^a-z0-9]+/)) if (w.length >= 2) woerter.add(w);
+    }
+  }
+  if (!woerter.size) return [];
+  return Object.keys(ZUTATEN).filter((k) => [...woerter].some((w) => vorratTrifft(ZUTATEN[k].name, w)));
+}
+
 export function rezeptVorschlaege({ art, jetzt = new Date() } = {}) {
   const n = dayNumbers();
   const offen = offeneMahlzeiten(jetzt.getHours(), gegesseneArten(n.data.meals));
@@ -2716,7 +2735,7 @@ export function rezeptVorschlaege({ art, jetzt = new Date() } = {}) {
   const ziel = { kcal: anteil.kcal, proteinG: anteil.proteinG, fatG: anteil.fatG, carbsG: anteil.carbsG };
   const ernaehrung = ernaehrungMitNotizen(profil);
   const { empfehlungen, ausgeblendet } = rezeptEmpfehlungen({
-    ziel, art: gewaehlt, ernaehrung, vorrat: store.getFridge(),
+    ziel, art: gewaehlt, ernaehrung, vorrat: store.getFridge(), gewohnt: gewohnteZutaten(),
   });
   // Die Ernährung geht mit, damit die Ansicht beim Tauschen einer Zutat
   // dieselben Ausschlüsse anwendet wie beim Wählen des Rezepts.
@@ -2754,7 +2773,7 @@ export function essensplanRechnen({ neu = false, andere = false, monat, heute = 
   };
   const eingabe = {
     ziel: ziel(stand.start), zielFuer: ziel, start: stand.start, variante: stand.variante || 0,
-    ernaehrung: ernaehrungMitNotizen(profil), vorrat: store.getFridge(),
+    ernaehrung: ernaehrungMitNotizen(profil), vorrat: store.getFridge(), gewohnt: gewohnteZutaten(),
     personen: darf("haushalt") ? haushaltLesen() : [],
     ...(darf("plan_einstellen") ? planWunschFuerKern() : {}),
     // Zucker nur ums Training: an Tagen mit Krafttraining oder Sport im Profil.
@@ -2812,7 +2831,7 @@ export function essensplanAlternativen(datum, art) {
   if (!m) return [];
   const w = planWunschLesen();
   const rezepte = REZEPTE_ALLE.filter((r) => r.art === "snack" || !w.maxMinuten || r.minuten <= w.maxMinuten);
-  const { empfehlungen } = rezeptEmpfehlungen({ ziel: m.empfehlung.ziel, art, ernaehrung: ernaehrungMitNotizen(store.getProfile() || {}), vorrat: store.getFridge(), rezepte });
+  const { empfehlungen } = rezeptEmpfehlungen({ ziel: m.empfehlung.ziel, art, ernaehrung: ernaehrungMitNotizen(store.getProfile() || {}), vorrat: store.getFridge(), gewohnt: gewohnteZutaten(), rezepte });
   const amTag = new Set(plan.tage.find((t) => t.datum === datum).mahlzeiten.map((x) => x.empfehlung.rezept.id));
   return empfehlungen.filter((x) => !amTag.has(x.rezept.id)).slice(0, 8);
 }
@@ -4685,6 +4704,20 @@ export function buildActions({ onChange, anhaenge = [], anbieter = provider() } 
       const tag = plan.tage.find((t) => t.datum === tagPlusIso(todayIso(), inTagen));
       if (!tag) return "Der Plan reicht nicht so weit. Unter Rezepte, Wochenplan, rechnet daevo einen neuen ab heute.";
       return essensplanTagText(tag) + (plan.hinweise.length ? `\n${plan.hinweise.join(" ")}` : "");
+    },
+
+    async vorratsplanErstellen({ tage } = {}) {
+      const vorrat = store.getFridge();
+      if (!vorrat.length) {
+        return "Dein Vorrat ist leer. Sag mir, was du zu Hause hast, oder öffne die Einkaufsliste und markiere, was da ist, dann baue ich dir den Plan daraus.";
+      }
+      const heute = todayIso();
+      // Nach 20 Uhr beginnt der Plan morgen, heute isst niemand mehr nach Plan.
+      const start = new Date().getHours() >= 20 ? tagPlusIso(heute, 1) : heute;
+      const bisSonntag = 7 - ((new Date(`${start}T12:00:00`).getDay() + 6) % 7);
+      const anzahl = Number.isFinite(Number(tage)) && Number(tage) > 0 ? Math.min(7, Math.round(Number(tage))) : Math.max(3, bisSonntag);
+      const plan = vorratsplanBauen({ vorrat, zielFuer: (d) => { const z = dayNumbers(d).targets; return { kcal: z.kcal, proteinG: z.proteinG, fatG: z.fatG, carbsG: z.carbsG }; }, start, tage: anzahl });
+      return vorratsplanText(plan);
     },
 
     async trainingHeute({ gruppen = [], minuten, neu = false, tag: wunschTag, uhrzeit, weglassen = [], tauschen = [], uebungen = [], hinzufuegen = [], cardio = [] } = {}) {
