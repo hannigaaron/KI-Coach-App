@@ -2,7 +2,7 @@ import {
   Agent, AnthropicProvider, Coach, checkinKarte, karteText, addiere, buildShoppingList, cacheQuote, denktiefe, dollarText,
   einstufeAufgabe, einstufungText, ersparnis, extractGrams, parseMealOffline, HAIKU, NICHT_GESPEICHERT, fehlerErklaerung, hochrechnung, kopfLeeren, kopfText, leereSumme,
   mahlzeitAusFoto, modellFuerBilder, naehrwerteImNetz, produktPerBarcode, produkteSuchen, summiere, vorratAusFoto,
-  todoistAbhaken, todoistAnlegen, todoistAufgaben, todoistIdVon, todoistWiederOeffnen, PERSONA_TEILE, vorratsplanBauen, vorratsplanText,
+  todoistAbhaken, todoistAnlegen, todoistAufgaben, todoistIdVon, todoistWiederOeffnen, PERSONA_TEILE, IDEEN_FRAGE, vorratsplanBauen, vorratsplanText,
 } from "@daevo/coach";
 import { ZUTATEN, vorratTrifft, zyklusStand, essenszeitAus, foldUmlauts, schlafwert, schlafZiel, wochenrueckblick, wochenbeginn, wochenschnitt, wochenschnittText, tagKurz, tagStand, rueckblickArt, periodeBeenden, periodeBeginnen, suchWoerter, symptomUmschalten, trefferWerten, zyklusText, SYMPTOME, uebungErlaubt, vorausblick, vorausblickText, vorausblickUhrzeit, tagesessen, tagesessenText, trainingAusProfil, tagesbriefing, freienPlatzFinden, platzText, tagLang, tagWort, tagAufloesen, tagVerschieben, tagAusText, aufgabeStufe, vernachlaessigteBereiche, bereichDerAufgabe, familienNamenAus, anheben, einzeltrainingBauen, abdeckungsLuecken, FOKUS_NAME, alternativen, planNachrechnen, positionFuer, regeneration, regenText, koerperlage, koerperlageText,
 } from "@daevo/core";
@@ -3524,6 +3524,31 @@ function mitFaktor(eintrag, faktor, quantity) {
   };
 }
 
+/** Die Namen aus "Eier, Reis und Tofu", ohne Füllwörter, höchstens 25. */
+export function zuhauseNamen(text) {
+  return String(text ?? "")
+    .split(/\s*,\s*|\s+und\s+|\s+sowie\s+|\n/i)
+    .map((p) => p.replace(/^(?:noch|auch|die|den|das|der|ein|eine)\s+/i, "").trim())
+    .filter((p) => p.length >= 2 && p.length <= 40)
+    .slice(0, 25);
+}
+
+/**
+ * Welche Posten der Liste ein genannter Name meint. Erst gleiche Wörter
+ * (Kartoffeln trifft Kartoffeln, nicht Süßkartoffeln), dann alle Wörter des
+ * Namens irgendwo im Posten ("Reis" trifft "Reis, Basmati"). Eine Endung wie
+ * n, en, e, s zählt nicht: "Tomaten" ist "Tomate".
+ */
+export function einkaufTreffer(items, name) {
+  const wort = (t) => foldUmlauts(String(t ?? "")).toLowerCase().replace(/[^a-z0-9 ]+/g, " ").split(" ").filter(Boolean)
+    .map((w) => (w.length > 4 ? w.replace(/(en|n|e|s)$/, "") : w));
+  const q = wort(name);
+  if (!q.length) return [];
+  const genau = items.filter((i) => { const w = wort(i.name); return w.length === q.length && q.every((x, k) => x === w[k]); });
+  if (genau.length) return genau;
+  return items.filter((i) => { const w = wort(i.name); return q.every((x) => w.includes(x)); });
+}
+
 export function buildActions({ onChange, anhaenge = [], anbieter = provider() } = {}) {
   const changed = () => onChange?.();
   const coach = new Coach(anbieter);
@@ -4571,18 +4596,43 @@ export function buildActions({ onChange, anhaenge = [], anbieter = provider() } 
     async einkaufslisteAbhaken({ posten, stand }) {
       const liste = store.getShoppingList();
       if (!liste) return "Es gibt noch keine Einkaufsliste.";
-      const suche = posten.toLowerCase().trim();
-      const treffer = liste.items.find(
-        (i) => i.name.toLowerCase() === suche || i.key === suche ||
-          i.name.toLowerCase().includes(suche) || suche.includes(i.name.toLowerCase()),
-      );
-      if (!treffer) return `${posten} steht nicht auf der Liste.`;
-      treffer.stand = stand;
+      // Ein Aufruf darf mehrere Posten tragen: "Eier, Reis und Tofu". Vorher
+      // gab es nur den ersten Treffer, und bei zehn Posten in einem Satz blieb
+      // einer still offen, ohne dass die Antwort es sagte.
+      const genannt = zuhauseNamen(posten);
+      const gefunden = [];
+      const fehlt = [];
+      for (const name of genannt) {
+        const treffer = einkaufTreffer(liste.items, name);
+        if (treffer.length) { for (const t of treffer) { t.stand = stand; if (!gefunden.includes(t.name)) gefunden.push(t.name); } } else fehlt.push(name);
+      }
+      if (!gefunden.length && stand !== "zuhause") return `${fehlt[0] ?? posten} steht nicht auf der Liste.`;
       store.setShoppingList(liste);
+      // Was zu Hause ist, ist der Vorrat. Mahlzeiten und Rezepte rechnen damit,
+      // auch mit dem, was nicht auf der Liste stand.
+      let vorratNeu = 0;
+      if (stand === "zuhause") {
+        const vorher = store.getFridge();
+        const bekannt = new Set(vorher.map((v) => foldUmlauts(String(v)).toLowerCase()));
+        const neu = genannt.filter((n) => !bekannt.has(foldUmlauts(n).toLowerCase()));
+        vorratNeu = neu.length;
+        if (neu.length) store.setFridge([...vorher, ...neu].slice(0, 60));
+      }
       changed();
       const offen = liste.items.filter((i) => i.stand === "offen").length;
-      const wort = { gekauft: "gekauft", zuhause: "hast du noch", offen: "wieder offen" }[stand];
-      return `${treffer.name}: ${wort}. Noch ${offen} Posten offen.`;
+      if (genannt.length === 1 && gefunden.length === 1 && stand !== "zuhause") {
+        const wort = { gekauft: "gekauft", offen: "wieder offen" }[stand];
+        return `${gefunden[0]}: ${wort}. Noch ${offen} Posten offen.`;
+      }
+      const wort = { gekauft: "Als gekauft markiert", zuhause: "Als zu Hause markiert", offen: "Wieder offen" }[stand];
+      const zeilen = [];
+      if (gefunden.length) zeilen.push(`${wort}: ${gefunden.join(", ")}.`);
+      if (fehlt.length) zeilen.push(stand === "zuhause"
+        ? `Nicht auf der Liste: ${fehlt.join(", ")}. Im Vorrat habe ich es trotzdem gemerkt.`
+        : `Nicht auf der Liste: ${fehlt.join(", ")}.`);
+      zeilen.push(`Noch ${offen} Posten offen.`);
+      if (stand === "zuhause" && (gefunden.length || vorratNeu)) zeilen.push(IDEEN_FRAGE);
+      return zeilen.join(" ");
     },
 
     async uebungenSuchen({ suche, ersatzFuer } = {}) {
