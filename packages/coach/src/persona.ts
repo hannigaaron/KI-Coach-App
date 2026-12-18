@@ -409,6 +409,8 @@ export interface PromptTeile {
   eigeneAnweisungen?: string;
   /** Der Tag, nach dem die Nachricht fragt, wenn es nicht heute ist. */
   fragetag?: { tag: string; wort: string; lang: string };
+  /** Der Hinweis zu Links in der Nachricht, siehe links.ts. */
+  linkHinweis?: string;
 }
 
 /**
@@ -459,6 +461,8 @@ export function systemBloecke(params: PromptTeile): SystemBlock[] {
     "Was du über ihn weißt:",
     params.gedächtnis,
   ];
+
+  if (params.linkHinweis) wechselnd.push("", params.linkHinweis);
 
   const eigene = (params.eigeneAnweisungen ?? "").trim();
   if (eigene) {

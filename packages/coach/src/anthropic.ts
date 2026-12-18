@@ -1,3 +1,4 @@
+import { LINK_MAX_TOKEN, MAX_LINKS } from "./links.js";
 import { MODELLE, aktuellesModell, modellInfo } from "./modelle.js";
 import {
   ProviderUnavailableError,
@@ -221,12 +222,15 @@ export class AnthropicProvider implements CoachProvider {
   async converse(request: ConverseRequest): Promise<ConverseResponse> {
     if (!this.available) throw new ProviderUnavailableError("ANTHROPIC_API_KEY fehlt");
     const modell = aktuellesModell(request.modell ?? this.standardModell);
+    const linkLesen = Math.max(0, Math.min(MAX_LINKS, Math.floor(request.linkLesen ?? 0)));
     const koerper = {
       model: modell,
       max_tokens: request.maxTokens ?? 2048,
       system: this.systemFeld(request.system),
       messages: request.messages,
-      tools: request.tools,
+      tools: linkLesen
+        ? [...request.tools, { type: "web_fetch_20260318", name: "web_fetch", max_uses: linkLesen, max_content_tokens: LINK_MAX_TOKEN }]
+        : request.tools,
       // Nicht jedes Modell nimmt eine Angabe zur Denktiefe entgegen.
       // Haiku 4.5 lehnt sie mit einem Fehler ab, deshalb bleibt das Feld
       // dort ganz weg statt auf einen Standardwert zu fallen.
@@ -340,7 +344,7 @@ export class AnthropicProvider implements CoachProvider {
           const index = Number(ereignis.index);
           const block = blöcke[index];
           const roh = roheEingaben[index];
-          if (block && block.type === "tool_use" && roh) {
+          if (block && (block.type === "tool_use" || block.type === "server_tool_use") && roh) {
             try {
               block.input = JSON.parse(roh) as Record<string, unknown>;
             } catch {

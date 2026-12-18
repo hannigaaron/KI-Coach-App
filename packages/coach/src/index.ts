@@ -18,5 +18,6 @@ export * from "./tools.js";
 export * from "./agent.js";
 export * from "./fehler.js";
 export * from "./todoist.js";
+export * from "./links.js";
 export * from "./websuche.js";
 export * from "./vorratsplan.js";
