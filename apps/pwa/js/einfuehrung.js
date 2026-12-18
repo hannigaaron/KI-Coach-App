@@ -104,6 +104,10 @@ export function einfuehrungStarten({ zeigeAnsicht, schritte = EINFUEHRUNG_SCHRIT
     textBox.style.bottom = drueber ? `${Math.min(innerHeight - oben + 18, innerHeight - 160)}px` : "";
   }
 
+  // Schritte, deren Ziel es heute nicht gibt, zählen nicht mit. Sonst sprang die
+  // Anzeige von 14 von 16 auf 16 von 16.
+  let ausgelassen = 0;
+
   async function weiter() {
     if (beschaeftigt) return;
     beschaeftigt = true;
@@ -118,14 +122,14 @@ export function einfuehrungStarten({ zeigeAnsicht, schritte = EINFUEHRUNG_SCHRIT
           await warte(320);
         }
         const el = zielElement(document.getElementById(s.ziel));
-        if (!el) continue;
+        if (!el) { ausgelassen++; continue; }
         el.scrollIntoView({ block: "center", behavior: "instant" });
         await warte(60);
         const r = el.getBoundingClientRect();
-        if (r.width < 4 || r.height < 4) continue;
+        if (r.width < 4 || r.height < 4) { ausgelassen++; continue; }
         setzen(el, s);
         textBox.querySelector("p").textContent = s.text;
-        textBox.querySelector(".ef-zaehler").textContent = `${index + 1} von ${schritte.length}`;
+        textBox.querySelector(".ef-zaehler").textContent = `${index + 1 - ausgelassen} von ${schritte.length - ausgelassen}`;
         ebene.classList.add("an");
         return;
       }

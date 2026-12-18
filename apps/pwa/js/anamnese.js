@@ -244,6 +244,7 @@ export const SCHRITTE = [
     id: "trainingsort",
     abschnitt: "Dein Training",
     titel: "Wo trainierst du?",
+    text: "Danach richte ich die Übungen aus.",
     wenn: { id: "planVorhanden", nicht: ["eigen"] },
     felder: [{ art: "auswahl", id: "trainingsort", optionen: [
       { id: "studio", titel: "Im Fitnessstudio", symbol: "hantel" },

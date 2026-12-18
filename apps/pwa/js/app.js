@@ -2606,18 +2606,18 @@ function renderStandards() {
     const prozent = Math.round(s.quote * 100);
     const klasse = prozent >= 80 ? "" : prozent >= 40 ? "schwach" : "rot";
     const messbar = ["protein", "wasser", "schritte", "erfassen"].includes(s.standard.kind);
-    return `<li>
+    return `<li class="std-eintrag ${klasse || "gut"}">
       <div class="li-main">
         <div class="li-title">${escapeHtml(s.standard.text)}</div>
         <div class="li-sub">${escapeHtml(s.zahlen)}</div>
-        <div class="std-quote">
-          <div class="std-bar"><i class="${klasse}" style="width:${prozent}%"></i></div>
-          <span class="std-zahl">${prozent} %</span>
-        </div>
       </div>
       <div class="li-side ek-knoepfe">
         ${messbar ? "" : `<button class="ghost" data-std-ok="${s.standard.id}">${s.aktuell ? "Gehalten" : "Heute ok"}</button>`}
         <button class="aufgabe-knopf" data-std-del="${s.standard.id}" title="Entfernen" aria-label="Standard entfernen"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg></button>
+      </div>
+      <div class="std-quote">
+        <div class="std-bar"><i class="${klasse}" style="width:${prozent}%"></i></div>
+        <span class="std-zahl">${prozent} %</span>
       </div>
     </li>`;
   }).join("");
