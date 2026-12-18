@@ -102,6 +102,7 @@ import { schlafUrsachen as schlafUrsachenRechnen } from "@daevo/core";
 import { kennzahlenAus as karteAus, trainingskarteHtml, trainingTeilen } from "./trainingskarte.js";
 import { dauerVergleich, indexVergleich, schlafBasis } from "./schlafbasis.js";
 import { ARTEN as AK_ARTEN, aktivitaetBauen, aktivitaetVorschlaege, artZuName } from "./aktivitaet.js";
+import { kalenderTrainingFrage, kalenderTrainingGefragtMerken, kalenderTrainingOffen } from "./kalender-training.js";
 import { detailZeilen, favoriten, favoritUmschalten, istFavorit, makroZeile, einheitenAnwenden, einheitenMerken, anteilAmZiel, eigeneLebensmittel, eigeneSuche, eigenerPosten, lebensmittelLoeschen, lebensmittelSpeichern, eigeneRezepte, essensplanFrei, proFrei, hauptMakro, rezeptGrenze, rezeptLoeschen, rezeptSpeichern, summe as postenSumme, tabellenBild, tabellenPosten, tabellenSuche, zuletztGegessen, vorschlaege, produktGemerkt, produktPosten } from "./bibliothek.js";
 import { abschlussDaten, abschlussHtml, storyTeilen } from "./abschluss.js";
 import { UEBUNGEN } from "./uebungen-daten.js";
@@ -6373,6 +6374,7 @@ $("btnKalAbo").addEventListener("click", async () => {
 
 $("btnKalAbgleich").addEventListener("click", async () => {
   abgleichMelden(await kalenderAbgleichen({ zwang: true }));
+  kalenderTrainingFragenSenden();
   renderKalender();
   refreshAll();
 });
@@ -6383,6 +6385,7 @@ async function kalenderStill() {
   if (!s.appleKalender && !kalenderAbos(s).length) return;
   try {
     const r = await kalenderAbgleichen();
+    kalenderTrainingFragenSenden();
     // Der Plan aus dem Profil gehört auch in den echten Kalender.
     if (s.appleKalender) {
       const { planInDenKalender } = await import("./kalender-schreiben.js");
@@ -8274,6 +8277,23 @@ $("suErgebnis").addEventListener("click", (ev) => {
  * schlechter als sonst, schreibt daevo von sich aus, was in den Daten auffällt
  * und was helfen könnte. Einmal je letzter Nacht.
  */
+/**
+ * Fragt einmal je allgemeinem Kalendertitel ("Training"), was das für ein
+ * Training ist, mit Antworten zum Antippen. Eine Frage je Abgleich, damit bei
+ * mehreren Titeln nicht alles auf einmal kommt. Die Antwort speichert
+ * `kalenderTrainingMerken` in `assistant.js`.
+ */
+function kalenderTrainingFragenSenden() {
+  const o = kalenderTrainingOffen(store)[0];
+  if (!o) return;
+  kalenderTrainingGefragtMerken(store, o.schluessel);
+  const f = kalenderTrainingFrage(o.titel);
+  const chat = store.getChat();
+  chat.push({ role: "assistant", text: f.text, at: new Date().toISOString(), optionen: f.optionen });
+  store.setChat(chat);
+  renderTranscript();
+}
+
 async function schlafHinweisSenden({ erzwingen = false } = {}) {
   const h = schlafHinweis(store, todayIso(), { schlafenszeit: suSchlafenszeit(), erzwingen });
   if (!h) {

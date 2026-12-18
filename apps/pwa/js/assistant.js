@@ -125,6 +125,7 @@ import { kiErlaubt } from "./einwilligung.js";
 import { funktionFrei } from "./abo-funktionen.js";
 import { NACHTRAG_TAGE, tageZurueck } from "./exif.js";
 import { schlafUrsachen, supplementLoeschen, supplementSpeichern, supplementText, supplementsBereinigen, supplementsNachZeit, zeitNormal } from "@daevo/core";
+import { kalenderTrainingArt, kalenderTrainingMerken, titelSchluessel, ART_NAME as ART_NAME_KAL } from "./kalender-training.js";
 import { eigeneLebensmittel, eigenerPosten, eigenesIn, lebensmittelSpeichern, rezeptGrenze, rezeptIn, rezeptPosten, rezeptSpeichern } from "./bibliothek.js";
 import { newId, nowTime, store, todayIso } from "./storage.js";
 import { aktiverPlan, bestellteEinheit, planEinheitFuer } from "./vorhaben.js";
@@ -4704,6 +4705,17 @@ export function buildActions({ onChange, anhaenge = [], anbieter = provider() } 
       const tag = plan.tage.find((t) => t.datum === tagPlusIso(todayIso(), inTagen));
       if (!tag) return "Der Plan reicht nicht so weit. Unter Rezepte, Wochenplan, rechnet daevo einen neuen ab heute.";
       return essensplanTagText(tag) + (plan.hinweise.length ? `\n${plan.hinweise.join(" ")}` : "");
+    },
+
+    async kalenderTrainingMerken({ titel, antwort }) {
+      const r = kalenderTrainingMerken(store.getSettings(), titel, antwort);
+      if (r.fehler) return `${NICHT_GESPEICHERT} ${r.fehler}`;
+      store.setSettings(r.settings);
+      // Auch als Notiz, damit das Gespräch es weiß und der Nutzer es unter Gedächtnis sieht und löschen kann.
+      try { brain.add({ text: `Im Kalender steht „${r.titel}“ für ${r.name} (${ART_NAME_KAL[r.art]}).`, art: "fakt", wichtigkeit: 4, schlagworte: ["kalender", "training"], quelle: "coach" }); } catch { /* ohne Notiz bleibt die Zuordnung */ }
+      changed();
+      const zahl = (store.getKalender().termine || []).filter((t) => !t.daevo && kalenderTrainingArt(r.settings, t.titel)?.art === r.art && titelSchluessel(t.titel) === titelSchluessel(r.titel)).length;
+      return `Gemerkt: „${r.titel}“ im Kalender ist ${r.name}, also ${ART_NAME_KAL[r.art]}. Ich rechne ${zahl ? `die ${zahl} Termine mit diesem Titel` : "es"} künftig so und lege es nicht mehr neben dein Krafttraining.`;
     },
 
     async vorratsplanErstellen({ tage } = {}) {

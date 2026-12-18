@@ -4342,6 +4342,36 @@ Beide stehen in `IMMER_ERLAUBT`, kommen also auch ohne gewählte Bereiche, und
 verstummen mit "Impulse aus". Nach einem belastenden Gespräch (`belastetBis`)
 entfallen sie. Auf dem Gerät ungeprüft.
 
+## Was "Training" im Kalender ist
+
+`apps/pwa/js/kalender-training.js`. Im Kalender des Betreibers steht
+"Training" und gemeint ist Volleyball. daevo hielt es für Krafttraining, legte
+es neben den Ganzkörper Plan ("Krafttraining um 20:00: wie geplant, 140
+Minuten") und zählte es falsch in der Auswertung.
+
+Beim ersten Lesen des Kalenders fragt daevo einmal je allgemeinem Titel
+("Training", "Sport", "Workout", `istAllgemein`) im Chat, was das für ein
+Training ist, mit Antworten zum Antippen. "Volleyball Training" oder
+"Beintraining" sagen es selbst und lösen keine Frage aus, ebenso wenig daevos
+eigene Einträge. Die Antwort ("Volleyball", "Kraft", "Laufen", "Yoga") geht über
+`kalenderTrainingAntwortAus` in `agent.ts` ohne Modell an `kalenderTrainingMerken`
+in `assistant.js`, das sie unter `settings.kalenderTraining` speichert und als
+Notiz ins Gedächtnis legt. Der Schlüssel ist der Titel ohne Zahlen, "Training
+19:00" und "Training" sind derselbe. Gefragt ist gefragt: `kalenderTrainingGefragt`
+hält fest, dass die Frage kam, auch wenn sie unbeantwortet bleibt. Eine Frage je
+Abgleich, `kalenderTrainingFragenSenden` in `app.js`. Dasselbe geht per Werkzeug
+`kalender_training_merken`, wenn der Nutzer es von sich aus sagt.
+
+Gerechnet wird damit in `mitKalender` in `morgen.js`: ein Termin mit gemerkter
+Art passt nur zu einer geplanten Einheit derselben Art, und ein Training anderer
+Art zur selben Zeit ist ein Konflikt mit dem Namen der Antwort ("Um 20:00 steht
+„Volleyball“ im Kalender, dort passt das Krafttraining nicht"). Ohne Antwort
+bleibt es bei der Regel über den Titel. Balance Board und Trainingslücke zählen
+den Termin weiter als Training, das stimmt für Volleyball auch.
+
+Nicht umgestellt: Auswertungen, die Kalendertermine als Training lesen, aber
+keine Art brauchen (Belastung rechnet mit eingetragenen Einheiten).
+
 ## Die Trainingslücke
 
 `packages/core/src/trainingsluecke.ts`, `workers/push/src/auftrag.ts`,
