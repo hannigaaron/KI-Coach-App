@@ -1963,6 +1963,8 @@ function renderRegeneration() {
   ohne.innerHTML = "";
   const ohneListe = partien.filter((p) => p.stand === "keine" && !p.gefuehl);
   ohne.hidden = !ohneListe.length;
+  // Die Chips stehen hinter einem Tipp: siebzehn Stück auf einmal waren eine unruhige Fläche.
+  $("regenOhneKlapp").hidden = ohne.hidden;
   if (ohneListe.length) ohne.insertAdjacentHTML("afterbegin", `<small>${bekannt.length ? "Nicht trainiert in 4 Wochen" : "Muskelkater? Tippe die Partie an"}</small>`);
   for (const p of [...partien].sort((a, b) => rang[a.stand] - rang[b.stand] || (a.prozent ?? 101) - (b.prozent ?? 101))) {
     const chip = ohneListe.includes(p);
@@ -8829,9 +8831,27 @@ function aboStufenZeigen() {
   const s = ABO_STUFEN.find((x) => x.id === aboWahl);
   const haken = $("aboHaken");
   haken.innerHTML = "";
-  for (const p of s.punkte) {
+  // Drei Punkte stehen da, der Rest hinter einem Tipp. Sieben Zeilen auf einmal
+  // liest niemand, und der Preis liegt darunter.
+  for (const p of s.punkte.slice(0, 3)) {
     const li = document.createElement("li");
     li.textContent = p;
+    haken.append(li);
+  }
+  if (s.punkte.length > 3) {
+    const li = document.createElement("li");
+    li.className = "abo-mehr";
+    const d = document.createElement("details");
+    const sum = document.createElement("summary");
+    sum.textContent = `Noch ${s.punkte.length - 3} Punkte`;
+    const rest = document.createElement("ul");
+    for (const p of s.punkte.slice(3)) {
+      const r = document.createElement("li");
+      r.textContent = p;
+      rest.append(r);
+    }
+    d.append(sum, rest);
+    li.append(d);
     haken.append(li);
   }
   const p = aboPreis(s, aboTakt);

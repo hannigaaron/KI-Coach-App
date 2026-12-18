@@ -1114,16 +1114,17 @@ try {
       -->
       <div class="field"><label for="berichtZeitraum">Zeitraum</label>
         <select id="berichtZeitraum"></select></div>
-      <div class="field"><label for="berichtSeit">Ich nutze daevo seit</label>
-        <input id="berichtSeit" type="date">
-        <p class="feld-hilfe">Berichte zählen erst ab diesem Tag. Leer heißt: ab dem ersten Eintrag.</p></div>
+      <details class="info-klapp"><summary>Ab wann zählt der Bericht</summary>
+        <div class="field"><label for="berichtSeit">Ich nutze daevo seit</label>
+          <input id="berichtSeit" type="date">
+          <p class="feld-hilfe">Berichte zählen erst ab diesem Tag. Leer heißt: ab dem ersten Eintrag.</p></div></details>
       <p class="sub" id="berichtKopf"></p>
       <button type="button" class="kal-show story-start" id="btnBerichtShow">
         <span class="kal-show-balken" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>
         <span class="kal-show-text"><b>Als Story ansehen</b><small id="btnBerichtShowUnter">Eine Zahl je Karte, zum Teilen</small></span>
         <span class="kal-show-play" aria-hidden="true"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.5v13l11-6.5z"/></svg></span>
       </button>
-      <button type="button" class="kal-show story-start" id="btnRueckblickShow">
+      <button type="button" class="kal-show story-start story-zweit" id="btnRueckblickShow">
         <span class="kal-show-balken" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>
         <span class="kal-show-text"><b>Wochenrückblick ansehen</b><small id="btnRueckblickShowUnter">Zahlen, was gut lief, ein Fokus</small></span>
         <span class="kal-show-play" aria-hidden="true"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.5v13l11-6.5z"/></svg></span>
@@ -1180,7 +1181,7 @@ try {
       <div class="regen-karte" id="regenKarte"></div>
       <div class="regen-legende" aria-hidden="true"><span>Belastet</span><i></i><span>Frisch</span></div>
       <div class="regen-liste" id="regenListe"></div>
-      <div class="regen-ohne" id="regenOhne" hidden></div>
+      <details class="info-klapp" id="regenOhneKlapp" hidden><summary>Muskelkater melden oder nicht trainierte Partien</summary><div class="regen-ohne" id="regenOhne" hidden></div></details>
       <label class="regen-tempo">Wie schnell erholst du dich?
         <select id="regenTempo">
           <option value="schnell">Schneller als die meisten</option>

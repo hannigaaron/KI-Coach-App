@@ -5967,3 +5967,15 @@ button.kr-zelle.heute { background: var(--flaeche); }
 /* Anamnese: der Inhalt endet über der festen Knopfleiste, nicht hinter ihr. */
 .setup-body { padding-bottom: var(--s-8, 32px); }
 .mahlzeit-karte .li-main { flex: 1 1 0; }
+
+/* Bericht: eine Karte ist der Held, die zweite eine ruhige Zeile. */
+.story-zweit { padding-block: var(--s-3); }
+.story-zweit .kal-show-balken { display: none; }
+.story-zweit .kal-show-text b { font-size: var(--t-md, 16px); }
+.abo-haken .abo-mehr { list-style: none; }
+.abo-haken .abo-mehr summary { cursor: pointer; color: var(--muted); font-size: var(--t-sm); padding: var(--s-2) 0; min-height: 44px; display: flex; align-items: center; }
+.abo-haken .abo-mehr ul { margin: 0; padding-left: 0; list-style: none; display: grid; gap: var(--s-2); }
+.abo-haken li.abo-mehr::before { content: none; }
+/* Auswertung: ein Streifen links in der Farbe des Befunds trennt die Karten, ohne mehr Kasten. */
+.befund { box-shadow: inset 3px 0 0 var(--ton, var(--brand)), var(--haarlinie, none), var(--glanz, none); }
+details[hidden] { display: none; }
