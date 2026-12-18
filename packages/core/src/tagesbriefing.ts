@@ -534,12 +534,14 @@ export function briefingPunkte(e: BriefingEingaben): BriefingPunkt[] {
 /**
  * Termine, Training und Essen, die sich um mindestens fünf Minuten
  * überlappen, tragen den Titel des anderen in `konflikt`. Eine Mahlzeit gilt
- * 30 Minuten, und zwei Mahlzeiten zählen nicht gegeneinander. Aufgaben und
+ * 20 Minuten wie in `tagesessen.ts` (MIN_ESSEN), und zwei Mahlzeiten zählen
+ * nicht gegeneinander. Bei 30 meldete das Frühstück um 06:40 einen Konflikt
+ * mit einem Termin um 07:00, obwohl es um 07:00 längst vorbei war. Aufgaben und
  * der Feierabend haben keine Dauer und zählen nicht.
  */
 function konfliktMarkieren(punkte: BriefingPunkt[]): void {
   const mit = punkte.filter((p) => p.um !== null && (p.art === "termin" || p.art === "training" || p.art === "essen"));
-  const ende = (p: BriefingPunkt) => p.bis ?? (p.um as number) + 30 * 60000;
+  const ende = (p: BriefingPunkt) => p.bis ?? (p.um as number) + (p.art === "essen" ? 20 : 30) * 60000;
   for (let i = 0; i < mit.length; i++) {
     for (let j = i + 1; j < mit.length; j++) {
       const a = mit[i]!, b = mit[j]!;
