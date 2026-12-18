@@ -15,6 +15,7 @@
  *
  * Bis `morgenStarten` fasst das Modul weder `document` noch `window` an.
  */
+import { kalenderTrainingArt } from "./kalender-training.js";
 import { sortiertHtml, sortiertGezeigt } from "./sortierung.js";
 import {
   bereichVon, MORGEN_FRAGEN, BELASTBARKEIT_NAME, PHASE_NAME, SYMPTOM_NAME, zyklusEmpfehlung, zyklusStand, nachfrageUhrzeit, nachfrageBis, morgenAuswerten, morgenUhrzeit, morgenVollstaendig, nachfrageAuswerten, nachfrageNoetig, tagesrandFuer,
@@ -61,9 +62,14 @@ function mitKalender(geplant, store, tag) {
   if (!termine.length) return geplant;
   const istTraining = (t) => t.daevo || bereichVon(String(t.titel || "")) === "fitness";
   const mannschaft = (t) => /volleyball|spiel|turnier|wettkampf|mannschaft/i.test(String(t.titel || ""));
+  // Was der Nutzer zu "Training" im Kalender gesagt hat, gilt vor dem Titel:
+  // dort stand "Training", gemeint war Volleyball, und es wurde neben das
+  // Krafttraining gelegt. Ohne Zuordnung bleibt es bei der Regel über den Titel.
+  const gemerkt = (t) => (t.daevo ? null : kalenderTrainingArt(store.getSettings?.() || {}, t.titel));
+  const artVon = (t) => gemerkt(t)?.art ?? (mannschaft(t) ? "team_sport" : null);
   const frei = termine.filter(istTraining);
   return geplant.map((g) => {
-    const passend = frei.filter((t) => (g.art === "team_sport") === mannschaft(t));
+    const passend = frei.filter((t) => { const a = artVon(t); return a ? a === g.art : g.art !== "team_sport"; });
     if (passend.length) {
       const ziel = g.uhrzeit ? min(g.uhrzeit) : 0;
       const t = passend.sort((a, b) => Math.abs(min(hhmm(a.von)) - ziel) - Math.abs(min(hhmm(b.von)) - ziel))[0];
@@ -73,8 +79,9 @@ function mitKalender(geplant, store, tag) {
     if (!g.uhrzeit) return g;
     const von = min(g.uhrzeit);
     const bis = von + (Number(g.minuten) || 60);
-    const stoer = termine.find((t) => !istTraining(t) && min(hhmm(t.von)) < bis && min(hhmm(t.bis)) > von && ortsTag(Number(t.bis)) === tag);
-    return stoer ? { ...g, konflikt: String(stoer.titel || "ein Termin") } : g;
+    // Ein Training anderer Art zur selben Zeit ist ein Konflikt wie jeder andere Termin.
+    const stoer = termine.find((t) => (!istTraining(t) || (gemerkt(t) && gemerkt(t).art !== g.art)) && min(hhmm(t.von)) < bis && min(hhmm(t.bis)) > von && ortsTag(Number(t.bis)) === tag);
+    return stoer ? { ...g, konflikt: String(gemerkt(stoer)?.name || stoer.titel || "ein Termin") } : g;
   });
 }
 

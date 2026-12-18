@@ -104,6 +104,8 @@ export interface AgentActions {
     uebungen?: DiktatUebung[]; hinzufuegen?: DiktatUebung[]; cardio?: Array<{ art: string; minuten?: number; km?: number }>;
   }): Promise<string>;
   essensplanAbrufen?(input: { inTagen?: number }): Promise<string>;
+  /** Merkt, was ein Termin wie "Training" im Kalender wirklich ist, etwa Volleyball. */
+  kalenderTrainingMerken?(input: { titel: string; antwort: string }): Promise<string>;
   /** Ein Plan nur aus dem Vorrat, nach festen Regeln. */
   vorratsplanErstellen?(input: { tage?: number }): Promise<string>;
   wochenrueckblick?(): Promise<string>;
@@ -233,6 +235,27 @@ const MAX_STEPS = 12;
 /** Womit eine Aktion beginnt, die nichts geschrieben hat, weil etwas fehlt. */
 export const NICHT_GESPEICHERT = "Noch nicht gespeichert.";
 
+function letzteAssistentenAntwort(verlauf: ChatMessage[]): string {
+  const m = [...verlauf].reverse().find((x) => x.role === "assistant");
+  if (!m) return "";
+  return typeof m.content === "string" ? m.content : m.content.map((b) => ("text" in b && typeof b.text === "string" ? b.text : "")).join(" ");
+}
+
+/**
+ * Die Antwort auf "Im Kalender steht „Training“. Was für ein Training ist das?".
+ * Der Titel steht in den Anführungszeichen der Frage. Eine kurze Antwort
+ * ("Volleyball", "Krafttraining") geht ohne Modell an die Aktion, die sie
+ * speichert. Ein längerer Satz bleibt beim Modell, das nach dem Werkzeug
+ * `kalender_training_merken` greifen kann.
+ */
+export function kalenderTrainingAntwortAus(nachricht: string, verlauf: ChatMessage[]): { titel: string; antwort: string } | null {
+  const m = /Im Kalender steht „([^“]{1,80})“\. Was für ein Training ist das\?/.exec(letzteAssistentenAntwort(verlauf));
+  if (!m) return null;
+  const t = nachricht.trim().replace(/[.!]+$/, "");
+  if (!t || /\?/.test(t) || t.split(/\s+/).length > 4 || t.length > 40) return null;
+  return { titel: m[1]!, antwort: t };
+}
+
 export class Agent {
   constructor(private readonly provider: CoachProvider) {}
 
@@ -257,6 +280,12 @@ export class Agent {
     if (this.provider.available && !params.anhaenge?.length && schnellweg(params.nachricht)) {
       const sofort = await runOffline(params.nachricht, params.aktionen);
       if (sofort.ausgeführt.length) return sofort;
+    }
+    // Die Antwort auf die Frage nach dem Training im Kalender geht ohne Modell
+    // an die Aktion, die sie speichert.
+    const kalTraining = params.aktionen.kalenderTrainingMerken ? kalenderTrainingAntwortAus(params.nachricht, params.verlauf) : null;
+    if (kalTraining) {
+      return { text: await params.aktionen.kalenderTrainingMerken!(kalTraining), ausgeführt: ["Trainingsart gemerkt"], source: "offline" };
     }
     if (this.provider.available) {
       // Ein abgerissenes Netz oder eine überlastete Schnittstelle ist oft nach
@@ -1060,6 +1089,13 @@ async function execute(
         const inTagen = Number.isFinite(Number(input.inTagen)) ? clamp(Number(input.inTagen), 0, 6) : 0;
         if (!actions.essensplanAbrufen) return { text: "Den Essensplan gibt es in dieser Fassung nicht.", fehler: true };
         return { text: await actions.essensplanAbrufen({ inTagen }) };
+      }
+      case "kalender_training_merken": {
+        if (!actions.kalenderTrainingMerken) return { text: "Das gibt es in dieser Fassung nicht.", fehler: true };
+        const titel = String(input.titel ?? "").trim();
+        const antwort = String(input.antwort ?? "").trim();
+        if (!titel || !antwort) return { text: "Ich brauche den Titel im Kalender und was für ein Training das ist.", fehler: true };
+        return { text: await actions.kalenderTrainingMerken({ titel, antwort }), notiz: "Trainingsart gemerkt" };
       }
       case "vorratsplan_erstellen": {
         if (!actions.vorratsplanErstellen) return { text: "Einen Plan aus dem Vorrat gibt es in dieser Fassung nicht.", fehler: true };
