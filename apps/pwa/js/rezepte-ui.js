@@ -328,7 +328,7 @@ export function rezepteAnsicht({ wurzel, toast, beiEintrag, planFrei = () => tru
 
     const s = e.summe;
     const z = e.ziel;
-    const zeile = (name, ist, soll, einheit) => `<div class="kv"><span>${name}</span><b>${ist} ${einheit}</b><span class="rz-soll">Ziel ${soll}</span></div>`;
+    const zeile = (name, ist, soll, einheit) => `<div class="kv"><span>${name}</span><b>${ist} ${einheit}</b><span class="rz-soll">${soll > 0 ? `Ziel ${soll}` : "Tagesziel erreicht"}</span></div>`;
     el("rzDetail").innerHTML = `
       <div class="rz-werte">
         ${zeile("Kalorien", s.kcal, z.kcal, "kcal")}

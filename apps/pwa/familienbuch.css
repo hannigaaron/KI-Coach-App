@@ -82,7 +82,7 @@
 .fb-bild img, .fb-mini img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .fb-platz { display: grid; place-items: center; width: 100%; height: 100%; font-size: 34px; font-weight: 800; color: var(--fb-akzent); background: linear-gradient(135deg, var(--fb-tint), var(--fb-flaeche)); }
 .fb-karte-text { display: block; padding: 10px 12px 12px; }
-.fb-karte-text b { display: block; font-size: 15px; line-height: 1.25; font-weight: 700; min-height: 2.5em; overflow-wrap: anywhere; }
+.fb-karte-text b { display: block; font-size: 15px; line-height: 1.25; font-weight: 700; min-height: 2.5em; overflow-wrap: normal; hyphens: none; }
 .fb-karte-text small { display: flex; align-items: center; gap: 5px; margin-top: 6px; color: var(--fb-leise); font-size: 13px; }
 .fb-herz {
   width: 44px; height: 44px; display: grid; place-items: center; border-radius: 50%; border: 0;
@@ -280,3 +280,7 @@ html.fb-offen, html.fb-offen body { overflow: hidden; }
 .fb-ersatz-jetzt b { display: block; font-size: 16px; line-height: 1.25; }
 .fb-ersatz-jetzt small { color: var(--fb-leise); }
 .fb-wahlblatt .fb-liste button { flex-direction: column; align-items: flex-start; justify-content: center; gap: 2px; }
+
+/* Auf schmalen Geräten passt "Putengeschnetzeltes" in 15 Pixel nicht in eine Karte
+   der Zweierspalte. Das Wort wird nicht getrennt, also wird die Schrift kleiner. */
+@media (max-width: 380px) { .fb-karte-text b { font-size: 13px; } }
