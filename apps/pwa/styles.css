@@ -747,12 +747,10 @@ button.messwert:active { opacity: 0.65; }
    Farbe später nicht mitgezogen wird. */
 .messwert .balken > i { background: var(--ton, var(--brand)); }
 /* Über dem Ziel. Nicht rot, denn über einem Fitnessziel zu liegen ist kein
-   Fehler. Eine Schraffur sagt "voll und darüber hinaus", eine volle Spur
-   allein sähe aus wie genau erreicht. */
-.messwert .balken > i.drueber {
-  background-image: repeating-linear-gradient(115deg,
-    rgba(0, 0, 0, 0.2) 0 2px, transparent 2px 9px);
-}
+   Fehler. Keine Schraffur: der Nutzer mag keine Schattierung im Balken. Die
+   Spur ist voll, am Ende sitzt eine helle Kappe, und die Zahl daneben nennt das
+   Plus. */
+.messwert .balken > i.drueber { box-shadow: inset -4px 0 0 color-mix(in srgb, #fff 60%, transparent); }
 
 /* Balken */
 /* Die Gruppe hiess ebenfalls `.bars`, genau wie das Menuesymbol in der
@@ -5933,3 +5931,39 @@ button.su-mini { min-height: 0; padding: 6px 14px; font-size: 16px; }
 }
 .kz-essen time { color: color-mix(in srgb, var(--makro-fett) 72%, var(--text)); }
 .kz-essen .kz-text b { font-family: var(--schrift-akzent); font-weight: 400; font-size: 19px; line-height: 1.2; }
+
+/* ---------- Mahlzeiten auf Heute und Essen: Streifen in Mahlzeitfarbe ---------- */
+.list li.mahlzeit-karte { box-shadow: inset 3px 0 0 var(--c), var(--haarlinie), var(--glanz), var(--tief-karte); align-items: center; }
+.mahlzeit-karte .li-title { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.mahlzeit-karte .li-side { min-width: 4.6em; text-align: right; }
+.mahlzeit-karte .li-side b { display: inline; font-size: var(--t-lg, 18px); font-variant-numeric: tabular-nums; }
+.mahlzeit-karte .li-side small { font-size: var(--t-xs, 12px); color: var(--muted); }
+
+/* Einkaufsliste: ein Streifen links in der Farbe der Kategorie, die Überschrift
+   lesbar statt klein und grau, "Hab ich" mit 44 Pixel Tippfläche. */
+#einkaufList > li.ek-gruppe { color: var(--text); font-size: var(--t-sm, 14px); padding: 0 0 var(--s-2) 12px; border-left: 3px solid var(--k); line-height: 1; }
+#einkaufList > li.ek-zeile { padding-left: 12px; border-left: 3px solid var(--k); border-bottom-color: var(--linie); }
+button.ek-zuhause { min-height: 44px; padding: 0 var(--s-2); }
+
+/* Gespräche: der Streifen links trägt die Farbe des Ordners, das Kreuz hat 44 Pixel Tippfläche. */
+.gs-eintrag { box-shadow: inset 3px 0 0 var(--c, transparent), var(--haarlinie), var(--glanz), var(--tief-karte); }
+.gs-eintrag .gs-weg { width: 44px; height: 44px; margin: -8px -8px -8px 0; }
+
+/* Kalender: in der Wochenansicht sind die Spalten rund 44 Pixel breit. Ein Titel
+   brach dort mitten im Wort ("Steu..."). Der Block zeigt nur Farbe, Streifen und
+   Uhrzeit, den Titel gibt es im Blatt nach einem Tipp. Im Monat trägt nicht
+   jeder Tag eine eigene Fläche, nur der heutige und der gewählte. */
+.kr-ev.woche b { display: none; }
+button.kr-zelle { background: none; }
+button.kr-zelle.heute { background: var(--flaeche); }
+
+/* Supplements: die Überschrift im Formular hat keinen eigenen Strich und keinen
+   leeren Streifen davor, das Kästchen "Erinnere mich" ist sichtbar, der Absatz
+   unter dem Vorschlag klebt nicht am Knopf. */
+.su-form .abschnitt { margin-top: 0; padding-top: 0; border-top: 0; }
+.su-erinnern input[type="checkbox"] { accent-color: var(--accent); width: 22px; height: 22px; }
+.su-vorschlag .sub { margin-bottom: var(--s-4); }
+
+/* Anamnese: der Inhalt endet über der festen Knopfleiste, nicht hinter ihr. */
+.setup-body { padding-bottom: var(--s-8, 32px); }
+.mahlzeit-karte .li-main { flex: 1 1 0; }
