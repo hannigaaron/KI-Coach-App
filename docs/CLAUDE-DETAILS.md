@@ -4905,6 +4905,16 @@ dieselbe Mahlzeit beim Aufteilen des Rests Snack und hier Mittagessen.
 Gerundet wird erst beim Anzeigen. Die Summe der Zeilen trifft damit die Zahl
 im Balken, und ein Test hält das für alle vier Werte fest.
 
+Seit Dezember 2026 sieht das Blatt aus wie das Tagebuch einer Ernährungs App:
+eine Gruppe je Mahlzeitart mit Name links und Wert plus Anteil rechts in der
+Akzentfarbe, darunter eine Karte mit einer Zeile je Posten (Bild, Name,
+Menge, Wert). Einträge gleicher Art stehen in einer Gruppe, zwei Mittagessen um
+14:46 hießen vorher zweimal "Mittagessen". Das Bild kommt von `postenBild`,
+ohne Foto steht der Anfangsbuchstabe auf der Farbe des Hauptmakros. Ändern und
+Löschen stehen je Eintrag klein am Ende der Karte. Nach Lebensmittel steht in
+einer eigenen Karte. Vorlage war ein Screenshot von Virtuagym Food, übernommen
+ist die Ordnung, nicht deren Farben oder Bilder.
+
 Jede Mahlzeit im Blatt trägt "Ändern" und "Löschen", jede Zeile in den
 Listen auf Heute und unter Mahlzeiten ein Kreuz. Im Betrieb stand eine
 falsche Mahlzeit mit allen Zahlen im Blatt, und der einzige Weg zum Editor
@@ -4915,6 +4925,18 @@ Rückgängig nur beim Fehltipp. Rückgängig setzt die Mahlzeit an ihre alte
 Stelle und nimmt bei Apple Health die Sperre aus `healthEntfernt` wieder
 weg. Auch "Mahlzeit löschen" im Editor läuft so und nicht mehr über
 `confirm`.
+
+Das Blatt hat einen Helden: die Zahl des Tages, 40 Pixel. Darunter das
+Tagesband, eine Leiste mit einem Abschnitt je Mahlzeit, Länge nach Anteil am
+Ziel. Über dem Ziel wächst die Skala mit, ein Strich zeigt das Ziel. Jede
+Mahlzeit trägt dieselbe Farbe in Band, Punkt vor dem Namen und Streifen an der
+Karte (`HK_TOENE`, aus vorhandenen Tönen), der Streifen als `border-left`, dessen
+Enden mit dem Radius der Karte auslaufen: so wollte der Nutzer ihn. Hinter den
+Zeilen liegt keine Färbung und unter ihnen kein Balken, beides sah unruhig aus.
+Je Eintrag zeigt eine Leiste die Verteilung von
+Protein, Fett und Kohlenhydrate nach Kalorien (4, 9, 4 je Gramm) in den Farben
+der Makrobalken. Die Balken wachsen beim Öffnen von links, bei weniger
+Bewegung stehen sie sofort. Gesehen nur im Browser, nicht auf dem iPhone.
 
 ## Die Gewichtskurve
 
