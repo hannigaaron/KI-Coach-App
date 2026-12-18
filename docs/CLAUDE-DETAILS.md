@@ -1248,6 +1248,13 @@ schickt den Text als Nachricht des Nutzers. Nachrichten tragen `optionen` auch
 fest (Trainingsfrage). Ein blosses "Ja" im Regelweg trägt nichts ein.
 Im Browser nicht gerendert geprüft, nur die Logik getestet.
 
+Der Monat wählt einen Tag nur noch, statt die Ansicht zu wechseln. Darunter
+stehen die Termine des gewählten Tages mit Streifen in der Farbe der Quelle
+(`agendaHtml` in `kalender-raster.js`), "Tag öffnen" führt in die Tagesansicht.
+In der Woche öffnet der Tipp auf einen Tag weiter die Tagesansicht. Die Zahlen
+des Check-ins stehen in zwei Reihen mit je fünf Feldern, der Wochenplan der
+Rezepte zeigt eine Woche als sieben gleich breite Felder.
+
 ## Das Familienbuch
 
 Rezepte für alle am Tisch: Filter (Kinder-Hits, bis 20 Minuten, Pizza und

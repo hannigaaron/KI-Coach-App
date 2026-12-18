@@ -186,5 +186,23 @@ export function monatHtml(tag, termine, { heute, gewaehlt } = {}) {
     return `<button type="button" class="kr-zelle${aus ? " aus" : ""}${z === heute ? " heute" : ""}${z === gewaehlt ? " an" : ""}" data-kr-tag="${z}" aria-label="${new Date(`${z}T12:00:00`).toLocaleDateString("de-DE", { weekday: "long", day: "numeric", month: "long" })}${alle.length ? `, ${alle.length} Termine` : ""}">`
       + `<b>${Number(z.slice(8))}</b><span class="kr-ps">${punkte}${mehr}</span></button>`;
   }).join("");
-  return `<div class="kr-monat"><div class="kr-monat-kopf">${kopf}</div><div class="kr-monat-grid">${felder}</div></div>`;
+  return `<div class="kr-monat"><div class="kr-monat-kopf">${kopf}</div><div class="kr-monat-grid">${felder}</div></div>${agendaHtml(termine, gewaehlt || heute)}`;
+}
+
+/**
+ * Die Termine des gewählten Tages unter dem Monat. Ein Tipp auf einen Tag
+ * wählt ihn nur noch, statt die Ansicht zu wechseln: der Monat bleibt stehen,
+ * darunter steht, was an diesem Tag ist. Mit Streifen links in der Farbe der
+ * Quelle, ohne Kasten um jede Zeile. Wer den ganzen Tag sehen will, tippt auf
+ * "Tag öffnen".
+ */
+function agendaHtml(termine, tag) {
+  if (!tag) return "";
+  const { ganz, zeit } = termineAmTag(termine, tag);
+  const kopf = new Date(`${tag}T12:00:00`).toLocaleDateString("de-DE", { weekday: "long", day: "numeric", month: "long" });
+  const zeile = (t, wann) => `<div class="kr-agenda-ev kr-${art(t)}" role="button" tabindex="0" data-kr-ev="${esc(t.uid ?? `${t.titel}-${t.von}`)}">`
+    + `<small>${wann}</small><b>${esc(t.titel)}</b></div>`;
+  const zeilen = [...ganz.map((t) => zeile(t, "ganztägig")), ...zeit.map((t) => zeile(t, uhr(t.von)))].join("");
+  return `<div class="kr-agenda"><div class="kr-agenda-kopf"><h3>${esc(kopf)}</h3><button type="button" class="kr-agenda-auf" data-kr-tagoeffnen>Tag öffnen</button></div>`
+    + (zeilen || `<p class="kr-agenda-leer">Nichts eingetragen.</p>`) + `</div>`;
 }

@@ -96,10 +96,15 @@ export function rezepteAnsicht({ wurzel, toast, beiEintrag, planFrei = () => tru
       b.setAttribute("aria-selected", String(an));
     }
     const heute = todayIso();
-    el("epTage").innerHTML = plan.tage.map((t, i) => {
+    // Sieben gleich breite Felder für die Woche, in der der gewählte Tag liegt.
+    // Vorher liefen die Pillen rechts aus dem Bild, und "Do 24." stand
+    // angeschnitten am Rand. Bei Monatsplänen gehört jede Woche ihre eigene Reihe.
+    const reiheStart = Math.floor(zustand.tag / 7) * 7;
+    el("epTage").innerHTML = plan.tage.slice(reiheStart, reiheStart + 7).map((t, k) => {
+      const i = reiheStart + k;
       const d = new Date(`${t.datum}T12:00:00`);
       const name = t.datum === heute ? "Heute" : WOCHENTAG[d.getDay()];
-      return `<button type="button" class="pill${i === zustand.tag ? " on" : ""}" role="tab" aria-selected="${i === zustand.tag}" data-ep-tag="${i}">${name} <small>${d.getDate()}.</small></button>`;
+      return `<button type="button" class="ep-feld${i === zustand.tag ? " on" : ""}" role="tab" aria-selected="${i === zustand.tag}" data-ep-tag="${i}"><small>${name}</small><b>${d.getDate()}</b><i aria-hidden="true"></i></button>`;
     }).join("");
 
     // Stressiger Tag: Gerichte bis 15 Minuten, für diesen Tag oder die ganze Woche.
@@ -111,14 +116,14 @@ export function rezepteAnsicht({ wurzel, toast, beiEintrag, planFrei = () => tru
       ${tag.stress ? '<small>Gerichte bis 15 Minuten, Aufgewärmtes und Snacks bleiben.</small>' : ""}`;
     const s = tag.summe;
     const zt = tag.ziel;
-    const wert = (name, ist, soll, einheit) => `<div class="ep-wert"><b>${zahl(ist)}</b><span>von ${zahl(soll)} ${einheit}</span><i>${name}</i></div>`;
+    const zeile = (name, art, ist, soll) => `<div class="balken-zeile ep-zeile"><div class="balken-kopf"><span>${name}</span><span><b>${zahl(ist)}</b> von ${zahl(soll)} g</span></div><div class="balken"><i class="${art}" style="width:${Math.min(100, soll > 0 ? (ist / soll) * 100 : 0).toFixed(1)}%"></i></div></div>`;
     const darfEintragen = tag.datum <= heute;
     el("epTag").innerHTML = `
       <div class="ep-werte">
-        ${wert("Kalorien", s.kcal, zt.kcal, "kcal")}
-        ${wert("Protein", s.proteinG, zt.proteinG, "g")}
-        ${wert("Kohlenh.", s.carbsG, zt.carbsG, "g")}
-        ${wert("Fett", s.fatG, zt.fatG, "g")}
+        <div class="ep-gross"><b>${zahl(s.kcal)}</b><span>von ${zahl(zt.kcal)} kcal</span></div>
+        ${zeile("Protein", "protein", s.proteinG, zt.proteinG)}
+        ${zeile("Kohlenhydrate", "kohlenhydrate", s.carbsG, zt.carbsG)}
+        ${zeile("Fett", "fett", s.fatG, zt.fatG)}
       </div>
       <ul class="ep-liste">${tag.mahlzeiten.map((m, i) => {
         const e = m.empfehlung;
