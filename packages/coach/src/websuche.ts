@@ -98,7 +98,8 @@ export async function naehrwerteImNetz(provider: CoachProvider, suche: string): 
       schemaName: "naehrwerte_melden",
       modell: SONNET,
       effort: "low",
-      websuche: 3,
+      // Zwei Suchen reichen für ein Etikett. Jede weitere kostet Sekunden.
+      websuche: 2,
       maxTokens: 4096,
     });
     return produktAusFund(fund, suche);

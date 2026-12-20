@@ -19,7 +19,7 @@ test("die Websuche fragt mit Suchwerkzeug und meldet ohne Modell nichts", async 
     async generateJson(r: JsonRequest) { frage = r; return { gefunden: true, kcal: 523, proteinG: 73, fatG: 5.2, carbsG: 9.2, quelle: "https://esn.com/whey" }; },
   } as unknown as CoachProvider;
   const p = await naehrwerteImNetz(prov, "ESN Designer Whey");
-  assert.equal((frage as JsonRequest | null)?.websuche, 3);
+  assert.equal((frage as JsonRequest | null)?.websuche, 2);
   assert.equal(p?.kcalGerechnet, true);
   assert.equal(await naehrwerteImNetz({ available: false } as unknown as CoachProvider, "x"), null);
 });

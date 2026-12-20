@@ -1,4 +1,4 @@
-import test from "node:test";
+import test, { mock } from "node:test";
 import assert from "node:assert/strict";
 
 /**
@@ -13,6 +13,11 @@ import assert from "node:assert/strict";
  * Jede Antwort muss den richtigen Tag treffen: Termin von morgen drin,
  * Termin von heute nicht.
  */
+
+// Die Tests prüfen, was "morgen" am Tag meint. In der Nacht (vor fünf Uhr) meint es
+// den Tag, der gleich anbricht, das prüft `tagwahl.test.ts`. Hier läuft die Uhr
+// auf Mittag, sonst hinge das Ergebnis davon ab, wann die Tests laufen.
+mock.timers.enable({ apis: ["Date"], now: new Date(2026, 11, 16, 12, 0, 0) });
 
 class SpeicherAttrappe {
   constructor() { this.inhalt = new Map(); }

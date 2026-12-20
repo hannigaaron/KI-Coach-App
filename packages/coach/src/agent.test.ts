@@ -1031,14 +1031,24 @@ test("eine Frage nach einer Mahlzeit zeigt aus dem Essensplan nur diese", async 
   assert.equal(r.text, "Montag, 2300 von 2300 kcal.\nAbendessen: Lachs Bowl.");
 });
 
-test("was morgen ansteht, kommt aus dem Briefing für morgen", async () => {
+test("was morgen ansteht, kommt aus dem Briefing für morgen", async (t) => {
+  // Mittag, nicht die Uhr des Rechners: in der Nacht ist morgen ein anderer Tag.
+  t.mock.timers.enable({ apis: ["Date"], now: new Date(2026, 11, 16, 12, 0, 0) });
   let tag = "";
   const a: AgentActions = { ...stubActions([]), async briefingErstellen(e) { tag = e.tag ?? ""; return "Morgen."; } };
   await runOffline("Was steht morgen an?", a);
-  const d = new Date();
-  d.setDate(d.getDate() + 1);
-  const morgen = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-  assert.equal(tag, morgen);
+  assert.equal(tag, "2026-12-17");
+});
+
+test("in der Nacht ist morgen der Tag, der gleich anbricht", async (t) => {
+  // Sonntag, 1:34 Uhr: für den Nutzer läuft noch der Samstag, morgen ist Sonntag.
+  t.mock.timers.enable({ apis: ["Date"], now: new Date(2026, 11, 20, 1, 34, 0) });
+  let tag = "";
+  const a: AgentActions = { ...stubActions([]), async briefingErstellen(e) { tag = e.tag ?? ""; return "Morgen."; } };
+  await runOffline("Was steht morgen an?", a);
+  // Ohne Tag liefert das Briefing den Kalendertag heute, und das ist der Sonntag.
+  // Nie der Montag.
+  assert.ok(tag === "" || tag === "2026-12-20", tag);
 });
 
 test("ein eigenes Lebensmittel wird angelegt und nicht als Mahlzeit eingetragen", async () => {
