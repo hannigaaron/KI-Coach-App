@@ -166,3 +166,28 @@ details p{color:var(--leise);padding:0 0 24px;max-width:60ch}
   .rein{opacity:1;transform:none}
   html{scroll-behavior:auto}
 }
+
+/* Einflug: das Telefon dreht von der Seite ein, dann geht der Bildschirm an */
+.hero .telefon{perspective:1500px}
+.hero .telefon .rahmen{transform-origin:50% 60%;
+  animation:einflug 2.1s cubic-bezier(.16,.84,.24,1) .2s both,schweben 8s ease-in-out 2.4s infinite alternate}
+.hero .telefon .rahmen img{animation:anschalten 1.3s ease-out 1.7s both}
+.hero .wort{animation:wortrein 1.6s cubic-bezier(.16,.84,.24,1) both,glimmen 6s ease-in-out 1.6s infinite alternate}
+@keyframes einflug{
+  0%{opacity:0;transform:translate3d(14vw,38vh,-500px) rotateY(-78deg) rotateX(16deg) rotateZ(9deg)}
+  35%{opacity:1}
+  100%{opacity:1;transform:translate3d(0,0,0) rotateY(0) rotateX(0) rotateZ(0)}}
+@keyframes schweben{
+  from{transform:translate3d(0,-6px,0) rotateY(-5deg) rotateX(1deg)}
+  to{transform:translate3d(0,6px,0) rotateY(5deg) rotateX(-1deg)}}
+@keyframes anschalten{
+  0%{filter:brightness(0) saturate(0)}
+  35%{filter:brightness(1.7) saturate(.6)}
+  100%{filter:none}}
+@keyframes wortrein{from{opacity:0;transform:translateX(-7vw)}to{opacity:1;transform:none}}
+@media (max-width:720px){
+  @keyframes einflug{
+    0%{opacity:0;transform:translate3d(0,30vh,-400px) rotateY(-78deg) rotateX(14deg)}
+    35%{opacity:1}
+    100%{opacity:1;transform:none}}
+}
