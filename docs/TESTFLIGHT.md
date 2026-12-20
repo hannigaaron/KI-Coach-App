@@ -1,6 +1,6 @@
 # daevo in TestFlight
 
-Stand: 17. Dezember 2026. Reihenfolge von oben nach unten. Was Claude schon
+Stand: 20. Dezember 2026. Reihenfolge von oben nach unten. Was Claude schon
 erledigt hat, steht in Teil 1. Alles ab Teil 2 geht nur mit deinem Apple
 Konto oder deinem Mac.
 
@@ -38,6 +38,17 @@ Konto oder deinem Mac.
   eigenem Privacy Manifest. Version 1.0 und Build 1 stehen wie bei der App.
   Es braucht iOS 17 auf dem Gerät, die App selbst läuft ab iOS 15. Nur das
   Team musst du in Xcode wählen. Weder Projekt noch Widget wurden kompiliert.
+
+Geprüft am 20. Dezember, ohne Mac und ohne Konto:
+
+- `npm run pruefen` grün: Tests, drei Builds, `ios` (Verdrahtung des Projekts).
+- Die Fassung für Nutzer enthält keinen Schlüssel, nur die Adresse des Workers
+  (`dist-demo/js/konfig.js`), und `capacitor.config.json` hat keine Entwicklungsadresse.
+- Datenschutz und Impressum auf `daevo.pages.dev` antworten mit 200, ohne offene Platzhalter im Impressum.
+- Der Worker antwortet. Ob die zuletzt geänderte Fassung ausgerollt ist, ließ sich
+  von hier aus nicht sehen: im Zweifel Teil 2, Punkt 4 noch einmal.
+- Die öffentliche Seite `daevo.pages.dev` ist ein älterer Stand als `main`, bis du
+  `npm run deploy:demo` ausführst. Für TestFlight nicht nötig, die App liegt im Bundle.
 
 ## Teil 2: Konten, einmalig
 
