@@ -28,7 +28,7 @@ ablesen kannst, steht fett.
 | Dauer | 1 Monat |
 | Preis | 14,99 Euro (Deutschland als Basisland, die übrigen Länder rechnet Apple um) |
 | Anzeigename, Deutsch | daevo Vollversion |
-| Beschreibung, Deutsch | Alle Funktionen: Coach, Fotos, Rezepte, Pläne. Bis zu 250 Nachrichten im Monat. |
+| Beschreibung, Deutsch | Alle Funktionen, 250 KI Nachrichten im Monat |
 | Einführungsangebot | Kostenlos, 1 Woche, für neue Abonnenten, alle Länder |
 
 ## Abo 2, jährlich
@@ -40,8 +40,12 @@ ablesen kannst, steht fett.
 | Dauer | 1 Jahr |
 | Preis | 119,99 Euro, jedes Jahr |
 | Anzeigename, Deutsch | daevo Vollversion, jährlich |
-| Beschreibung, Deutsch | Alle Funktionen für das ganze Jahr, 33 Prozent günstiger als monatlich. Bis zu 250 Nachrichten im Monat. |
+| Beschreibung, Deutsch | Alle Funktionen, ein Drittel günstiger |
 | Einführungsangebot | Kostenlos, 1 Woche, für neue Abonnenten, alle Länder |
+
+Anzeigename höchstens 30 Zeichen, Beschreibung höchstens 45 (aus dem Gedächtnis, App Store
+Connect zeigt die geltende Grenze an). Die Texte oben sind nachgezählt. Alle Felder zum
+Kopieren gibt es auch als Seite mit Kopieren Knöpfen.
 
 Beide Abos gehören in dieselbe Gruppe. Das Jahr ist die höhere Stufe der
 Gruppe (Rang 1), das Monatsabo Rang 2. So wechselt ein Nutzer vom Monat ins
