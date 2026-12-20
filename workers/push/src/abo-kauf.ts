@@ -23,12 +23,13 @@ function tagAus(ms: number, plusTage = 0): string {
 }
 
 /** Welche Stufe ein Produkt oder Preis bedeutet. Eine Liste schlägt den Namen. */
-export function stufeAusProdukt(kennung: string, liste = ""): "plus" | "pro" | null {
+export function stufeAusProdukt(kennung: string, liste = ""): "plus" | "pro" | "voll" | null {
   for (const paar of liste.split(",")) {
     const [k, s] = paar.split(":").map((x) => x.trim());
-    if (k && k === kennung && (s === "plus" || s === "pro")) return s;
+    if (k && k === kennung && (s === "plus" || s === "pro" || s === "voll")) return s;
   }
   const t = String(kennung || "").toLowerCase();
+  if (/(^|[._-])voll([._-]|$)/.test(t)) return "voll";
   if (/(^|[._-])pro([._-]|$)/.test(t)) return "pro";
   if (/(^|[._-])plus([._-]|$)/.test(t)) return "plus";
   return null;
@@ -145,7 +146,7 @@ async function stripeAboAnwenden(kv: KVNamespace, abo: StripeAbo, preise: string
   const kontoId = await kv.get(`stripe.abo.${abo.id}`);
   if (!kontoId) return;
   const preis = abo.items?.data?.[0]?.price;
-  const stufe = (preis?.metadata?.stufe === "plus" || preis?.metadata?.stufe === "pro")
+  const stufe = (preis?.metadata?.stufe === "plus" || preis?.metadata?.stufe === "pro" || preis?.metadata?.stufe === "voll")
     ? preis.metadata.stufe
     : stufeAusProdukt(String(preis?.lookup_key || preis?.id || ""), preise);
   const ende = abo.current_period_end ?? abo.items?.data?.[0]?.current_period_end ?? abo.trial_end ?? null;

@@ -15,10 +15,8 @@
     "proUrl": "",
     "proJahrUrl": "",
     "appstore": {
-      "plusMonat": "de.daevo.plus.monat",
-      "plusJahr": "de.daevo.plus.jahr",
-      "proMonat": "de.daevo.pro.monat",
-      "proJahr": "de.daevo.pro.jahr"
+      "vollMonat": "de.daevo.voll.monat",
+      "vollJahr": "de.daevo.voll.jahr"
     },
     "portalUrl": ""
   },

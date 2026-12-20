@@ -3744,7 +3744,7 @@ const rezepte = rezepteAnsicht({
   toast,
   beiEintrag: () => refreshAll(),
   planFrei: () => essensplanFrei(store.getSettings(), KONFIG),
-  proOeffnen: () => aboOeffnen({ marke: "Pro", titel: "Dein Essensplan für die Woche", empfohlen: "pro",
+  proOeffnen: () => aboOeffnen({ marke: "daevo", titel: "Dein Essensplan für die Woche",
     text: "Sieben Tage aus den Rezepten, gerechnet auf deine Kalorien und Makros, mit Abendessen zum Vorkochen und fertiger Einkaufsliste." }),
   inKalender: (plan) => essensplanInKalender(plan),
 });
@@ -4198,7 +4198,7 @@ const plaene = plaeneStarten({
   woche: { lesen: () => store.getSettings().planWoche ?? null, schreiben: (planWoche) => { store.setSettings({ ...store.getSettings(), planWoche }); uhrSpaeter(); } },
   zuModus: (name) => { uebungen?.modus(name); document.querySelector('[data-view="uebungen"] .scroll')?.scrollTo({ top: 0 }); },
   mitwachsen: () => proFrei(store.getSettings(), KONFIG),
-  proOeffnen: () => aboOeffnen({ marke: "Pro", titel: "Dein Plan, der mitwächst", empfohlen: "pro",
+  proOeffnen: () => aboOeffnen({ marke: "daevo", titel: "Dein Plan, der mitwächst",
     text: "Nach acht Wochen prüft daevo jede Übung und tauscht, wo du nicht mehr stärker wirst." }),
   oeffne: (id, ansicht) => uebungen.oeffne(id, ansicht),
   melde: (text) => toast(text),
@@ -7410,8 +7410,8 @@ $("meAlsRezept").addEventListener("click", () => {
   if (mePosten.length === 0) { meRezeptHinweis("Füg erst Lebensmittel hinzu, dann lässt sich das Ganze als Rezept speichern."); return; }
   const grenze = rezeptGrenze(store.getSettings(), KONFIG);
   if (grenze === 0) {
-    aboOeffnen({ marke: "Plus und Pro", titel: "Eigene Rezepte speichern", empfohlen: "plus",
-      text: "Mit Plus speicherst du fünf eigene Rezepte, mit Pro so viele du willst. Einmal zusammengestellt, mit einem Tipp eingetragen." });
+    aboOeffnen({ marke: "daevo", titel: "Eigene Rezepte speichern",
+      text: "Mit dem Abo speicherst du so viele eigene Rezepte, wie du willst. Einmal zusammengestellt, mit einem Tipp eingetragen." });
     return;
   }
   $("meRezeptForm").hidden = false;
@@ -7423,8 +7423,8 @@ function meRezeptSichern() {
   const grenze = rezeptGrenze(s, KONFIG);
   const ergebnis = rezeptSpeichern(s, $("meRezeptName").value, mePosten, { grenze, id: newId });
   if (ergebnis.fehler === "grenze") {
-    aboOeffnen({ marke: "Pro", titel: "Mehr eigene Rezepte", empfohlen: "pro",
-      text: `In deiner Stufe sind ${grenze} eigene Rezepte möglich. Mit Pro speicherst du so viele du willst. Ein bestehendes Rezept ersetzt du, indem du es unter demselben Namen speicherst.` });
+    aboOeffnen({ marke: "daevo", titel: "Mehr eigene Rezepte",
+      text: `In der Testphase sind ${grenze} eigene Rezepte möglich. Mit dem Abo speicherst du so viele du willst. Ein bestehendes Rezept ersetzt du, indem du es unter demselben Namen speicherst.` });
     return;
   }
   if (ergebnis.fehler) { meRezeptHinweis(ergebnis.fehler); return; }
@@ -8773,7 +8773,7 @@ $("btnErinnerungNeu").addEventListener("click", async () => {
 
 /* ---------- Abo Fenster ---------- */
 
-let aboWahl = "plus";
+let aboWahl = "voll";
 // Jährlich ist vorgewählt. Es ist für beide Seiten die bessere Wahl, und wer
 // monatlich will, sieht den Schalter direkt darüber.
 let aboTakt = "jahr";
@@ -8873,8 +8873,8 @@ let nachAbo = null;
 
 function aboOeffnen(anlass = null) {
   aboAnlassJetzt = anlass;
-  aboWahl = anlass?.empfohlen || "plus";
-  $("aboMarke").textContent = anlass?.marke || "Plus und Pro";
+  aboWahl = "voll";
+  $("aboMarke").textContent = anlass?.marke || "daevo";
   $("aboTitel").textContent = anlass?.titel || "Deinen Coach freischalten";
   $("aboSpaeter").textContent = "Später";
   // Gesperrt: kein Kreuz, kein Später, kein Tipp daneben. Weg geht es nur
@@ -8915,9 +8915,9 @@ $("aboBlatt").addEventListener("click", (event) => { if (event.target === $("abo
 var gesperrtJetzt = false;
 
 const SPERR_ANLASS = {
-  frei: { marke: "Testphase vorbei", titel: "Mach mit daevo weiter", text: "Deine Testphase ist zu Ende. Mit Plus oder Pro geht es genau dort weiter, wo du aufgehört hast. Deine Daten bleiben erhalten." },
+  frei: { marke: "Testphase vorbei", titel: "Mach mit daevo weiter", text: "Deine Testphase ist zu Ende. Mit dem Abo geht es genau dort weiter, wo du aufgehört hast. Deine Daten bleiben erhalten." },
   start: { marke: "7 Tage kostenlos", titel: "Starte deine Testphase", text: "Du schließt das Abo jetzt ab und zahlst erst ab Tag 8. Kündigst du bis Tag 7, kostet es nichts.", knopf: "7 Tage gratis testen", testphase: true },
-  abgelaufen: { marke: "Abo abgelaufen", titel: "Dein Abo ist abgelaufen", text: "Mit Plus oder Pro geht es genau dort weiter, wo du aufgehört hast. Deine Daten bleiben erhalten." },
+  abgelaufen: { marke: "Abo abgelaufen", titel: "Dein Abo ist abgelaufen", text: "Mit dem Abo geht es genau dort weiter, wo du aufgehört hast. Deine Daten bleiben erhalten." },
 };
 
 function sperreSetzen(sperre) {

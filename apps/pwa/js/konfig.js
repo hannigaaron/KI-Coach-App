@@ -37,8 +37,8 @@ export const KONFIG = {
   angebot: null,
 
   /**
-   * Zahlungslinks für Plus und Pro, etwa Stripe Payment Links, je Zahlweise:
-   * `plusUrl`, `plusJahrUrl`, `proUrl`, `proJahrUrl`. Leer heisst: der Knopf
+   * Zahlungslinks für das Abo, etwa Stripe Payment Links, je Zahlweise:
+   * `vollUrl` und `vollJahrUrl`. Leer heisst: der Knopf
    * schreibt dem Betreiber eine Mail mit der Kontokennung, und er setzt die
    * Stufe von Hand, beim Jahr mit `bis` ein Jahr später.
    */

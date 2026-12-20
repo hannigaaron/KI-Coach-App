@@ -63,6 +63,10 @@ export interface Stufe {
 export const STUFEN: Record<string, Stufe> = {
   frei: { name: "Ohne Abo", nachrichten: 0, budgetMikro: 0 },
   test: { name: "Testphase", nachrichten: 60, budgetMikro: 1_500_000 },
+  // Die eine Stufe, die verkauft wird: 14,99 Euro im Monat, 119,99 im Jahr.
+  voll: { name: "Vollversion", nachrichten: 250, budgetMikro: 5_000_000 },
+  // Plus und Pro werden nicht mehr verkauft. Sie bleiben für Konten, die der
+  // Betreiber von Hand gesetzt hat, damit niemand sein Kontingent verliert.
   plus: { name: "Plus", nachrichten: 250, budgetMikro: 5_000_000 },
   pro: { name: "Pro", nachrichten: 700, budgetMikro: 15_000_000 },
 };
@@ -235,7 +239,7 @@ export async function kontoLoeschen(kv: KVNamespace, h: string, konto: Konto, je
 /** Ist noch etwas übrig? Gibt den Grund zurück, wenn nicht. */
 export function kontingentPruefen(stufe: string, v: Monatsverbrauch): string | null {
   const s = STUFEN[stufe] ?? STUFEN.frei!;
-  if (s.nachrichten === 0) return "Ohne Abo ist daevo gesperrt. Mit Plus oder Pro geht es weiter.";
+  if (s.nachrichten === 0) return "Ohne Abo ist daevo gesperrt. Mit dem Abo geht es weiter.";
   if (v.nachrichten >= s.nachrichten) {
     return `Kontingent aufgebraucht: ${s.nachrichten} Nachrichten im Monat in der Stufe ${s.name}.`;
   }

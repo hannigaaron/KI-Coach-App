@@ -41,12 +41,16 @@ Stand Dezember 2026, eine Tabelle im Code, `ABO_FUNKTIONEN` in
 `apps/pwa/js/abo-funktionen.js`. Es gibt keine Gratisstufe: sieben Tage
 Testphase mit allem, danach ist die App gesperrt.
 
-- Plus, 11,99 Euro im Monat oder 99,99 im Jahr: Coach mit bis zu 250
-  Nachrichten, Fotos, Rezepte, fünf eigene Rezepte, Trainingspläne.
-- Pro, 19,99 Euro im Monat oder 159,99 im Jahr: alles aus Plus, bis zu 700
-  Nachrichten, eigene Rezepte ohne Grenze, Trainingsplan mit Anpassung nach
-  acht Wochen und der ganze Ernährungsplan (Woche, Monat, Familie, Bearbeiten,
-  stressige Tage, PDF).
+- Vollversion, 14,99 Euro im Monat oder 119,99 im Jahr (jedes Jahr, nicht nur im
+  ersten): alles, was die App kann, mit bis zu 250 Nachrichten an die KI im Monat
+  und höchstens 5 US Dollar Modellkosten je Kunde. Plus und Pro gibt es nicht mehr.
+
+  Gerechnet nach 19 Prozent Umsatzsteuer und 15 Prozent Apple: 10,71 Euro im Monat
+  beim Monatsabo, 7,14 Euro beim Jahresabo. Das Budget liegt bei rund 4,50 Euro
+  (1 Dollar zu 0,90 Euro), also bleibt auch im ungünstigsten Fall etwas übrig:
+  6,21 Euro beziehungsweise 2,64 Euro. Die 2 Cent je Nachricht sind am 21. Oktober
+  gemessen, nicht neu. Ohne das Small Business Program bei Apple (30 Prozent)
+  bleiben beim Jahresabo nur noch rund 5 Euro.
 - Coaching mit Betreuung durch dich bleibt ein eigenes Angebot ausserhalb der App.
 
 Die Preisspanne ist eine Setzung, kein Ergebnis einer Marktanalyse. Teste sie an

@@ -27,9 +27,9 @@ Bestehende Konten bleiben, wie sie sind. Dein eigenes Pro bleibt Pro.
 
 1. Apple Developer Program, 99 US Dollar im Jahr.
 2. In App Store Connect die App mit der Bundle ID `de.daevo.app` anlegen.
-3. Unter Abonnements eine Gruppe "daevo" mit vier Abos:
-   `de.daevo.plus.monat`, `de.daevo.plus.jahr`, `de.daevo.pro.monat`,
-   `de.daevo.pro.jahr`. Preise wie in der App: 11,99, 99,99, 19,99, 159,99 Euro.
+3. Unter Abonnements eine Gruppe "daevo" mit zwei Abos: `de.daevo.voll.monat`
+   und `de.daevo.voll.jahr`, 14,99 und 119,99 Euro. Alle Felder zum
+   Eintragen stehen in `docs/APPLE-ABO.md`.
 4. Je Abo ein Einführungsangebot: Kostenlos, Dauer 1 Woche.
 5. Unter App Informationen, App Store Server Notifications, Fassung 2, für
    Produktion und Sandbox dieselbe Adresse:
@@ -39,7 +39,7 @@ Bestehende Konten bleiben, wie sie sind. Dein eigenes Pro bleibt Pro.
 
 Andere Kennungen als oben trägst du in `demo.config.json` unter
 `abo.appstore` ein und im Worker als `APPSTORE_PRODUKTE`, etwa
-`"de.daevo.plus.monat:plus,de.daevo.pro.monat:pro"`.
+`"de.daevo.voll.monat:voll,de.daevo.voll.jahr:voll"`.
 
 Testen: in Xcode unter Product, Scheme, Edit Scheme, Run, Options eine
 StoreKit Configuration anlegen, oder mit einem Sandbox Konto aus App Store
@@ -47,13 +47,13 @@ Connect. Ein Sandbox Kauf prüft der Server genauso wie ein echter.
 
 ## 3. Stripe (Browser)
 
-1. In Stripe zwei Produkte, Plus und Pro, mit je einem Preis monatlich und
-   jährlich. Beim Preis den Lookup Key setzen, etwa `daevo_plus_monat`.
-   Das Wort plus oder pro darin bestimmt die Stufe.
+1. In Stripe ein Produkt, die Vollversion, mit einem Preis monatlich und
+   einem jährlich. Beim Preis den Lookup Key setzen, etwa `daevo_voll_monat`.
+   Das Wort voll darin bestimmt die Stufe.
 2. Je Preis einen Payment Link mit "Kostenlose Testphase 7 Tage". Die
    Zahlungsart wird dabei gleich erfasst, abgebucht wird ab Tag 8.
-3. Die vier Links in `demo.config.json` unter `abo.plusUrl`,
-   `abo.plusJahrUrl`, `abo.proUrl`, `abo.proJahrUrl`. Den Link zum
+3. Die zwei Links in `demo.config.json` unter `abo.vollUrl` und
+   `abo.vollJahrUrl`. Den Link zum
    Kundenportal unter `abo.portalUrl`, damit "Abo verwalten" funktioniert.
 4. Unter Entwickler, Webhooks einen Endpunkt anlegen:
    `https://daevo-push.ittaste.workers.dev/stripe` mit den Ereignissen

@@ -39,12 +39,11 @@ test("der ganze Ernährungsplan ist Pro: Woche, Monat, Einstellen, Familie, Bear
   assert.equal(rezeptGrenze(stufe("pro"), KONFIG), Infinity);
 });
 
-test("das Abo Fenster nennt jede Pro Funktion, und Plus nennt keine davon", () => {
-  const pro = ABO_STUFEN.find((s) => s.id === "pro").punkte.join("\n");
-  const plus = ABO_STUFEN.find((s) => s.id === "plus").punkte.join("\n");
+test("die eine Stufe nennt jede Funktion, die früher nur Pro hatte", () => {
+  assert.equal(ABO_STUFEN.length, 1);
+  const voll = ABO_STUFEN[0].punkte.join("\n");
   for (const f of ABO_FUNKTIONEN.filter((x) => x.pro && !x.plus)) assert.ok(f.werbung, `${f.id} braucht einen Werbetext`);
-  for (const f of nurPro()) {
-    assert.ok(pro.includes(f.werbung), f.id);
-    assert.ok(!plus.includes(f.werbung), f.id);
-  }
+  for (const f of nurPro()) assert.ok(voll.includes(f.werbung), f.id);
+  // Die Vollversion kann alles, was Pro kann.
+  for (const f of ABO_FUNKTIONEN) assert.equal(funktionFrei(f.id, { kontoStufe: "voll" }, { chatUrl: "https://w" }), Boolean(f.pro), f.id);
 });

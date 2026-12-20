@@ -134,7 +134,7 @@ export function tabellenPosten(f, gramm = f.pieceG ?? 100) {
  * dem Betreiber, also keine Grenze. Geprüft wird auf dem Gerät: die Rezepte
  * liegen dort, und wer die Prüfung umgeht, nimmt niemandem etwas weg.
  */
-export const REZEPT_GRENZE = { frei: 0, test: 5, plus: 5, pro: Infinity };
+export const REZEPT_GRENZE = { frei: 0, test: 5, plus: 5, pro: Infinity, voll: Infinity };
 
 export function rezeptGrenze(settings, konfig) {
   if (!konfig?.chatUrl) return Infinity;

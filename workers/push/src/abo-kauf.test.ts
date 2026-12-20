@@ -76,3 +76,12 @@ test("Stripe: Signatur nach Doku, Testphase über Checkout und Abo in beliebiger
   konto = await kontoVon(k, a.konto.id);
   assert.equal(konto.stufe, "frei");
 });
+
+test("die Vollversion wird aus der Kennung gelesen, auch aus einer Liste", () => {
+  assert.equal(stufeAusProdukt("de.daevo.voll.monat"), "voll");
+  assert.equal(stufeAusProdukt("de.daevo.voll.jahr"), "voll");
+  assert.equal(stufeAusProdukt("irgendwas", "irgendwas:voll"), "voll");
+  // Die alten Kennungen gelten weiter.
+  assert.equal(stufeAusProdukt("de.daevo.pro.monat"), "pro");
+  assert.equal(stufeAusProdukt("de.daevo.plus.jahr"), "plus");
+});

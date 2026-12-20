@@ -5500,6 +5500,16 @@ gilt der alte Weg über den Schlüsselspeicher mit der Lücke zweier gleichzeiti
 Nachrichten. Konto löschen räumt den Zähler mit weg. Ungeprüft gegen echtes
 Cloudflare, getestet mit einer Attrappe.
 
+### Eine Stufe seit Dezember 2026
+
+Verkauft wird nur noch die Vollversion, Stufe `voll`: 14,99 Euro im Monat oder
+119,99 im Jahr, alle Funktionen, 250 Nachrichten und 5 US Dollar Budget. Plus
+und Pro stehen weiter im Worker (`STUFEN`) und gelten wie bisher für Konten,
+die der Betreiber gesetzt hat, werden aber in der App nicht mehr angeboten.
+`funktionFrei` behandelt `voll` wie Pro. Produktkennungen `de.daevo.voll.monat`
+und `.jahr`, `stufeAusProdukt` liest das Wort voll. Einrichtung in
+`docs/APPLE-ABO.md`.
+
 ## Was Pro ist, steht gesperrt in der App
 
 `proFrei` in `apps/pwa/js/bibliothek.js`: offen bei Pro und in der
