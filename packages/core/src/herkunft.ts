@@ -69,6 +69,8 @@ export interface MakroHerkunft {
 export function artZurUhrzeit(at: string | undefined): MahlzeitArt | null {
   const stunde = Number(String(at || "").slice(0, 2));
   if (!/^\d{2}/.test(String(at || "")) || !Number.isFinite(stunde)) return null;
+  // Bis drei Uhr nachts gehört das Essen zum Abend davor.
+  if (stunde < 3) return "abendessen";
   if (stunde < 11) return "fruehstueck";
   if (stunde < 15) return "mittagessen";
   if (stunde < 17) return "snack";

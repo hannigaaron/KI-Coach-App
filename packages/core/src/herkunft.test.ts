@@ -60,3 +60,9 @@ test("Uhrzeit zu Mahlzeit", () => {
   assert.equal(artZurUhrzeit("17:00"), "abendessen");
   assert.equal(artZurUhrzeit(""), null);
 });
+
+test("Essen zwischen 0 und 3 Uhr ist der Abend davor", () => {
+  assert.equal(artZurUhrzeit("00:30"), "abendessen");
+  assert.equal(artZurUhrzeit("02:59"), "abendessen");
+  assert.equal(artZurUhrzeit("03:00"), "fruehstueck");
+});

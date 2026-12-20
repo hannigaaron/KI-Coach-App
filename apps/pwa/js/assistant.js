@@ -127,7 +127,7 @@ import { NACHTRAG_TAGE, tageZurueck } from "./exif.js";
 import { schlafUrsachen, supplementLoeschen, supplementSpeichern, supplementText, supplementsBereinigen, supplementsNachZeit, zeitNormal } from "@daevo/core";
 import { kalenderTrainingArt, kalenderTrainingMerken, titelSchluessel, ART_NAME as ART_NAME_KAL } from "./kalender-training.js";
 import { eigeneLebensmittel, eigenerPosten, eigenesIn, lebensmittelSpeichern, rezeptGrenze, rezeptIn, rezeptPosten, rezeptSpeichern } from "./bibliothek.js";
-import { newId, nowTime, store, todayIso } from "./storage.js";
+import { essensTag, newId, nowTime, store, todayIso } from "./storage.js";
 import { aktiverPlan, bestellteEinheit, planEinheitFuer } from "./vorhaben.js";
 import { gespeicherterPlan, uebungParameterSetzen } from "./plaene.js";
 import { schlafBasis } from "./schlafbasis.js";
@@ -2989,7 +2989,7 @@ export function essensplanEinkauf(plan) {
  * Als einzelne Posten und nicht als eine Zeile "Chili, 750 kcal": nur so lässt
  * sich danach im Editor die Reismenge ändern, wenn es doch weniger war.
  */
-export function rezeptEintragen(empfehlung, { day = todayIso(), jetzt = Date.now() } = {}) {
+export function rezeptEintragen(empfehlung, { day = essensTag(), jetzt = Date.now() } = {}) {
   const entries = empfehlung.posten.map((p) => ({
     name: p.name, quantity: p.menge,
     kcal: Math.round(p.kcal), proteinG: Math.round(p.proteinG * 10) / 10,
@@ -3511,7 +3511,9 @@ export function trainingsplanUebernehmen() {
  * was schon passiert ist.
  */
 export function nachtragZeit(tag, uhrzeit, jetzt = new Date()) {
-  const heute = todayIso(jetzt);
+  // Bis drei Uhr nachts gehört Essen zum Vortag, siehe `essensTag`.
+  const heute = essensTag(jetzt);
+  const nachMitternacht = heute !== todayIso(jetzt);
   const jetztZeit = nowTime(jetzt);
   const tagGilt = tag === undefined || (typeof tag === "string" && NACHTRAG_TAGE.includes(tageZurueck(tag, heute)));
   // Ein ungültiger Tag nimmt die Uhrzeit mit: 8 Uhr an einem Tag, den es so
@@ -3519,7 +3521,9 @@ export function nachtragZeit(tag, uhrzeit, jetzt = new Date()) {
   if (!tagGilt) return { day: heute, at: jetztZeit };
   const day = tag ?? heute;
   let at = typeof uhrzeit === "string" && /^([01]\d|2[0-3]):[0-5]\d$/.test(uhrzeit) ? uhrzeit : jetztZeit;
-  if (day === heute && at > jetztZeit) at = jetztZeit;
+  // Nach Mitternacht liegt der Abend davor schon hinter dem Zeiger: 20:00 ist dann
+  // keine Zeit der Zukunft.
+  if (day === heute && !nachMitternacht && at > jetztZeit) at = jetztZeit;
   return { day, at };
 }
 
@@ -3589,7 +3593,7 @@ export function buildActions({ onChange, anhaenge = [], anbieter = provider() } 
       // Eintragens, und das Frühstück stand um 13:48 als Mittagessen da.
       // Was das Modell ausdrücklich angibt, schlägt das Lesen des Satzes.
       const gelesen = essenszeitAus(beschreibung);
-      const heute = todayIso();
+      const heute = essensTag();
       const tagIso = typeof tag === "string" && /^\d{4}-\d{2}-\d{2}$/.test(tag) ? tag
         : gelesen?.tageZurueck ? isoMinus(heute, gelesen.tageZurueck) : undefined;
       const zeitAngabe = typeof uhrzeit === "string" && uhrzeit ? uhrzeit : gelesen?.uhrzeit ?? undefined;
@@ -3926,7 +3930,7 @@ export function buildActions({ onChange, anhaenge = [], anbieter = provider() } 
 
       if (erfassen) {
         const w = naehrwerteFuer(p, menge);
-        store.addMeal(todayIso(), {
+        store.addMeal(essensTag(), {
           id: newId(),
           text: `${p.marke} ${p.name}, ${Math.round(menge)} g`.trim(),
           at: nowTime(),

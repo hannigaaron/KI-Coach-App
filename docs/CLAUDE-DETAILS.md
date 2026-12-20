@@ -1739,9 +1739,12 @@ heute, "übermorgen" der Kalendertag morgen (`tagAusText` und `tagAufloesen`
 mit `nacht`), das Briefing für morgen ist das des anbrechenden Tages
 (`tagesbriefingFuer`), und die Zeitzeile im Kontext sagt dem Modell, dass der
 Tag danach beim Wochentag genannt wird und nie "morgen". "Heute" und
-Wochentage ändern sich nicht. Offen: Einträge nach Mitternacht landen weiter
-im Kalendertag, nicht im Vortag. Die Tests setzen die Uhr, sonst hinge das
-Ergebnis von der Uhrzeit des Rechners ab.
+Wochentage ändern sich nicht. Essen, das zwischen 0 und 3 Uhr eingetragen wird,
+gehört zum Vortag (`essensTag` in `storage.js`, `ESSEN_NACHT_BIS`): `nachtragZeit`,
+das Erfassen im Gespräch, Rezepte und Produkte nehmen ihn, die Seite Heute zeigt in
+der Zeit noch den Vortag, und `artZurUhrzeit` nennt ein Essen vor drei Uhr Abendessen.
+Wasser, Gewicht und Check-ins bleiben im Kalendertag. Die Tests setzen die Uhr,
+sonst hinge das Ergebnis von der Uhrzeit des Rechners ab.
 
 ## Regeneration je Muskel
 

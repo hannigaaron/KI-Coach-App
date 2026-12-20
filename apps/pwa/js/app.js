@@ -80,7 +80,7 @@ import { rezepteAnsicht } from "./rezepte-ui.js";
 import { familienbuchStarten } from "./familienbuch.js";
 import { symbol } from "./symbole.js";
 import { NATIV_PUSH, gesundheitHolen, postfachHolen, pushAbmelden, pushAbo, pushAnmelden, pushLage, pushProbe } from "./push.js";
-import { kodierungReparieren, newId, nowTime, store, todayIso } from "./storage.js";
+import { essensTag, kodierungReparieren, newId, nowTime, store, todayIso } from "./storage.js";
 import { aktiverPlan, bestellteEinheit, einheitAmTag, hatWochentage, planEinheitFuer } from "./vorhaben.js";
 import { REGIONEN, KARTE_DUNKEL, KARTE_HELL, regenerationSvg, muskelkarteSvg } from "./muskelkarte.js";
 import { regenTrainings, regenGefuehlHeute } from "./regeneration-daten.js";
@@ -133,7 +133,7 @@ let day = todayIso();
 let evTag = day;
 let evMonat = day.slice(0, 7);
 /** Der Tag, den die Seite Heute zeigt. Ohne Wahl ist es heute. */
-let heuteTag = day;
+let heuteTag = essensTag();
 let twTag = day;
 let twMonat = day.slice(0, 7);
 let lastMealId = null;
@@ -2175,7 +2175,8 @@ function renderHeuteBalance() {
 }
 
 function renderToday() {
-  const jetzt = todayIso();
+  // Bis drei Uhr nachts zeigt Heute noch den Abend davor, dort landet das Essen.
+  const jetzt = essensTag();
   if (heuteTag > jetzt) heuteTag = jetzt;
   const istHeute = heuteTag === jetzt;
   $("heuteTitelText").textContent = tagTitel(heuteTag);
