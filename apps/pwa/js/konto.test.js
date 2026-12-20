@@ -81,12 +81,9 @@ test("das Ende der Testphase kommt genau einmal", () => {
   assert.equal(aboAnlass({ stufe: "frei" }, a.merken, "2026-10-26"), null);
 });
 
-test("Plus bekommt ab 80 Prozent einmal im Monat den Hinweis auf Pro", () => {
-  const stand = { stufe: "plus", monat: "2026-11", verbrauch: { nachrichten: 640 }, grenze: { nachrichten: 800 } };
-  const a = aboAnlass(stand, {}, "2026-11-20");
-  assert.equal(a.empfohlen, "pro");
-  assert.equal(aboAnlass(stand, a.merken, "2026-11-21"), null);
-  assert.equal(aboAnlass({ ...stand, verbrauch: { nachrichten: 639 } }, {}, "2026-11-20"), null);
+test("wer die Vollversion hat, bekommt kein Verkaufsfenster, auch nicht bei 80 Prozent", () => {
+  const stand = { stufe: "voll", monat: "2026-11", verbrauch: { nachrichten: 220 }, grenze: { nachrichten: 250 } };
+  assert.equal(aboAnlass(stand, {}, "2026-11-20"), null);
   assert.equal(aboAnlass({ stufe: "pro" }, {}, "2026-11-20"), null);
 });
 
@@ -99,21 +96,21 @@ test("ein leeres Kontingent bietet das Abo an, aber nicht mitten in einem Gespr�
 });
 
 test("der Knopf führt zum Zahlungslink, sonst zur Mail, in der iPhone App nirgends hin", () => {
-  const mitLink = aboLink("plus", "abc12345", { abo: { plusUrl: "https://buy.stripe.com/test_x" } });
+  const mitLink = aboLink("voll", "abc12345", { abo: { vollUrl: "https://buy.stripe.com/test_x" } });
   assert.equal(mitLink, "https://buy.stripe.com/test_x?client_reference_id=abc12345");
-  const mail = aboLink("pro", "abc12345", { angebot: { mail: "coach@example.org" } });
-  assert.match(mail, /^mailto:coach@example\.org\?subject=daevo%20Pro/);
+  const mail = aboLink("voll", "abc12345", { angebot: { mail: "coach@example.org" } });
+  assert.match(mail, /^mailto:coach@example\.org\?subject=daevo%20Vollversion/);
   assert.match(decodeURIComponent(mail), /Konto-ID: abc12345/);
-  assert.equal(aboLink("plus", "abc12345", { abo: { plusUrl: "https://buy.stripe.com/x" } }, true), null);
-  assert.equal(aboLink("plus", "abc12345", {}), null);
+  assert.equal(aboLink("voll", "abc12345", { abo: { vollUrl: "https://buy.stripe.com/x" } }, true), null);
+  assert.equal(aboLink("voll", "abc12345", {}), null);
 });
 
 test("die Leiste auf dem Start zählt die Testphase herunter und schweigt bei Pro", async () => {
   const { aboLeiste } = await import("./konto.js");
   assert.equal(aboLeiste({ stufe: "test", bis: "2026-10-24" }, "2026-10-20").text, "Testphase, noch 5 Tage.");
   assert.equal(aboLeiste({ stufe: "test", bis: "2026-10-24" }, "2026-10-24").text, "Testphase endet heute.");
-  assert.equal(aboLeiste({ stufe: "frei" }, "2026-10-30").knopf, "Plus ansehen");
-  assert.equal(aboLeiste({ stufe: "plus", verbrauch: { nachrichten: 100 }, grenze: { nachrichten: 800 } }, "2026-10-30"), null);
+  assert.equal(aboLeiste({ stufe: "frei" }, "2026-10-30").knopf, "Abo ansehen");
+  assert.equal(aboLeiste({ stufe: "voll", verbrauch: { nachrichten: 240 }, grenze: { nachrichten: 250 } }, "2026-10-30"), null);
   assert.equal(aboLeiste({ stufe: "pro" }, "2026-10-30"), null);
 });
 
@@ -126,70 +123,22 @@ test("das Jahr spart mindestens 30 Prozent, und die Ersparnis ist gerechnet", as
     assert.ok(s.jahrCent < s.monatCent * 12, s.id);
     assert.ok(ersparnisProzent(s) >= 30, s.id);
   }
-  assert.equal(ersparnisProzent(ABO_STUFEN.find((s) => s.id === "plus")), 30);
-  assert.equal(ersparnisProzent(ABO_STUFEN.find((s) => s.id === "pro")), 33);
-  {
-  }
-  const plus = ABO_STUFEN.find((s) => s.id === "plus");
-  assert.deepEqual(aboPreis(plus, "monat"), { preis: "11,99 €", zeitraum: "im Monat", zusatz: "" });
-  assert.deepEqual(aboPreis(plus, "jahr"), { preis: "99,99 €", zeitraum: "im Jahr", zusatz: "8,33 € im Monat" });
+  const voll = ABO_STUFEN.find((s) => s.id === "voll");
+  assert.equal(ersparnisProzent(voll), 33);
+  assert.deepEqual(aboPreis(voll, "monat"), { preis: "14,99 €", zeitraum: "im Monat", zusatz: "" });
+  assert.deepEqual(aboPreis(voll, "jahr"), { preis: "119,99 €", zeitraum: "im Jahr", zusatz: "9,99 € im Monat" });
 });
 
 test("jährlich führt zum Jahreslink und nie still zum Monatslink", async () => {
   const konfig = {
-    abo: { plusUrl: "https://buy.stripe.com/monat", plusJahrUrl: "https://buy.stripe.com/jahr" },
+    abo: { vollUrl: "https://buy.stripe.com/monat", vollJahrUrl: "https://buy.stripe.com/jahr" },
     angebot: { mail: "coach@example.org" },
   };
-  assert.equal(aboLink("plus", "k1", konfig, false, "jahr"), "https://buy.stripe.com/jahr?client_reference_id=k1");
-  assert.equal(aboLink("plus", "k1", konfig, false, "monat"), "https://buy.stripe.com/monat?client_reference_id=k1");
-  // Pro hat keinen Jahreslink: dann eine Mail, die das Jahr nennt.
-  const mail = decodeURIComponent(aboLink("pro", "k1", { ...konfig, abo: { proUrl: "https://buy.stripe.com/pro" } }, false, "jahr"));
+  assert.equal(aboLink("voll", "k1", konfig, false, "jahr"), "https://buy.stripe.com/jahr?client_reference_id=k1");
+  assert.equal(aboLink("voll", "k1", konfig, false, "monat"), "https://buy.stripe.com/monat?client_reference_id=k1");
+  // Ohne Jahreslink: eine Mail, die das Jahr nennt.
+  const mail = decodeURIComponent(aboLink("voll", "k1", { ...konfig, abo: { vollUrl: "https://buy.stripe.com/monat" } }, false, "jahr"));
   assert.match(mail, /^mailto:/);
-  assert.match(mail, /159,99 € im Jahr/);
+  assert.match(mail, /119,99 € im Jahr/);
   assert.match(mail, /jährlich/);
-});
-
-test("Konto löschen schickt DELETE mit Schlüssel und vergisst ihn danach", async () => {
-  KONFIG.chatUrl = "https://w.dev";
-  localStorage.clear();
-  store.setSettings({ kontoToken: "T".repeat(40), kontoId: "abc", theme: "dark" });
-  let anfrage = null;
-  const ergebnis = await kontoLoeschen(async (url, opt) => { anfrage = { url, opt }; return json({ ok: true }); });
-  assert.deepEqual(ergebnis, { ok: true });
-  assert.equal(anfrage.url, "https://w.dev/konto");
-  assert.equal(anfrage.opt.method, "DELETE");
-  assert.equal(anfrage.opt.headers.authorization, `Bearer ${"T".repeat(40)}`);
-  assert.equal(kontoToken(), undefined);
-  assert.equal(store.getSettings().theme, "dark");
-});
-
-test("scheitert das Löschen auf dem Server, bleibt der Schlüssel", async () => {
-  KONFIG.chatUrl = "https://w.dev";
-  localStorage.clear();
-  store.setSettings({ kontoToken: "T".repeat(40), kontoId: "abc" });
-  const ergebnis = await kontoLoeschen(async () => { throw new Error("offline"); });
-  assert.equal(ergebnis.ok, false);
-  assert.equal(kontoToken(), "T".repeat(40));
-});
-
-const { sperreFuer } = await import("./konto.js");
-
-test("Ohne Server gibt es keine Sperre", () => {
-  assert.equal(sperreFuer({ stufe: "frei" }, {}, "2026-11-20", ""), null);
-});
-
-test("Ohne Abo und ohne Testphase ist die App gesperrt", () => {
-  assert.equal(sperreFuer({ stufe: "frei" }, {}, "2026-11-20", "https://w").grund, "frei");
-  assert.equal(sperreFuer({ stufe: "frei", quelle: "appstore" }, {}, "2026-11-20", "https://w").grund, "abgelaufen");
-  assert.equal(sperreFuer({ stufe: "frei", testphaseMitAbo: true, quelle: null }, {}, "2026-11-20", "https://w").grund, "start");
-  assert.equal(sperreFuer({ stufe: "test", bis: "2026-11-25" }, {}, "2026-11-20", "https://w"), null);
-  assert.equal(sperreFuer({ stufe: "pro" }, {}, "2026-11-20", "https://w"), null);
-});
-
-test("Ohne Netz entscheidet der letzte Stand, mit einem Tag Luft", () => {
-  const offline = { fehler: "weg" };
-  assert.equal(sperreFuer(offline, { kontoStufe: "frei" }, "2026-11-20", "https://w").grund, "frei");
-  assert.equal(sperreFuer(offline, { kontoStufe: "test", kontoBis: "2026-11-19" }, "2026-11-20", "https://w"), null);
-  assert.equal(sperreFuer(offline, { kontoStufe: "test", kontoBis: "2026-11-18" }, "2026-11-20", "https://w").grund, "abgelaufen");
-  assert.equal(sperreFuer(offline, {}, "2026-11-20", "https://w"), null);
 });

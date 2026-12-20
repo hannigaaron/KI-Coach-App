@@ -8,7 +8,7 @@
  * man zahlt. Ohne Abo (`frei`) ist die App gesperrt, siehe `sperreFuer`.
  * Ohne eigenen Server gibt es keine Stufen, dann ist alles offen.
  *
- * Die Nachrichten an die KI (Plus 250, Pro 700 im Monat) zählt der Worker.
+ * Die Nachrichten an die KI (voll 250 im Monat) zählt der Worker.
  */
 export const ABO_FUNKTIONEN = [
   { id: "coach", name: "Coach im Gespräch", plus: "250 Nachrichten im Monat", pro: "700 Nachrichten im Monat" },
@@ -42,7 +42,9 @@ export function funktionFrei(id, settings, konfig) {
   if (!f) return false;
   if (!konfig?.chatUrl) return true;
   const stufe = settings?.kontoStufe || "test";
-  if (stufe === "pro" || stufe === "test") return Boolean(f.pro);
+  // "voll" ist die eine Stufe, die verkauft wird. "pro" gibt es nur noch für Konten, die der
+  // Betreiber von Hand setzt, und es gilt wie "voll".
+  if (stufe === "voll" || stufe === "pro" || stufe === "test") return Boolean(f.pro);
   if (stufe === "plus") return Boolean(f.plus);
   return false;
 }

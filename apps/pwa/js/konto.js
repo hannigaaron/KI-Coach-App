@@ -143,32 +143,25 @@ export function sperreFuer(stand, einstellungen = {}, heute, chatUrl = KONFIG.ch
  * liest. Ändert sich dort eine Zahl, ändert sie sich hier mit.
  *
  * Preise in Cent, damit die Ersparnis gerechnet und nicht abgeschrieben wird.
- * Pro kostet im Jahr acht Monate, Plus rund achteinhalb: wer jährlich zahlt,
- * bringt das Geld sofort und kündigt seltener. Plus liegt seit November 2026
- * bei 11,99 und 99,99 Euro statt 9,99 und 79,99. Gerechnet nach Umsatzsteuer,
- * Apple Provision und KI: beim Jahresabo zu 79,99 Euro blieben nach 15 Prozent
- * Apple 4,76 Euro im Monat, ein Nutzer an der Grenze kostete 6,30 Euro KI.
+ * Seit Dezember 2026 gibt es eine Stufe: 14,99 Euro im Monat oder 119,99 im Jahr,
+ * das Jahr kostet acht Monate. Nach Umsatzsteuer (19 Prozent) und 15 Prozent
+ * Apple bleiben 10,71 Euro im Monat beziehungsweise 7,14 im Jahresabo. Das
+ * Budget von 5 Dollar je Kunde und Monat (rund 4,50 Euro) liegt darunter,
+ * auch beim Jahresabo. Siehe docs/GESCHAEFTSMODELL.md.
  */
 export const ABO_STUFEN = [
   {
-    id: "plus", name: "Plus", monatCent: 1199, jahrCent: 9999,
+    id: "voll", name: "Vollversion", monatCent: 1499, jahrCent: 11999,
+    // Eine Stufe mit allem. Was früher nur Pro hatte, kommt aus der Tabelle in
+    // abo-funktionen.js.
     punkte: [
       "Dein Coach, der mitdenkt, plant und mit dir redet",
       "Fotos von Teller, Etikett und Kühlschrank auswerten",
       "Rezepte aus deinem Vorrat, mit allen Makros",
       "Trainingspläne, Trainingsmodus und Apple Watch",
-      "Bis zu fünf eigene Rezepte",
+      ...nurPro().map((f) => f.werbung),
       "Bis zu 250 Nachrichten an die KI im Monat",
       "Essen per Text und Sprache eintragen zählt nicht mit",
-    ],
-  },
-  {
-    id: "pro", name: "Pro", monatCent: 1999, jahrCent: 15999,
-    // Alles, was nur Pro hat, kommt aus der Tabelle in abo-funktionen.js.
-    punkte: [
-      "Alles aus Plus",
-      "Bis zu 700 Nachrichten an die KI im Monat",
-      ...nurPro().map((f) => f.werbung),
     ],
   },
 ];
@@ -217,8 +210,7 @@ export function tageUebrig(bis, heute) {
  * Jede Bedingung hier verhindert eine Meldung. Ein Fenster, das bei jedem
  * Öffnen aufgeht, wird weggedrückt, ohne gelesen zu werden, und dann auch an
  * dem Tag, an dem es wirklich zählt. Deshalb: die letzten zwei Tage der
- * Testphase je einmal, das Ende einmal, und bei Plus einmal im Monat ab 80
- * Prozent. `merken` geht in `settings.aboHinweise`.
+ * Testphase je einmal, das Ende einmal  `merken` geht in `settings.aboHinweise`.
  */
 export function aboAnlass(stand, gezeigt = {}, heute) {
   if (!stand || stand.fehler) return null;
@@ -229,7 +221,7 @@ export function aboAnlass(stand, gezeigt = {}, heute) {
       art: "testende",
       marke: tage <= 1 ? "Letzter Tag" : "Noch 2 Tage",
       titel: tage <= 1 ? "Heute endet deine Testphase" : "Behalt deinen Coach",
-      text: "Danach ist daevo gesperrt, bis du Plus oder Pro hast. Deine Daten bleiben dir erhalten.",
+      text: "Danach ist daevo gesperrt, bis du ein Abo hast. Deine Daten bleiben dir erhalten.",
       merken: { tag: heute },
     };
   }
@@ -239,23 +231,11 @@ export function aboAnlass(stand, gezeigt = {}, heute) {
       art: "vorbei",
       marke: "Testphase vorbei",
       titel: "Mach mit daevo weiter",
-      text: "Deine Testphase ist zu Ende. Mit Plus oder Pro geht es genau dort weiter, wo du aufgehört hast. Deine Daten bleiben erhalten.",
+      text: "Deine Testphase ist zu Ende. Mit dem Abo geht es genau dort weiter, wo du aufgehört hast. Deine Daten bleiben erhalten.",
       merken: { vorbei: true, tag: heute },
     };
   }
-  if (stand.stufe === "plus") {
-    const n = stand.verbrauch?.nachrichten ?? 0;
-    const g = stand.grenze?.nachrichten ?? 0;
-    if (!g || n < g * 0.8 || gezeigt.monat80 === stand.monat) return null;
-    return {
-      art: "knapp",
-      marke: "80 Prozent verbraucht",
-      titel: "Du nutzt daevo richtig viel",
-      text: `${n} von ${g} Nachrichten sind diesen Monat verbraucht. Mit Pro hast du fast das Dreifache.`,
-      merken: { monat80: stand.monat },
-      empfohlen: "pro",
-    };
-  }
+  // Wer das Abo hat, bekommt kein Verkaufsfenster. Ist das Kontingent leer, sagt der Server es in der Antwort.
   return null;
 }
 
@@ -311,23 +291,16 @@ export function aboLink(stufe, kontoId, konfig = KONFIG, nativ = false, takt = "
 
 /**
  * Die Zeile auf dem Startbildschirm. Sie steht dort, solange es etwas zu
- * sagen gibt, und verschwindet für alle, die Pro haben oder bei Plus noch
- * weit vom Ende entfernt sind: Werbung für etwas, das man schon hat, nervt.
+ * sagen gibt, und verschwindet für alle, die das Abo haben: Werbung für etwas, das man schon hat, nervt.
  */
 export function aboLeiste(stand, heute) {
   if (!stand || stand.fehler) return null;
   if (stand.stufe === "test") {
     const tage = tageUebrig(stand.bis, heute);
     if (tage === null) return null;
-    return { text: tage <= 1 ? "Testphase endet heute." : `Testphase, noch ${tage} Tage.`, knopf: "Plus ansehen" };
+    return { text: tage <= 1 ? "Testphase endet heute." : `Testphase, noch ${tage} Tage.`, knopf: "Abo ansehen" };
   }
-  if (stand.stufe === "frei") return { text: "daevo ist ohne Abo gesperrt.", knopf: "Plus ansehen" };
-  if (stand.stufe === "plus") {
-    const n = stand.verbrauch?.nachrichten ?? 0;
-    const g = stand.grenze?.nachrichten ?? 0;
-    if (!g || n < g * 0.8) return null;
-    return { text: `${n} von ${g} Nachrichten verbraucht.`, knopf: "Pro ansehen", empfohlen: "pro" };
-  }
+  if (stand.stufe === "frei") return { text: "daevo ist ohne Abo gesperrt.", knopf: "Abo ansehen" };
   return null;
 }
 
