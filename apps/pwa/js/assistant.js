@@ -4,7 +4,7 @@ import {
   mahlzeitAusFoto, modellFuerBilder, naehrwerteImNetz, produktPerBarcode, produkteSuchen, summiere, vorratAusFoto,
   todoistAbhaken, todoistAnlegen, todoistAufgaben, todoistIdVon, todoistWiederOeffnen, PERSONA_TEILE, IDEEN_FRAGE, vorratsplanBauen, vorratsplanText,
 } from "@daevo/coach";
-import { ZUTATEN, vorratTrifft, zyklusStand, essenszeitAus, foldUmlauts, schlafwert, schlafZiel, wochenrueckblick, wochenbeginn, wochenschnitt, wochenschnittText, tagKurz, tagStand, rueckblickArt, periodeBeenden, periodeBeginnen, suchWoerter, symptomUmschalten, trefferWerten, zyklusText, SYMPTOME, uebungErlaubt, vorausblick, vorausblickText, vorausblickUhrzeit, tagesessen, tagesessenText, trainingAusProfil, tagesbriefing, freienPlatzFinden, platzText, tagLang, tagWort, tagAufloesen, tagVerschieben, tagAusText, aufgabeStufe, vernachlaessigteBereiche, bereichDerAufgabe, familienNamenAus, anheben, einzeltrainingBauen, abdeckungsLuecken, FOKUS_NAME, alternativen, planNachrechnen, positionFuer, regeneration, regenText, koerperlage, koerperlageText,
+import { ZUTATEN, vorratTrifft, zyklusStand, essenszeitAus, foldUmlauts, schlafwert, schlafZiel, wochenrueckblick, wochenbeginn, wochenschnitt, wochenschnittText, tagKurz, tagStand, rueckblickArt, periodeBeenden, periodeBeginnen, suchWoerter, symptomUmschalten, trefferWerten, zyklusText, SYMPTOME, uebungErlaubt, vorausblick, vorausblickText, vorausblickUhrzeit, tagesessen, tagesessenText, trainingAusProfil, tagesbriefing, freienPlatzFinden, platzText, tagLang, tagWort, tagAufloesen, istNacht, tagVerschieben, tagAusText, aufgabeStufe, vernachlaessigteBereiche, bereichDerAufgabe, familienNamenAus, anheben, einzeltrainingBauen, abdeckungsLuecken, FOKUS_NAME, alternativen, planNachrechnen, positionFuer, regeneration, regenText, koerperlage, koerperlageText,
 } from "@daevo/core";
 import { REGIONEN } from "./muskelkarte.js";
 import { regenTrainings, regenGefuehlHeute } from "./regeneration-daten.js";
@@ -127,7 +127,7 @@ import { NACHTRAG_TAGE, tageZurueck } from "./exif.js";
 import { schlafUrsachen, supplementLoeschen, supplementSpeichern, supplementText, supplementsBereinigen, supplementsNachZeit, zeitNormal } from "@daevo/core";
 import { kalenderTrainingArt, kalenderTrainingMerken, titelSchluessel, ART_NAME as ART_NAME_KAL } from "./kalender-training.js";
 import { eigeneLebensmittel, eigenerPosten, eigenesIn, lebensmittelSpeichern, rezeptGrenze, rezeptIn, rezeptPosten, rezeptSpeichern } from "./bibliothek.js";
-import { newId, nowTime, store, todayIso } from "./storage.js";
+import { essensTag, newId, nowTime, store, todayIso } from "./storage.js";
 import { aktiverPlan, bestellteEinheit, planEinheitFuer } from "./vorhaben.js";
 import { gespeicherterPlan, uebungParameterSetzen } from "./plaene.js";
 import { schlafBasis } from "./schlafbasis.js";
@@ -298,6 +298,9 @@ function postenName(roh) {
  * Rice Pudding" als "Nährwerte nicht bekannt" da, obwohl produkt_nachschlagen
  * ihn gefunden hätte. Das Eintragen hat nur nie gefragt.
  */
+/** Wie lange eine Websuche nach Nährwerten höchstens dauern darf. */
+const WEBSUCHE_MAX_MS = 20000;
+
 async function postenNachschlagen(roh) {
   const tabelle = parseMealOffline(String(roh));
   if (tabelle.entries.length && !tabelle.unresolved.length) return tabelle.entries;
@@ -307,7 +310,12 @@ async function postenNachschlagen(roh) {
   if (!treffer.length) treffer = gemerktesProdukt(name);
   if (!treffer.length) treffer = await produkteSuchen(name, { anzahl: 3, ...offOptionen() }).catch(() => []);
   if (!treffer.length && provider().available) {
-    const p = await naehrwerteImNetz(provider({ ohneZaehlung: true }), name).catch(() => null);
+    // Die Websuche ist die langsamste Stufe, 20 bis 60 Sekunden. Nach 20 Sekunden
+    // bleibt der Posten offen, und daevo fragt danach, statt alles aufzuhalten.
+    const p = await Promise.race([
+      naehrwerteImNetz(provider({ ohneZaehlung: true }), name).catch(() => null),
+      new Promise((ok) => setTimeout(() => ok(null), WEBSUCHE_MAX_MS)),
+    ]);
     if (p) treffer = [{ produkt: p, einwaende: [] }];
   }
   const p = treffer[0]?.produkt;
@@ -327,19 +335,23 @@ export async function offeneNachschlagen(parsed) {
   const offen = (parsed.unresolved || []).slice(0, 5);
   const neu = [];
   const bleibt = [];
-  for (const roh of offen) {
-    const gefunden = await postenNachschlagen(roh).catch(() => null);
-    if (gefunden?.length) neu.push(...gefunden); else bleibt.push(roh);
-  }
+  // Alle Posten gleichzeitig. Nacheinander wartete der Nutzer auf die Summe der
+  // Suchen: bei fünf offenen Posten mit Websuche waren das über drei Minuten.
+  const funde = await Promise.all(offen.map((roh) => postenNachschlagen(roh).catch(() => null)));
+  offen.forEach((roh, i) => { if (funde[i]?.length) neu.push(...funde[i]); else bleibt.push(roh); });
   // Markenprodukte, die das Modell geschätzt hat: gilt die Packung, ersetzt
   // sie die Schätzung, die Menge bleibt.
   let ersetzt = 0;
+  const kandidaten = [];
+  for (const e of parsed.entries || []) {
+    if (kandidaten.length < 3 && MARKE_MUSTER.test(e.name) && !tabelleKennt(e.name)) kandidaten.push(e);
+  }
+  const packungen = await Promise.all(kandidaten.map((e) => postenNachschlagen(`${e.quantity} ${e.name}`).catch(() => null)));
   const entries = [];
   for (const e of parsed.entries || []) {
-    if (ersetzt < 3 && MARKE_MUSTER.test(e.name) && !tabelleKennt(e.name)) {
-      const gefunden = await postenNachschlagen(`${e.quantity} ${e.name}`).catch(() => null);
-      if (gefunden?.length === 1) { entries.push({ ...gefunden[0], quantity: e.quantity }); ersetzt++; continue; }
-    }
+    const i = kandidaten.indexOf(e);
+    const gefunden = i >= 0 ? packungen[i] : null;
+    if (gefunden?.length === 1) { entries.push({ ...gefunden[0], quantity: e.quantity }); ersetzt++; continue; }
     entries.push(e);
   }
   if (!neu.length && !ersetzt) return parsed;
@@ -2552,10 +2564,24 @@ function abendroutineFuer(heute, morgenIso, jetzt) {
  * Das Briefing als Struktur, morgens für heute, abends für morgen.
  * Abschnitte für die Ansicht, `kurz` für die Mitteilung, `text` für den Chat.
  */
+/**
+ * Der Satz für das Modell, wenn es Nacht ist. Nach Mitternacht läuft für den
+ * Nutzer der Vortag noch: "morgen" ist der Tag, der gleich anbricht. Der Tag
+ * danach heisst beim Wochentag, sonst klingt "morgen früh" nach dem falschen Tag.
+ */
+export function nachtHinweis(now = new Date()) {
+  if (!istNacht(now)) return "";
+  const tag = (diff) => WEEKDAYS[(now.getDay() + diff + 7) % 7];
+  return ` Es ist Nacht, vor dem Tagesanbruch. Für den Nutzer läuft noch ${tag(-1)}. Mit "morgen" meint er ${tag(0)}, den Tag, der gleich anbricht, `
+    + `das steht in deinem Kontext unter "Heute laut Kalender". Den Tag danach, ${tag(1)}, nennst du immer beim Wochentag und nie "morgen" oder "morgen früh".`;
+}
+
 export function tagesbriefingFuer(artVorgabe = "morgen", jetzt = Date.now(), fuerTag, opt = {}) {
   const heute = todayIso();
   const morgenIso = tagPlusIso(heute, 1);
-  const tag = fuerTag || (artVorgabe === "abend" ? morgenIso : heute);
+  // Nach Mitternacht, vor dem Tagesanbruch, ist "morgen" der Tag, der gleich anbricht,
+  // also der Kalendertag heute. Samstag auf Sonntag: das Briefing für morgen ist Sonntag.
+  const tag = fuerTag || (artVorgabe === "abend" && !istNacht(new Date(jetzt)) ? morgenIso : heute);
   // "art" heisst nur noch, ob der Text ein Morgenbriefing für heute ist oder der
   // Blick auf einen späteren Tag. Welcher Tag es ist, bestimmt allein `tag`:
   // "Briefing für morgen" lieferte vorher den heutigen Tag, weil art "morgen"
@@ -2963,7 +2989,7 @@ export function essensplanEinkauf(plan) {
  * Als einzelne Posten und nicht als eine Zeile "Chili, 750 kcal": nur so lässt
  * sich danach im Editor die Reismenge ändern, wenn es doch weniger war.
  */
-export function rezeptEintragen(empfehlung, { day = todayIso(), jetzt = Date.now() } = {}) {
+export function rezeptEintragen(empfehlung, { day = essensTag(), jetzt = Date.now() } = {}) {
   const entries = empfehlung.posten.map((p) => ({
     name: p.name, quantity: p.menge,
     kcal: Math.round(p.kcal), proteinG: Math.round(p.proteinG * 10) / 10,
@@ -3485,7 +3511,9 @@ export function trainingsplanUebernehmen() {
  * was schon passiert ist.
  */
 export function nachtragZeit(tag, uhrzeit, jetzt = new Date()) {
-  const heute = todayIso(jetzt);
+  // Bis drei Uhr nachts gehört Essen zum Vortag, siehe `essensTag`.
+  const heute = essensTag(jetzt);
+  const nachMitternacht = heute !== todayIso(jetzt);
   const jetztZeit = nowTime(jetzt);
   const tagGilt = tag === undefined || (typeof tag === "string" && NACHTRAG_TAGE.includes(tageZurueck(tag, heute)));
   // Ein ungültiger Tag nimmt die Uhrzeit mit: 8 Uhr an einem Tag, den es so
@@ -3493,7 +3521,9 @@ export function nachtragZeit(tag, uhrzeit, jetzt = new Date()) {
   if (!tagGilt) return { day: heute, at: jetztZeit };
   const day = tag ?? heute;
   let at = typeof uhrzeit === "string" && /^([01]\d|2[0-3]):[0-5]\d$/.test(uhrzeit) ? uhrzeit : jetztZeit;
-  if (day === heute && at > jetztZeit) at = jetztZeit;
+  // Nach Mitternacht liegt der Abend davor schon hinter dem Zeiger: 20:00 ist dann
+  // keine Zeit der Zukunft.
+  if (day === heute && !nachMitternacht && at > jetztZeit) at = jetztZeit;
   return { day, at };
 }
 
@@ -3563,7 +3593,7 @@ export function buildActions({ onChange, anhaenge = [], anbieter = provider() } 
       // Eintragens, und das Frühstück stand um 13:48 als Mittagessen da.
       // Was das Modell ausdrücklich angibt, schlägt das Lesen des Satzes.
       const gelesen = essenszeitAus(beschreibung);
-      const heute = todayIso();
+      const heute = essensTag();
       const tagIso = typeof tag === "string" && /^\d{4}-\d{2}-\d{2}$/.test(tag) ? tag
         : gelesen?.tageZurueck ? isoMinus(heute, gelesen.tageZurueck) : undefined;
       const zeitAngabe = typeof uhrzeit === "string" && uhrzeit ? uhrzeit : gelesen?.uhrzeit ?? undefined;
@@ -3900,7 +3930,7 @@ export function buildActions({ onChange, anhaenge = [], anbieter = provider() } 
 
       if (erfassen) {
         const w = naehrwerteFuer(p, menge);
-        store.addMeal(todayIso(), {
+        store.addMeal(essensTag(), {
           id: newId(),
           text: `${p.marke} ${p.name}, ${Math.round(menge)} g`.trim(),
           at: nowTime(),
@@ -3936,7 +3966,7 @@ export function buildActions({ onChange, anhaenge = [], anbieter = provider() } 
      * sich in einem Satz wieder eintragen lässt.
      */
     async eintragZuruecknehmen({ art, suche, tag } = {}) {
-      const day = tagAufloesen(tag, todayIso()) || todayIso();
+      const day = tagAufloesen(tag, todayIso(), istNacht()) || todayIso();
       // "Für heute", "Für gestern" oder "Am Montag, 23. November".
       const fuer = (() => { const w = tagWort(day, todayIso()); return /^(heute|gestern|vorgestern)$/.test(w) ? `Für ${w}` : `Am ${w}`; })();
       const gesucht = String(suche || "").toLowerCase().trim();
@@ -4450,19 +4480,19 @@ export function buildActions({ onChange, anhaenge = [], anbieter = provider() } 
       const hinweis = await todoistAktualisieren();
       // Ein genannter Tag schlägt art. Lässt er sich nicht lesen, wird gefragt
       // und nicht stillschweigend heute genommen.
-      const iso = tag ? tagAufloesen(tag, todayIso()) : null;
+      const iso = tag ? tagAufloesen(tag, todayIso(), istNacht()) : null;
       if (tag && !iso) return `Welchen Tag meinst du? "${tag}" konnte ich nicht als Tag lesen.`;
       return [briefing(art === "abend" ? "abend" : "morgen", iso || undefined), hinweis].filter(Boolean).join("\n");
     },
 
     async trainingZeit({ tag } = {}) {
-      const iso = tag ? tagAufloesen(tag, todayIso()) : todayIso();
+      const iso = tag ? tagAufloesen(tag, todayIso(), istNacht()) : todayIso();
       if (!iso) return `Welchen Tag meinst du? "${tag}" konnte ich nicht als Tag lesen.`;
       return trainingZeitText(iso);
     },
 
     async kalenderAbrufen({ tage, stand, tag } = {}) {
-      const einTag = tag ? tagAufloesen(tag, todayIso()) : null;
+      const einTag = tag ? tagAufloesen(tag, todayIso(), istNacht()) : null;
       if (tag && !einTag) return `Welchen Tag meinst du? "${tag}" konnte ich nicht als Tag lesen.`;
       // In der iPhone App verbindet daevo den Kalender gleich selbst, statt
       // auf das Menü zu verweisen. Wer im Gespräch nach seinem Kalender
@@ -4486,7 +4516,7 @@ export function buildActions({ onChange, anhaenge = [], anbieter = provider() } 
     },
 
     async tagesablaufPlanen({ tag } = {}) {
-      const iso = tag ? tagAufloesen(tag, todayIso()) : todayIso();
+      const iso = tag ? tagAufloesen(tag, todayIso(), istNacht()) : todayIso();
       if (!iso) return `Welchen Tag meinst du? "${tag}" konnte ich nicht als Tag lesen.`;
       return tagesablaufUebersicht(iso);
     },
@@ -5317,7 +5347,7 @@ export async function ask(nachricht, { onChange, anhaenge = [], onStrom } = {}) 
       profil: knapp ? profilKurz(n.profile) : profileText(n.profile),
       tag: knapp ? daySummaryText(n) : `${daySummaryText(n)}\n\n${lageText()}`,
       gedächtnis: brain.contextFor(nachricht, knapp ? 3 : 10),
-      zeit: `${WEEKDAYS[now.getDay()]}, ${now.getDate()}. ${now.toLocaleString("de-DE", { month: "long" })} ${now.getFullYear()}, ${nowTime()} Uhr.`,
+      zeit: `${WEEKDAYS[now.getDay()]}, ${now.getDate()}. ${now.toLocaleString("de-DE", { month: "long" })} ${now.getFullYear()}, ${nowTime()} Uhr.${nachtHinweis(now)}`,
       eigeneAnweisungen: store.getSettings().anweisungen || "",
     },
     aktionen: buildActions({ onChange, anhaenge, anbieter }),

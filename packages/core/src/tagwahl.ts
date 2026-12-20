@@ -46,6 +46,18 @@ export function tagWort(tag: string, heute: string): string {
   return tagLang(tag);
 }
 
+/** Bis zu dieser Stunde (ausschliesslich) gilt die Nacht als Rest des Vortags. */
+export const NACHT_BIS_STUNDE = 5;
+
+/**
+ * Ob gerade Nacht ist: nach Mitternacht, vor dem Tagesanbruch. Wer um 1:30
+ * "morgen" sagt, meint den Tag, der gleich anbricht, nicht den Kalendertag
+ * danach. Samstag auf Sonntag heisst morgen: Sonntag.
+ */
+export function istNacht(jetzt: Date = new Date()): boolean {
+  return jetzt.getHours() < NACHT_BIS_STUNDE;
+}
+
 export interface Tagwahl {
   tag: string;
   /** Wie der Nutzer es gesagt hat, normalisiert: heute, morgen, übermorgen oder der Wochentag. */
@@ -57,11 +69,11 @@ export interface Tagwahl {
  * oder "25.11.". Ein Wochentag ist sein nächstes Vorkommen nach heute, ein
  * Wochentag, der heute ist, meint heute nur mit dem Wort heute.
  */
-export function tagAufloesen(angabe: string | undefined | null, heute: string): string | null {
+export function tagAufloesen(angabe: string | undefined | null, heute: string, nacht = false): string | null {
   const t = foldUmlauts(String(angabe ?? "").toLowerCase()).trim();
   if (!t) return null;
   if (/^\d{4}-\d{2}-\d{2}$/.test(t)) return Number.isNaN(Date.parse(`${t}T00:00:00Z`)) ? null : t;
-  return tagAusText(t, heute)?.tag ?? null;
+  return tagAusText(t, heute, nacht)?.tag ?? null;
 }
 
 /**
@@ -71,13 +83,15 @@ export function tagAufloesen(angabe: string | undefined | null, heute: string): 
  * heute. "Morgen früh" und "morgen Abend" sind morgen. Das Wort muss ein
  * ganzes Wort sein: "Morgenroutine" nennt keinen Tag.
  */
-export function tagAusText(text: string, heute: string): Tagwahl | null {
+export function tagAusText(text: string, heute: string, nacht = false): Tagwahl | null {
   const t = foldUmlauts(String(text ?? "").toLowerCase());
 
   const iso = t.match(/\b(\d{4}-\d{2}-\d{2})\b/);
   if (iso && !Number.isNaN(Date.parse(`${iso[1]}T00:00:00Z`))) return { tag: iso[1]!, wort: tagWort(iso[1]!, heute) };
 
-  if (/\bu?e?bermorgen\b/.test(t)) return { tag: tagVerschieben(heute, 2), wort: "übermorgen" };
+  // In der Nacht ist der Kalendertag "heute" noch der Tag, der anbricht: morgen
+  // ist dann dieser Tag, übermorgen der Kalendertag danach.
+  if (/\bu?e?bermorgen\b/.test(t)) return { tag: tagVerschieben(heute, nacht ? 1 : 2), wort: "übermorgen" };
   if (/\bvorgestern\b/.test(t)) return { tag: tagVerschieben(heute, -2), wort: tagLang(tagVerschieben(heute, -2)) };
   if (/\bgestern\b/.test(t)) return { tag: tagVerschieben(heute, -1), wort: "gestern" };
 
@@ -86,8 +100,8 @@ export function tagAusText(text: string, heute: string): Tagwahl | null {
   // Nur diese Wendungen fallen weg: "Guten Morgen, was steht morgen an?"
   // fragt trotzdem nach morgen.
   const ohneTageszeit = t.replace(/\b(guten|guter|heute|jeden|jedem|diesen|diesem|am|dem|den|des|frueh|früh)\s+morgen\b/g, " ");
-  if (/\bmorgen\b/.test(ohneTageszeit)) return { tag: tagVerschieben(heute, 1), wort: "morgen" };
-  if (/\bmorgige[nrms]?\b/.test(t)) return { tag: tagVerschieben(heute, 1), wort: "morgen" };
+  if (/\bmorgen\b/.test(ohneTageszeit)) return { tag: tagVerschieben(heute, nacht ? 0 : 1), wort: "morgen" };
+  if (/\bmorgige[nrms]?\b/.test(t)) return { tag: tagVerschieben(heute, nacht ? 0 : 1), wort: "morgen" };
   if (/\bheute\b|\bheutige[nrms]?\b/.test(t)) return { tag: heute, wort: "heute" };
 
   for (const [name, nr] of WOCHENTAGE) {

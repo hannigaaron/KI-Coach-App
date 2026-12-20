@@ -30,9 +30,9 @@ const FRAGEWORT = /^(hab(e)? ich|sind|gibt es|was|wie|wann|welche[rsmn]?|wo|wer|
 /** Befehle und Einträge, die zufällig einen Tag nennen. */
 const KEIN_FRAGE = /\b(erinner\w*|wecker|verschieb\w*|verleg\w*|trag\s+\w+.*\bein|eintragen|lege?\s+.*\ban\b|loesch\w*|streich\w*|abhaken|erledigt|gegessen|getrunken|hatte|ich\s+(esse|trainiere|muss\s+noch|mach|gehe|fahre|habe\s+vor))\b/;
 
-export function tagesfrageAus(nachricht: string, heute: string): Tagesfrage | null {
+export function tagesfrageAus(nachricht: string, heute: string, nacht = false): Tagesfrage | null {
   const t = foldUmlauts(String(nachricht ?? "").toLowerCase()).replace(/\s+/g, " ").trim();
-  const tw = tagAusText(t, heute);
+  const tw = tagAusText(t, heute, nacht);
   if (!tw) return null;
   // Vergangenes beantwortet der Verlauf, heute die bestehenden Wege.
   if (tw.tag < heute) return null;

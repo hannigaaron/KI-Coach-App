@@ -1,4 +1,4 @@
-import { erinnerungAus, planAenderungAus, kalenderAuftragAus, tagesfrageAus, tagAusText, tagLang, ARTEN } from "@daevo/core";
+import { erinnerungAus, planAenderungAus, kalenderAuftragAus, tagesfrageAus, tagAusText, tagLang, istNacht, ARTEN } from "@daevo/core";
 import type { KalenderAuftrag } from "@daevo/core";
 import type { PlanAenderung, TrainingType } from "@daevo/core";
 import { fehlerErklaerung } from "./fehler.js";
@@ -45,7 +45,7 @@ export function diktatListe(v: unknown): DiktatUebung[] {
  */
 export function fragetagAus(nachricht: string, jetzt: Date = new Date()): { tag: string; wort: string; lang: string } | undefined {
   const heute = `${jetzt.getFullYear()}-${String(jetzt.getMonth() + 1).padStart(2, "0")}-${String(jetzt.getDate()).padStart(2, "0")}`;
-  const g = tagAusText(nachricht, heute);
+  const g = tagAusText(nachricht, heute, istNacht(jetzt));
   if (!g || g.tag === heute) return undefined;
   return { tag: g.tag, wort: g.wort, lang: tagLang(g.tag) };
 }
@@ -2004,7 +2004,7 @@ export async function runOffline(
   // Der Tag kommt aus dem Satz und von keiner anderen Stelle. Vorher kam auf
   // "Kurzes Briefing für morgen" der heutige Tag zurück. Steht vor allen
   // Zweigen, die ohne Tag antworten.
-  const tagesfrage = tagesfrageAus(nachricht, heuteIsoLokal());
+  const tagesfrage = tagesfrageAus(nachricht, heuteIsoLokal(), istNacht());
   if (tagesfrage) {
     const diff = Math.round((Date.parse(`${tagesfrage.tag}T00:00:00Z`) - Date.parse(`${heuteIsoLokal()}T00:00:00Z`)) / 86_400_000);
     if (tagesfrage.art === "essen") {
@@ -2479,14 +2479,14 @@ export async function runOffline(
   // nach der Zeit zu erkennen.
   if (pattern("was steht an", "mein tag", "heute noch vor", "wie sieht (mein|der) tag").test(text)) {
     // Der Tag als Ganzes ist das Briefing: Termine, Aufgaben, Training, Essen.
-    const gemeint = tagAusText(nachricht, heuteIsoLokal());
+    const gemeint = tagAusText(nachricht, heuteIsoLokal(), istNacht());
     return { text: await actions.briefingErstellen(gemeint ? { tag: gemeint.tag } : { tag: heuteIsoLokal() }), ausgeführt, source: "offline" };
   }
   if (pattern("wann habe ich", "wann muss ich", "zeit habe ich", "freie zeit", "wann trainiere",
     "wann soll ich essen", "tagesablauf").test(text)) {
     // Der Tag aus dem Satz, auch ein vergangener. Ohne ihn kam auf "was hatte
     // ich gestern" der heutige Tag zurück.
-    const gemeint = tagAusText(nachricht, heuteIsoLokal());
+    const gemeint = tagAusText(nachricht, heuteIsoLokal(), istNacht());
     return { text: await actions.tagesablaufPlanen(gemeint ? { tag: gemeint.tag } : {}), ausgeführt, source: "offline" };
   }
 

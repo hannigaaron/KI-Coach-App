@@ -1729,6 +1729,23 @@ Frage nach einem Tag das Werkzeug mit `tag` zu rufen und Wochentag und Datum
 der Antwort zu prüfen. Offen: Fragen zum Wetter, und "morgen früh Training
 um 7" als Eintrag.
 
+### Nach Mitternacht ist morgen der Tag, der gleich anbricht
+
+`istNacht` in `tagwahl.ts`, `nachtHinweis` in `assistant.js`. Im Betrieb sagte
+daevo um 1:34 in der Nacht von Samstag auf Sonntag "morgen früh beginnt deine
+Arbeit um 6 Uhr" und meinte den Montag. Für den Nutzer lief noch der Samstag,
+morgen war der Sonntag. Bis fünf Uhr gilt deshalb: "morgen" ist der Kalendertag
+heute, "übermorgen" der Kalendertag morgen (`tagAusText` und `tagAufloesen`
+mit `nacht`), das Briefing für morgen ist das des anbrechenden Tages
+(`tagesbriefingFuer`), und die Zeitzeile im Kontext sagt dem Modell, dass der
+Tag danach beim Wochentag genannt wird und nie "morgen". "Heute" und
+Wochentage ändern sich nicht. Essen, das zwischen 0 und 3 Uhr eingetragen wird,
+gehört zum Vortag (`essensTag` in `storage.js`, `ESSEN_NACHT_BIS`): `nachtragZeit`,
+das Erfassen im Gespräch, Rezepte und Produkte nehmen ihn, die Seite Heute zeigt in
+der Zeit noch den Vortag, und `artZurUhrzeit` nennt ein Essen vor drei Uhr Abendessen.
+Wasser, Gewicht und Check-ins bleiben im Kalendertag. Die Tests setzen die Uhr,
+sonst hinge das Ergebnis von der Uhrzeit des Rechners ab.
+
 ## Regeneration je Muskel
 
 `packages/core/src/regeneration.ts` rechnet, `regenerationSvg` in
@@ -2702,6 +2719,11 @@ sagt dem Modell, dass Grundnahrungsmittel immer Werte bekommen: die
 Persona verlangt sonst "unsicher" statt einer Zahl, und Haiku liess
 Blaubeeren deshalb leer. Eine Handvoll sind 80 g Obst, Beeren oder Gemüse
 und 30 g Nüsse, `handvollG` am Lebensmittel, nach den Portionen des NHS.
+
+Die offenen Posten einer Mahlzeit laufen gleichzeitig, nicht nacheinander,
+und die Websuche bekommt höchstens 20 Sekunden und zwei Suchen. Nacheinander
+dauerte eine Nachricht mit drei Mahlzeiten und mehreren unbekannten Posten
+197 Sekunden. Was nach 20 Sekunden fehlt, bleibt offen und wird erfragt.
 
 ## Kein Posten mit 0 kcal
 

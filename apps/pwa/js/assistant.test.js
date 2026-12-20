@@ -1,5 +1,10 @@
-import test from "node:test";
+import test, { mock } from "node:test";
 import assert from "node:assert/strict";
+
+// Mittag, nicht die Uhr des Rechners: bis drei Uhr nachts gehört Essen zum Vortag
+// (`essensTag`), und das würde die Tests von der Uhrzeit abhängig machen. Die
+// Nacht prüfen eigene Tests mit einer übergebenen Zeit.
+mock.timers.enable({ apis: ["Date"], now: new Date(2026, 9, 17, 12, 0, 0) });
 
 /**
  * Die Werkzeuge, die in die Tagesdaten schreiben.
@@ -1270,4 +1275,15 @@ test("Gewohnte Zutaten: nur was in den letzten Wochen eingetragen wurde", async 
   assert.ok(keys.includes("ei"));
   assert.ok(!keys.includes("linsen"));
   assert.ok(!keys.includes("kichererbsen"));
+});
+
+test("Essen bis drei Uhr nachts gehört zum Vortag", () => {
+  // Sonntag, 20. Dezember, 1:34 Uhr: die Pide ist das Essen vom Samstag.
+  const nacht = new Date(2026, 11, 20, 1, 34, 0);
+  assert.deepEqual(nachtragZeit(undefined, undefined, nacht), { day: "2026-12-19", at: "01:34" });
+  // Eine genannte Uhrzeit vom Abend davor liegt nicht in der Zukunft.
+  assert.deepEqual(nachtragZeit(undefined, "20:00", nacht), { day: "2026-12-19", at: "20:00" });
+  // Ab drei Uhr gilt der Kalendertag.
+  const frueh = new Date(2026, 11, 20, 3, 0, 0);
+  assert.deepEqual(nachtragZeit(undefined, undefined, frueh), { day: "2026-12-20", at: "03:00" });
 });

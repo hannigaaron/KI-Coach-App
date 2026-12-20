@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { tagAufloesen, tagAusText, tagLang, tagWort } from "./tagwahl.js";
+import { istNacht, tagAufloesen, tagAusText, tagLang, tagWort } from "./tagwahl.js";
 import { tagesfrageAus } from "./tagesfrage.js";
 
 // Montag, 23. November 2026.
@@ -59,4 +59,23 @@ test("Morgen als Tageszeit ist kein Tag", () => {
   assert.equal(tagAusText("Guten Morgen", HEUTE), null);
   assert.equal(tagAusText("Wie schlafe ich jeden Morgen?", HEUTE), null);
   assert.equal(tagAusText("Was steht am Morgen an", HEUTE), null);
+});
+
+test("in der Nacht meint morgen den Tag, der gleich anbricht", () => {
+  // Heute ist Sonntag, der 20., 1:34 Uhr. Für den Nutzer läuft noch der Samstag.
+  assert.deepEqual(tagAusText("Was steht morgen an?", "2026-12-20", true), { tag: "2026-12-20", wort: "morgen" });
+  assert.deepEqual(tagAusText("und übermorgen?", "2026-12-20", true), { tag: "2026-12-21", wort: "übermorgen" });
+  assert.equal(tagAufloesen("morgen", "2026-12-20", true), "2026-12-20");
+  // Am Tag bleibt alles beim Alten.
+  assert.equal(tagAusText("Was steht morgen an?", "2026-12-20", false)?.tag, "2026-12-21");
+  // Ein Wochentag und "heute" ändern sich nicht.
+  assert.equal(tagAusText("am Montag", "2026-12-20", true)?.tag, "2026-12-21");
+  assert.equal(tagAusText("heute", "2026-12-20", true)?.tag, "2026-12-20");
+});
+
+test("istNacht gilt bis fünf Uhr", () => {
+  assert.equal(istNacht(new Date(2026, 11, 20, 0, 5)), true);
+  assert.equal(istNacht(new Date(2026, 11, 20, 4, 59)), true);
+  assert.equal(istNacht(new Date(2026, 11, 20, 5, 0)), false);
+  assert.equal(istNacht(new Date(2026, 11, 20, 23, 0)), false);
 });

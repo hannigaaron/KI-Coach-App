@@ -122,6 +122,20 @@ export function todayIso(date = new Date()) {
   return new Date(date.getTime() - offset).toISOString().slice(0, 10);
 }
 
+/** Essen, das der Nutzer bis zu dieser Stunde (ausschliesslich) einträgt, gehört zum Vortag. */
+export const ESSEN_NACHT_BIS = 3;
+
+/**
+ * Der Tag, zu dem Essen gehört, das jetzt eingetragen wird. Nach Mitternacht
+ * läuft der Abend noch: eine Pide um 1:34 ist das Essen vom Samstag, nicht vom
+ * Sonntag. Ab drei Uhr gilt der Kalendertag.
+ */
+export function essensTag(date = new Date()) {
+  const d = new Date(date.getTime());
+  if (d.getHours() < ESSEN_NACHT_BIS) d.setDate(d.getDate() - 1);
+  return todayIso(d);
+}
+
 export function nowTime(date = new Date()) {
   return `${String(date.getHours()).padStart(2, "0")}:${String(date.getMinutes()).padStart(2, "0")}`;
 }
