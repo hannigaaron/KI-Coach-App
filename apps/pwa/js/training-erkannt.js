@@ -59,7 +59,7 @@ export function nochGeplant({ heute, abMinute, profil = {}, termine = [] }) {
  * gestern zu loben, das beim ersten Abgleich nach Wochen auftaucht, wäre
  * Lärm.
  */
-export function trainingErkannt({ neue = [], heute, profil = {}, termine = [], gemeldet = [], uebungenSchonDa = false }) {
+export function trainingErkannt({ neue = [], heute, profil = {}, termine = [], gemeldet = [], uebungenSchonDa = false, jetzt = null }) {
   const frisch = neue.filter((w) => w?.tag === heute && !gemeldet.includes(String(w.id)));
   if (!frisch.length) return null;
   const letztes = frisch.reduce((a, b) => ((minutenVon(b.uhrzeit) ?? 0) >= (minutenVon(a.uhrzeit) ?? 0) ? b : a));
@@ -67,13 +67,19 @@ export function trainingErkannt({ neue = [], heute, profil = {}, termine = [], g
   const ende = start + Math.round(Number(letztes.minuten) || 0);
   // Der Name aus Apple Fitness, etwa Volleyball, schlägt die grobe Art.
   const name = letztes.name || ART_NAME[letztes.art] || "Training";
+  // "Schon" passt nur, solange der Tag jung ist. Um halb zwölf nachts klingt
+  // es, als wäre das Training eben erst gewesen, und es war am Nachmittag.
+  const spaet = jetzt !== null && jetzt >= 18 * 60;
   const teile = [
-    `Mega stark, dass du heute schon trainiert hast: ${Math.round(letztes.minuten)} Minuten ${name}${letztes.uhrzeit ? ` um ${letztes.uhrzeit}` : ""}. Ich hab es eingetragen.`,
+    `Mega stark, dass du heute ${spaet ? "" : "schon "}trainiert hast: ${Math.round(letztes.minuten)} Minuten ${name}${letztes.uhrzeit ? ` um ${letztes.uhrzeit}` : ""}. Ich hab es eingetragen.`,
   ];
   // Gleiche Art in den nächsten Stunden ist die Frage wert. Ein Volleyball am
   // Abend nach Kraft am Nachmittag ist ein zweites Training und kein
   // vorgezogenes, darüber muss niemand reden.
-  const geplant = nochGeplant({ heute, abMinute: ende, profil, termine })
+  // Was vor der aktuellen Uhrzeit lag, ist nicht mehr "noch" geplant: ein
+  // Training um 20:00 um 23:31 zu erwähnen war falsch. Es ist entweder
+  // gemacht oder ausgefallen, und beides klärt die Uhr schon.
+  const geplant = nochGeplant({ heute, abMinute: Math.max(ende, jetzt ?? 0), profil, termine })
     .filter((g) => !g.art || g.art === letztes.art);
   // Die Uhr kennt Dauer und Puls, aber keine Übungen und kein Gewicht. Nur das
   // kann der Nutzer nachtragen, und nur bei Kraft: bei Ausdauer oder Volleyball
