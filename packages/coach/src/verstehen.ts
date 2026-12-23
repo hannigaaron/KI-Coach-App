@@ -103,6 +103,8 @@ export function glaetten(satz: string): string {
     // "Kannst du 200 g Reis eintragen?" ist ein Auftrag mit Fragezeichen.
     .replace(/^(\s*(?:kannst|könntest|würdest|kannste) (?:du )?.*\b(?:eintragen|aufschreiben|notieren|löschen|rausnehmen|verschieben|abhaken|anlegen|entfernen))\s*\?+\s*$/i, "$1")
     .replace(/[, ]*\b(?:würde ich (?:mal )?sagen|sag(?:e)? ich mal|schätze ich(?: mal)?|sagen wir(?: mal)?)\b,?\s*/gi, " ")
+    // "Lasagne gemacht, hab zwei Stücke gegessen": die Stücke sind von der Lasagne.
+    .replace(/^.*?\b([A-ZÄÖÜ][a-zäöüß]+) (?:gemacht|gekocht|gebacken|mitgebracht|bestellt)(?:,| und)? (?:ich )?hab(?:e)? (?:ich )?(?:davon )?((?:\d+|eine?n?|zwei|drei|vier) (?:kleine |große )?(?:Stücke?|Teller|Portion(?:en)?|Schüsseln?))(?: davon)?( gegessen)?/, "Ich hab $2 $1$3")
     .replace(/\bnicht ganz (?=\d|ein|zwei|drei)/gi, "fast ")
     // Die Erkennung hört "hat", wenn jemand "hab" sagt. Ohne Subjekt ist er selbst gemeint.
     .replace(/^\s*hat (?=(?:heute |gestern |gerade |eben |vorhin )*(?:\d|ein|zwei|drei|vier|fünf)[^?]*\b(?:gegessen|getrunken|trainiert|gemacht)\b[^?]*$)/i, "hab ");

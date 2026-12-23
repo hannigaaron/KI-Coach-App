@@ -1550,3 +1550,23 @@ test("Sätze aus der Gegenprobe werden ohne KI richtig verstanden", async () => 
   for (const [satz, soll] of faelle) assert.match((await runOffline(satz, stubActions([]))).text, soll, satz);
   assert.doesNotMatch((await runOffline("Ich vermisse Schokolade", stubActions([]))).text, /^Das tut weh/);
 });
+
+test("Halbe, Stücke und Tafeln werden richtig gezählt", async () => {
+  const { parseMealOffline } = await import("./parse-offline.js");
+  const g = (satz: string) => parseMealOffline(satz).entries.map((e) => e.quantity).join("|");
+  assert.equal(g("eine halbe Pizza"), "200 g");
+  assert.equal(g("eine Pizza"), "400 g");
+  assert.equal(g("2 Stücke Pizza"), "100 g");
+  assert.equal(g("eine Pizza gegessen, war aber nur die Hälfte"), "200 g");
+  assert.equal(g("eine halbe Tafel Schokolade"), "50 g");
+  assert.equal(g("ein halbes Brötchen"), g("ein halbe Brötchen"));
+});
+
+test("Zweite Gegenprobe: Pläne, Wecker, leere Vorräte", async () => {
+  const text = async (s: string) => (await runOffline(s, stubActions([]))).text;
+  assert.match(await text("Mach mir einen Trainingsplan"), /Trainingsplan zusammen/);
+  assert.match(await text("Wecker um 6"), /Uhr App/);
+  assert.match(await text("Hab keine Milch mehr"), /Einkaufsliste/);
+  assert.match(await text("Ich hab keinen Bock mehr auf Training"), /zehn Minuten/);
+  assert.match(await text("nochmal das gleiche wie gestern"), /Welche Mahlzeit/);
+});

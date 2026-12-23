@@ -4,7 +4,7 @@ import { zahlenGlaetten } from "./verstehen.js";
 
 // Zahl, dann optional ein Beiwort wie "gehäuft", dann die Einheit. Das
 // Beiwort steht beim Löffel fast immer dazwischen: "1 gehäufter Teelöffel".
-const QUANTITY = /(\d+(?:[.,]\d+)?)\s*(gehaeuft\w*|gestrichen\w*)?\s*(g|gr|gramm|kg|kilo|ml|milliliter|l|liter|stk|stueck|scheiben?|el|essloeffeln?|tl|teeloeffeln?|messloeffeln?|scoops?|portionen?|glas|glaeser|tassen?|teller|kleinen? schuesseln?|schuesseln?|handvoll|haende)?\b/;
+const QUANTITY = /(\d+(?:[.,]\d+)?)\s*(gehaeuft\w*|gestrichen\w*)?\s*(g|gr|gramm|kg|kilo|ml|milliliter|l|liter|stk|stuecke?|tafeln?|scheiben?|el|essloeffeln?|tl|teeloeffeln?|messloeffeln?|scoops?|portionen?|glas|glaeser|tassen?|teller|kleinen? schuesseln?|schuesseln?|handvoll|haende)?\b/;
 
 // Haushaltsmasse sind Faustwerte und keine Messung. Ein Teelöffel fasst
 // rund 5 Gramm, ein Esslöffel rund 15, gehäuft etwa das Doppelte. Bei
@@ -37,6 +37,8 @@ const UNIT_TO_GRAM: Record<string, number> = {
   // Die Handvoll hängt am Lebensmittel und wird in extractGrams gerechnet,
   // 80 g Obst und Gemüse, 30 g Nüsse. Der Wert hier gilt nur als Rückfall.
   handvoll: 30,
+  // Eine Tafel Schokolade hat im Handel meist 100 Gramm.
+  tafel: 100,
 };
 
 const LOEFFEL = new Set(["el", "essloeffel", "tl", "teeloeffel"]);
@@ -45,7 +47,7 @@ const LOEFFEL = new Set(["el", "essloeffel", "tl", "teeloeffel"]);
 // schreibt kleine Zahlen meist als Wort.
 const ZAHLWORT: Record<string, string> = {
   ein: "1", eine: "1", einen: "1", einem: "1", einer: "1",
-  zwei: "2", drei: "3", vier: "4", fuenf: "5", sechs: "6", sieben: "7", acht: "8", neun: "9", zehn: "10", elf: "11", zwoelf: "12", halben: "0.5", halbe: "0.5",
+  zwei: "2", drei: "3", vier: "4", fuenf: "5", sechs: "6", sieben: "7", acht: "8", neun: "9", zehn: "10", elf: "11", zwoelf: "12", halben: "0.5", halbe: "0.5", halber: "0.5", halbes: "0.5", halbem: "0.5",
 };
 
 /**
@@ -58,7 +60,7 @@ const ZAHLWORT: Record<string, string> = {
  */
 export function parseMealOffline(roh: string): { entries: FoodEntry[]; unresolved: string[] } {
   // Eine Uhrzeit ist keine Menge: "um 18 Uhr einen Shake" trug 18 Stück Pulver ein, 2052 kcal.
-  const text = zahlenGlaetten(roh)
+  const text = haelfte(zahlenGlaetten(roh))
     // "Pizza ohne Käse" und "statt Pizza hab ich Salat gegessen": was nicht dabei war, ist kein Posten.
     .replace(/(?<![\wäöüß])(?:ohne|(?:an)?statt)\s+(?:de[rmns]\s+|einen?[rm]?\s+|die\s+|das\s+)?(?!\d)[a-zäöüß]+(?=[\s,.!]|$)/gi, " ")
     .replace(/\b(um|gegen|ab|bis|von|nach)\s+\d{1,2}(?:[:.]\d{2})?\s*uhr\b/gi, " ")
@@ -97,7 +99,9 @@ export function parseMealOffline(roh: string): { entries: FoodEntry[]; unresolve
       if (normalize(chunk).length > 2) unresolved.push(chunk);
       continue;
     }
-    const menge = extractGrams(chunk, food.pieceG, food.handvollG, food.glasG, PACKUNG_G[food.key]);
+    // "Zwei Stücke Pizza" waren zwei ganze Pizzen, 1904 kcal. Ein Stück ist ein Achtel.
+    const stueckG = food.pieceG && food.key.startsWith("pizza") && /\b(st(ü|ue)cke?|ecken?|slices?)\b/i.test(chunk) ? food.pieceG / 8 : food.pieceG;
+    const menge = extractGrams(chunk, stueckG, food.handvollG, food.glasG, PACKUNG_G[food.key]);
     if (menge === null) {
       unresolved.push(chunk);
       continue;
@@ -174,6 +178,17 @@ function postenText(chunk: string): string {
     .trim();
 }
 
+/**
+ * "Eine Pizza gegessen, war aber nur die Hälfte": der Nachsatz halbiert den
+ * einen genannten Posten. Stehen mehrere da, bleibt offen, welcher gemeint ist.
+ */
+function haelfte(satz: string): string {
+  const m = /^(.*?)(?:\s*[,;.]\s*|\s+)(?:(?:aber|war|waren|hab|habe|davon|allerdings|jedoch|ich)\s+)*(?:nur|bloß|bloss|lediglich)?\s*die\s+Hälfte(?:\s+(?:davon|gegessen|geschafft))*[.!]*$/i.exec(satz);
+  if (!m) return satz;
+  const artikel = /(?<![\wäöüß])(?:eine[nmr]?|ein|ne|nen|1)\s+(?=[a-zäöüß]{3,})/gi;
+  return (m[1]!.match(artikel) ?? []).length === 1 ? m[1]!.replace(artikel, "halbe ") : satz;
+}
+
 /** Text, auf dem die Mengensuche läuft: gefaltet, Zahlwörter als Ziffern, Kommazahlen erhalten. */
 function mengenText(chunk: string): string {
   const gefaltet = chunk
@@ -209,6 +224,8 @@ export function extractGrams(chunk: string, pieceG?: number, handvollG?: number,
   // "Ein Drittel Pizza" war eine ganze.
   text = text.replace(/(?:\b(\d+)\s*)?\b(drittel|viertel)\b/, (_, n: string | undefined, teil: string) =>
     String(Math.round(((Number(n) || 1) / (teil === "drittel" ? 3 : 4)) * 1000) / 1000));
+  // "Eine halbe Pizza" ist 1 mal 0,5. Vorher galt die erste Zahl, also eine ganze.
+  text = text.replace(/\b(\d+)\s+0\.5\b(?!\s*(?:kg|kilo|l|liter)\b)/g, (_, n: string) => String(Number(n) * 0.5));
   let match: RegExpExecArray | null = null;
   for (const m of text.matchAll(new RegExp(QUANTITY.source, "g"))) {
     if (!match) match = m as RegExpExecArray;

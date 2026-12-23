@@ -2279,6 +2279,25 @@ async function regelweg(
     };
   }
 
+  // Aufträge, die der Regelweg nicht selbst ausführt, aber deren Ort er kennt.
+  if (/\b(mach|erstell|schreib|bau|gib|brauch|will|moechte|haette)\w*\b.*\btrainingsplan\b/.test(text) && !/\b(aend|tausch|statt|pause)\w*/.test(text)) {
+    return { text: "Deinen Plan stellst du im Menü unter Trainingsplan zusammen: wie oft, wie lange, wo und was dir wichtig ist. Daraus rechnet daevo zwölf Wochen.", ausgeführt, source: "offline" };
+  }
+  if (/\bwecker\b/.test(text) && !/\b(erinner|schlaf|nach dem wecker)\w*/.test(text)) {
+    return { text: "Einen Wecker stellen kann nur die Uhr App. Ich kann dich erinnern, sag zum Beispiel: erinner mich morgen um 6 ans Aufstehen.", ausgeführt, source: "offline" };
+  }
+  if (/\b(kein\w* (bock|lust|motivation)|null bock)\b/.test(text) && /\b(training|trainieren|sport|gym|studio)\b/.test(text)) {
+    return { text: "Dann mach es klein: zehn Minuten, danach darfst du aufhören. Fühlt es sich seit Tagen so an, plan eine leichte Woche.", ausgeführt, source: "offline" };
+  }
+  if (/\b(das gleiche|dasselbe|genau das|das selbe) wie (gestern|vorgestern|letztes mal)\b/.test(text)) {
+    return { text: "Welche Mahlzeit meinst du? Unter Essen erfassen steht oben, was du zuletzt gegessen hast. Ein Tipp trägt es ein.", ausgeführt, source: "offline" };
+  }
+  const leer = /\b(?:hab|habe|haben|ist|sind) (?:ich |wir )?kein\w* (.+?) mehr\b/.exec(text);
+  if (leer && !/\?/.test(text) && !/\b(bock|lust|zeit|kraft|energie|hunger|schmerz\w*|motivation|nerven|geduld|geld|sinn)\b/.test(text)) {
+    const was = parseMealOffline(`100 g ${leer[1]}`).entries[0]?.name;
+    if (was) return { text: `Soll ${was} auf die Einkaufsliste? Dann sag: setz ${was} auf die Einkaufsliste.`, ausgeführt, source: "offline" };
+  }
+
   // Eine Seite zu lesen braucht das Modell. Ehrlich sagen, statt aus der
   // Adresse zu raten, worum es geht.
   if (linksAus(nachricht).length) {
@@ -2826,6 +2845,12 @@ async function regelweg(
 
   // Eine Frage nach dem eigenen Tag und ein "nichts gegessen" enthalten das
   // Wort gegessen und trugen deshalb eine leere Mahlzeit ein.
+  if (/\b(mein\w*) (kalorien|protein|eiweiss|tages)-?ziel\b/.test(text) && /^(was|wie|wo|welche\w*|zeig|sag)\b/.test(text) && !/\b(aender|stell|setz)\w*/.test(text)) {
+    return { text: nurGefragt(await actions.tagesstandAbrufen(), text), ausgeführt, source: "offline" };
+  }
+  if (/\b(zu wenig|genug|nicht genug) gegessen\b/.test(text) && !/\d/.test(text)) {
+    return { text: `Das zeigt dein Stand. ${nurGefragt(await actions.tagesstandAbrufen(), text)}`, ausgeführt, source: "offline" };
+  }
   if ((/\?\s*$/.test(text) || /^(was|wie ?viel\w*|welche\w*|hab ich|habe ich)\b/.test(text)) && /\b(gegessen|getrunken)\b/.test(text)) {
     return { text: nurGefragt(await actions.tagesstandAbrufen(), text), ausgeführt, source: "offline" };
   }
@@ -3581,7 +3606,7 @@ function trainingAus(text: string): { art: string; minuten: number } | null {
   // Partizip. Beide Formen kommen vor, und ein Vorhaben faengt istAbsicht
   // oben schon ab, deshalb ist der Infinitiv hier ungefaehrlich.
   const gemacht = pattern("trainiert", "training gemacht", "im gym", "im studio", "fitnessstudio", "war trainieren",
-    "krafttraining", "beintag", "oberkoerper", "unterkoerper", "ganzkoerper",
+    "krafttraining", "beintag", "(bein|ruecken|brust|arm|schulter|po|beine|bauch|push|pull)[ -]?training", "oberkoerper", "unterkoerper", "ganzkoerper",
     "gespielt", "spielen", "workout", "einheit gemacht", "gedehnt",
     "dehnen", "joggen", "gejoggt", "laufen", "gelaufen", "schwimmen", "geschwommen", "geradelt", "(rad|fahrrad) gefahren").test(text)
     // "War heute 90 Minuten Volleyball" hat kein Verb der Tätigkeit. Eine
