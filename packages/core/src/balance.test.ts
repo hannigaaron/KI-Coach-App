@@ -270,7 +270,7 @@ test("mit einem freien Block wird ein Termin vorgeschlagen, nicht ein Vorsatz", 
   const e = balanceEmpfehlung({ balance: b, vorschlag: { tag: "Donnerstag", von: "19:30", minuten: 90 } });
   assert.ok(e.schritt.includes("Donnerstag"));
   assert.ok(e.schritt.includes("19:30"));
-  assert.ok(e.schritt.includes("nicht als Vorsatz"));
+  assert.ok(!e.schritt.includes("Vorsatz"), "kein Lehrsatz hinter dem Vorschlag");
 });
 
 test("wer alle Ziele trifft, bekommt keine erfundene Baustelle", () => {

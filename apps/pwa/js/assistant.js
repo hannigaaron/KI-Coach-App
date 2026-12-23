@@ -1656,7 +1656,7 @@ export function aufgabenPlan(jetzt = Date.now()) {
   });
   if (!budget.hatKalender) {
     plan.begruendung.push(
-      "Kein Kalender verbunden. Gerechnet ist mit der Zeit bis zu deiner Schlafenszeit, nicht mit echten Terminen.",
+      "Kein Kalender verbunden, deshalb ohne deine Termine.",
     );
   }
   const angenommen = [...plan.heute, ...plan.morgen].filter((a) => a.dauerAngenommen).length;
@@ -1802,7 +1802,7 @@ export function wochenplanTextFuer(jetzt = Date.now()) {
   const text = wochenplanText(wochenplanFuer(jetzt));
   return (store.getKalender().termine || []).length
     ? text
-    : `${text}\nKein Kalender verbunden. Gerechnet ist mit deinen Wachzeiten, nicht mit echten Terminen.`;
+    : `${text}\nKein Kalender verbunden, deshalb ohne deine Termine.`;
 }
 
 export function aufgabenPlanText() {

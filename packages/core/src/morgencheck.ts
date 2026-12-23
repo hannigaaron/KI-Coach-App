@@ -323,13 +323,13 @@ function tippsFuer(a: MorgenAntworten, b: Belastbarkeit, schlafenszeit: string |
   if (a.einschlafen <= 2 || a.erholt <= 2) {
     const grenze = schlafenszeit ? uhrzeit(minuten(schlafenszeit) - 9 * 60) : null;
     t.push(`${grenze ? `Letzter Kaffee heute bis ${grenze}.` : "Letzter Kaffee etwa neun Stunden vor dem Schlafen."} Koffein wirkt bis etwa neun Stunden vor dem Schlafen noch auf den Schlaf. `
-      + "Bist du danach noch müde, nimm statt Kaffee L-Theanin, etwa 200 mg: es putscht nicht auf, kann aber wacher und klarer machen. Die Studien dazu sind klein.");
+      + "Bist du danach noch müde, nimm statt Kaffee L-Theanin, etwa 200 mg: es putscht nicht auf, kann aber wacher und klarer machen.");
   }
   if ((a.schlaf <= 2 || a.erholt <= 2) && schlafenszeit && t.length < 3) {
     t.push(`Heute Abend eine halbe Stunde früher ins Bett, um ${uhrzeit(minuten(schlafenszeit) - 30)}.`);
   }
   if ((b === "reduziert" || b === "niedrig") && a.erholt <= 3 && t.length < 3) {
-    t.push("Konzentrierte Arbeit in Blöcken von 45 bis 60 Minuten, dazwischen fünf Minuten aufstehen. Eine Regel der App, keine Studie.");
+    t.push("Konzentrierte Arbeit in Blöcken von 45 bis 60 Minuten, dazwischen fünf Minuten aufstehen.");
   }
   if (b === "hoch" && t.length < 3) {
     t.push("Leg die wichtigste und schwerste Aufgabe des Tages auf heute Vormittag.");
@@ -356,7 +356,5 @@ export function morgenText(r: MorgenErgebnis): string {
     "Training:",
     ...r.training,
     ...(r.tipps.length ? ["", "Für heute:", ...r.tipps] : []),
-    "",
-    "Das ist keine Messung, sondern deine eigene Einschätzung, zusammengefasst.",
   ].join("\n");
 }

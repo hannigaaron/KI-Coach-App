@@ -77,7 +77,7 @@ test("Die Anzeige hat fünf Punkte je Frage und das Ergebnis die Grenze der Auss
   assert.equal((fragenHtml({}).match(/data-mg-wert/g) || []).length, 20);
   frisch();
   const html = ergebnisHtml(morgenSpeichern(store, HEUTE, alle(4)));
-  assert.ok(html.includes("keine Messung") && html.includes("Belastbarkeit"));
+  assert.ok(!html.includes("keine Messung") && html.includes("Belastbarkeit"));
 });
 
 test("Die Mitteilung kommt zur Aufstehzeit plus 30 Minuten, nicht nach einem erledigten Check-in", () => {

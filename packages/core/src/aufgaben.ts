@@ -106,11 +106,6 @@ export function priorisiere(eingabe: PlanEingabe): Plan {
       `Du bist heute bei ${stunden(eingabe.bereitsGearbeitet)} verplanter Zeit und damit über deiner Grenze ` +
       `von ${stunden(grenze)}. Alles Weitere steht morgen im Plan.`,
     );
-  } else {
-    begruendung.push(
-      `Nach deinem Kalender bleiben heute ${stunden(rest)} frei. Bis zu deiner Grenze von ${stunden(grenze)} ` +
-      `sind es ${stunden(grenze - eingabe.bereitsGearbeitet)}. Gerechnet wird mit dem kleineren Wert, ${stunden(budget)}.`,
-    );
   }
 
   const bewertet = offen
@@ -156,9 +151,7 @@ export function priorisiere(eingabe: PlanEingabe): Plan {
   }
 
   if (heute.length === 0 && offen.length > 0) {
-    begruendung.push("Heute passt keine Aufgabe mehr rein. Das ist kein Versagen, das ist der Kalender.");
-  } else if (heute.length > 0) {
-    begruendung.push(`${heute.length} ${heute.length === 1 ? "Aufgabe" : "Aufgaben"} für heute, zusammen ${belegt} Minuten.`);
+    begruendung.push("Heute passt keine Aufgabe mehr rein.");
   }
 
   if (zuGross) {

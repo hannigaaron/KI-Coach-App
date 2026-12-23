@@ -174,5 +174,5 @@ export function regenText(partien: RegenPartie[], namen: Record<string, string>)
     ["Fällig, letzter Reiz über fünf Tage her", gruppe("faellig")],
   ].filter(([, l]) => (l as string[]).length).map(([t, l]) => `${t}: ${(l as string[]).join(", ")}`);
   if (!zeilen.length) return "Keine Trainings mit Übungen in den letzten vier Wochen, daevo kann die Regeneration nicht rechnen.";
-  return `Regeneration je Muskel, gerechnet aus dem Trainingsprotokoll, keine Messung:\n${zeilen.join("\n")}`;
+  return `Regeneration je Muskel, aus deinem Trainingsprotokoll:\n${zeilen.join("\n")}`;
 }

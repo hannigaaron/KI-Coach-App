@@ -127,9 +127,7 @@ export function wochenplan(e: WochenplanEingabe): Wochenplan {
   const budget = tage.reduce((s, t) => s + t.budgetMinuten, 0);
   const geplant = tage.reduce((s, t) => s + t.geplantMinuten, 0);
   hinweise.push(
-    `Verplant sind ${stunden(geplant)} von ${stunden(budget)}, die diese Woche für Aufgaben da sind. ` +
-    `Gerechnet ist mit ${Math.round(PLANUNGSQUOTE * 100)} Prozent der freien Zeit je Tag. ` +
-    "Das ist eine Regel und keine Messung: der Rest ist für Essen, Training, Wege und Unvorhergesehenes.",
+    `Verplant sind ${stunden(geplant)} von ${stunden(budget)}, die diese Woche für Aufgaben da sind.`,
   );
   if (fristGerissen.length) {
     hinweise.push(

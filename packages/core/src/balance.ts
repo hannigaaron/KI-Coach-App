@@ -451,9 +451,8 @@ export function balanceEmpfehlung(e: EmpfehlungEingabe): Empfehlung {
   const fehltProTag = Math.max(20, Math.round(schwach.fehlt / Math.max(1, b.tage)));
   const schritt = e.vorschlag
     ? `Trag dir am ${e.vorschlag.tag} um ${e.vorschlag.von} ${Math.min(fehltProTag, e.vorschlag.minuten)} Minuten ein: ` +
-      `${HANDLUNG[schwach.stand.bereich]}. Als Termin, nicht als Vorsatz. Was keinen Platz im Kalender hat, findet nicht statt.`
-    : `Blockier dir ${fehltProTag} Minuten im Kalender für ${HANDLUNG[schwach.stand.bereich]}. ` +
-      "Als Termin, nicht als Vorsatz. Was keinen Platz im Kalender hat, findet nicht statt.";
+      `${HANDLUNG[schwach.stand.bereich]}.`
+    : `Blockier dir ${fehltProTag} Minuten im Kalender für ${HANDLUNG[schwach.stand.bereich]}.`;
 
   return { bereich: schwach.stand.bereich, befund: befundTeile.join(" "), schritt };
 }

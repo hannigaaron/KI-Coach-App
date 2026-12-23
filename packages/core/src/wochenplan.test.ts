@@ -70,7 +70,7 @@ test("der Text nennt die Quote als Regel und zählt leere Tage", () => {
   }));
   assert.match(text, /Mo 5\. Okt: Angebot \(60 min\)/);
   assert.match(text, /6 Tage bleiben ohne Aufgaben/);
-  assert.match(text, /Regel und keine Messung/);
+  assert.doesNotMatch(text, /Regel und keine Messung/);
 });
 
 test("volle Kalendertage werden genannt", () => {
