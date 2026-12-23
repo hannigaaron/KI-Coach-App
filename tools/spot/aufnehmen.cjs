@@ -125,7 +125,27 @@ const orte = { orbs: [], block: null };
     await p.evaluate(() => { document.querySelector("#transcript").scrollTop = 0; }); await bild(n);
   }));
 
+  // Für die zehn Filme der zweiten Runde: Schlaf, Muskelkater, Diktat, kurze Antworten
+  const runde2 = () => Promise.all([
+    (async () => { const { p, bild, geh } = await neu("07:10", 1900); await geh("schlaf"); await bild("lang-schlafseite"); await geh("heute"); await bild("lang-heute"); await geh("balance"); await bild("lang-balance"); })(),
+    (async () => {
+      const { p, bild, geh } = await neu("08:30", 1500);
+      for (let tag = 0; tag < 4; tag++) {
+        await p.evaluate((n) => { const d = new Date(Date.UTC(2026, 11, 22 - n)).toISOString().slice(0, 10); return import("/js/storage.js").then(({ store }) => store.setSettings({ ...store.getSettings(), katerGefragt: "2026-12-22", muskelkater: { brust: d, trizeps: d, schulter_vorn: d } })); }, tag);
+        await geh("assistant", 400); await geh("bereitschaft"); await p.evaluate(() => { document.querySelector('[data-view="bereitschaft"] .scroll').scrollTop = 480; }); await p.clock.runFor(300); await bild(`kater-${tag}`);
+      }
+    })(),
+    ...[["frage-essen", "Zwei Eier, zwei Scheiben Vollkornbrot und 200 g Skyr"], ["frage-protein", "Wie viel Protein fehlt mir heute noch?"], ["frage-magnesium", "Erinnere mich um 21 Uhr an Magnesium"], ["frage-training", "Wann passt heute ein Training rein?"]].map(async ([n, frage]) => {
+      const { p, klick, bild } = await neu("12:20", 1100);
+      await p.fill("#chatInput", frage); await p.press("#chatInput", "Enter"); await p.clock.runFor(500); await klick("Ohne KI weiter");
+      for (let i = 0; i < 5; i++) { await p.clock.runFor(1500); await p.waitForTimeout(100); }
+      await p.evaluate(() => { document.querySelector("#transcript").scrollTop = 0; }); await bild(n);
+      console.log(n, "|", (await p.evaluate(() => [...document.querySelectorAll("#transcript .msg, #transcript > *")].at(-1)?.innerText || "")).replace(/\s+/g, " ").slice(0, 400));
+    }),
+  ]);
+
   // Ein Name hinter dem Befehl nimmt nur diesen Teil neu auf
+  if (process.argv[2] === "runde2") { await runde2(); await b.close(); server.close(); return; }
   if (process.argv[2] === "antworten") { await antworten(); await b.close(); server.close(); return; }
   await Promise.all([antworten(), gespraech(), heute(), rest(), woche(), lang(), morgens()]);
   fs.writeFileSync(path.join(ZIEL, "orte.json"), JSON.stringify(orte));

@@ -47,6 +47,18 @@ body { font-family: Poppins, sans-serif; color: #eef6fa; -webkit-font-smoothing:
 /* Fünf Apps */
 .app { position: absolute; left: 50%; top: 50%; border-radius: 27%; display: grid; place-items: center; box-shadow: 0 40px 90px -30px #000, inset 0 0 0 1.5px rgba(255, 255, 255, .14); will-change: transform; }
 .app svg { width: 52%; height: 52%; fill: none; stroke: #fff; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+/* Fotos, Muskelkarte, Blasen, Mitteilungen: bunt.js */
+.foto { position: absolute; left: 50%; top: 50%; overflow: hidden; background: #131a22; box-shadow: 0 50px 110px -40px #000, 0 0 0 1.5px rgba(255, 255, 255, .1); will-change: transform; }
+.foto img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.foto .fuss { position: absolute; left: 0; right: 0; bottom: 0; font-weight: 600; letter-spacing: -.03em; line-height: 1.12; background: linear-gradient(transparent, rgba(7, 9, 12, .9) 60%); }
+.foto .fuss small { display: block; margin-top: .4em; font-weight: 300; color: #c3d2dd; letter-spacing: -.02em; }
+.koerper { position: absolute; left: 50%; top: 50%; width: 542px; height: 512px; margin: -256px 0 0 -271px; will-change: transform; } .koerper svg { width: 100%; height: 100%; overflow: visible; }
+.blase { position: absolute; left: 50%; padding: .85em 1.05em; border-radius: 1.1em 1.1em 1.1em .3em; background: linear-gradient(180deg, #1c2530, #151c25); box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, .09), 0 40px 90px -40px #000; font-weight: 300; line-height: 1.36; letter-spacing: -.02em; color: #d5e2ea; will-change: transform; }
+.blase.eigen { border-radius: 1.1em 1.1em .3em 1.1em; background: linear-gradient(180deg, #24445a, #1b3547); box-shadow: inset 0 0 0 1.5px rgba(150, 216, 240, .35), 0 40px 90px -40px #000; font-weight: 500; color: #eef6fa; }
+.blase hr { border: 0; height: 1.5px; background: rgba(150, 216, 240, .25); margin: .6em 0; } .blase b { font-weight: 600; color: #eef6fa; } .blase b.blau { color: #96d8f0; }
+.melde { position: absolute; left: 50%; top: 50%; display: flex; gap: .8em; align-items: center; padding: .72em .95em; border-radius: 1.15em; background: rgba(44, 54, 66, .94); box-shadow: 0 24px 60px -24px #000, inset 0 0 0 1.2px rgba(255, 255, 255, .1); letter-spacing: -.02em; will-change: transform; }
+.melde i { flex: none; width: 2.1em; height: 2.1em; border-radius: .52em; display: grid; place-items: center; } .melde i svg { width: 62%; height: 62%; overflow: visible; }
+.melde b { display: block; font-weight: 600; font-size: .92em; } .melde span { font-weight: 300; font-size: .84em; color: #c3d2dd; line-height: 1.25; display: block; } .melde em { margin-left: auto; align-self: flex-start; font-style: normal; font-size: .7em; color: #8fa3b1; }
 #marke svg { display: block; width: 100%; height: auto; overflow: visible; }
 #ende { left: 0; right: 0; text-align: center; }
 .cta { display: inline-block; font-weight: 600; color: #07131a; background: linear-gradient(100deg, #66c2e4, #96d8f0 55%, #d4f1fb); border-radius: 100px; letter-spacing: -.02em; box-shadow: 0 24px 80px -20px rgba(150, 216, 240, .75); }
@@ -62,6 +74,8 @@ body { font-family: Poppins, sans-serif; color: #eef6fa; -webkit-font-smoothing:
   <div id="ende"><div class="claim"></div><div class="reihe"><span class="cta">3 Tage kostenlos testen</span><span class="adr">daevo.de</span></div></div>
   <div id="vignette"></div><div id="blende"></div>
 </div>
+<script src="app/stoff.js"></script>
 <script src="kern.js"></script>
+<script src="bunt.js"></script>
 <script>document.write(`<script src="${(new URLSearchParams(location.search).get("film") || "satz").replace(/[^a-z]/g, "")}.js"><\/script>`);</script>
 </body></html>
