@@ -284,6 +284,10 @@ try {
         <span class="erfassen-chev" aria-hidden="true"></span>
       </button>
 
+      <h2 class="abschnitt" id="heuteGegessenTitel">Heute gegessen</h2>
+      <ul id="mealList" class="list"></ul>
+      <button type="button" id="btnVerlaufOeffnen" class="ghost breit">Frühere Tage und Wochenschnitt</button>
+
       <!--
         Was die Apple Watch misst: Schritte, aktive Kalorien, Trainings mit
         Puls, Schlaf, Ruhepuls und HRV. Vorher lag das alles in den Tagen und
@@ -298,6 +302,27 @@ try {
       </section>
       <button id="aktivitaetOeffnen" class="ghost breit ak-knopf" type="button">Aktivität erfassen</button>
 
+      <h2 class="abschnitt">Gewicht</h2>
+      <div class="card">
+        <div class="seg gk-zeitraum" id="gewichtZeitraum">
+          <button class="seg-btn" data-tage="30">30 Tage</button>
+          <button class="seg-btn is-on" data-tage="90">3 Monate</button>
+          <button class="seg-btn" data-tage="365">1 Jahr</button>
+        </div>
+        <div id="gewichtKurve" class="gk-flaeche"></div>
+        <div class="field-row">
+          <div class="field"><label for="weightInput" id="weightLabel">Heute gewogen, in kg</label>
+            <input id="weightInput" type="number" inputmode="decimal" step="0.1" min="30" max="300" placeholder="87,0"></div>
+          <div class="field"><label for="btnWeight">&nbsp;</label>
+            <button id="btnWeight" class="primary" style="width:100%">Eintragen</button></div>
+        </div>
+        <p class="fineprint" id="weightTrend" style="margin-bottom:0"></p>
+      </div>
+
+
+      <!-- Tagesnutzung, Zeitverteilung und Erinnerungen standen hier doppelt: Balance
+           und Profil zeigen sie. Heute gehört dem Essen und der Bewegung. -->
+      <div hidden>
       <!--
         Die Tagesnutzung ist eine abgeleitete Zahl und steht deshalb hinter
         dem, woraus sie abgeleitet ist. Als Leiste und nicht als Ring: ein
@@ -318,31 +343,11 @@ try {
       <div class="messwerte" id="heuteBalance"></div>
       <p class="fineprint" id="heuteBalanceHinweis" style="margin-top:0"></p>
 
-      <h2 class="abschnitt">Gewicht</h2>
-      <div class="card">
-        <div class="seg gk-zeitraum" id="gewichtZeitraum">
-          <button class="seg-btn" data-tage="30">30 Tage</button>
-          <button class="seg-btn is-on" data-tage="90">3 Monate</button>
-          <button class="seg-btn" data-tage="365">1 Jahr</button>
-        </div>
-        <div id="gewichtKurve" class="gk-flaeche"></div>
-        <div class="field-row">
-          <div class="field"><label for="weightInput" id="weightLabel">Heute gewogen, in kg</label>
-            <input id="weightInput" type="number" inputmode="decimal" step="0.1" min="30" max="300" placeholder="87,0"></div>
-          <div class="field"><label for="btnWeight">&nbsp;</label>
-            <button id="btnWeight" class="primary" style="width:100%">Eintragen</button></div>
-        </div>
-        <p class="fineprint" id="weightTrend" style="margin-bottom:0"></p>
-      </div>
-
       <div id="heuteErinnerungen">
         <h2 class="abschnitt">Nächste Erinnerungen</h2>
         <ul id="reminderList" class="list"></ul>
       </div>
-
-      <h2 class="abschnitt" id="heuteGegessenTitel">Heute gegessen</h2>
-      <ul id="mealList" class="list"></ul>
-      <button type="button" id="btnVerlaufOeffnen" class="ghost breit">Frühere Tage und Wochenschnitt</button>
+      </div>
     </div>
   </section>
 
@@ -1082,9 +1087,11 @@ try {
       <h2 class="abschnitt">Anspruch gegen Wirklichkeit</h2>
       <div id="widerspruchListe"></div>
 
+      <div id="musterBox" hidden>
       <h2 class="abschnitt">Zusammenhänge</h2>
       <p class="sub">Aus den letzten Wochen. Ein Zusammenhang ist keine Ursache.</p>
       <div id="musterText"></div>
+      </div>
       <div id="empfehlungenAngebot"></div>
     </div>
   </section>
@@ -1161,7 +1168,7 @@ try {
   </section>
 
   <section class="view" data-view="schlaf" hidden>
-    <header class="bar"><button class="icon-btn back" data-back aria-label="Zurück"><span class="chev"></span></button><h1>Erholung</h1><div class="bar-spacer"></div></header>
+    <header class="bar"><button class="icon-btn back" data-back aria-label="Zurück"><span class="chev"></span></button><h1>Schlaf</h1><div class="bar-spacer"></div></header>
     <div class="scroll"><div id="schlafInhalt" class="schlaf"></div></div>
   </section>
 
@@ -1286,8 +1293,6 @@ try {
   <section class="view" data-view="balance" hidden>
     <header class="bar"><button class="icon-btn back" data-back aria-label="Zurück"><span class="chev"></span></button><h1>Balance</h1><div class="bar-spacer"></div></header>
     <div class="scroll">
-      <p class="sub">Gemessen aus Kalender und Einträgen, nichts geschätzt.</p>
-
       <div class="seg" id="balanceZeitraum">
         <button class="seg-btn is-on" data-tage="1">Heute</button>
         <button class="seg-btn" data-tage="7">Diese Woche</button>
@@ -1317,26 +1322,21 @@ try {
         </div>
       </div>
       <div class="hinweis" id="balanceRatSchieflage" hidden></div>
-      <details class="info-klapp"><summary>Wie das Netz zu lesen ist</summary><p class="fineprint" id="netzHinweis"></p></details>
+      <div class="reco" id="balanceRat"></div>
 
       <h2 class="abschnitt">Stunden gegen Ziel</h2>
       <div class="messwerte" id="balanceKacheln"></div>
 
-      <h2 class="abschnitt">Wie der Zeitraum aufgeteilt war</h2>
-      <div class="ring-buehne">
-        <div id="balanceStapel" class="ring-stapel"></div>
-      </div>
-      <p class="fineprint" id="balanceNutzung"></p>
-
-      <p class="fineprint" id="balanceHinweis"></p>
-
-      <h2 class="abschnitt">Worauf du den Fokus legen solltest</h2>
-      <div class="reco" id="balanceRat"></div>
-
-      <h2 class="abschnitt">Wochenziele</h2>
-      <p class="sub">Stunden je Woche.</p>
-      <div id="balanceZiele"></div>
-      <button id="btnBalanceZiele" class="ghost">Ziele speichern</button>
+      <details class="klapp"><summary>Wochenziele ändern</summary>
+        <p class="sub" id="netzHinweis"></p>
+        <div id="balanceZiele"></div>
+        <button id="btnBalanceZiele" class="ghost">Ziele speichern</button>
+      </details>
+      <details class="klapp"><summary>Wohin die Zeit ging</summary>
+        <div class="ring-buehne"><div id="balanceStapel" class="ring-stapel"></div></div>
+        <p class="fineprint" id="balanceNutzung"></p>
+        <p class="fineprint" id="balanceHinweis"></p>
+      </details>
     </div>
   </section>
 
@@ -1478,14 +1478,16 @@ try {
       <p class="kz-zeile" id="kalTagZeile" data-kal-liste></p>
       <div id="kalZeitleiste" data-kal-liste></div>
       <p class="kr-hinweis kr-hinweis-unten" id="krHinweis"></p>
-      <!-- Die Präsentation steht unter dem Kalender, oben in der Leiste gibt es
-           dazu einen kurzen Knopf, `krBriefing`. Text setzt kalShowSetzen nach der Uhrzeit. -->
+      <!-- Das Briefing öffnet der Knopf oben in der Leiste. Die zwei grossen Karten
+           darunter führten zur selben Präsentation und bleiben nur als Ziel im Dokument. -->
+      <div hidden>
       <button type="button" class="kal-show" id="kalShowHaupt">
         <span class="kal-show-balken" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>
         <span class="kal-show-text"><b id="kalShowTitel">Tagesbriefing ansehen</b><small id="kalShowUnter">Dein Tag in Karten</small></span>
         <span class="kal-show-play" aria-hidden="true"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.5v13l11-6.5z"/></svg></span>
       </button>
       <button type="button" class="kal-show-neben" id="kalShowNeben"></button>
+      </div>
       <div id="kalAlt" hidden>
       <div class="seg" id="kalBriefingWahl" role="tablist">
         <button class="seg-btn is-on" role="tab" aria-selected="true" data-briefing="morgen">Heute</button>
@@ -1511,106 +1513,19 @@ try {
 
       </div>
 
+      <div id="kalHinweisBox" hidden>
       <h2 class="section-title">Was auffällt</h2>
       <ul class="list" id="kalHinweise"></ul>
+      </div>
 
-      <h2 class="abschnitt">Trainingsplan aus dem Kalender</h2>
-      <p class="sub" id="planVorschlagSub">Was seit mindestens drei Wochen zur selben Zeit stattfindet, ist dein Plan. Egal, was im Profil steht.</p>
+      <div id="planVorschlagBox" hidden>
+      <h2 class="abschnitt">Trainierst du immer dann?</h2>
       <ul class="list" id="planVorschlag"></ul>
       <button id="btnPlanUebernehmen" class="ghost" hidden>In das Profil übernehmen</button>
-
-      <h2 class="abschnitt">Apple Health</h2>
-      <!-- In der iPhone App liest daevo Health direkt. Der Export ist dort ein
-           Umweg, den niemand braucht, und der Satz über native Apps wäre falsch. -->
-      <p class="sub" data-nur-nativ hidden>daevo liest Schritte, Kalorien, Ruhepuls, HRV, Gewicht, Schlaf und
-        Trainings direkt aus Apple Health, jedes Mal wenn du die App öffnest. Was daevo lesen darf, änderst du
-        in der Health App unter Teilen, Apps, daevo.</p>
-      <label class="pl-deload" data-nur-nativ hidden><input type="checkbox" id="e-healthErnaehrung" checked>
-        <span>Ernährung aus Apple Health übernehmen</span>
-        <small>Mahlzeiten, die YAZIO, MyFitnessPal und andere Apps nach Health schreiben. Was du in der Nähe
-          selbst in daevo einträgst, zählt nicht doppelt.</small></label>
-      <div data-nur-web>
-      <details class="info-klapp"><summary>Wie der Export geht</summary><p class="sub">HealthKit gibt es nur für native Apps. Der Weg für eine Web App ist der Export, den die
-        Health App selbst anbietet: Profil oben rechts, ganz unten "Alle Gesundheitsdaten exportieren".
-        Dann das ZIP hier auswählen. Es geht nichts an einen Server, alles läuft auf deinem Gerät.</p></details>
-      <input id="healthDatei" type="file" accept=".zip,.xml,application/zip,text/xml" hidden>
-      <button id="btnHealthDatei" class="primary">Export auswählen</button>
-      <p class="sub" id="healthStand"></p>
-      <pre class="pre" id="healthBericht" hidden></pre>
-      <details class="info-klapp"><summary>Was übernommen wird</summary><p class="fineprint">Übernommen werden Schritte, Schlafdauer, Ruhepuls, Herzfrequenzvariabilität und
-        Gewicht, höchstens für die letzten zwei Jahre. Ein Gewicht, das du selbst eingetragen hast, bleibt
-        stehen. Das ist eine Kopie und kein Abo: was nach dem Export dazukommt, kennt daevo nicht.</p></details>
       </div>
 
-      <!-- Nur für den Betreiber: der Kurzbefehl schickt an den eigenen
-           Worker und braucht dessen Anmeldewort. -->
-      <div data-betreiber>
-      <h2 class="abschnitt">Health täglich über Kurzbefehl</h2>
-      <p class="sub">Die Kurzbefehle App darf Health lesen, eine Web App nicht. Ein Kurzbefehl schickt
-        deine Tageswerte zu festen Uhrzeiten an deinen Push Worker, daevo holt sie beim Öffnen ab.</p>
-      <div class="field"><label for="e-healthUrl">Adresse für den Kurzbefehl</label>
-        <input id="e-healthUrl" type="text" readonly spellcheck="false">
-      </div>
-      <button id="btnHealthKopieren" class="ghost breit">Adresse kopieren</button>
-      <ol class="siri-schritte">
-        <li>Je Wert die Aktion <b>Health-Messungen suchen</b>, Startdatum <b>ist heute</b>.</li>
-        <li>Danach <b>Statistik berechnen</b>: Summe bei Schritten und aktiven Kalorien,
-          Durchschnitt bei Ruhepuls, Herzfrequenzvariabilität und Gewicht.</li>
-        <li><b>Inhalte von URL abrufen</b> mit dieser Adresse, Methode <b>POST</b>,
-          Anfragetext <b>JSON</b>.</li>
-        <li>Felder vom Typ Zahl: <b>schritte</b>, <b>aktivKcal</b>, <b>ruhepuls</b>, <b>hrv</b>, <b>gewicht</b>.</li>
-        <li>Header <b>x-daevo-wort</b> mit deinem Anmeldewort.</li>
-        <li>Unter Automation <b>Tageszeit</b>, dreimal am Tag, <b>Sofort ausführen</b>.</li>
-      </ol>
-      <p class="sub" id="healthKurzStand"></p>
-      <button id="btnHealthAbholen" class="ghost breit">Jetzt abholen</button>
-      <p class="feld-hilfe">Die Werte liegen höchstens drei Tage auf dem Worker und werden beim
-        Abholen gelöscht. Angenommen werden nur Zahlen in festen Bereichen, kein Text.</p>
-      </div>
+      <button type="button" class="ghost breit" data-pf-direkt="verbindungen">Kalender, Todoist und Health verbinden</button>
 
-      <h2 class="abschnitt">Kalender verbinden</h2>
-      <ul class="list" id="kalQuellen"></ul>
-      <div data-nur-nativ hidden>
-        <button id="btnAppleKalender" class="primary breit">Apple Kalender verbinden</button>
-        <p class="sub" id="kalKonten"></p>
-        <p class="sub" id="kalHaupt"></p>
-        <button type="button" id="btnKalAlle" class="breit" hidden></button>
-        <div class="field" id="kalZielFeld" hidden><label for="kalZiel">daevo trägt ein in</label>
-          <select id="kalZiel"></select></div>
-        <p class="fineprint">Liest alle Kalender auf deinem iPhone, auch Google und Outlook, wenn sie unter
-          Einstellungen, Kalender, Accounts eingetragen sind. Die Termine bleiben auf dem Gerät.</p>
-      </div>
-      <div class="field"><label for="kalAboUrl">Kalender abonnieren</label>
-        <input id="kalAboUrl" type="url" inputmode="url" autocomplete="off" spellcheck="false" placeholder="Adresse im iCal Format"></div>
-      <button id="btnKalAbo" class="ghost breit">Abonnieren</button>
-      <details class="info-klapp"><summary>Wo finde ich die Adresse?</summary><p class="fineprint" id="kalAboHilfe">Google: Kalender Einstellungen, dein Kalender, Kalender integrieren, Geheime Adresse im iCal Format.
-        iCloud: Kalender App, Info neben dem Kalender, Öffentlicher Kalender, Link teilen. Abonnierte Kalender gleichen sich
-        beim Öffnen von selbst ab, höchstens alle 30 Minuten. Die Adresse geht dafür über den daevo Server, gespeichert wird dort nichts.</p></details>
-      <button id="btnKalAbgleich" class="ghost breit" hidden>Jetzt abgleichen</button>
-
-      <details class="kal-datei">
-      <summary>Einmalig aus einer Datei einlesen</summary>
-      <p class="sub" id="kalQuellenSub">Beide Kalender geben eine .ics Datei aus. Die liest daevo direkt im Gerät, es geht nichts an einen Server.</p>
-      <input id="kalDatei" type="file" accept=".ics,text/calendar" hidden>
-      <button id="btnKalDatei" class="primary">ICS Datei auswählen</button>
-      <div class="field"><label for="kalText">Oder Inhalt einfügen</label>
-        <textarea id="kalText" rows="3" placeholder="BEGIN:VCALENDAR ..."></textarea></div>
-      <div class="field-row">
-        <div class="field"><label for="kalName">Name des Kalenders</label><input id="kalName" type="text" placeholder="Arbeit"></div>
-        <div class="field"><label for="btnKalText">&nbsp;</label>
-          <button id="btnKalText" class="ghost" style="width:100%">Text einlesen</button></div>
-      </div>
-      <details class="info-klapp"><summary>Anleitung</summary><p class="fineprint" id="kalAnleitung"></p></details>
-      </details>
-
-      <h2 class="abschnitt">Todoist verbinden</h2>
-      <p class="sub" id="todoistStand">daevo liest deine Aufgaben aus Todoist und hakt sie dort ab.</p>
-      <div class="field"><label for="todoistToken">Persönlicher Token</label>
-        <input id="todoistToken" type="password" autocomplete="off" spellcheck="false" placeholder="In Todoist kopieren und hier einfügen"></div>
-      <button id="btnTodoistVerbinden" class="primary breit">Verbinden und prüfen</button>
-      <button id="btnTodoistTrennen" class="ghost breit" hidden>Verbindung trennen</button>
-      <details class="info-klapp"><summary>Wo finde ich den Token?</summary><p class="fineprint">Den Token findest du in Todoist unter Einstellungen, Integrationen, Entwickler. Er bleibt auf
-        deinem Gerät. Die Aufgaben gehen direkt von Todoist zu dir, ohne Umweg über einen Server.</p></details>
     </div>
   </section>
 
@@ -1828,6 +1743,104 @@ try {
       </div>
       <p id="e-randhilfe" class="feld-hilfe"></p>
       <button id="btnSaveTage" class="primary breit">Tagesablauf speichern</button>
+
+      <!-- Alles, was daevo mit anderen Apps verbindet. Stand vorher unten im
+           Kalender: einmal eingerichtet, danach jeden Tag im Weg. -->
+      <div id="verbindungen">
+      <h2 class="abschnitt">Verbindungen</h2>
+      <h2 class="section-title">Kalender</h2>
+      <ul class="list" id="kalQuellen"></ul>
+      <div data-nur-nativ hidden>
+        <button id="btnAppleKalender" class="primary breit">Apple Kalender verbinden</button>
+        <p class="sub" id="kalKonten"></p>
+        <p class="sub" id="kalHaupt"></p>
+        <button type="button" id="btnKalAlle" class="breit" hidden></button>
+        <div class="field" id="kalZielFeld" hidden><label for="kalZiel">daevo trägt ein in</label>
+          <select id="kalZiel"></select></div>
+        <p class="fineprint">Liest alle Kalender auf deinem iPhone, auch Google und Outlook, wenn sie unter
+          Einstellungen, Kalender, Accounts eingetragen sind. Die Termine bleiben auf dem Gerät.</p>
+      </div>
+      <div class="field"><label for="kalAboUrl">Kalender abonnieren</label>
+        <input id="kalAboUrl" type="url" inputmode="url" autocomplete="off" spellcheck="false" placeholder="Adresse im iCal Format"></div>
+      <button id="btnKalAbo" class="ghost breit">Abonnieren</button>
+      <details class="info-klapp"><summary>Wo finde ich die Adresse?</summary><p class="fineprint" id="kalAboHilfe">Google: Kalender Einstellungen, dein Kalender, Kalender integrieren, Geheime Adresse im iCal Format.
+        iCloud: Kalender App, Info neben dem Kalender, Öffentlicher Kalender, Link teilen. Abonnierte Kalender gleichen sich
+        beim Öffnen von selbst ab, höchstens alle 30 Minuten. Die Adresse geht dafür über den daevo Server, gespeichert wird dort nichts.</p></details>
+      <button id="btnKalAbgleich" class="ghost breit" hidden>Jetzt abgleichen</button>
+
+      <details class="kal-datei">
+      <summary>Einmalig aus einer Datei einlesen</summary>
+      <p class="sub" id="kalQuellenSub">Beide Kalender geben eine .ics Datei aus. Die liest daevo direkt im Gerät, es geht nichts an einen Server.</p>
+      <input id="kalDatei" type="file" accept=".ics,text/calendar" hidden>
+      <button id="btnKalDatei" class="primary">ICS Datei auswählen</button>
+      <div class="field"><label for="kalText">Oder Inhalt einfügen</label>
+        <textarea id="kalText" rows="3" placeholder="BEGIN:VCALENDAR ..."></textarea></div>
+      <div class="field-row">
+        <div class="field"><label for="kalName">Name des Kalenders</label><input id="kalName" type="text" placeholder="Arbeit"></div>
+        <div class="field"><label for="btnKalText">&nbsp;</label>
+          <button id="btnKalText" class="ghost" style="width:100%">Text einlesen</button></div>
+      </div>
+      <details class="info-klapp"><summary>Anleitung</summary><p class="fineprint" id="kalAnleitung"></p></details>
+      </details>
+
+      <h2 class="section-title">Todoist</h2>
+      <p class="sub" id="todoistStand">daevo liest deine Aufgaben aus Todoist und hakt sie dort ab.</p>
+      <div class="field"><label for="todoistToken">Persönlicher Token</label>
+        <input id="todoistToken" type="password" autocomplete="off" spellcheck="false" placeholder="In Todoist kopieren und hier einfügen"></div>
+      <button id="btnTodoistVerbinden" class="primary breit">Verbinden und prüfen</button>
+      <button id="btnTodoistTrennen" class="ghost breit" hidden>Verbindung trennen</button>
+      <details class="info-klapp"><summary>Wo finde ich den Token?</summary><p class="fineprint">Den Token findest du in Todoist unter Einstellungen, Integrationen, Entwickler. Er bleibt auf
+        deinem Gerät. Die Aufgaben gehen direkt von Todoist zu dir, ohne Umweg über einen Server.</p></details>
+      <h2 class="section-title">Apple Health</h2>
+      <!-- In der iPhone App liest daevo Health direkt. Der Export ist dort ein
+           Umweg, den niemand braucht, und der Satz über native Apps wäre falsch. -->
+      <p class="sub" data-nur-nativ hidden>daevo liest Schritte, Kalorien, Ruhepuls, HRV, Gewicht, Schlaf und
+        Trainings direkt aus Apple Health, jedes Mal wenn du die App öffnest. Was daevo lesen darf, änderst du
+        in der Health App unter Teilen, Apps, daevo.</p>
+      <label class="pl-deload" data-nur-nativ hidden><input type="checkbox" id="e-healthErnaehrung" checked>
+        <span>Ernährung aus Apple Health übernehmen</span>
+        <small>Mahlzeiten, die YAZIO, MyFitnessPal und andere Apps nach Health schreiben. Was du in der Nähe
+          selbst in daevo einträgst, zählt nicht doppelt.</small></label>
+      <div data-nur-web>
+      <details class="info-klapp"><summary>Wie der Export geht</summary><p class="sub">HealthKit gibt es nur für native Apps. Der Weg für eine Web App ist der Export, den die
+        Health App selbst anbietet: Profil oben rechts, ganz unten "Alle Gesundheitsdaten exportieren".
+        Dann das ZIP hier auswählen. Es geht nichts an einen Server, alles läuft auf deinem Gerät.</p></details>
+      <input id="healthDatei" type="file" accept=".zip,.xml,application/zip,text/xml" hidden>
+      <button id="btnHealthDatei" class="primary">Export auswählen</button>
+      <p class="sub" id="healthStand"></p>
+      <pre class="pre" id="healthBericht" hidden></pre>
+      <details class="info-klapp"><summary>Was übernommen wird</summary><p class="fineprint">Übernommen werden Schritte, Schlafdauer, Ruhepuls, Herzfrequenzvariabilität und
+        Gewicht, höchstens für die letzten zwei Jahre. Ein Gewicht, das du selbst eingetragen hast, bleibt
+        stehen. Das ist eine Kopie und kein Abo: was nach dem Export dazukommt, kennt daevo nicht.</p></details>
+      </div>
+
+      <!-- Nur für den Betreiber: der Kurzbefehl schickt an den eigenen
+           Worker und braucht dessen Anmeldewort. -->
+      <div data-betreiber>
+      <h2 class="section-title">Health täglich über Kurzbefehl</h2>
+      <p class="sub">Die Kurzbefehle App darf Health lesen, eine Web App nicht. Ein Kurzbefehl schickt
+        deine Tageswerte zu festen Uhrzeiten an deinen Push Worker, daevo holt sie beim Öffnen ab.</p>
+      <div class="field"><label for="e-healthUrl">Adresse für den Kurzbefehl</label>
+        <input id="e-healthUrl" type="text" readonly spellcheck="false">
+      </div>
+      <button id="btnHealthKopieren" class="ghost breit">Adresse kopieren</button>
+      <ol class="siri-schritte">
+        <li>Je Wert die Aktion <b>Health-Messungen suchen</b>, Startdatum <b>ist heute</b>.</li>
+        <li>Danach <b>Statistik berechnen</b>: Summe bei Schritten und aktiven Kalorien,
+          Durchschnitt bei Ruhepuls, Herzfrequenzvariabilität und Gewicht.</li>
+        <li><b>Inhalte von URL abrufen</b> mit dieser Adresse, Methode <b>POST</b>,
+          Anfragetext <b>JSON</b>.</li>
+        <li>Felder vom Typ Zahl: <b>schritte</b>, <b>aktivKcal</b>, <b>ruhepuls</b>, <b>hrv</b>, <b>gewicht</b>.</li>
+        <li>Header <b>x-daevo-wort</b> mit deinem Anmeldewort.</li>
+        <li>Unter Automation <b>Tageszeit</b>, dreimal am Tag, <b>Sofort ausführen</b>.</li>
+      </ol>
+      <p class="sub" id="healthKurzStand"></p>
+      <button id="btnHealthAbholen" class="ghost breit">Jetzt abholen</button>
+      <p class="feld-hilfe">Die Werte liegen höchstens drei Tage auf dem Worker und werden beim
+        Abholen gelöscht. Angenommen werden nur Zahlen in festen Bereichen, kein Text.</p>
+      </div>
+
+      </div>
 
       <h2 class="abschnitt">Stimme</h2>
       <div class="field"><label for="e-stimme">Welche Stimme</label>
@@ -2141,7 +2154,7 @@ try {
       <button class="menu-assistent" data-go="assistant"><span class="menu-sym" data-sym="sprechblase"></span><span><b>Assistent</b><small>Reden, fragen, erfassen</small></span></button>
       <div class="menu-kacheln">
         <button type="button" class="menu-kachel" data-menu-gruppe="ernaehrung"><span class="menu-sym gross" data-sym="apfel"></span><b>Ernährung</b><small>Heute, Rezepte, Einkauf</small></button>
-        <button type="button" class="menu-kachel" data-menu-gruppe="training"><span class="menu-sym gross" data-sym="hantel"></span><b>Training</b><small>Pläne, Übungen</small></button>
+        <button type="button" class="menu-kachel" data-menu-gruppe="training"><span class="menu-sym gross" data-sym="hantel"></span><b>Training</b><small>Plan, Übungen, Schlaf</small></button>
         <button type="button" class="menu-kachel" data-menu-gruppe="alltag"><span class="menu-sym gross" data-sym="kalender"></span><b>Alltag</b><small>Tag, Kalender, Balance</small></button>
         <button type="button" class="menu-kachel" data-menu-gruppe="fortschritt"><span class="menu-sym gross" data-sym="verlauf"></span><b>Fortschritt</b><small>Check-ins, Bericht</small></button>
       </div>
@@ -2166,6 +2179,7 @@ try {
         <div class="menu-liste">
           <button class="menu-zeile" data-go="plaene"><span class="menu-sym" data-sym="liste"></span><span><b>Trainingsplan</b><small>Dein Plan für zwölf Wochen</small></span></button>
           <button class="menu-zeile" data-go="uebungen"><span class="menu-sym" data-sym="hantel"></span><span><b>Übungen</b><small>Foto, Muskeln, Erklärvideo</small></span></button>
+          <button class="menu-zeile" data-go="schlaf"><span class="menu-sym" data-sym="mond"></span><span><b>Schlaf</b><small>Letzte Nacht, Phasen, Schnitt</small></span></button>
           <button class="menu-zeile" data-go="bereitschaft"><span class="menu-sym" data-sym="puls"></span><span><b>Bereitschaft</b><small>Tagesform, Regeneration, Belastung</small></span></button>
           <button class="menu-zeile" data-go="zyklus" id="menuZyklus" hidden><span class="menu-sym" data-sym="zyklus"></span><span><b>Zyklus</b><small>Phase, Periode und Training danach</small></span></button>
         </div>

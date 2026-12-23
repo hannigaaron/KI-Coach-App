@@ -25,6 +25,7 @@ export const PROFIL_TEILE = [
   { titel: "Training", schluessel: "training", gruppe: "du", sym: "hantel", ton: "var(--makro-kohlenhydrate, #b6a0e9)" },
   { titel: "Gedächtnis", schluessel: "gedaechtnis", gruppe: "du", sym: "idee", ton: "var(--makro-fett, #e58aa8)" },
   { titel: "Wie daevo mit dir reden soll", schluessel: "anweisungen", gruppe: "du", sym: "sprechblase", ton: "#7fb7ff", anzeige: "Eigene Anweisungen" },
+  { titel: "Verbindungen", schluessel: "verbindungen", gruppe: "app", sym: "kalender", ton: "var(--brand)" },
   { titel: "Benachrichtigungen", schluessel: "mitteilungen", gruppe: "app", sym: "ring", ton: "#e8b75a" },
   { titel: "Stimme", schluessel: "stimme", gruppe: "app", sym: "mikrofon", ton: "#4cc3d9" },
   { titel: "Sprache", schluessel: "sprache", gruppe: "app", sym: "welle", ton: "#4cc3d9", anzeige: "Vorlesen und Freihand" },
@@ -93,7 +94,7 @@ export function profilUnter(profil, extra = {}) {
     nachZeit.set(k, [...(nachZeit.get(k) ?? []), WT[s.weekday]]);
   }
   const training = nachZeit.size ? [...nachZeit].map(([zeit, tage]) => `${tage.join(", ")}${zeit ? ` ${zeit}` : ""}`).join(" · ") : "Noch keine festen Tage";
-  return { koerper, tagesablauf: tag, training, gedaechtnis: "Was daevo über dich weiß", ...extra };
+  return { verbindungen: "Kalender, Todoist, Apple Health", koerper, tagesablauf: tag, training, gedaechtnis: "Was daevo über dich weiß", ...extra };
 }
 
 /**

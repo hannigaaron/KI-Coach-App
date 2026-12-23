@@ -387,7 +387,7 @@ const HANDLUNG: Record<Bereich, string> = {
   karriere: "einen festen Block für Aufbau statt Kundenarbeit",
   fitness: "eine Einheit, die du auch bei schlechter Laune durchziehst",
   wellbeing: "Sauna, Spaziergang oder zwanzig Minuten ohne Handy",
-  me_time: "etwas, das keinen Zweck hat außer dass es dir gefällt",
+  me_time: "etwas, das nur dir Spaß macht",
   beziehung: "einen Anruf oder ein Treffen, mit Uhrzeit",
 };
 
@@ -450,9 +450,9 @@ export function balanceEmpfehlung(e: EmpfehlungEingabe): Empfehlung {
 
   const fehltProTag = Math.max(20, Math.round(schwach.fehlt / Math.max(1, b.tage)));
   const schritt = e.vorschlag
-    ? `Trag dir am ${e.vorschlag.tag} um ${e.vorschlag.von} ${Math.min(fehltProTag, e.vorschlag.minuten)} Minuten ein: ` +
+    ? `${e.vorschlag.tag}, ${e.vorschlag.von} Uhr: ${Math.min(fehltProTag, e.vorschlag.minuten)} Minuten für ` +
       `${HANDLUNG[schwach.stand.bereich]}.`
-    : `Blockier dir ${fehltProTag} Minuten im Kalender für ${HANDLUNG[schwach.stand.bereich]}.`;
+    : `Plan ${fehltProTag} Minuten ein für ${HANDLUNG[schwach.stand.bereich]}.`;
 
   return { bereich: schwach.stand.bereich, befund: befundTeile.join(" "), schritt };
 }

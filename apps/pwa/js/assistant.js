@@ -1399,7 +1399,7 @@ export function kalenderEntfernen(name) {
 export function kalenderStandText() {
   const st = kalenderStand();
   if (st.anzahl === 0) {
-    return "Es ist kein Kalender verbunden. Im Menü unter Alltag, Kalender lädst du eine ICS Datei hoch "
+    return "Es ist kein Kalender verbunden. Im Profil unter Verbindungen lädst du eine ICS Datei hoch "
       + "oder trägst die Adresse deines Google Kalenders ein. Ohne Kalender schätze ich deine "
       + "freie Zeit aus deinen Schlafenszeiten, statt sie zu messen.";
   }
@@ -1428,7 +1428,7 @@ export function kalenderStandText() {
   // ist eine Kopie, kein Abo. Was du seitdem eingetragen hast, fehlt hier.
   if (tageHer !== null && tageHer >= 2) {
     teile.push(`Das heißt: alles, was du in den letzten ${tageHer} Tagen im Kalender geändert hast, `
-      + "kenne ich nicht. Der Import ist eine Kopie und kein Abo. Lad ihn im Menü unter Alltag, Kalender neu.");
+      + "kenne ich nicht. Der Import ist eine Kopie und kein Abo. Lad ihn im Profil unter Verbindungen neu.");
   } else {
     teile.push("Der Import ist eine Kopie und kein Abo. Nach jeder Änderung in deinem Kalender "
       + "musst du ihn hier einmal neu laden, sonst rechne ich mit dem alten Stand.");
@@ -1525,7 +1525,7 @@ export function tagesablaufUebersicht(tagIso = todayIso()) {
  */
 export function kalenderEinTag(tagIso) {
   if ((store.getKalender().termine || []).length === 0) {
-    return "Kein Kalender verbunden. Im Menü unter Alltag, Kalender lässt sich einer hinzufügen.";
+    return "Kein Kalender verbunden. Im Profil unter Verbindungen lässt sich einer hinzufügen.";
   }
   const a = ablaufFuer(tagIso);
   const kopf = `${tagLang(tagIso)} (${tagWort(tagIso, todayIso())}):`;
@@ -1570,7 +1570,7 @@ export function trainingZeitText(tagIso) {
 /** Die nächsten Tage in je einer Zeile. */
 export function kalenderUebersicht(tage = 7) {
   if ((store.getKalender().termine || []).length === 0) {
-    return "Kein Kalender verbunden. Im Menü unter Alltag, Kalender lässt sich einer hinzufügen.";
+    return "Kein Kalender verbunden. Im Profil unter Verbindungen lässt sich einer hinzufügen.";
   }
   const heute = todayIso();
   const ablaeufe = [];
@@ -5506,7 +5506,7 @@ export function recommendations() {
       text:
         status.quote < 0.3
           ? `${status.standard.text.replace(/[.\s]+$/, "")}. Das läuft seit Wochen nicht. Setz ihn niedriger, statt ihn weiter zu reissen.`
-          : `${status.standard.text.replace(/[.\s]+$/, "")}. Heute noch offen. Untergrenze, nicht Bestleistung.`,
+          : `${status.standard.text.replace(/[.\s]+$/, "")}. Heute noch offen.`,
       grund: status.satz,
       zeichen: "schild", ton: "var(--warn)",
       aktionen: [
@@ -5522,8 +5522,7 @@ export function recommendations() {
   if (offeneposten.length > 0) {
     out.push({
       titel: "Einkauf steht noch aus",
-      text: `${offeneposten.length} Posten sind offen, zuerst ${offeneposten.slice(0, 2).map((i) => i.name).join(" und ")}. ` +
-        "Sag mir, was du davon noch zu Hause hast, dann streiche ich es.",
+      text: `${offeneposten.length} Posten sind offen.`,
       grund: `Liste vom ${datumKurz((liste.erstelltAm || "").slice(0, 10))} für ${liste.tage} Tage.`,
       zeichen: "tasche", ton: "var(--bereich-karriere)",
       aktionen: [{ text: "Einkaufsliste öffnen", ansicht: "einkauf" }, { text: "Hab ich zu Hause", frage: "Was davon hast du noch zu Hause?", platzhalter: "z. B. Eier und Reis" }],

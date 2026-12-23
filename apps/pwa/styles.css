@@ -6043,3 +6043,17 @@ button.kr-agenda-auf { min-height: 44px; padding: 0 var(--s-2); border: 0; backg
 .ep-gross b { font-family: var(--schrift-display); font-size: var(--t-4xl, 40px); line-height: 1; font-weight: 600; font-variant-numeric: tabular-nums; }
 .ep-gross span { color: var(--muted); }
 .ep-werte .ep-zeile b { font-weight: 650; }
+
+/* ---------- Zugeklapptes, das man selten braucht ---------- */
+.klapp { border-top: 1px solid var(--linie); }
+.klapp:last-of-type { border-bottom: 1px solid var(--linie); }
+.klapp > summary { list-style: none; cursor: pointer; display: flex; justify-content: space-between; align-items: center; min-height: 52px; font-size: var(--t-md); font-weight: 600; }
+.klapp > summary::-webkit-details-marker { display: none; }
+.klapp > summary::after { content: ""; width: 8px; height: 8px; margin-right: 6px; border-right: 2px solid var(--muted); border-bottom: 2px solid var(--muted); transform: rotate(45deg); transition: transform 0.2s var(--kurve); }
+.klapp[open] > summary::after { transform: rotate(-135deg); }
+.klapp[open] { padding-bottom: var(--s-4); }
+
+/* Vier Kacheln, eine Schrift: die antippbaren Karten sind Knöpfe und bekamen
+   dadurch die Serife, Schritte daneben nicht. */
+.bw-karte .bw-name, .bw-karte small, .bw-wert i { font-family: var(--schrift-text); }
+.bw-karte .bw-wert b { font-family: var(--schrift-akzent); font-weight: 400; font-size: 30px; letter-spacing: 0; }

@@ -512,7 +512,7 @@ export function planEinstiegHtml({ profilText = "" } = {}) {
   return `<div class="pl-plankopf pl-einstieg">
     <p class="pl-ueber">Dein Trainingsplan</p>
     <h3>Ein Plan, der zu deinem Alltag passt</h3>
-    <p>Sag daevo, wie oft und wie lange du trainierst, wo und was dir wichtig ist. Daraus rechnet daevo deinen Plan für die nächsten zwölf Wochen. Er bleibt gespeichert, und jedes Training startet mit deinen Gewichten, Wiederholungen und RIR vom letzten Mal.</p>
+    <p>Ein paar Angaben, dann steht dein Plan für zwölf Wochen.</p>
     ${profilText ? `<button type="button" class="primary breit" data-pl-profil>Plan aus meinen Daten anlegen</button><p class="pl-ueber">${profilText}</p>` : ""}
     <button type="button" class="${profilText ? "pl-knopf breit" : "primary breit"}" data-pl-anpassen>${profilText ? "Plan selbst einstellen" : "Plan erstellen"}</button>
   </div>`;

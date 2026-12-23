@@ -1114,9 +1114,7 @@ function showView(name) {
   if (name === "familienbuch") familienbuch.neuLesen();
   if (name === "supplements") renderSupplements();
   if (name === "todos") { renderTodos(); if (todoistVerbunden()) todoistAktualisieren().then(() => { if (document.querySelector('.view[data-view="todos"]:not([hidden])')) renderTodos(); }); }
-  // Der Health Abschnitt steht auf der Kalenderseite. Ohne den Aufruf hier
-  // blieb sein Stand leer, solange man nicht vorher im Profil war.
-  if (name === "kalender") { renderKalender(); healthStandZeigen(); }
+  if (name === "kalender") renderKalender();
   if (name === "tag") {
     renderTag();
     // Erst den gespeicherten Stand zeigen, dann neu lesen. Andersherum bleibt
@@ -1138,7 +1136,7 @@ function showView(name) {
   if (name === "gespraeche") renderGespraeche();
   if (name === "wochencheck") wcStart();
   if (name === "empfehlungen") { renderRecommendations(); zeigeAngebot("empfehlungenAngebot"); }
-  if (name === "profil") { const pv = document.querySelector('[data-view="profil"]'); if (pv.dataset.pfOffen) { delete pv.dataset.pfOffen; pv.querySelector(".bar h1").textContent = "Profil"; } renderProfile(); healthStandZeigen(); eigeneErinnerungenZeigen(); mitteilungsBereicheZeigen(); }
+  if (name === "profil") { const pv = document.querySelector('[data-view="profil"]'); if (pv.dataset.pfOffen) { delete pv.dataset.pfOffen; pv.querySelector(".bar h1").textContent = "Profil"; } renderProfile(); verbindungenZeichnen(); eigeneErinnerungenZeigen(); mitteilungsBereicheZeigen(); }
   if (name === "assistant") renderTranscript();
   // Werte, die beim Öffnen gesetzt werden, etwa der Vorrat, lösen kein input
   // aus. Ohne das hier stand die zweite Zeile halb abgeschnitten im Feld.
@@ -1866,9 +1864,15 @@ function renderSchlaf() {
   const basis = schlafBasis(schlafTag, (t) => schlafWerteFuer(t, profil));
   const rest = document.createElement("div");
   if (!n || !w) {
-    rest.innerHTML = `${Number.isFinite(g.schlafMinuten)
-      ? `<p class="sub">In dieser Nacht stehen ${kurzDauer(g.schlafMinuten)} Schlaf in Apple Health, aber keine Phasen.</p>` : ""}
-      <p class="sub">Schlafphasen kommen aus Apple Health, auch von Oura, Garmin und Whoop.</p>${koerperHtml()}`;
+    // Ohne Phasen bleibt die Dauer, und die ist die Zahl, wegen der man kommt.
+    // Vorher stand sie mitten in einem Satz über Apple Health.
+    const m = g.schlafMinuten;
+    const zuSchnitt = basis.min ? Math.round(m - basis.min.schnitt) : null;
+    rest.innerHTML = `${Number.isFinite(m)
+      ? `<div class="sl-hero"><p class="sl-dauer"><b class="sl-gross">${Math.floor(m / 60)}</b><span class="sl-klein">h</span><b class="sl-gross">${String(Math.round(m % 60)).padStart(2, "0")}</b><span class="sl-klein">min</span></p>${
+        zuSchnitt === null ? "" : `<p class="sl-ziel">${Math.abs(zuSchnitt) < 5 ? "wie dein Schnitt" : `${kurzDauer(Math.abs(zuSchnitt))} ${zuSchnitt < 0 ? "unter" : "über"} deinem Schnitt`}</p>`}</div>`
+      : `<p class="sub">Für diese Nacht ist nichts eingetragen.</p>`}${koerperHtml()}
+      <details class="info-klapp"><summary>Woher kommen Schlafphasen?</summary><p class="fineprint">Aus Apple Health. Dort schreiben Apple Watch, Oura, Garmin und Whoop hinein.</p></details>`;
     inhalt.appendChild(rest);
     return;
   }
@@ -2699,9 +2703,8 @@ function renderRecommendations() {
   $("widerspruchListe").innerHTML = widerspruch.length
     ? widerspruch.map((b) => befundHtml(b, i++)).join("")
     : '<p class="befund-leer">Zwischen Anspruch und Umsetzung sehe ich gerade keinen Widerspruch.</p>';
-  $("musterText").innerHTML = muster.length
-    ? muster.map((b) => befundHtml(b, i++)).join("")
-    : '<p class="befund-leer">Noch zu wenig gemeinsame Tage für einen Zusammenhang. Ab zehn Tagen mit Einträgen rechne ich.</p>';
+  $("musterBox").hidden = !muster.length;
+  $("musterText").innerHTML = muster.map((b) => befundHtml(b, i++)).join("");
 }
 
 $("empfehlungenInhalt").addEventListener("click", async (ev) => {
@@ -3442,6 +3445,8 @@ function profilTeilZu() {
   return true;
 }
 document.addEventListener("click", (ev) => {
+  const direkt = ev.target.closest("[data-pf-direkt]");
+  if (direkt) { showView("profil"); profilTeilOeffnen(direkt.dataset.pfDirekt); return; }
   const k = ev.target.closest("[data-pf-oeffnen]");
   if (k) profilTeilOeffnen(k.dataset.pfOeffnen);
 });
@@ -5115,8 +5120,8 @@ function renderBalance() {
   }
 
   $("netzHinweis").textContent = ohneZiel
-    ? `Für ${ohneZiel} von ${b.bereiche.length} Bereichen steht noch kein Wochenziel. Trag sie unten ein, dann wird die gestrichelte Form deine.`
-    : "Die gestrichelte Form ist dein Wochenziel, heruntergerechnet auf den Zeitraum. Das Netz reicht bis 160 Prozent.";
+    ? `Für ${ohneZiel} von ${b.bereiche.length} Bereichen steht noch kein Wochenziel. Trag sie hier ein.`
+    : "Stunden je Woche. Im Netz ist das die gestrichelte Form.";
 
   $("balanceNutzung").textContent = balanceTage === 1
     ? tagesnutzungFuer().satz
@@ -5145,8 +5150,7 @@ function renderBalance() {
   }
   if (b.nichtZugeordnet > 0) {
     teile.push(
-      `${kurzDauer(b.nichtZugeordnet)} konnte ich keinem Bereich zuordnen. ` +
-      "Diese Termine haben keinen Titel, aus dem sich etwas lesen lässt, und zählen nirgends mit.",
+      `${kurzDauer(b.nichtZugeordnet)} ohne Zuordnung.`,
     );
   }
   const leer = b.bereiche.filter((x) => x.minuten === 0).map((x) => x.name);
@@ -5155,9 +5159,11 @@ function renderBalance() {
 
   const rat = balanceRat(balanceTage === 1 ? 7 : balanceTage);
   $("balanceRat").innerHTML =
-    `<h3>${escapeHtml(rat.bereich ? BEREICH_NAME[rat.bereich] : "Nichts zu korrigieren")}</h3>` +
-    `<p>${escapeHtml(rat.befund)}</p>` +
-    `<div class="grund">${escapeHtml(rat.schritt)}</div>`;
+    // Steht oben schon, was fehlt, folgt hier nur der Schritt. Zwei Befunde mit
+    // zwei Prozentzahlen über zwei Zeiträume lasen sich wie ein Widerspruch.
+    (rat.bereich
+      ? `<h3>Dein nächster Schritt</h3>${schief ? "" : `<p>${escapeHtml(rat.befund)}</p>`}<p>${escapeHtml(rat.schritt)}</p>`
+      : `<h3>Alles im Lot</h3><p>${escapeHtml(rat.befund)}</p>`);
 
   renderBalanceZiele();
 }
@@ -5983,9 +5989,10 @@ $("btnKalAlle").addEventListener("click", async () => {
 /** Die Kalenderansicht mit Raster, kalender-ui.js. Wird nach dem Aufbau der Seite angelegt. */
 let kalenderUi = null;
 
-function renderKalender() {
+/** Profil, Verbindungen: welche Kalender, Todoist und Health gerade angeschlossen sind. */
+function verbindungenZeichnen() {
   renderTodoist();
-  $("kalTag").value = kalenderTag;
+  healthStandZeigen();
   $("kalAnleitung").textContent = KALENDER_ANLEITUNG;
   const sync = store.getSettings();
   $("btnAppleKalender").hidden = Boolean(sync.appleKalender);
@@ -6038,6 +6045,12 @@ function renderKalender() {
     }
   }
 
+}
+
+function renderKalender() {
+  verbindungenZeichnen();
+  $("krTodoist").hidden = !todoistVerbunden();
+  $("kalTag").value = kalenderTag;
   const a = ablaufFuer(kalenderTag);
   zeitleisteZeichnen(a);
   // Als Dauer gesagt, nicht als Minutenzahl: "975 Minuten" rechnet jeder
@@ -6058,6 +6071,7 @@ function renderKalender() {
   essenZeichnen(kalenderTag);
 
   fuelleListe("kalHinweise", a.hinweise.map((h) => ({ titel: h, sub: "", seite: "" })), "Nichts Auffälliges.");
+  $("kalHinweisBox").hidden = !a.hinweise.length;
 
   briefingZeichnen();
 
@@ -6066,8 +6080,9 @@ function renderKalender() {
     titel: `${WEEKDAYS[v.weekday]} ${v.startsAt} ${v.titel}`,
     sub: `${v.minutes} Minuten, ${v.vorkommen} mal im Kalender`,
     seite: "",
-  })), "Noch keine Einheit, die sich regelmässig wiederholt.");
+  })), "Noch keine Einheit, die sich regelmäßig wiederholt.");
   $("btnPlanUebernehmen").hidden = vorschlag.length === 0;
+  $("planVorschlagBox").hidden = vorschlag.length === 0;
   kalenderUi?.zeichnen({ behalten: true });
 }
 

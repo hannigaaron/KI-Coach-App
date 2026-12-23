@@ -7131,3 +7131,29 @@ Dezember 2026, auf Wunsch des Nutzers: sind zwei Nächte in Folge schlechter als
 Zwei Wege. Ist die App offen oder wird sie geöffnet, rechnet sie nach jedem Abgleich mit Health und schreibt den Hinweis in den Chat: "Ich habe deinen Schlaf analysiert", "Ich glaube, es liegt daran", "Probier mal", einmal je letzter Nacht. Ist sie zu, weckt iOS `SchlafWache.swift` über die Hintergrundlieferung für Schlaf. Dort steht jetzt `zweiSchlechte`: dieselbe Regel in Swift, auf den Schlafminuten aus Health. Trifft sie zu, kommt statt "Deine Nacht ist da" die Mitteilung "Ich habe deinen Schlaf analysiert" (Art `schlafanalyse`), nie beide. Ein Tipp öffnet den Chat, `impulsOeffnen` rechnet die Ursache und schreibt sie hinein.
 
 Die Mitteilung trägt die Ursache nicht. Essen und Training der Abende liegen nur in der Web Ansicht, der Hintergrundlauf in Swift sieht sie nicht, und eine zweite Rechnung dort liefe nach drei Monaten anders. Deshalb kommt die Ursache beim Tipp. Weil Swift und Kern dieselbe Schwelle getrennt führen, antwortet die App auf den Tipp auch dann, wenn sie anders rechnet und nichts findet. Ungeprüft: das Swift ist nicht kompiliert, ob iOS die App in der Nacht weckt, entscheidet iOS, und ob "Schlaf" in Health die Phasen so zählt wie `schlafMinuten` in der Web Ansicht (alles außer Wach und im Bett) ist nicht verglichen.
+
+## Aufgeräumt: jede Sache steht einmal
+
+Der Nutzer will die App auf ihre Kernthemen reduzieren: Schlaf, Training,
+Gespräch, Essen mit Rezepten, Tagesplanung, Briefing morgens und abends,
+Check-ins, Fortschritt, Life Balance Board. Zwei Prüfungen, eine am Code und
+eine als neuer Nutzer, fanden dasselbe: die Funktionen stimmen, aber vieles
+steht doppelt, und Einrichtung steht im Alltag im Weg.
+
+- **Verbindungen stehen im Profil.** Kalender, Todoist, Apple Health lagen
+  unter dem Tagesraster im Kalender. Dort steht noch ein Knopf mit
+  `data-pf-direkt="verbindungen"`. `verbindungenZeichnen()` in `app.js` füllt
+  den Teil, wenn das Profil öffnet.
+- **Heute** zeigt Essen, dann Bewegung, dann Gewicht. Tagesnutzung,
+  Zeitverteilung und die nächsten Erinnerungen stehen unsichtbar im Dokument,
+  weil die Zeichenfunktionen ihre Kennungen brauchen. Zu sehen sind sie unter
+  Balance und im Profil.
+- **Balance** hat ein Netz, einen Hinweis, einen Schritt und die Stunden gegen
+  das Ziel. Wochenziele und der Ring liegen zugeklappt darunter. Steht oben
+  der Hinweis aus vier Wochen, nennt die Karte darunter nur den Schritt: zwei
+  Prozentzahlen über zwei Zeiträume lasen sich als Widerspruch.
+- **Schlaf** ist ein eigener Menüpunkt unter Training. Ohne Phasen steht die
+  Dauer gross oben, mit dem Abstand zum eigenen Schnitt.
+- **Leere Blöcke erscheinen nicht.** "Was auffällt", "Trainierst du immer
+  dann?" und "Zusammenhänge" gibt es nur, wenn etwas drinsteht.
+- **Keine Sätze darüber, wie die App rechnet**, ausser hinter dem Info Zeichen.

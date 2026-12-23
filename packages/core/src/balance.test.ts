@@ -241,7 +241,7 @@ test("empfohlen wird der Bereich, der gemessen am Ziel am weitesten zurückliegt
   const e = balanceEmpfehlung({ balance: b });
   assert.equal(e.bereich, "me_time");
   assert.ok(e.befund.includes("Me Time"));
-  assert.ok(e.schritt.includes("Blockier dir"));
+  assert.ok(e.schritt.includes("Minuten ein für"));
 });
 
 test("bei null Minuten steht nicht dreimal null im Satz", () => {
