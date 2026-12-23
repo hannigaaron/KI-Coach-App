@@ -6832,10 +6832,10 @@ App, und der Nutzer schickt die Frage nochmal.
 
 ## Der Chat
 
-Beide Seiten stehen in einer Sprechblase, Dezember 2026, auf Wunsch des Nutzers
-nach dem Vorbild der Werbebilder. Bis dahin stand die Antwort ohne Blase auf dem
-Grund. Die eigene Nachricht ist gedecktes Blau, die Antwort eine ruhige Fläche
-(`--blase-ich-*`, `--blase-er-*`, je Modus), die spitze Ecke zeigt, wer spricht.
+Auch die Antwort steht in einer Sprechblase, Dezember 2026, auf Wunsch des Nutzers
+nach dem Vorbild der Werbebilder (`--blase-er-*`, je Modus). Bis dahin stand sie
+ohne Blase auf dem Grund. Die eigene Nachricht sieht aus wie vorher, das hat er
+ausdrücklich so gewollt: nicht an die Werbebilder angleichen.
 Ein kurzer Satz bekommt eine kleine Blase, Tabellen, Karten und Knöpfe die ganze
 Breite.
 
