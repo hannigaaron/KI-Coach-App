@@ -1,4 +1,4 @@
-/* Die fünfzehn Bilder für Instagram, 1080 x 1350: node tools/spot/bilder.cjs, ergibt aus/daevo-bild-<n>-<name>.png */
+/* Die Bilder für Instagram, 1080 x 1350: node tools/spot/bilder.cjs [neu], mit "neu" nur 16 bis 35, ergibt aus/daevo-bild-<n>-<name>.png */
 const { chromium } = require("playwright");
 const http = require("http"), fs = require("fs"), path = require("path");
 const WURZEL = path.join(__dirname, "../..");
@@ -14,6 +14,9 @@ const NAMEN = ["keine-zeit", "ein-satz", "eine-app", "lebensbereiche", "heute", 
   const d = await p.evaluate(() => { const c = document.createElement("canvas"); c.width = 1100; c.height = 1240; const x = c.getContext("2d"); dMalen(x, { ox: 550, oy: 620, m: 1.36, t: 3, amp: 10, korn: 1.15 }); return c.toDataURL().split(",")[1]; });
   fs.writeFileSync(path.join(__dirname, "aus/d.png"), Buffer.from(d, "base64"));
   await p.goto(`http://localhost:${server.address().port}/tools/spot/bilder.html`); await p.evaluate(() => document.fonts.ready);
-  for (const [i, n] of NAMEN.entries()) await p.locator(`#b${i + 1}`).screenshot({ path: path.join(__dirname, "aus", `daevo-bild-${i + 1}-${n}.png`) });
+  await p.evaluate(() => Promise.all([...document.images].map((i) => i.decode().catch(() => console.log("Bild fehlt", i.src)))));
+  const neu = await p.evaluate(() => [...document.querySelectorAll(".bild[data-name]")].map((e) => [e.id.slice(1), e.dataset.name]));
+  for (const [nr, n] of neu) await p.locator(`#b${nr}`).screenshot({ path: path.join(__dirname, "aus", `daevo-bild-${nr}-${n}.png`) });
+  if (process.argv[2] !== "neu") for (const [i, n] of NAMEN.entries()) await p.locator(`#b${i + 1}`).screenshot({ path: path.join(__dirname, "aus", `daevo-bild-${i + 1}-${n}.png`) });
   await b.close(); server.close();
 })();

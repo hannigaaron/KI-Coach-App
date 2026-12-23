@@ -9,7 +9,7 @@ const strom = telefon(); const FARBEN = [["#7a2d4e", "#2a1230"], ["#2c5a78", "#0
 const clips = Array.from({ length: 26 }, (_, i) => { const e = document.createElement("div"), [a, b] = FARBEN[i % 6]; e.style.cssText = `position:absolute;left:0;top:0;width:390px;height:844px;background:radial-gradient(90% 60% at ${20 + zufall() * 60}% ${20 + zufall() * 50}%,${a},${b})`;
   e.innerHTML = `<div style="position:absolute;right:16px;bottom:150px;display:grid;gap:22px">${'<div style="width:40px;height:40px;border-radius:50%;background:rgba(255,255,255,.22)"></div>'.repeat(4)}</div><div style="position:absolute;left:18px;bottom:96px;width:${150 + zufall() * 90}px;height:13px;border-radius:9px;background:rgba(255,255,255,.4)"></div><div style="position:absolute;left:18px;bottom:68px;width:${190 + zufall() * 70}px;height:11px;border-radius:9px;background:rgba(255,255,255,.2)"></div><div style="position:absolute;left:50%;top:46%;margin:-38px;width:76px;height:76px;border-radius:50%;background:rgba(255,255,255,.14);display:grid;place-items:center"><div style="margin-left:7px;border:solid transparent;border-width:17px 0 17px 27px;border-left-color:rgba(255,255,255,.75)"></div></div>`; strom.schirm.append(e); return e; });
 const uhr = strom.status("23:41"); uhr.parentElement.style.zIndex = 3; uhr.parentElement.style.background = "none";
-const schl = telefon(), schlL = schl.lang("lang-schlafseite", 1900); schl.status("7:10");
+const schl = telefon(); schl.ebene("neu-abend"); schl.status("21:40");
 
 const grossUhr = (t) => { const b = t / B, m = lauf(b, [[0, [23 * 60 + 41]], [3, [24 * 60 + 26]], [6, [25 * 60 + 12]], [9.6, [26 * 60 + 38]]].map(([x, v]) => [x, v, (k) => k]))[0]; const h = Math.floor(m / 60) % 24; return `${h}:${String(Math.floor(m % 60)).padStart(2, "0")}`; };
 const q = { px: hoch ? 116 : 128, x: hoch ? W / 2 : W * .085, y: hoch ? H * .19 : H * .6, mitte: hoch };
@@ -34,7 +34,7 @@ function zeige(t) {
   stellen(strom, tief ? [X, (hoch ? H * .2 : 0) + (1 - k) * 300 * E, (hoch ? 1.42 : 1.1) * (1 + b * .012), 4, hoch ? Math.sin(b * .5) * 4 : -14 + b * .5, Math.sin(b * .7) * 1.2] : [0, 0, 1], tief ? k * (1 - ab) : 0);
   sctx.clearRect(0, 0, W, H);
   if (tief) wort(sctx, grossUhr(t), hoch ? W / 2 : W * .085, hoch ? H * .3 : H * .36, hoch ? 170 : 230, { farbe: "255,214,214", hell: teil(b, .1, .6) * (1 - ab), fett: 300, links: !hoch, eng: -.05 });
-  auftritt(schl, t, T(14), T(19.6), 1); schlL(560 * sanft(teil(b, 15.6, 19.2)));
+  auftritt(schl, t, T(14), T(19.6), 1);
   // Der Schlafindex, Bogen für Bogen wie in der App
   if (b > 19.8 && b < 26.4) {
     const x = hoch ? W / 2 : W * .71, y = hoch ? H * .56 : H * .5, r = (hoch ? 330 : 290) * E, dick = 38 * E, weg = rein(teil(b, 25.2, 26.2)), s = 1 + weg * 1.2; let von = .012, summe = 0;

@@ -144,7 +144,31 @@ const orte = { orbs: [], block: null };
     }),
   ]);
 
+  // Der neue Look in der App: Sonnenaufgang im Briefing, Abendroutine, Tag als Ring und Band, Rezeptkarte
+  const ruhe = (p, ms = 2600) => p.waitForTimeout(ms);
+  const vollerTag = (p) => p.evaluate(async () => {
+    const { store } = await import("/js/storage.js"); const k = store.getKalender(), z = (h, m) => new Date(2026, 11, 22, h, m).getTime();
+    for (const [titel, a, b] of [["Krafttraining", [17, 30], [18, 45]], ["Me Time", [20, 0], [21, 30]]]) k.termine.push({ ...k.termine[0], uid: titel, eid: titel, titel, ort: "", von: z(...a), bis: z(...b), ganztags: false, daevo: true });
+    store.setKalender(k);
+  });
+  const runde3 = () => Promise.all([
+    (async () => { const { p, bild, geh } = await neu("06:40", 844); await vollerTag(p); await geh("tag"); await p.evaluate(() => document.querySelector("#btnBriefingMorgen").click()); for (const i of [1, 2, 3]) { if (i > 1) await p.mouse.click(330, 500); await p.clock.runFor(1200); await ruhe(p); await bild(`neu-morgen-${i}`); } })(),
+    (async () => { const { p, bild, geh } = await neu("21:40", 844); await vollerTag(p); await geh("checkin"); await p.evaluate(() => window.daevoAbend?.()); await p.clock.runFor(800); await p.evaluate(() => [...document.querySelectorAll("button")].find((x) => /Abendroutine|Schlafroutine/.test(x.textContent) && x.offsetParent)?.click()); await p.clock.runFor(1500); await ruhe(p); await bild("neu-abend"); })(),
+    (async () => { const { p, bild, geh } = await neu("20:15", 844); await vollerTag(p); await geh("tag"); await p.evaluate(() => document.querySelector("#btnBriefingAbend").click()); for (const i of [1, 2, 3]) { if (i > 1) await p.mouse.click(330, 500); await p.clock.runFor(1200); await ruhe(p); await bild(`neu-abend-${i}`); } })(),
+    (async () => { const { p, bild, geh } = await neu("12:20", 1400); await vollerTag(p); await geh("kalender"); await ruhe(p); await bild("neu-ring"); await geh("tag"); await ruhe(p); await bild("neu-band"); })(),
+    // Derselbe Rest wie im Film: rund 700 kcal am Abend, dann blättern bis zum Hähnchen Curry
+    (async () => {
+      const { p, bild, geh } = await neu("18:40", 1400); await geh("rezepte"); await ruhe(p, 800);
+      const offen = await p.evaluate(() => Number(document.querySelector("#rzRest b").textContent.replace(/\D/g, "")));
+      await p.evaluate(async (n) => { const { store, todayIso } = await import("/js/storage.js"); const d = store.getDay(todayIso()); d.meals.push({ id: "film", text: "Mittag", at: "13:00", source: "hand", feeling: null, entries: [{ name: "Bowl mit Lachs", quantity: "1 Portion", kcal: n, proteinG: 30, fatG: 20, carbsG: 60 }] }); store.setDay(todayIso(), d); }, offen - 700);
+      await geh("assistant", 400); await geh("rezepte"); await ruhe(p, 800); await p.evaluate(() => [...document.querySelectorAll('[data-view="rezepte"] button')].find((x) => x.textContent.trim() === "Abend")?.click()); await ruhe(p, 500);
+      for (let i = 0; i < 40 && !/Hähnchen Curry/.test(await p.textContent("#rzKarte h2")); i++) { await p.evaluate(() => document.querySelector("#rzWeiter").click()); await p.clock.runFor(200); }
+      console.log(await p.textContent("#rzRest"), "|", await p.textContent("#rzKarte h2")); await ruhe(p, 1200); await bild("neu-rezepte");
+    })(),
+  ]);
+
   // Ein Name hinter dem Befehl nimmt nur diesen Teil neu auf
+  if (process.argv[2] === "runde3") { await runde3(); await b.close(); server.close(); return; }
   if (process.argv[2] === "runde2") { await runde2(); await b.close(); server.close(); return; }
   if (process.argv[2] === "antworten") { await antworten(); await b.close(); server.close(); return; }
   await Promise.all([antworten(), gespraech(), heute(), rest(), woche(), lang(), morgens()]);

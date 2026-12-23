@@ -5,12 +5,12 @@
 const B = 60 / 96, T = (b) => b * B;
 ctaWort.textContent = "Starte wacher";
 const himmel = document.createElement("div"); himmel.style.cssText = "inset:0"; $("buehne").insertBefore(himmel, raum);
-const tels = [1, 2, 3].map((n) => { const x = telefon(); x.ebene(`briefing-${n}`); x.status("6:40"); return x; });
+const tels = [1, 2, 3].map((n) => { const x = telefon(); x.ebene(`neu-morgen-${n}`); x.status("6:40"); return x; });
 const m = { x: W / 2, y: H / 2, mitte: true }, unten = { x: W / 2, y: H * (hoch ? .15 : .115), mitte: true };
 const SAETZE = [
   satz(["Guten _*Morgen.*_"], { ab: T(2), bis: T(6), px: hoch ? 128 : 170, x: W / 2, y: H * (hoch ? .6 : .67), mitte: true, schritt: .18 }),
   satz(["Kein *Scrollen.*"], { ab: T(7) - .05, bis: T(8.8), px: hoch ? 134 : 180, ...m }), satz(["Kein *Grübeln.*"], { ab: T(9.5) - .05, bis: T(11.3), px: hoch ? 134 : 180, ...m }),
-  satz(["Was heute *ansteht.*"], { ab: T(12), bis: T(16), px: hoch ? 98 : 104, ...unten }), satz(["Was zuerst *zählt.*"], { ab: T(16.6), bis: T(20), px: hoch ? 98 : 104, ...unten }), satz(["Wann du _*frei*_ hast."], { ab: T(20.6), bis: T(25.2), px: hoch ? 98 : 104, ...unten }),
+  satz(["Was zuerst *zählt.*"], { ab: T(12), bis: T(16), px: hoch ? 98 : 104, ...unten }), satz(["Wann du _*frei*_ hast."], { ab: T(16.6), bis: T(20), px: hoch ? 98 : 104, ...unten }), satz(["Was heute *ansteht.*"], { ab: T(20.6), bis: T(25.2), px: hoch ? 98 : 104, ...unten }),
   satz(hoch ? ["Erst wissen.", "Dann _*losgehen.*_"] : ["Erst wissen. Dann _*losgehen.*_"], { ab: T(25.8), bis: T(28), px: hoch ? 124 : 126, ...m }),
 ];
 function zeige(t) {

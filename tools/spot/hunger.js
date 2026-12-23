@@ -4,18 +4,19 @@
  * mit den Nährwerten der App überein, ausgesucht wird nach Zahlen.
  */
 const B = 60 / 122, T = (b) => b * B;
-const alle = STOFF.rezepte;
+// Zwei ältere Fotos haben einen hellen Grund und fielen aus der Wand heraus
+const alle = STOFF.rezepte.filter((r) => !["spaghetti-bolognese", "garnelen-reispfanne"].includes(r.id));
 const WAHL = [["lachs-kartoffeln", "Zu lang."], ["overnight-oats-vegan", "Zu wenig Protein."], ["lachs-zitronen-pasta", "Zu viel."], ["haehnchen-curry-reis", "Passt."]].map(([id, t]) => [gericht(id), t]);
 const hinten = ebene(raum), schatten = ebene(raum), vorn = ebene(raum, 1700);
 const wand = wandAus(hinten, alle.map((r) => `rezepte/${r.id}.jpg`), { spalten: hoch ? 7 : 11, b: 300 * E, h: 225 * E });
 const KB = (hoch ? 880 : 800) * E, karten = WAHL.map(([r]) => foto(vorn, `rezepte/${r.id}.jpg`, { b: KB, h: KB * (hoch ? 1.12 : .74), titel: r.name, unter: `${r.minuten} Minuten · ${r.kcal} kcal · ${r.protein} g Protein`, px: hoch ? 50 : 42, r: 56 }));
 const siegel = WAHL.map(([, t], i) => { const e = document.createElement("div"); e.textContent = t; e.style.cssText = `position:absolute;left:50%;top:${26 * E}px;transform:translateX(-50%);white-space:nowrap;font-weight:600;letter-spacing:-.03em;font-size:${54 * E}px;padding:${14 * E}px ${36 * E}px;border-radius:99px;${i === 3 ? "background:#96d8f0;color:#07131a" : "background:#e2566c;color:#fff"}`; karten[i].append(e); return e; });
-const rez = telefon(), rezL = rez.lang("lang-rezepte"); rez.status("18:40");
+const rez = telefon(), rezL = rez.lang("neu-rezepte"); rez.status("18:40");
 const oben = { x: W / 2, y: hoch ? H * .15 : H * .115, mitte: true };
 const SAETZE = [
   satz(hoch ? ["Was koche", "ich _*heute?*_"] : ["Was koche ich _*heute?*_"], { ab: .05, bis: T(5.4), px: hoch ? 176 : 190, x: W / 2, y: H / 2, mitte: true, je: [.02, T(1), T(2), T(3)] }),
   satz(["Noch *700 kcal* offen."], { ab: T(6), bis: T(15.4), px: hoch ? 78 : 74, ...oben }),
-  erklaeren({ ab: T(16) - .05, bis: T(23.4), seite: 1, zeilen: ["daevo kennt", "deinen _*Rest.*_"], unter: ["Kalorien, Protein und Zeit.", "Du siehst nur, was passt."] }),
+  erklaeren({ ab: T(16) - .05, bis: T(23.4), seite: 1, zeilen: ["daevo kennt", "deinen _*Rest.*_"], unter: ["Kalorien, Protein und Zeit.", "daevo schlägt vor, was passt."] }),
   satz(["_*77*_ *Gerichte.*"], { ab: T(25), bis: T(31.4), px: hoch ? 156 : 210, x: W / 2, y: H * .47, mitte: true }),
   satz(["Mit Zutaten und Nährwerten."], { ab: T(26.5), bis: T(31.4), px: hoch ? 58 : 62, x: W / 2, y: H * .47 + (hoch ? 140 : 170) * E, mitte: true, schritt: .04 }),
 ];
