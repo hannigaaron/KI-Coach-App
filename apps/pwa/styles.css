@@ -1342,6 +1342,9 @@ img.only-light { display: none; }
  */
 .msg-text .cp { margin: 0 0 var(--s-3); }
 .msg-text .cp:last-child { margin-bottom: 0; }
+/* Quellen: ganz unten, ganz klein. Im Satz stehen sie nie. */
+.msg-text .cq { margin: var(--s-3) 0 0; font-size: 11px; line-height: 1.4; color: var(--muted); }
+.quelle { display: block; margin-top: 6px; font-size: 11px; line-height: 1.4; color: var(--muted); }
 .msg-text .ct, .msg-text .cl { margin: var(--s-1) 0 var(--s-4); }
 .msg-text .ct {
   width: 100%; border-collapse: collapse; white-space: normal;

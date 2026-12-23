@@ -22,7 +22,9 @@ test("kurzer Schlaf allein nimmt etwas zurück und nennt die Quelle", () => {
   assert.equal(an.stufe, "reduziert");
   assert.equal(an.reserveZusatz, 1);
   assert.match(an.gruende[0]!, /5 Stunden 20 Minuten Schlaf/);
-  assert.match(an.gruende[0]!, /Craven/);
+  assert.doesNotMatch(an.gruende.join(" "), /Craven/, "eine Quelle steht nie im Satz");
+  const zeilen = anpassungText(an, KRAFT, "Ein Zusatz.").split("\n");
+  assert.equal(zeilen.at(-1), "Quelle: Craven und andere 2022", "sondern als letzte Zeile");
 });
 
 test("schlechte Qualität zählt auch bei langer Nacht", () => {

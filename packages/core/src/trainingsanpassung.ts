@@ -83,6 +83,8 @@ export interface Anpassung {
   maxMinuten: number | null;
   /** Jede Zeile mit der Zahl, auf der sie beruht. */
   gruende: string[];
+  /** Belege dazu. Sie stehen klein am Ende, nie im Satz. */
+  quellen: string[];
   /** Konkrete Anweisungen für die geplante Einheit. */
   anweisungen: string[];
 }
@@ -96,6 +98,7 @@ const STUFEN: Record<Stufe, { volumen: number; reserve: number }> = {
 
 export function trainingAnpassen(e: AnpassungsEingabe): Anpassung {
   const gruende: string[] = [];
+  const quellen: string[] = [];
   let signale = 0;
 
   const schlafMin = zahl(e.schlafMinuten);
@@ -109,7 +112,8 @@ export function trainingAnpassen(e: AnpassungsEingabe): Anpassung {
     if (kurz) teile.push(`${dauer(schlafMin!)} Schlaf`);
     if (schlecht) teile.push(`Schlafqualität ${qualitaet} von 10`);
     if (gesagtSchlaf && !kurz && !schlecht) teile.push("Du hast gesagt, dass du schlecht geschlafen hast");
-    gruende.push(`${teile.join(", ")}. Nach kurzem Schlaf sinkt die Leistung messbar, Craven und andere 2022.`);
+    gruende.push(`${teile.join(", ")}. Nach kurzem Schlaf sinkt die Leistung messbar.`);
+    quellen.push("Craven und andere 2022");
   }
 
   const stress = zahl(e.stress);
@@ -117,7 +121,8 @@ export function trainingAnpassen(e: AnpassungsEingabe): Anpassung {
   if (hoch || e.angaben?.gestresst === true) {
     signale += 1;
     const wert = hoch ? `Stress ${Math.round(stress!)} von 100` : "Du hast gesagt, dass du gestresst bist";
-    gruende.push(`${wert}. Mit hohem Stress erholt sich die Muskulatur langsamer, Stults-Kolehmainen und Bartholomew 2012.`);
+    gruende.push(`${wert}. Mit hohem Stress erholt sich die Muskulatur langsamer.`);
+    quellen.push("Stults-Kolehmainen und Bartholomew 2012");
   }
 
   if (signale === 0 && e.bereitschaft?.urteil === "runterfahren") {
@@ -143,6 +148,7 @@ export function trainingAnpassen(e: AnpassungsEingabe): Anpassung {
     reserveZusatz: reserve,
     maxMinuten,
     gruende,
+    quellen,
     anweisungen: anweisungen(stufe, e.geplant ?? null, maxMinuten),
   };
 }
@@ -183,12 +189,14 @@ function anweisungen(stufe: Stufe, geplant: GeplanteEinheit | null, maxMinuten: 
 }
 
 /** Die Anpassung in Worten. Der Hinweis auf die Regel steht immer dabei. */
-export function anpassungText(an: Anpassung, geplant?: GeplanteEinheit | null): string {
+export function anpassungText(an: Anpassung, geplant?: GeplanteEinheit | null, zusatz?: string): string {
   const zeilen: string[] = [];
   const titel = { normal: "Heute ohne Anpassung.", reduziert: "Heute etwas zurücknehmen.", leicht: "Heute deutlich leichter." }[an.stufe];
   zeilen.push(titel);
   if (geplant) zeilen.push(`Geplant: ${ARTNAME[geplant.art]}, ${geplant.minuten} Minuten, aus ${geplant.quelle}.`);
-  if (an.gruende.length) {
+  if (an.gruende.length === 1) {
+    zeilen.push(`Warum: ${an.gruende[0]}`);
+  } else if (an.gruende.length) {
     zeilen.push("Warum:");
     for (const g of an.gruende) zeilen.push(`- ${g}`);
   } else {
@@ -199,6 +207,8 @@ export function anpassungText(an: Anpassung, geplant?: GeplanteEinheit | null): 
   if (an.stufe !== "normal") {
     zeilen.push("Wie stark angepasst wird, ist eine Regel der App und keine Messung. Fühlst du dich beim Aufwärmen gut, darfst du hochgehen.");
   }
+  if (zusatz) zeilen.push(zusatz);
+  if (an.quellen.length) zeilen.push(`${an.quellen.length === 1 ? "Quelle" : "Quellen"}: ${an.quellen.join("; ")}`);
   return zeilen.join("\n");
 }
 

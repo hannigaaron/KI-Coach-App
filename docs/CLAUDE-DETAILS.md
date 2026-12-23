@@ -6847,6 +6847,12 @@ auch nach einer Korrektur in derselben Antwort stimmt. `essenskarteHtml` und
 fallen aus dem Text, jede Rückfrage bleibt. `text` bleibt vollständig, für Uhr,
 Vorlesen und Verlauf. Ältere Nachrichten haben keine Karte.
 
+Quellen stehen nie im Satz und nie in Klammern dahinter, Regel des Nutzers, Dezember
+2026: wenn sie sein müssen, ganz klein als letzte Zeile. Texte aus dem Kern enden mit
+"Quelle: ...", die Persona verlangt dasselbe, und `quellenTrennen` in `chat-format.js`
+rückt "(Craven et al., 2022)" um, falls das Modell es doch in den Satz schreibt.
+Vorgelesen werden Quellen nicht. In Erklärtexten der App steht dafür `.quelle` am Ende.
+
 Der Assistent steht auf einem Verlauf: oben der dunkle Grundton, unten das
 Logoblau, stark abgedunkelt. Der Verlauf endet in der eigenen Farbe, nicht in
 einer fremden.

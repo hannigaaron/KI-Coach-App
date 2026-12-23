@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { chatHtml, chatSprechbar, essenskarteHtml, textOhneKarte } from "./chat-format.js";
+import { chatHtml, chatSprechbar, essenskarteHtml, quellenTrennen, textOhneKarte } from "./chat-format.js";
 
 test("Übungszeilen werden eine Tabelle mit Sätzen, Wiederholungen und RIR", () => {
   const html = chatHtml("Training für heute steht.\n- Bankdrücken: 3 x 6-10, 2 in Reserve. Heute 82,5 kg\n- Dips: 3 x 6-10, 2 in Reserve");
@@ -69,4 +69,16 @@ test("eine eingetragene Mahlzeit steht als Karte da, der Satz dazu fällt weg", 
   assert.equal(textOhneKarte(`${satz} ${karte.rest}`, karte), "");
   assert.equal(textOhneKarte(`${satz} Wie viel Soße war dabei? ${karte.rest}`, karte), "Wie viel Soße war dabei?", "eine Rückfrage darf nie verschwinden");
   assert.equal(essenskarteHtml(undefined), "");
+});
+
+test("Quellen stehen nie im Satz, sondern klein am Ende, und werden nicht vorgelesen", () => {
+  const html = chatHtml("Schlaf zählt (Craven et al., 2022). Die Leistung sinkt, Watson und andere 2015.\n- Eins\n- Zwei\nQuelle: EFSA 2006\nGute Nacht.");
+  assert.match(html, /Schlaf zählt\. Die Leistung sinkt\./);
+  assert.match(html, /Gute Nacht\.<\/p><p class="cq">Quellen: Craven et al\., 2022; Watson und andere 2015; EFSA 2006<\/p>$/);
+  assert.doesNotMatch(chatSprechbar("Schlaf zählt (Craven et al., 2022).\nQuelle: EFSA 2006"), /Craven|EFSA/);
+  assert.deepEqual(quellenTrennen("Belegt (McNulty und andere 2020, Colenso-Semple 2023).").quellen, ["McNulty und andere 2020", "Colenso-Semple 2023"]);
+});
+
+test("ein Datum in Klammern ist keine Quelle", () => {
+  for (const t of ["Stand (Dezember 2026) gilt.", "Seit dem Marathon (Berlin 2024) läufst du mehr.", "Das war im Sommer, Juli 2025.", "Verletzt (Bandscheibenvorfall 2024)."]) assert.deepEqual(quellenTrennen(t), { text: t, quellen: [] });
 });

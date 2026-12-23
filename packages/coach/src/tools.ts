@@ -1153,7 +1153,7 @@ export const AGENT_TOOLS: ToolDefinition[] = [
     description:
       "Menstruationszyklus der Nutzerin: abrufen, Beginn oder Ende der Periode eintragen, Beschwerden des Tages " +
       "eintragen. Zyklustag, Phase, Vorhersage und die Trainingsempfehlung rechnet die App, nenn sie nur von hier. " +
-      "Nach Phase zu trainieren ist nicht belegt (McNulty 2020, Colenso-Semple 2023): passe das Training an die " +
+      "Nach Phase zu trainieren ist nicht belegt: passe das Training an die " +
       "Beschwerden an, nicht an die Phase. Die Vorhersage ist keine Messung und nicht zur Verhütung geeignet.",
     input_schema: {
       type: "object",

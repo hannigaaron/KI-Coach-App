@@ -1806,7 +1806,7 @@ function koerperHtml() {
     <details class="info-klapp"><summary>So rechnet daevo</summary><p class="fineprint">Einen Stresswert speichert Apple Health nicht, und Garmin, Oura und Whoop geben ihren nicht weiter.
       daevo leitet die Lage aus HRV, Ruhepuls, Atmung und Temperatur gegen deinen eigenen Schnitt der letzten 28 Tage ab.
       Eine niedrigere HRV und ein höherer Ruhepuls treten bei Stress, wenig Schlaf, viel Training und beginnenden Infekten
-      auf (Kim und andere 2018, Buchheit 2014). Das ist eine Ableitung und keine Messung.</p></details>`;
+      auf. Das ist eine Ableitung und keine Messung.<span class="quelle">Quellen: Kim und andere 2018; Buchheit 2014</span></p></details>`;
 }
 
 // Je Teil des Schlafindex eine Farbe aus der Familie der Schlafphasen, als
@@ -1924,10 +1924,10 @@ function renderSchlaf() {
     <div class="sl-zeilen">${zeilen}</div>
     ${koerperHtml()}
     <p class="fineprint">Gemessen von ${escapeHtml(n.quelle || "deiner Uhr")}, gelesen aus Apple Health. Uhren und Ringe erkennen Schlaf und
-      Wachsein recht gut, die Phasen deutlich ungenauer (de Zambotti und andere 2019). Der Schlafindex ist eine Regel
+      Wachsein recht gut, die Phasen deutlich ungenauer. Der Schlafindex ist eine Regel
       von daevo: Dauer gegen dein Ziel 50, Ruhe 20 (wie viel der Zeit im Bett du schläfst), Tief 15 und REM 15 Punkte. Das Ziel ist dein Plan aus
-      Schlafens und Aufstehzeit, nie unter sieben Stunden (Watson und andere 2015). Die üblichen Spannen, auf den Spuren als helles Band, sind
-      Richtwerte für junge Erwachsene nach Ohayon und andere 2004, keine Diagnose.</p>`;
+      Schlafens und Aufstehzeit, nie unter sieben Stunden. Die üblichen Spannen, auf den Spuren als helles Band, sind
+      Richtwerte für junge Erwachsene, keine Diagnose.<span class="quelle">Quellen: de Zambotti und andere 2019; Watson und andere 2015; Ohayon und andere 2004</span></p>`;
   inhalt.appendChild(rest);
 }
 
@@ -8285,7 +8285,7 @@ $("suAnalyse").addEventListener("click", () => {
   }
   const schlaf = suSchlafenszeit();
   $("suErgebnis").innerHTML = `<p class="su-text">${escapeHtml(ursachenText({ ...r, vorschlaege: [] }, schlaf)).replace(/\n/g, "<br>")}</p>`
-    + `<h3 class="su-klein">Zum Übernehmen</h3>${r.vorschlaege.map((v) => `<div class="su-vorschlag-zeile"><div><b>${escapeHtml(v.name)} ${escapeHtml(v.dosis)}</b><small>um ${escapeHtml(vorschlagZeit(v, schlaf))}, ${escapeHtml(v.wann)}. ${escapeHtml(v.belege)} ${escapeHtml(v.grenze)}</small></div><button type="button" class="ghost su-mini" data-su-uebernehmen="${v.id}">Übernehmen</button></div>`).join("")}`;
+    + `<h3 class="su-klein">Zum Übernehmen</h3>${r.vorschlaege.map((v) => `<div class="su-vorschlag-zeile"><div><b>${escapeHtml(v.name)} ${escapeHtml(v.dosis)}</b><small>um ${escapeHtml(vorschlagZeit(v, schlaf))}, ${escapeHtml(v.wann)}. ${escapeHtml(v.belege)} ${escapeHtml(v.grenze)}</small><small class="quelle">Quelle: ${escapeHtml(v.quelle)}</small></div><button type="button" class="ghost su-mini" data-su-uebernehmen="${v.id}">Übernehmen</button></div>`).join("")}`;
 });
 $("suErgebnis").addEventListener("click", (ev) => {
   const k = ev.target.closest("[data-su-uebernehmen]");

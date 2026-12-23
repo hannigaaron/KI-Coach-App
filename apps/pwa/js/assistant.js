@@ -1795,8 +1795,7 @@ export function trainingsanpassungText(angaben = {}, jetzt = Date.now()) {
     geplant,
     angaben: { schlechtGeschlafen: angaben.schlechtGeschlafen === true, gestresst: angaben.gestresst === true },
   });
-  const text = anpassungText(an, geplant);
-  return geplant ? text : `${text}\nIn deinem Profil steht für heute keine Einheit. Die Anweisungen gelten, falls du trotzdem trainierst.`;
+  return anpassungText(an, geplant, geplant ? undefined : "In deinem Profil steht für heute keine Einheit. Die Anweisungen gelten, falls du trotzdem trainierst.");
 }
 
 export function wochenplanTextFuer(jetzt = Date.now()) {

@@ -117,9 +117,35 @@ export function optionenAus(text) {
   return { text: sauber, optionen: [{ label: "Ja", text: "Ja" }, { label: "Nein", text: "Nein" }] };
 }
 
-/** Text einer Antwort als HTML, mit Aufzählungen als Tabelle. */
+// Eine Quelle mitten im Satz liest niemand mit, sie stört nur. Der Nutzer will
+// sie, wenn überhaupt, ganz klein am Ende. Das Modell soll sie dort hinschreiben,
+// und wo es "(Craven et al., 2022)" doch in den Satz setzt, rückt die App sie um.
+// Erkannt wird nur, was sicher ein Beleg ist: "und andere" oder "et al." mit
+// Jahr. "(Dezember 2026)" und "Anna und Ben 2024" bleiben stehen.
+const BELEG = "\\p{Lu}[\\p{L}-]+(?:,? et al\\.?|,? (?:und|&) (?:andere|anderen|Kollegen))?,? ?(?:19|20)\\d{2}";
+const SICHER = "\\p{Lu}[\\p{L}-]+,? (?:et al\\.?|(?:und|&) (?:andere|anderen|Kollegen)),? ?(?:19|20)\\d{2}";
+const IN_KLAMMERN = new RegExp(`\\s*\\((?=[^()]*${SICHER})(${BELEG}(?:\\s*[;,]\\s*${BELEG})*)\\)`, "gu");
+const NACH_KOMMA = new RegExp(`,\\s+(${SICHER})(?=[.!?]?(?:\\s|$))`, "gu");
+const QUELLZEILE = /^\s*(?:\*\*)?Quellen?(?:\*\*)?:(?:\*\*)?\s*(.+?)\s*$/;
+
+/** Trennt den Text von seinen Quellen: `{ text, quellen }`. */
+export function quellenTrennen(text) {
+  const quellen = [];
+  const merken = (q) => { for (const teil of q.split(/\s*;\s*/)) if (teil && !quellen.includes(teil)) quellen.push(teil); };
+  const zeilen = [];
+  for (const z of String(text ?? "").split("\n")) {
+    const m = QUELLZEILE.exec(z);
+    if (m) { merken(m[1]); continue; }
+    zeilen.push(z.replace(IN_KLAMMERN, (_, q) => { merken(q.replace(/(\d{4}),\s*/g, "$1; ")); return ""; })
+      .replace(NACH_KOMMA, (_, q) => { merken(q); return ""; }));
+  }
+  return { text: zeilen.join("\n").trimEnd(), quellen };
+}
+
+/** Text einer Antwort als HTML, mit Aufzählungen als Tabelle, Quellen klein am Ende. */
 export function chatHtml(text) {
-  const zeilen = ohneMarke(text).split("\n");
+  const { text: ohneQuellen, quellen } = quellenTrennen(ohneMarke(text));
+  const zeilen = ohneQuellen.split("\n");
   const teile = [];
   let absatz = [];
   const absatzFertig = () => {
@@ -148,12 +174,13 @@ export function chatHtml(text) {
     i++;
   }
   absatzFertig();
+  if (quellen.length) teile.push(`<p class="cq">${quellen.length === 1 ? "Quelle" : "Quellen"}: ${esc(quellen.join("; "))}</p>`);
   return teile.join("");
 }
 
 /** Für die Sprachausgabe: Tabellenzeilen als Sätze, ohne Striche. */
 export function chatSprechbar(text) {
-  return ohneMarke(text).split("\n")
+  return quellenTrennen(ohneMarke(text)).text.split("\n")
     .filter((z) => !TRENNER.test(z))
     .map((z) => z.replace(/\*\*/g, ""))
     .map((z) => (TABELLE.test(z) ? z.trim().replace(/^\||\|$/g, "").split("|").map((c) => c.trim()).filter(Boolean).join(", ") + "." : z))
