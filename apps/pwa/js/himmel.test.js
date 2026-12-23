@@ -40,7 +40,7 @@ test("Freie Zeit ist, was ab 45 Minuten zwischen den Blöcken liegt", () => {
 test("Der Ring zeigt in der Mitte, was läuft, sonst was gleich kommt, sonst die Wahl", () => {
   const b = [{ art: "schlaf", von: 0, bis: 420, titel: "Schlaf" }, { art: "arbeit", von: 420, bis: 900, titel: "Büro" }, { art: "essen", von: 720, bis: 750, titel: "Mittag <b>" }, { art: "training", von: 920, bis: 1000, titel: "Volleyball" }];
   assert.match(ringHtml(b, { jetzt: 730 }), /<small>Jetzt<\/small><b>Mittag &lt;b&gt;<\/b>/);
-  assert.match(ringHtml(b, { jetzt: 910 }), /<small>Gleich<\/small><b>Volleyball<\/b><span>ab 15:20, 1 h 20/);
+  assert.match(ringHtml(b, { jetzt: 910 }), /<small>Gleich<\/small><b style="font-size:20px">Volleyball<\/b><span>ab 15:20, 1 h 20/);
   assert.match(ringHtml(b, { jetzt: 910, gewaehlt: 1 }), /<b>Büro<\/b><span>8 h</);
   assert.ok(!/NaN|undefined/.test(ringHtml([], { jetzt: 10 })));
   assert.equal(dauerText(65), "1 h 05");

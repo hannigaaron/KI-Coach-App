@@ -6337,8 +6337,9 @@ function zeitleisteZeichnen(a = ablaufFuer(kalenderTag)) {
   const punkte = b.punkte;
   try { tagesringZeichnen(kalenderTag, punkte); } catch (e) { console.error(e); $("kalRing").innerHTML = ""; }
   const jetzt = kalenderTag === todayIso() ? naechsterPunkt(punkte, Date.now()) : -1;
+  const arten = new Map(tagesbloecke(kalenderTag, punkte).map((x) => [x.titel, x.art]));
   $("kalZeitleiste").innerHTML = zeitleisteHtml(punkte, {
-    jetzt, uhr: uhrzeit,
+    jetzt, uhr: uhrzeit, block: (p) => arten.get(p.titel),
     tausch: (p, zeit) => tauschKnopf(p.mahlzeit, p.titel, p.kcal, zeit).replace("Austauschen</button>", '<span class="kz-tausch-text">Austauschen</span></button>'),
   });
 }

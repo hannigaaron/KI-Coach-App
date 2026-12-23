@@ -5252,7 +5252,7 @@ button.kz-tag { flex: 1 0 44px; display: flex; flex-direction: column; align-ite
 .kz-leer { margin: var(--s-4) 0 0; color: var(--muted); font-size: 14px; }
 .kz-leiste { position: relative; list-style: none; margin: var(--s-4) 0 0; padding: 0; }
 .kz-leiste::before { content: ""; position: absolute; left: 61px; top: 8px; bottom: 8px; width: 2px; border-radius: 2px; background: var(--border); }
-.kz-punkt { position: relative; display: grid; grid-template-columns: 46px 14px 1fr; align-items: center; column-gap: 8px; margin-bottom: 10px; }
+.kz-punkt { position: relative; display: grid; grid-template-columns: 46px 14px minmax(0, 1fr); align-items: center; column-gap: 8px; margin-bottom: 10px; }
 .kz-punkt time { font-size: 14px; color: var(--muted); font-variant-numeric: tabular-nums; }
 .kz-dot { width: 10px; height: 10px; margin-left: 2px; border-radius: 50%; background: var(--brand); box-shadow: 0 0 0 3px var(--bg); }
 .kz-essen .kz-dot { background: var(--makro-fett); }
@@ -6175,7 +6175,7 @@ button.schlaf-tag { font-family: var(--schrift-text); letter-spacing: 0; }
 .tr-zeiger { stroke: var(--text); stroke-width: 3; stroke-linecap: round; pointer-events: none; }
 .tr-mitte { position: absolute; left: 50%; top: 50%; width: 47%; transform: translate(-50%, -50%); display: grid; gap: 5px; text-align: center; pointer-events: none; }
 .tr-mitte small { font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
-.tr-mitte b { font-size: 21px; font-weight: 600; line-height: 1.15; letter-spacing: -.02em; overflow-wrap: anywhere; color: color-mix(in srgb, var(--ton) 62%, var(--text)); display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.tr-mitte b { font-size: 21px; font-weight: 600; line-height: 1.15; letter-spacing: -.02em; color: color-mix(in srgb, var(--ton) 62%, var(--text)); display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
 .tr-mitte.tb-frei b { color: var(--text); }
 .tr-mitte span { font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
 .tr-legende { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 22px; margin: var(--s-5) auto 0; max-width: 340px; font-size: 14px; color: var(--muted); font-variant-numeric: tabular-nums; }
@@ -6203,3 +6203,12 @@ button.schlaf-tag { font-family: var(--schrift-text); letter-spacing: 0; }
 .tagesband.buehne { padding: var(--s-3) var(--s-3) var(--s-4); color: var(--text); }
 .tagesband.buehne .tb-spur { background: rgba(255,255,255,.05); box-shadow: none; }
 .tagesband.buehne .tb-spur em { background: #fff; box-shadow: 0 0 10px rgba(255,255,255,.6); }
+
+/* Zeitleiste: Punkt und Beschriftung in der Farbe des Rings, Tippflächen von 44 px. */
+.kz-punkt .kz-dot[class*="tb-"] { background: var(--ton); }
+.kz-punkt .kz-art[class*="tb-"] { color: color-mix(in srgb, var(--ton) 52%, var(--text)); white-space: nowrap; }
+button.kz-haken, .kz-text button.essen-tauschen { position: relative; }
+button.kz-haken::after { content: ""; position: absolute; inset: -12px; }
+.kz-text button.essen-tauschen::after { content: ""; position: absolute; inset: -11px -9px; }
+.tr-legende span { white-space: nowrap; }
+@media (max-width: 359px) { .kz-art { display: none; } .tr-legende { gap: 10px 14px; font-size: 13px; } }

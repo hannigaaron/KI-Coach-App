@@ -63,7 +63,12 @@ export function einfuehrungStarten({ zeigeAnsicht, schritte = EINFUEHRUNG_SCHRIT
   let ansicht = null;
   let beschaeftigt = false;
 
+  // Beendet mitten im Seitenwechsel: der wartende Schritt lief sonst weiter und
+  // öffnete danach noch eine Seite, die niemand wollte.
+  let zu = false;
   const ende = () => {
+    if (zu) return;
+    zu = true;
     ebene.remove();
     window.removeEventListener("resize", neuMessen);
     zeigeAnsicht("assistant");
@@ -120,11 +125,13 @@ export function einfuehrungStarten({ zeigeAnsicht, schritte = EINFUEHRUNG_SCHRIT
           // Der Wechsel zwischen Ansichten ist animiert. Gemessen wird erst,
           // wenn die neue Ansicht steht, sonst sitzt der Kreis daneben.
           await warte(320);
+          if (zu) return;
         }
         const el = zielElement(document.getElementById(s.ziel));
         if (!el) { ausgelassen++; continue; }
         el.scrollIntoView({ block: "center", behavior: "instant" });
         await warte(60);
+        if (zu) return;
         const r = el.getBoundingClientRect();
         if (r.width < 4 || r.height < 4) { ausgelassen++; continue; }
         setzen(el, s);

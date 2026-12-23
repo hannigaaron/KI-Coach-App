@@ -122,12 +122,14 @@ export function ringHtml(bloecke, { jetzt = null, gewaehlt = null } = {}) {
   const zahlen = [[0, 180, 10], [6, 353, 185], [12, 180, 359], [18, 7, 185]].map(([h, x, y]) => `<text x="${x}" y="${y}" class="tr-zahl">${h}</text>`).join("");
   const vor = gewaehlt === null && laeuft ? "Jetzt" : gewaehlt === null && naechster ? "Gleich" : uhrText(wahl.von) + " bis " + uhrText(wahl.bis);
   const nach = gewaehlt === null && laeuft ? `noch ${dauerText(wahl.bis - jetzt)}, bis ${uhrText(wahl.bis)}` : gewaehlt === null && naechster ? `ab ${uhrText(wahl.von)}, ${dauerText(wahl.bis - wahl.von)}` : dauerText(wahl.bis - wahl.von);
+  // Kein Wort wird getrennt: ein langes macht die Schrift kleiner.
+  const lang = Math.max(...wahl.titel.split(/[\s-]+/).map((w) => w.length));
   const zeiger = jetzt === null ? "" : `<path d="M${punkt(jetzt, 106)}L${punkt(jetzt, 150)}" class="tr-zeiger"/>`;
   const legende = ["schlaf", "arbeit", "termin", "essen", "training", "ich", "frei"].filter((a) => alle.some((b) => b.art === a))
     .map((a) => { const s = alle.filter((b) => b.art === a).reduce((n, b) => n + b.bis - b.von, 0); return `<span class="tb-${a}"><b>${NAME[a]}</b>${dauerText(s)}</span>`; }).join("");
   return `<div class="tagesring"><svg viewBox="-4 -6 368 372" role="group" aria-label="Dein Tag als Ring über 24 Stunden">
       <circle cx="180" cy="180" r="${RING.r}" class="tr-spur"/>${striche}${zahlen}
       ${reihenfolge.map((b) => `<path d="${stueck(b, RING.r, RING.dick)}" class="tr-stueck tb-${b.art}${b.i === wahl.i ? " an" : ""}" data-tr="${b.i}" tabindex="0" role="button" aria-label="${esc(`${b.titel}, ${uhrText(b.von)} bis ${uhrText(b.bis)}`)}" style="--i:${b.i}"/>`).join("")}${zeiger}</svg>
-      <div class="tr-mitte tb-${wahl.art}"><small>${esc(vor)}</small><b>${esc(wahl.titel)}</b><span>${esc(nach)}</span></div></div>
+      <div class="tr-mitte tb-${wahl.art}"><small>${esc(vor)}</small><b${lang > 9 ? ` style="font-size:${Math.max(12, Math.round(21 * 9.5 / lang))}px"` : ""}>${esc(wahl.titel)}</b><span>${esc(nach)}</span></div></div>
     <div class="tr-legende">${legende}</div>`;
 }
