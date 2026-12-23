@@ -17,7 +17,7 @@ const blockLicht = document.createElement("div"); blockLicht.style.cssText = "po
 
 const seitlich = { px: hoch ? 122 : 116, x: hoch ? W / 2 : W * .085, y: hoch ? H * .2 : H / 2, mitte: hoch, schritt: .11 };
 const SAETZE = [
-  satz(["Was kommt bei dir", "*zu kurz?*"], { ab: .25, bis: T(3.7), px: hoch ? 108 : 150, x: W / 2, y: H / 2, mitte: true, schritt: .12 }),
+  satz(["Was kommt bei dir", "*zu kurz?*"], { ab: .25, bis: T(3.2), px: hoch ? 108 : 150, x: W / 2, y: H / 2, mitte: true, schritt: .12 }),
   satz(["Erst der *Sport.*"], { ab: T(5) - .05, bis: T(6.7), ...seitlich }),
   satz(["Dann die *Familie.*"], { ab: T(7) - .05, bis: T(8.7), ...seitlich, px: hoch ? 112 : 98 }),
   satz(["Dann *du.*"], { ab: T(9) - .05, bis: T(10.7), ...seitlich }),
@@ -39,10 +39,10 @@ function zeige(t) {
   sctx.clearRect(0, 0, W, H);
   // Das Netz: erst voll, dann verliert es einen Bereich nach dem anderen, am Ende füllt es sich
   const N = { x: hoch ? W / 2 : W * .74, y: hoch ? H * .56 : H * .53, r: (hoch ? 360 : 360) * E, schrift: hoch ? 46 : 42 };
-  if (b > 3.6 && b < 13.4) {
+  if (b > 3.7 && b < 13.4) {
     const werte = BEREICHE.map((x, i) => mix(ANFANG[i] * raus(teil(b, 3.7 + i * .12, 4.7 + i * .12)), .1 + .02 * i, sanft(teil(b, x.aus, x.aus + 1.3))) + (i === 0 ? .2 * teil(b, 5, 12) : 0));
     BEREICHE.forEach((x) => { x.sicht = 1 - .72 * sanft(teil(b, x.aus + .2, x.aus + 1.4)); x.glut = b >= x.aus ? Math.exp(-(b - x.aus) * 2.4) : 0; });
-    netz(sctx, { ...N, r: N.r * mix(1, 1.05, teil(b, 4, 13)), bereiche: BEREICHE, werte, an: BEREICHE.map(() => 1), hell: teil(b, 3.6, 4.4) * (1 - teil(b, 12.6, 13.3)) });
+    netz(sctx, { ...N, r: N.r * mix(1, 1.05, teil(b, 4, 13)), bereiche: BEREICHE, werte, an: BEREICHE.map(() => 1), hell: teil(b, 3.7, 4.4) * (1 - teil(b, 12.6, 13.3)) });
   }
   if (b > 27.6 && b < 32.6) {
     BEREICHE.forEach((x, i) => { x.sicht = 1; x.glut = b >= 28 + i * .5 ? Math.exp(-(b - 28 - i * .5) * 1.4) : 0; });
