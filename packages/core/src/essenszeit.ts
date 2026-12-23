@@ -25,6 +25,8 @@ export interface Essenszeit {
   tageZurueck: number;
   /** HH:MM, oder null, wenn nur ein Tag genannt ist. */
   uhrzeit: string | null;
+  /** Von jetzt an zurück gerechnet, "vor zwei Stunden". `tageZurueck` zählt dann Kalendertage. */
+  relativ?: boolean;
   /** Das Wort, aus dem die Zeit stammt, für die Antwort. */
   grund: string | null;
 }
@@ -41,8 +43,18 @@ const FENSTER: Array<[RegExp, string, string]> = [
 const zwei = (n: number) => String(n).padStart(2, "0");
 
 /** Liest Tag und Zeit aus einem Satz. Null, wenn nichts davon dasteht. */
-export function essenszeitAus(satz: string): Essenszeit | null {
+export function essenszeitAus(satz: string, jetzt: Date = new Date()): Essenszeit | null {
   const t = foldUmlauts(String(satz ?? "").toLowerCase());
+  // "Vor zwei Stunden": von jetzt an zurück gerechnet, auch über Mitternacht.
+  const vor = /\bvor (?:etwa |ca |rund |gut |knapp )?(\d{1,3}(?:[.,]5)?|einer halben|einer|zwei|drei|vier|fuenf|sechs) (stunden?|std|minuten|min)\b/.exec(t);
+  if (vor) {
+    const n = ({ "einer halben": 0.5, einer: 1, zwei: 2, drei: 3, vier: 4, fuenf: 5, sechs: 6 } as Record<string, number>)[vor[1]!] ?? Number(vor[1]!.replace(",", "."));
+    const d = new Date(jetzt.getTime() - n * (vor[2]!.startsWith("min") ? 60000 : 3600000));
+    if (n * (vor[2]!.startsWith("min") ? 1 : 60) <= 20 * 60) {
+      const uhr = `${zwei(d.getHours())}:${zwei(d.getMinutes())}`;
+      return { tageZurueck: d.getDate() === jetzt.getDate() ? 0 : 1, uhrzeit: uhr, grund: `um ${uhr}`, relativ: true };
+    }
+  }
   let tageZurueck = 0;
   let tagGenannt = false;
   if (/\bvorgestern\b/.test(t)) { tageZurueck = 2; tagGenannt = true; }
@@ -69,4 +81,31 @@ export function essenszeitAus(satz: string): Essenszeit | null {
   if (!uhrzeit && fenster) { uhrzeit = fenster[1]; grund = fenster[2]; }
   if (!uhrzeit && !(tagGenannt && tageZurueck > 0)) return null;
   return { tageZurueck, uhrzeit, grund };
+}
+
+const WOCHENTAGE = ["sonntag", "montag", "dienstag", "mittwoch", "donnerstag", "freitag", "samstag"];
+
+/**
+ * Wie viele Tage ein erzählter Satz zurückliegt: 0 bis 14, `unklar` bei "letzte
+ * Woche" oder "neulich", null ohne Angabe.
+ *
+ * Für alles, was eingetragen wird. "Am Montag 60 Minuten laufen gewesen" stand
+ * am Mittwoch als Training von heute da. Ein Wochentag in der Vergangenheit ist
+ * sein letztes Vorkommen, der heutige Wochentag meint die Woche davor.
+ */
+export function tagZurueckAus(satz: string, jetzt: Date = new Date()): number | "unklar" | null {
+  const t = foldUmlauts(String(satz ?? "").toLowerCase());
+  if (/\bvorgestern\b/.test(t)) return 2;
+  if (/\bgestern\b|\bgestrig\w*\b|\bletzte nacht\b/.test(t)) return 1;
+  if (/\bheute\b/.test(t)) return 0;
+  const vor = /\bvor (\d{1,2}|zwei|drei|vier|fuenf|sechs|sieben|einem|einer|paar|ein paar|mehreren) (tag|tagen|woche|wochen)\b/.exec(t);
+  if (vor) {
+    const n = ({ einem: 1, einer: 1, zwei: 2, drei: 3, vier: 4, fuenf: 5, sechs: 6, sieben: 7 } as Record<string, number>)[vor[1]!] ?? Number(vor[1]);
+    const tage = n * (vor[2]!.startsWith("woche") ? 7 : 1);
+    return Number.isFinite(tage) && tage <= 14 ? tage : "unklar";
+  }
+  const wt = new RegExp(`\\b(${WOCHENTAGE.join("|")})(abend|morgen|mittag|nachmittag)?\\b`).exec(t);
+  if (wt) return (jetzt.getDay() - WOCHENTAGE.indexOf(wt[1]!) + 7) % 7 || 7;
+  if (/\b(letzte|vorige|vergangene)[nrs]? (woche|monat|wochenende)\b|\b(neulich|letztens|kuerzlich|damals)\b/.test(t)) return "unklar";
+  return null;
 }

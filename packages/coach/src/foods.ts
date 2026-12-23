@@ -343,6 +343,13 @@ export function findFood(text: string): FoodRef | null {
   if (words.length === 0) return null;
   let best: FoodRef | null = null;
   let bestLength = 0;
+  // Die Spracherkennung trennt Zusammengesetztes: "Süß Kartoffel" wurde Kartoffel,
+  // "Hafer Flocken" gar nichts.
+  for (let i = 0; i + 1 < words.length; i++) {
+    const zusammen = words[i]! + words[i + 1]!;
+    const food = /\d/.test(zusammen) ? undefined : INDEX.get(zusammen);
+    if (food && zusammen.length > bestLength) { best = food; bestLength = zusammen.length; }
+  }
   for (const [alias, food] of INDEX) {
     const aliasWords = alias.split(" ");
     if (containsSequence(words, aliasWords) && alias.length > bestLength) {
@@ -350,7 +357,34 @@ export function findFood(text: string): FoodRef | null {
       bestLength = alias.length;
     }
   }
-  return best;
+  if (best) return best;
+  // Mehrzahl auf n oder s: "2 Brezeln", "2 Wraps". Kein e, sonst wird aus Reise Reis.
+  const einzahl = words.map((w) => (w.length >= 5 ? w.replace(/[ns]$/, "") : w));
+  return einzahl.some((w, i) => w !== words[i]) ? einzahl.reduce<FoodRef | null>((f, w) => f ?? INDEX.get(w) ?? null, null) : null;
+}
+
+/**
+ * Das Lebensmittel bei genau einem falschen Buchstaben: "Magerquarck",
+ * "Brokoli". Nur lange Wörter und nur, wenn genau eines passt. Ein falsches
+ * Lebensmittel ist schlimmer als die Rückfrage.
+ */
+export function findFoodVertippt(text: string): FoodRef | null {
+  const treffer = new Set<FoodRef>();
+  for (const wort of normalize(text).split(" ")) {
+    if (wort.length < 7) continue;
+    for (const [alias, food] of INDEX) {
+      if (alias.length >= 7 && !alias.includes(" ") && einBuchstabeDaneben(wort, alias)) treffer.add(food);
+    }
+  }
+  return treffer.size === 1 ? [...treffer][0]! : null;
+}
+
+function einBuchstabeDaneben(a: string, b: string): boolean {
+  if (Math.abs(a.length - b.length) > 1 || a === b) return false;
+  let i = 0;
+  while (i < a.length && i < b.length && a[i] === b[i]) i++;
+  const [x, y] = [a.slice(i), b.slice(i)];
+  return x.slice(1) === y.slice(1) || x.slice(1) === y || x === y.slice(1);
 }
 
 // Wörter, die einen Namen beschreiben, ohne das Lebensmittel zu ändern.
