@@ -7166,7 +7166,7 @@ node tools/spot/aufnehmen.cjs                  # Bildschirme nach tools/spot/app
 tools/spot/blick.sh zeit 126 5 17 36           # Kontaktbogen, Zeiten in Schlägen
 node tools/spot/stuecke.mjs zeit               # Musik neu, nach einer Änderung am Ton
 tools/spot/bauen.sh zeit                       # beide Formate, Bild und Ton
-node tools/spot/bilder.cjs                     # fünf Bilder für Instagram, 1080 x 1350
+node tools/spot/bilder.cjs                     # fünfzehn Bilder für Instagram, 1080 x 1350
 ```
 
 Im Hochformat bleibt der Text unter den oberen elf Prozent und die Adresse über dem
