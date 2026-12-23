@@ -83,7 +83,7 @@ function zeige(t) {
   }
   reihen(REIGEN, t, T(24), T(4), T(44), { tief: hoch ? H * .15 : H * .32, gross: hoch ? 1.42 : 1.12 });
   for (const p of PAARE) { for (const f of p.text) f(t); auftritt(p.tel, t, T(p.ab + 4.15), T(p.ab + 11.3), p.seite, { zurueck: true, nah: p.nah[hoch ? 1 : 0], y: p.nah[hoch ? 3 : 2] }); }
-  schL(mix(195, 262, sanft(teil(b, 58, 62.5)))); rezL(mix(60, 190, sanft(teil(b, 69, 74.5)))); sorL(mix(842, 868, sanft(teil(b, 81, 86.5))));
+  schL(mix(195, 235, sanft(teil(b, 58, 62.5)))); rezL(mix(60, 190, sanft(teil(b, 69, 74.5)))); sorL(mix(262, 300, sanft(teil(b, 81, 86.5))));
   const bk = feder(teil(b, 93, 95)), glut = teil(b, 93, 93.3) * (1 - .5 * sanft(teil(b, 95, 98)));
   zeigen(block, teil(b, 93, 93.2)); block.style.transform = `translateX(${(1 - bk) * -190}px) scale(${mix(1.2, 1.04, bk)})`; blockLicht.style.opacity = .4 * glut;
   block.style.boxShadow = `0 0 ${70 * glut}px rgba(194,156,232,${.9 * glut}),0 0 0 1.5px rgba(194,156,232,${glut})`;
