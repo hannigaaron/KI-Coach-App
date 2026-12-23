@@ -796,7 +796,7 @@ test("eine Aufgabe mit Frist bekommt Titel, Datum und Dauer", () => {
 
 test("eine Frage nach Nährwerten antwortet aus der Tabelle oder sagt, dass es nicht drinsteht", () => {
   assert.match(naehrwertFrage("Wie viele Kalorien hat ein Ei?") ?? "", /kcal/);
-  assert.match(naehrwertFrage("Wie viele Kalorien hat ein Big Mac?") ?? "", /^Big Mac steht nicht/);
+  assert.match(naehrwertFrage("Wie viele Kalorien hat ein Big Mac?") ?? "", /^Big Mac kenne ich noch nicht/);
   assert.equal(naehrwertFrage("Wie viel Kreatin sollte ich nehmen?"), null);
 });
 

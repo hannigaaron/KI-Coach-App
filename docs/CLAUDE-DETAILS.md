@@ -3508,6 +3508,35 @@ Der Text läuft durch `foldUmlauts`, wie überall sonst im Regelpfad. `pattern`
 faltet seine Wörter, also muss die andere Seite mitgefaltet sein, sonst trifft
 "möchte" nie.
 
+## Passiert oder nicht, und worauf sich ein Satz bezieht
+
+`packages/coach/src/verstehen.ts`, Tests in `apps/pwa/js/verstehen.test.js` durch
+die ganze Kette mit `ask`. Über 500 gesprochene Sätze durch den Regelweg haben
+gezeigt: er erkannte Wörter, aber nicht, ob etwas passiert ist. "Morgen 45 min
+laufen", "hab heute nicht 60 Minuten trainiert" und "meine Schwester hat Pizza
+gegessen" standen alle im Tag.
+
+- `glaetten` richtet, was die Spracherkennung schreibt: die Anrede Davo weg,
+  "zweihundert" wird 200, "halb acht" 7:30 Uhr, "anderthalb" 1,5.
+- `tatsachen` urteilt je Satzteil: andere, verneint, hypothetisch, vorhaben,
+  gewohnheit, offen (gekauft, gekocht, bestellt). Nur der Rest wird eingetragen.
+- Der Wächter `bewacht` in `agent.ts` sitzt vor den fünf Aktionen, die in den Tag
+  schreiben, und nicht in den Zweigen. Ein neuer Zweig, der einträgt, ist damit
+  von selbst geschützt. Eine neue Aktion, die einträgt, gehört in `EINTRAGEND`.
+  Der Wächter gibt auch den Tag mit, `tagZurueckAus` im Kern: Training, Wasser
+  und Gewicht kannten vorher nur heute, auch im Werkzeug des Modells.
+- `anliegen` teilt einen Satz, wenn Verschiedenes drinsteht. Dafür läuft jeder
+  Teil einmal ohne Wirkung durch den Regelweg, `probe`.
+- `folgeAus` versteht kurze Sätze zur letzten Antwort: "lösch das wieder", "das
+  war gestern", "es waren 3", "und morgen?". Bezogen wird nur auf die Antwort
+  direkt davor. Danach wird gefragt und nichts gelöscht.
+- `regelweg` ist der alte Weg mit seinen Zweigen, `runOffline` der Eingang davor.
+
+Ein Vermerk wie "Mahlzeit korrigiert" steht nur noch da, wenn die Aktion etwas
+bewirkt hat, im Regelweg und beim Modell (`mitVermerk`). Training ohne genannte
+Dauer trägt das Modell nicht mehr mit einer erfundenen Stunde ein. Essen, das
+weiter zurückliegt als vorgestern, wird abgelehnt, statt still auf heute zu landen.
+
 ## Wenn das Netz während einer Antwort abreisst
 
 Im Betrieb kam eine lange Beschwerde an daevo mit "Ich komme gerade nicht

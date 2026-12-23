@@ -288,6 +288,7 @@ Abschnitte dort:
 - Eine Mahlzeit nachträglich ändern
 - Der Wochenrückblick
 - Ein Vorhaben ist kein Eintrag
+- Passiert oder nicht, und worauf sich ein Satz bezieht
 - Wenn das Netz während einer Antwort abreisst
 - Was der Coach zurückfragt, wenn nichts aufging
 - Sechs Posten gesagt, zwei eingetragen

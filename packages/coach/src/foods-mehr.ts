@@ -134,6 +134,8 @@ export const ALIAS_ZUSATZ: Record<string, string[]> = {
   haehnchenbrust: ["hühnchen", "hühnerfleisch", "hähnchenschnitzel", "hähnchenfilet", "chicken breast", "hähnchenschenkel"],
   putenbrust: ["putenschnitzel", "putenfilet", "putensteak"],
   lachs: ["lachsfilet"],
+  pizza: ["pizzen"],
+  bier: ["biere"],
   mischbrot: ["roggenbrot", "roggenmischbrot", "bauernbrot"],
   nudeln_gekocht: ["vollkornnudeln", "vollkornspaghetti", "reisnudeln", "tagliatelle", "fusilli", "makkaroni", "rigatoni", "farfalle", "bandnudeln", "linguine"],
   reis_gekocht: ["vollkornreis", "jasminreis", "basmatireis", "naturreis", "langkornreis"],
