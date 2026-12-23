@@ -2775,8 +2775,8 @@ fehlende Menge ist die übliche Portion.
 Sekunden hat im Betrieb mitten im Gedanken abgebrochen, zuletzt nach zwei
 Sekunden, als die native Erkennung nach fünf leeren Abschnitten aufgab.
 Jetzt endet eine Aufnahme nur, wenn der Nutzer sie beendet: Senden schickt
-ab, das Viereck hält an und legt den Text zum Korrigieren ins Feld, ein
-Tipp auf den Kreis schickt ebenfalls ab. Obergrenze 15 Minuten, damit ein
+ab, das Viereck oder ein Tipp auf den Kreis hält an und legt den Text zum
+Korrigieren ins Feld. Obergrenze 15 Minuten, damit ein
 vergessenes Mikrofon nicht den Akku leert.
 
 Endet die Erkennung von selbst, startet sie neu, ohne Zählgrenze. In langer
@@ -2803,6 +2803,31 @@ jeder Aufnahme dasteht, wird zur Tapete und liest niemand mehr.
 Wer sich verbessert, meint die letzte Fassung: "30 Gramm, ah nee, 40 Gramm Magerquark" ist 40 Gramm Magerquark. Die Marke (nee, nein, ah nee, ich meine, warte, doch) zählt nur mit einer Menge davor und einer Zahl dahinter, sonst wäre "ich habe doch Eier gegessen" eine Korrektur. Nennt die Verbesserung nur die Menge, bleibt das Lebensmittel, nennt sie eines, gilt das neue.
 
 Tempo: das Plugin wird alle 70 statt 120 Millisekunden abgefragt, die Erkennung läuft auf dem Gerät, wenn iOS es kann, und `SpeechTranscriber` meldet mit `.fastResults` früher, auf Kosten der Genauigkeit. Ungeprüft auf dem Gerät: `.fastResults` ist nicht kompiliert, hier gibt es kein Swift. Der Text steht beim Diktieren schon live im Feld, `onPartial`.
+
+### Regeln, die eine Prüfung mit nachgebauter Erkennung gebracht hat
+
+- **Ein Mikrofon.** `laufende` in `voice.js` kennt jede offene Aufnahme, ein
+  neuer Start hält die anderen an. Seitenwechsel und Hintergrund halten alles
+  an, der Text bleibt im Feld. Vorher lief es bis zu 15 Minuten unsichtbar.
+- **Kein Text geht verloren.** Endet die Erkennung mitten im Satz, wird das
+  Vorläufige übernommen. Ein Fehler oder die Obergrenze legt den Text ins Feld
+  und schickt ihn nicht ab. Steht schon etwas im Feld, hängt das Diktat an
+  (`chatVorher`). Das Mikrofon bleibt deshalb neben Senden stehen.
+- **Ein Tipp auf den Kreis hält an**, er schickt nicht mehr ab. Der Nutzer will
+  den Text sehen und ändern, bevor er rausgeht. Nur Freihand schickt ab.
+- **Weckwort aus bricht ab.** Vorher ging das zuletzt Mitgehörte als Nachricht
+  an den Coach.
+- **Vorlesen und Zuhören nie zugleich.** `mikrofonOffen()` sperrt das
+  Vorlesen, `sprechLauf` verhindert, dass das Ende einer unterbrochenen Ausgabe
+  das Mikrofon umschaltet.
+- **Selbstkorrektur** ersetzt nur ganze Wörter (aus "Schweinefilet" wurde
+  "Schw250 Grammefilet"), "doch" allein ist keine Korrektur, und nennt die
+  Verbesserung ein Lebensmittel von weiter vorn, gilt sie dort.
+- Freihand geht nach drei leeren Runden aus, das Weckwort nach zehn Minuten.
+
+Offen, nur auf dem Gerät prüfbar: Anruf und Siri während der Aufnahme, das
+Mikrofon von AirPods, und die Fachwörter ab iOS 26, die `DiktatPlugin.swift`
+dort noch nicht nutzt.
 
 ## Das Mikrofon, das nur einmal ging
 

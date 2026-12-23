@@ -2799,7 +2799,7 @@ h1,
 
 .co-send { display: none; background: var(--stark); color: var(--auf-stark); }
 .composer-bar:has(#chatInput:not(:placeholder-shown)) .co-send { display: grid; }
-.composer-bar:has(#chatInput:not(:placeholder-shown)) .co-mic:not([aria-pressed="true"]) { display: none; }
+/* Das Mikrofon bleibt neben Senden stehen: wer etwas korrigiert hat, diktiert weiter. */
 
 /* Diktieren wie bei Claude: solange das Mikrofon offen ist, zeigt die Pille
    Balken statt Feld, ein Viereck zum Anhalten und Bearbeiten und Senden. Das
@@ -6083,3 +6083,9 @@ button.schlaf-tag { font-family: var(--schrift-text); letter-spacing: 0; }
 .kater-frage { display: flex; align-items: center; justify-content: space-between; gap: var(--s-3); margin: var(--s-3) 0 0; padding: var(--s-3) var(--s-3) var(--s-3) var(--s-4); border-radius: 18px; background: var(--flaeche); box-shadow: var(--haarlinie); }
 .kater-frage[hidden] { display: none; }
 .kater-frage button { flex: none; min-height: 44px; }
+
+/* Schlaf: eine Zeile unter der Dauer, dann Luft. */
+.sl-ziel { margin: var(--s-4) 0 var(--s-6, 32px); line-height: 1.7; }
+.sl-chips { gap: 10px; }
+.sl-verlauf { margin-top: var(--s-6, 32px); }
+.sl-zeilen { gap: var(--s-5); }

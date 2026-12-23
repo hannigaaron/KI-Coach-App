@@ -71,7 +71,7 @@ import { EXIF_LESEN_BYTES, aufnahmezeit, tagVor, tageZurueck, zeitVorschlag } fr
 import { gewichtsKurve, gewichtsSpanne } from "./gewichtkurve.js";
 import { bereichFarbe, anteilsRing, kurzDauer, netzDiagramm, ringMitZahl, schlafIndexHtml, wertungsRing } from "./rings.js";
 import {
-  Listener, alleStimmen, istDeutsch, istMaennlich, speak, stimmQualitaet, stimmSchluessel, stimmenBereit, stopSpeaking,
+  Listener, alleStimmen, istDeutsch, istMaennlich, speak, stimmQualitaet, stimmSchluessel, stimmenBereit, stopSpeaking, mikrofonOffen, aufnahmenAnhalten,
   voiceSupport, waehlbareStimmen,
 } from "./voice.js";
 import { SetupFlow } from "./setup-ui.js";
@@ -612,7 +612,8 @@ async function send(text, { vonUhr = false } = {}) {
     }
     // Eine Frage von der Uhr liest die Uhr selbst vor. Sprächen beide, hörte
     // man dieselbe Antwort zweimal und versetzt.
-    if (options.speak && !vonUhr) {
+    // Nicht, solange das Mikrofon offen ist: daevo hörte sonst sich selbst zu.
+    if (options.speak && !vonUhr && !mikrofonOffen()) {
       orb.setState("speaking");
       setStatus("spricht");
       const stimmEinst = store.getSettings();
@@ -623,15 +624,13 @@ async function send(text, { vonUhr = false } = {}) {
         onEnd: () => {
           orb.setState("idle");
           setStatus("bereit");
-          if (weckwortLaeuft) weckwortWeiterhoeren();
-          else if (options.handsFree) startListening();
+          freihandWeiter();
         },
       });
-    } else {
+    } else if (!mikrofonOffen()) {
       orb.setState("idle");
       setStatus("bereit");
-      if (weckwortLaeuft) weckwortWeiterhoeren();
-      else if (options.handsFree) startListening();
+      freihandWeiter();
     }
   } catch (error) {
     pending.node.remove();
@@ -661,10 +660,26 @@ async function send(text, { vonUhr = false } = {}) {
  */
 let dumpListener = null;
 
+/** Nach einer Antwort weiter zuhören, aber nur, solange das Gespräch zu sehen ist. */
+function freihandWeiter() {
+  if (weckwortLaeuft) { weckwortWeiterhoeren(); return; }
+  if (options.handsFree && !document.hidden && !$("assistant").hidden && !mikrofonOffen()) startListening();
+}
+
+/** Vorlesen beenden und den Kreis zurückstellen. */
+function vorlesenAus() {
+  stopSpeaking();
+  if (busy || listener?.active) return;
+  orb.setState("idle");
+  setStatus("bereit");
+  if (weckwortLaeuft) weckwortWeiterhoeren();
+}
+
 async function dumpFertig(text) {
   const roh = String(text || "").trim();
   $("btnDump").setAttribute("aria-pressed", "false");
-  $("chatInput").value = "";
+  // Zu kurz: der Text bleibt im Feld, statt verloren zu gehen.
+  if (roh.length >= 20) $("chatInput").value = "";
   if (roh.length < 20) {
     orb.setState("idle");
     setStatus("bereit");
@@ -720,7 +735,6 @@ $("btnDump").addEventListener("click", () => {
     return;
   }
   stopSpeaking();
-  listener?.stop?.();
 
   dumpListener = new Listener({
     bisStopp: true,
@@ -730,7 +744,13 @@ $("btnDump").addEventListener("click", () => {
     onPartial: (t) => { $("chatInput").value = t; },
     onFinal: (t) => { dumpFertig(t); },
     onLevel: (level) => orb.setLevel(level),
-    onState: (state) => {
+    onState: (state, detail) => {
+      if (state !== "listening") {
+        // Verweigert oder ohne ein Wort beendet: Knopf und Kreis zurück.
+        $("btnDump").setAttribute("aria-pressed", "false");
+        if (state === "error") toast(`Mikrofon: ${detail}`, 5000);
+        if (!busy) { orb.setState("idle"); setStatus("bereit"); begruessungZeigen(); }
+      }
       if (state === "listening") {
         orb.setState("listening");
         setStatus("hört zu, tipp auf Fertig, wenn du durch bist");
@@ -738,8 +758,8 @@ $("btnDump").addEventListener("click", () => {
       }
     },
   });
-  dumpListener.start();
   $("btnDump").setAttribute("aria-pressed", "true");
+  dumpListener.start();
   toast("Red alles raus. Ich sortiere danach.");
 });
 
@@ -808,6 +828,8 @@ function weckwortStarten() {
   weckwortLaeuft = true;
   warteAufFrage = false;
   listener.handsFree = true;
+  listener.dauerhaft = true;
+  chatVorher = "";
   stopSpeaking();
   listener.start();
   weckwortFristSetzen();
@@ -821,7 +843,10 @@ function weckwortStoppen(grund = "") {
   warteAufFrage = false;
   clearTimeout(weckwortTimer);
   listener.handsFree = false;
-  listener.stop();
+  listener.dauerhaft = false;
+  // Abbrechen und nicht anhalten: was im Raum mitgehört wurde, ging sonst beim
+  // Ausschalten als Nachricht an den Coach.
+  if (listener.active) { listener.abbrechen(); $("chatInput").value = ""; }
   $("btnWeckwort")?.setAttribute("aria-pressed", "false");
   setStatus("bereit");
   if (grund) toast(grund);
@@ -905,12 +930,32 @@ function startListening() {
     return;
   }
   if (listener.active) {
-    listener.stop();
+    // Freihand schickt ab, dort will niemand tippen. Sonst hält ein Tipp auf
+    // den Kreis an, und der Text steht zum Prüfen im Feld.
+    if (listener.handsFree) listener.stop(); else chatDiktatAnhalten({ fokus: true });
     return;
   }
   stopSpeaking();
   listener.handsFree = options.handsFree;
+  // Was schon im Feld steht, bleibt: das Diktat hängt sich an.
+  chatVorher = $("chatInput").value.trim();
   listener.start();
+}
+
+/** Text, der vor dem Diktat im Feld stand. */
+// eslint-disable-next-line no-var
+var chatVorher = "";
+const mitVorher = (text) => (chatVorher ? `${chatVorher} ${text}`.trim() : text);
+
+/** Hält das Diktat im Gespräch an. Der Text bleibt zum Korrigieren im Feld. */
+async function chatDiktatAnhalten({ fokus = false } = {}) {
+  if (!listener?.active || weckwortLaeuft) return;
+  const text = mitVorher(await listener.beenden());
+  const feld = $("chatInput");
+  feld.value = text;
+  if (!fokus) return;
+  feld.focus();
+  try { feld.setSelectionRange(text.length, text.length); } catch { /* nicht jedes Feld kann das */ }
 }
 
 function setupAssistant() {
@@ -920,16 +965,20 @@ function setupAssistant() {
     // nie durch eine Sprechpause. Freihand und Weckwort schalten das über
     // `handsFree` selbst wieder auf das Ende durch Stille.
     bisStopp: true,
-    onPartial: (text) => {
+    onPartial: (teil) => {
+      const text = mitVorher(teil);
       $("chatInput").value = text;
       const vorschau = $("diktatText");
       vorschau.textContent = text;
       vorschau.scrollTop = vorschau.scrollHeight;
     },
-    onFinal: (text) => {
+    onFinal: (teil, grund) => {
+      const text = mitVorher(teil);
       // Im Weckwortmodus ist nicht alles Gesagte an daevo gerichtet. Erst das
       // Weckwort macht aus einem Satz im Raum eine Frage an die App.
       if (weckwortLaeuft) { weckwortPruefen(text); return; }
+      // Ein Fehler oder die Obergrenze ist kein Senden. Der halbe Satz bleibt stehen.
+      if ((grund === "fehler" || grund === "zeit") && !listener.handsFree) { $("chatInput").value = text; return; }
       send(text);
     },
     onLevel: (level) => { orb.setLevel(level); welle.pegel = level; },
@@ -952,7 +1001,7 @@ function setupAssistant() {
             ? "Sag jetzt, was du willst."
             : "Sag Hey daevo, dann deine Frage.";
         } else {
-          setStatus("hört zu");
+          setStatus(detail === "startet" ? "Mikrofon startet" : "hört zu");
           // Die Erklärung nur beim allerersten Diktat. Danach weiss man es,
           // und ein Satz, der jedes Mal dasteht, wird zur Tapete.
           $("orbHint").textContent = diktatErstesMal()
@@ -1086,6 +1135,11 @@ function showView(name) {
   // nacheinander ergeben damit keinen Übergang, und das ist richtig: zwischen
   // zwei Nebenseiten gibt es kein Vor und Zurück.
   const zurueck = name !== letzteAnsicht && (nach < von || (nach === -1 && von === -1 ? false : nach < von));
+  // Auf einer anderen Seite sieht niemand, dass das Mikrofon noch läuft.
+  if (name !== letzteAnsicht && listener) {
+    if (name !== "assistant") chatDiktatAnhalten();
+    aufnahmenAnhalten(listener);
+  }
   letzteAnsicht = name;
 
   for (const view of document.querySelectorAll(".view")) view.hidden = view.dataset.view !== name;
@@ -1867,10 +1921,9 @@ function renderSchlaf() {
     // Ohne Phasen bleibt die Dauer, und die ist die Zahl, wegen der man kommt.
     // Vorher stand sie mitten in einem Satz über Apple Health.
     const m = g.schlafMinuten;
-    const zuSchnitt = basis.min ? Math.round(m - basis.min.schnitt) : null;
     rest.innerHTML = `${Number.isFinite(m)
       ? `<div class="sl-hero"><p class="sl-dauer"><b class="sl-gross">${Math.floor(m / 60)}</b><span class="sl-klein">h</span><b class="sl-gross">${String(Math.round(m % 60)).padStart(2, "0")}</b><span class="sl-klein">min</span></p>${
-        zuSchnitt === null ? "" : `<p class="sl-ziel">${Math.abs(zuSchnitt) < 5 ? "wie dein Schnitt" : `${kurzDauer(Math.abs(zuSchnitt))} ${zuSchnitt < 0 ? "unter" : "über"} deinem Schnitt`}</p>`}</div>`
+        basis.min ? `<p class="sl-ziel">${dauerVergleich(m, basis.min, kurzDauer)}</p>` : ""}</div>`
       : `<p class="sub">Für diese Nacht ist nichts eingetragen.</p>`}${koerperHtml()}
       <details class="info-klapp"><summary>Woher kommen Schlafphasen?</summary><p class="fineprint">Aus Apple Health. Dort schreiben Apple Watch, Oura, Garmin und Whoop hinein.</p></details>`;
     inhalt.appendChild(rest);
@@ -1899,23 +1952,21 @@ function renderSchlaf() {
     const anteil = Math.round((m / w.schlafMin) * 100);
     // Gegen den eigenen Schnitt, nicht nur gegen den üblichen Rahmen.
     const eb = basis[{ r: "rem", c: "kern", d: "tief" }[k]];
-    const eigen = eb ? `. Dein Schnitt der letzten 30 Tage: ${kurzDauer(eb.schnitt)}` : "";
+    const eigen = eb ? `, dein Schnitt ${kurzDauer(eb.schnitt)}` : "";
     if (!spanne) {
       return `<div class="sl-zeile" style="--ton:${ton}"><div class="sl-kopf"><span class="sl-name">${name}</span><b>${kurzDauer(m)}</b></div>
         <div class="sl-spur"><i class="sl-fuell" style="width:${Math.min(100, (m / 60) * 100)}%"></i></div>
-        <p class="sl-unter">kurzes Aufwachen ist normal</p></div>`;
+        </div>`;
     }
-    const urteil = anteil < spanne[0] ? "unter dem üblichen Rahmen" : anteil > spanne[1] ? "über dem üblichen Rahmen" : "im üblichen Rahmen";
     return `<div class="sl-zeile" style="--ton:${ton}"><div class="sl-kopf"><span class="sl-name">${name}</span><b>${kurzDauer(m)}</b></div>
       <div class="sl-spur"><i class="sl-band" style="left:${(spanne[0] / SKALA) * 100}%;width:${((spanne[1] - spanne[0]) / SKALA) * 100}%"></i>
         <i class="sl-fuell" style="width:${Math.min(100, (anteil / SKALA) * 100)}%"></i></div>
-      <p class="sl-unter">${anteil} % der Schlafzeit, üblich ${spanne[0]} bis ${spanne[1]}, ${urteil}${eigen}</p></div>`;
+      <p class="sl-unter">${anteil} %${eigen}</p></div>`;
   }).join("");
   rest.innerHTML = `
     <div class="sl-hero">
       <p class="sl-dauer" aria-label="${kurzDauer(w.schlafMin)} geschlafen"><span class="sl-gross">${stunden}</span><span class="sl-klein">h</span><span class="sl-gross">${String(minuten).padStart(2, "0")}</span><span class="sl-klein">min</span></p>
-      <p class="sl-ziel">geschlafen. ${escapeHtml(zielSatz)}</p>
-      ${[dauerVergleich(w.schlafMin, basis.min, kurzDauer), indexVergleich(w.wert, basis.index)].filter(Boolean).map((t) => `<p class="sl-basis">${escapeHtml(t)}</p>`).join("")}
+      <p class="sl-ziel">${escapeHtml(dauerVergleich(w.schlafMin, basis.min, kurzDauer) || zielSatz)}${basis.index ? `<br>${indexVergleich(w.wert, basis.index)}` : ""}</p>
       <div class="sl-chips">
         <span>Eingeschlafen <b>${uhr(n.beginn)}</b></span>
         <span>Aufgewacht <b>${uhr(n.ende)}</b></span>
@@ -4086,14 +4137,19 @@ document.addEventListener("visibilitychange", () => {
 
 $("btnMic").addEventListener("click", startListening);
 // Das Viereck: anhalten, der Text bleibt im Feld und lässt sich korrigieren.
-$("btnDiktatStopp").addEventListener("click", async () => {
+$("btnDiktatStopp").addEventListener("click", () => {
   if (!listener?.active) return;
   spueren("leicht");
-  const text = await listener.beenden();
-  const feld = $("chatInput");
-  feld.value = text;
-  feld.focus();
-  try { feld.setSelectionRange(text.length, text.length); } catch { /* nicht jedes Feld kann das */ }
+  chatDiktatAnhalten({ fokus: true });
+});
+// Wer zu tippen anfängt, hört nicht mehr zu.
+$("chatInput").addEventListener("focus", () => { if (orb?.state === "speaking") vorlesenAus(); });
+// Im Hintergrund hört daevo nicht zu, auch nicht auf das Weckwort.
+document.addEventListener("visibilitychange", () => {
+  if (!document.hidden) return;
+  if (weckwortLaeuft) weckwortStoppen();
+  else chatDiktatAnhalten();
+  aufnahmenAnhalten(listener);
 });
 $("btnWeckwort").addEventListener("click", () => {
   if (weckwortLaeuft) weckwortStoppen("Weckwort aus");
@@ -4428,7 +4484,7 @@ for (const button of document.querySelectorAll("[data-back]")) {
 $("btnSpeaker").addEventListener("click", () => {
   options.speak = !options.speak;
   $("btnSpeaker").setAttribute("aria-pressed", String(options.speak));
-  if (!options.speak) stopSpeaking();
+  if (!options.speak) vorlesenAus();
   saveOptions();
   toast(options.speak ? "Ich lese Antworten vor" : "Vorlesen aus");
 });
@@ -4891,9 +4947,8 @@ function diktatInFeld(feldId, { trenner = " ", onStand = () => {}, onPegel = () 
     start() {
       if (steuerung.hoert) return;
       if (!listener?.supported) { onStand("fehler", "Dieser Browser kann nicht diktieren. Tipp es ein."); return; }
-      stopSpeaking();
-      // Das Gespräch und dieses Feld teilen sich ein Mikrofon.
-      if (listener.active) listener.abbrechen();
+      if (weckwortLaeuft) weckwortStoppen();
+      vorlesenAus();
       gewollt = false;
       const vorher = feld.value.trim();
       const naht = !vorher || /[,.;:!?]$/.test(vorher) ? " " : trenner;
@@ -4970,11 +5025,11 @@ const SP_BALKEN = 32;
 const spDiktat = diktatInFeld("spText", {
   trenner: ", ",
   onStand: (stand, detail) => {
-    if (stand === "hoert") spueren("leicht");
+    if (stand === "hoert" && detail !== "startet") spueren("leicht");
     // Nach einem Fehler meldet der Listener noch "ruhe". Die Meldung bleibt stehen.
     if (stand !== "ruhe") $("spStand").classList.toggle("fehler", stand === "fehler");
     if (stand === "fehler") $("spStand").textContent = detail;
-    else if (stand === "hoert") $("spStand").textContent = "Ich höre zu. Tipp auf Fertig, wenn du durch bist.";
+    else if (stand === "hoert") $("spStand").textContent = detail === "startet" ? "Mikrofon startet" : "Ich höre zu. Tipp auf Fertig, wenn du durch bist.";
     else if (!$("spStand").classList.contains("fehler")) $("spStand").textContent = "";
     if (stand === "ruhe") $("spWelle").innerHTML = "<i></i>".repeat(SP_BALKEN);
     sprechKnoepfe();
