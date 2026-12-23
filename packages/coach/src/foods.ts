@@ -114,7 +114,7 @@ export const FOODS: FoodRef[] = [
   // BLS 4.0 Y9A1080
   { key: "lahmacun", label: "Lahmacun", aliases: ["lahmacun", "türkische pizza"], per100: { kcal: 186, proteinG: 9.1, fatG: 8.5, carbsG: 17.0 }, pieceG: 250, state: "zubereitet" },
   // BLS 4.0 Y9A1060
-  { key: "falafel_fladenbrot", label: "Falafel im Fladenbrot", aliases: ["falafel im fladenbrot", "falafel sandwich", "falafelsandwich", "falafel dürüm"], per100: { kcal: 156, proteinG: 5.4, fatG: 7.8, carbsG: 14.0 }, pieceG: 300, state: "zubereitet" },
+  { key: "falafel_fladenbrot", label: "Falafel im Fladenbrot", aliases: ["falafel im fladenbrot", "falafel sandwich", "falafelsandwich", "falafel dürüm", "falafel tasche", "falafeltasche", "falafel im brot"], per100: { kcal: 156, proteinG: 5.4, fatG: 7.8, carbsG: 14.0 }, pieceG: 300, state: "zubereitet" },
   // BLS 4.0 Y9A1050
   { key: "falafel", label: "Falafel", aliases: ["falafel", "falafelbällchen"], per100: { kcal: 193, proteinG: 8.9, fatG: 8.0, carbsG: 17.0 }, pieceG: 25, state: "zubereitet" },
   // BLS 4.0 X912033
@@ -437,7 +437,7 @@ export const PACKUNG_G: Record<string, number> = {
   fruchtjoghurt: 150, kefir: 500, buttermilch: 500, milch: 1000, haferdrink: 1000, sojadrink: 1000,
   mandeldrink: 1000, butter: 250, frischkaese: 200, mozzarella: 125, feta: 200, sahne: 200,
   haferflocken: 500, express_reis: 250, tofu: 200, hummus: 200, erdnussbutter: 350, honig: 500,
-  chiasamen: 250, leinsamen: 250, muesli: 500, cornflakes: 375, granola: 350, vollmilchschokolade: 100,
+  chips: 175, gummibaerchen: 200, chiasamen: 250, leinsamen: 250, muesli: 500, cornflakes: 375, granola: 350, vollmilchschokolade: 100,
   zartbitterschokolade: 100, nussnougatcreme: 400, marmelade: 450, tomatensauce: 400, whey: 1000,
   olivenoel: 500, orangensaft: 1000, apfelsaft: 1000, milchreis: 200, reiswaffel: 100, linsen: 500,
   kichererbsen: 400, mandeln: 200, cashews: 200, walnuesse: 200, haselnuesse: 200, erdnuesse: 200,

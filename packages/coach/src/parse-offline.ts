@@ -1,5 +1,6 @@
 import { mikroFuer, type FoodEntry } from "@daevo/core";
 import { findFood, findFoodVertippt, normalize, PACKUNG_G } from "./foods.js";
+import { KONTEXT_PORTION } from "./foods-mehr.js";
 import { zahlenGlaetten } from "./verstehen.js";
 
 // Zahl, dann optional ein Beiwort wie "gehäuft", dann die Einheit. Das
@@ -40,6 +41,10 @@ const UNIT_TO_GRAM: Record<string, number> = {
   // Eine Tafel Schokolade hat im Handel meist 100 Gramm.
   tafel: 100,
 };
+
+// Flocken und Müsli wiegen trocken wenig. Annahme der App: 60 g je Schüssel.
+const TROCKEN = new Set(["muesli", "granola", "cornflakes", "haferflocken"]);
+const TROCKEN_G: Record<string, number> = { schuessel: 60, "kleine schuessel": 40, "kleinen schuessel": 40, teller: 60, tasse: 60, glas: 60, glaeser: 60 };
 
 const LOEFFEL = new Set(["el", "essloeffel", "tl", "teeloeffel"]);
 
@@ -85,6 +90,9 @@ export function parseMealOffline(roh: string): { entries: FoodEntry[]; unresolve
   // Posten ohne Menge heraus.
   const chunks = text
     .replace(/d(ö|oe)ner mit (hähnchen|haehnchen|hühnchen|huehnchen|huhn|chicken|geflügel|gefluegel|pute)/gi, "Hähnchendöner")
+    // "Rührei aus 3 Eiern" waren vier Eier, "Wrap mit Hähnchen" zählte das Fleisch doppelt.
+    .replace(/(?:\beine?n?\s+)?\b(?:Rührei(?:er)?|Spiegeleier?|Omelette?)\s+(?:aus|mit|von)\s+(\d+|zwei|drei|vier|fünf|sechs)\s+Eiern?\b/gi, "$1 Eier")
+    .replace(/\bwraps? mit (?:hähnchen|haehnchen|hühnchen|huehnchen|huhn|chicken|pute)\b/gi, "Hähnchen Wrap")
     .replace(/(veggie|vegetarischer|vegetarisch) d(ö|oe)ner|d(ö|oe)ner (vegetarisch|ohne fleisch)/gi, "vegetarischer Döner")
     .split(/(?<!\d),(?!\d)| und | mit |\+|\n|\.\s+/i)
     .map((c) => postenText(c))
@@ -101,12 +109,15 @@ export function parseMealOffline(roh: string): { entries: FoodEntry[]; unresolve
     }
     // "Zwei Stücke Pizza" waren zwei ganze Pizzen, 1904 kcal. Ein Stück ist ein Achtel.
     const stueckG = food.pieceG && food.key.startsWith("pizza") && /\b(st(ü|ue)cke?|ecken?|slices?)\b/i.test(chunk) ? food.pieceG / 8 : food.pieceG;
-    const menge = extractGrams(chunk, stueckG, food.handvollG, food.glasG, PACKUNG_G[food.key]);
+    const menge = extractGrams(chunk, stueckG, food.handvollG, food.glasG, PACKUNG_G[food.key], TROCKEN.has(food.key));
     if (menge === null) {
       unresolved.push(chunk);
       continue;
     }
-    const grams = menge.grams;
+    // Milch ohne Menge: auf Müsli rund 200 ml, sonst ein Schuss.
+    const kontext = !menge.explizit && !/\d/.test(mengenText(chunk)) ? KONTEXT_PORTION[food.key] : undefined;
+    const vorher = treffer[treffer.length - 1]?.key;
+    const grams = kontext && vorher && kontext.nach.includes(vorher) ? kontext.g : menge.grams;
     const factor = grams / 100;
     treffer.push({ key: food.key, explizit: menge.explizit, entry: {
       name: food.label,
@@ -205,7 +216,7 @@ const FLUESSIG = new Set(["ml", "milliliter", "l", "liter", "glas", "glaeser", "
  */
 function packungsMenge(text: string, packungG?: number): number | null {
   if (!packungG) return null;
-  const m = text.match(/(?:(\d+(?:[.,]\d+)?)\s*)?(halbe[rsn]?|drittel|viertel)?\s*(?:packung(?:en)?|pckg|packerl)\b/);
+  const m = text.match(/(?:(\d+(?:[.,]\d+)?)\s*)?(halbe[rsn]?|drittel|viertel)?\s*(?:packung(?:en)?|pckg|packerl|tueten?|beutel)\b/);
   if (!m) return null;
   const teil = m[2] ? (m[2].startsWith("halb") ? 0.5 : m[2] === "drittel" ? 1 / 3 : 0.25) : null;
   const zahl = m[1] ? Number(m[1].replace(",", ".")) : null;
@@ -215,7 +226,7 @@ function packungsMenge(text: string, packungG?: number): number | null {
   return Math.round(packungG * faktor * 10) / 10;
 }
 
-export function extractGrams(chunk: string, pieceG?: number, handvollG?: number, glasG?: number, packungG?: number): { grams: number; explizit: boolean; ml?: boolean } | null {
+export function extractGrams(chunk: string, pieceG?: number, handvollG?: number, glasG?: number, packungG?: number, trocken = false): { grams: number; explizit: boolean; ml?: boolean } | null {
   // Mehrere Zahlen im Posten: die mit Einheit gilt ("ein Joghurt 200 g",
   // "ein Bier 0,5 l"), sonst nähme die Suche das "ein" als Menge.
   let text = mengenText(chunk);
@@ -245,7 +256,8 @@ export function extractGrams(chunk: string, pieceG?: number, handvollG?: number,
   const einheit = unit in UNIT_TO_GRAM ? unit : (match[3] ?? "");
   if (einheit && einheit in UNIT_TO_GRAM) {
     const gehaeuft = Boolean(match[2]?.startsWith("gehaeuft")) && LOEFFEL.has(einheit);
-    const proEinheit = glasG && (einheit === "glas" || einheit === "glaeser") ? glasG : (UNIT_TO_GRAM[einheit] as number);
+    // Eine Schüssel Müsli war 400 g trocken, 1380 kcal. Die 400 g gelten für Suppe und Salat.
+    const proEinheit = trocken && einheit in TROCKEN_G ? TROCKEN_G[einheit]! : glasG && (einheit === "glas" || einheit === "glaeser") ? glasG : (UNIT_TO_GRAM[einheit] as number);
     return {
       grams: amount * proEinheit * (gehaeuft ? 2 : 1),
       explizit: true,

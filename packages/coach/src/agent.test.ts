@@ -1559,6 +1559,10 @@ test("Halbe, Stücke und Tafeln werden richtig gezählt", async () => {
   assert.equal(g("2 Stücke Pizza"), "100 g");
   assert.equal(g("eine Pizza gegessen, war aber nur die Hälfte"), "200 g");
   assert.equal(g("eine halbe Tafel Schokolade"), "50 g");
+  assert.equal(g("eine Schüssel Müsli mit Milch"), "60 g|200 ml");
+  assert.equal(g("ein Rührei aus 3 Eiern"), "174 g");
+  assert.equal(g("ein Wrap mit Hähnchen"), "250 g");
+  assert.equal(g("eine halbe Avocado"), "75 g");
   assert.equal(g("ein halbes Brötchen"), g("ein halbe Brötchen"));
 });
 

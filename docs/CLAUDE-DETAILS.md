@@ -23,6 +23,12 @@ Makros als "mindestens, aus 5 von 7 Posten": Posten ohne Werte zählen nicht
 mit, und das steht daneben. Richtwerte 30 g Ballaststoffe (DGE) und höchstens
 6 g Salz (WHO, DGE). Aus der Suche im Mahlzeit Editor kommen sie mit, `tabellenPosten`. Posten aus Open Food Facts tragen sie jetzt mit (`naehrwerteFuer` rechnet sie auf die Menge, nur wenn das Etikett sie nennt). Auch das Modell liefert sie für Text und Foto, als freiwillige Felder: `validateEntries` lässt Unmögliches weg (Zucker über den Kohlenhydraten, Salz über 30 g) und setzt nie eine 0 für Fehlendes, und die Tabelle schlägt die Schätzung über `mikroFuer`. Das sind Schätzungen, die Anzeige sagt "mindestens".
 
+Mengen, die lange falsch waren: "eine halbe Pizza" zählte als ganze, weil die
+erste Zahl gewann. "2 Stücke Pizza" waren zwei ganze, ein Stück ist jetzt ein
+Achtel. Eine Schüssel Müsli war 400 g trocken, jetzt 60 g mit 200 ml Milch.
+"Rührei aus 3 Eiern" ergab vier Eier. "War aber nur die Hälfte" halbiert den
+einen genannten Posten. Schüssel, Tüte und Stück sind Annahmen, keine Messung.
+
 ## Die Eingabe
 
 Eine Pille mit drei Dingen: links das Plus, in der Mitte das Feld, rechts genau
