@@ -8374,6 +8374,7 @@ async function trainingVonDerUhr(neue) {
   const erkannt = trainingErkannt({
     neue, heute: todayIso(), profil: store.getProfile() || {}, termine: store.getKalender().termine || [], gemeldet,
     uebungenSchonDa: trainingslog().some((e) => e.datum === todayIso()),
+    jetzt: new Date().getHours() * 60 + new Date().getMinutes(),
   });
   if (!erkannt) return;
   store.setSettings({ ...store.getSettings(), trainingGemeldet: [...gemeldet, ...erkannt.ids].slice(-50) });

@@ -59,3 +59,15 @@ test("ein Kundentermin mit falschem daevo Flag gilt nicht als geplantes Training
   const termine = [{ titel: "Martina Call", von, bis: von + 3600000, daevo: true, eid: "x" }];
   assert.equal(nochGeplant({ heute, abMinute: 0, termine }).length, 0);
 });
+
+test("nachts wird kein Training mehr als noch geplant genannt, das längst vorbei ist", () => {
+  const r = trainingErkannt({ neue: [{ id: "n", tag: HEUTE, uhrzeit: "14:19", minuten: 21, art: "cardio" }], heute: HEUTE, jetzt: 23 * 60 + 31, profil: { sessions: [{ weekday: 2, startsAt: "20:00", minutes: 120, type: "cardio" }] } });
+  assert.equal(r.naechstes, null);
+  assert.doesNotMatch(r.text, /im Plan/);
+  assert.doesNotMatch(r.text, /heute schon/);
+});
+
+test("am Vormittag bleibt es bei heute schon", () => {
+  const r = trainingErkannt({ neue: [{ id: "m", tag: HEUTE, uhrzeit: "08:00", minuten: 40, art: "strength" }], heute: HEUTE, jetzt: 9 * 60, profil: {} });
+  assert.match(r.text, /heute schon trainiert/);
+});
