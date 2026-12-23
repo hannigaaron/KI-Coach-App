@@ -1532,3 +1532,21 @@ test("Links: ohne Modell kommt ein ehrlicher Satz statt geratenem Inhalt", async
   assert.match(reply.text, /nur mit KI/);
   assert.deepEqual(log, []);
 });
+
+test("Sätze aus der Gegenprobe werden ohne KI richtig verstanden", async () => {
+  const faelle: Array<[string, RegExp]> = [
+    ["Eigentlich wollte ich trainieren, bin aber auf dem Sofa geblieben", /^Kommt vor\./],
+    ["Ich will heute noch trainieren", /^Guter Plan\./],
+    ["Mein Kunde hat heute 100 kg Bankdrücken geschafft", /Für dich trage ich nichts ein/],
+    ["Ich hab 100 kg Bankdrücken geschafft", /^Stark\. Gewichte/],
+    ["Ich bin total platt heute", /^Dann mach heute langsamer/],
+    ["Ich schlafe seit Wochen schlecht und weiß nicht warum", /gleichen Zeit aufstehen/],
+    ["Ich vermisse sie und kann mich nicht konzentrieren", /^Das tut weh/],
+    ["mein Training ist um 18 Uhr", /^Alles klar, 18 Uhr/],
+    ["bin ab morgen im Urlaub", /^Schönen Urlaub/],
+    ["warum?", /^Was genau meinst du/],
+    ["war spazieren", /^Gut, das zählt/],
+  ];
+  for (const [satz, soll] of faelle) assert.match((await runOffline(satz, stubActions([]))).text, soll, satz);
+  assert.doesNotMatch((await runOffline("Ich vermisse Schokolade", stubActions([]))).text, /^Das tut weh/);
+});

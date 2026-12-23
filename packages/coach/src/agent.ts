@@ -1,5 +1,5 @@
 import { essenszeitAus, tagVerschieben, tagZurueckAus } from "@daevo/core";
-import { eintragArtAus, glaetten, letztesPaar, satzteile, tatsachen, zahlAusWort, type Grund } from "./verstehen.js";
+import { eintragArtAus, glaetten, grundAus, letztesPaar, satzteile, tatsachen, zahlAusWort, type Grund } from "./verstehen.js";
 import { erinnerungAus, planAenderungAus, kalenderAuftragAus, tagesfrageAus, tagAusText, tagLang, istNacht, ARTEN } from "@daevo/core";
 import type { KalenderAuftrag } from "@daevo/core";
 import type { PlanAenderung, TrainingType } from "@daevo/core";
@@ -2044,6 +2044,8 @@ async function antwortOhneEintrag(grund: NichtEintragen["grund"], satz: string, 
   }
   if (grund === "hypothetisch") return await waereDrin(satz, actions) ?? "Eingetragen habe ich nichts. Sag Bescheid, wenn es so weit ist.";
   if (grund === "offen") return "Hast du es schon gegessen? Dann sag mir, was und wie viel, und ich trage es ein.";
+  // "Eigentlich wollte ich trainieren, bin aber geblieben" ist vorbei und kein Plan.
+  if (sport && /\bwollten?\b/.test(text) && /\b(aber|doch|sofa|couch|geblieben|stattdessen|geschafft|lust|zeit)\b/.test(text)) return "Kommt vor. Ein ausgelassener Tag ändert nichts, such dir gleich den nächsten festen Termin. Eingetragen habe ich nichts.";
   if (sport) return "Guter Plan. Sag mir danach, wie lange es war, dann trage ich es ein.";
   if (wasser && !parseMealOffline(satz).entries.some((e) => e.kcal > 0)) return "Gut. Sag mir, wenn du getrunken hast, dann trage ich es ein.";
   return "Guten Appetit. Sag mir danach, was und wie viel es war, dann trage ich es ein.";
@@ -3127,12 +3129,13 @@ async function regelweg(
     const frage = schwer ? "Was würde dir heute ein Stück Druck nehmen?"
       : wenig ? "Das ist wenig. Mach heute langsamer und geh heute Abend früher ins Bett."
       : stunden >= 7 || /\b(gut|super|top|bestens) geschlafen\b/.test(text) ? "Gute Grundlage für heute."
-      : /\b(muede|kaputt|erschoepft|platt)\b/.test(text) ? "Mach eine kurze Pause, trink ein Glas Wasser und geh ein paar Minuten raus. Wie hast du geschlafen?"
+      : !/\bnicht mehr\b/.test(text) && /\b(muede|kaputt|erschoepft|platt)\b/.test(text) ? "Mach eine kurze Pause, trink ein Glas Wasser und geh ein paar Minuten raus. Wie hast du geschlafen?"
       : "Was nimmst du dir für den Rest des Tages vor?";
     return { text: `${antwort} ${frage}`, ausgeführt: ["Check-in gespeichert"], source: "offline" };
   }
 
   if (/\b\d+(?:[.,]\d+)?\s*(kg|kilo)\b/.test(text) && /\b(\d+\s*(x|mal|wdh|wiederholung\w*)|gehoben|gedrueckt|gezogen|bankdruecken|kniebeuge\w*|kreuzheben)\b/.test(text) && !/\?/.test(text)) {
+    if (grundAus(nachricht) === "andere") return { text: "Stark, das darfst du gern weitergeben. Für dich trage ich nichts ein.", ausgeführt, source: "offline" };
     return { text: "Stark. Gewichte und Wiederholungen trägst du im Training bei der Übung ein. Hier habe ich nichts eingetragen.", ausgeführt, source: "offline" };
   }
 
@@ -3193,6 +3196,20 @@ async function regelweg(
     return { text: "Gut. Frag mich: was kann ich kochen? Dann schlage ich dir etwas vor.", ausgeführt, source: "offline" };
   }
   if (/\bcheat ?(day|tag|meal)\b/.test(text) && !/\?/.test(text)) return { text: "Genieß es. Sag mir trotzdem, was du isst, dann stimmen deine Zahlen.", ausgeführt, source: "offline" };
+
+  if (/^(war|bin|gehe?|ich war|ich bin) (\w+ ){0,3}(spazieren|draussen|an der frischen luft)\b/.test(text) && !/\?|\d/.test(text)) {
+    return { text: "Gut, das zählt. Soll es als Bewegung drinstehen, sag die Dauer dazu, zum Beispiel: 40 Minuten spazieren gewesen.", ausgeführt, source: "offline" };
+  }
+  const termin = /\b(?:mein|das) (training|\w*training|volleyball|fussball|termin|spiel)\b.* (?:ist|faengt|beginnt|startet)\b.*?\bum (\d{1,2}(?::\d{2})?)(?: uhr)?\b/.exec(text);
+  if (termin && !/\?/.test(text)) {
+    return { text: `Alles klar, ${termin[2]} Uhr. Soll es im Kalender stehen, sag: trag heute um ${termin[2]} Uhr ${termin[1]!.replace(/^./, (c) => c.toUpperCase())} ein.`, ausgeführt, source: "offline" };
+  }
+  if (/\b(im|in den|in) urlaub\b/.test(text) && !/\?/.test(text)) {
+    return { text: "Schönen Urlaub. Drei Dinge reichen dort: genug trinken, zu jeder Mahlzeit Protein, viel zu Fuß gehen. Alles andere kann warten.", ausgeführt, source: "offline" };
+  }
+  if (/^(und )?(warum|wieso|weshalb|wie|was|haeh?|hae|echt|wirklich)( das| denn| so| jetzt| meinst du)*[?! ]*$/.test(text)) {
+    return { text: "Was genau meinst du? Schreib es mir in einem ganzen Satz.", ausgeführt, source: "offline" };
+  }
 
   const frage = text.trim().endsWith("?") || /^(warum|wieso|weshalb|wie|was|welche\w*|soll|ist|sind|kann|darf)\b/.test(text);
   if (frage) {
@@ -3345,6 +3362,16 @@ function befindenAntwort(roh: string): { text: string; merken?: boolean; hunger?
   if (/\bmir (gehts|geht es)\b.*\b(nicht|schlecht|mies|beschissen|dreckig)\b|\b(bin|fuehl\w* mich) (\w+ )?(schlecht drauf|unwohl|elend)\b/.test(text)) {
     return { text: "Das tut mir leid. Was ist los, eher der Körper oder eher der Kopf?", merken: true };
   }
+  if (/\b(ich )?(bin|fuehl\w* mich) ((heute|total|so|echt|voll|richtig|einfach|grad|gerade|mega|ziemlich|komplett|nur) )*(platt|muede|kaputt|erschoepft|fertig|schlapp|kraftlos|ausgelaugt)\b/.test(text) && !nein && !/\bfertig mit\b/.test(text)) {
+    return { text: "Dann mach heute langsamer. Trink ein Glas Wasser, geh zehn Minuten raus und leg dich heute früher hin. Hast du schlecht geschlafen oder war der Tag zu voll?", merken: true };
+  }
+  if (/\bschlaf\w* (\w+ ){0,5}(schlecht|kaum|mies|unruhig)\b|\bkann (\w+ ){0,3}nicht (ein|durch)?schlafen\b/.test(text) && !nein) {
+    return { text: "Das zehrt. Fang mit einer Sache an: jeden Tag zur gleichen Zeit aufstehen, auch am Wochenende. Hält es länger als vier Wochen an oder belastet dich tagsüber, sprich mit deiner Ärztin oder deinem Arzt.", merken: true };
+  }
+  if (/\bich vermiss\w* (sie|ihn|dich|euch|(mein|unser)\w* \w+|jemanden)\b|\b(du fehlst|sie fehlt|er fehlt|fehlt) mir\b|\bliebeskummer\b/.test(text)) {
+    return { text: "Das tut weh, und dass du dabei schlecht denken kannst, ist normal. Nimm dir jetzt nur eine kleine Sache vor. Was fehlt dir gerade am meisten?", merken: true };
+  }
+  if (/\bkann mich (\w+ ){0,3}nicht konzentrieren\b/.test(text)) return { text: "Leg das Handy in einen anderen Raum und mach 20 Minuten nur eine Sache. Danach fünf Minuten Pause.", merken: true };
   if (/\bmir (gehts|geht es)\b.*\b(gut|super|top|besser|prima)\b/.test(text)) return { text: "Das freut mich.", merken: true };
   if (/\b(bin|werde|fuehl\w* mich) (\w+ )?(krank|erkaeltet)\b|\b(fieber|grippe|erkaeltung)\b/.test(text) && !nein) {
     return { text: "Gute Besserung. Heute kein Training, viel trinken und schlafen. Bei hohem Fieber, Atemnot oder wenn es nicht besser wird, geh zum Arzt.", merken: true };
@@ -3372,7 +3399,7 @@ function beschwerdeAus(text: string): string | null {
   if (/\b(nicht mehr|kein\w*|nichts|nicht)\b.{0,20}\b(weh|schmerz\w*)\b/.test(text)) return null;
   const wort = /\b(knie|ruecken|nacken|schulter|ellenbogen|hueft|waden|fuss|handgelenk)schmerz\w*/.exec(text);
   if (wort) return wort[1]!.replace(/ue/g, "ü").replace(/hüft/, "hüfte").replace(/^./, (c) => c.toUpperCase());
-  if (!/\b(tut\w* (\w+ ){0,4}weh|schmerz\w*|zwickt|zieht (\w+ ){0,3}(im|in der)|verletzt|verzerrt|gezerrt)\b/.test(text)) return null;
+  if (!/\b(tu[tn]\w* (\w+ ){0,4}weh|schmerz\w*|zwickt|zieht (\w+ ){0,3}(im|in der)|verletzt|verzerrt|gezerrt)\b/.test(text)) return null;
   // Auf Wortgrenzen, sonst wird aus "beim Kniebeugen" die Stelle Kniebeugen.
   const stelle = /\b(knie|schultern?|ruecken|nacken|ellbogen|ellenbogen|handgelenk|huefte|leiste|knoechel|sprunggelenk|achillessehne|waden?|oberschenkel|brust)\b/.exec(text);
   return stelle ? stelle[0].replace(/ue/g, "ü").replace(/oe/g, "ö").replace(/^./, (c) => c.toUpperCase()) : null;

@@ -128,7 +128,7 @@ export function kannSchreiben() {
   return istNativ() && store.getSettings().appleKalender === true;
 }
 
-const NUR_IPHONE = "Eintragen kann ich nur in der iPhone App mit verbundenem Kalender, Menü, Alltag, Kalender.";
+const NUR_IPHONE = "Eintragen kann ich nur in der iPhone App mit verbundenem Kalender. Verbinden kannst du ihn im Profil unter Verbindungen.";
 const RUECKNAHME = "Sag „mach die Kalenderänderung rückgängig“, dann kommt es zurück.";
 
 async function neuLesen() {
