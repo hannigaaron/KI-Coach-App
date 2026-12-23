@@ -7152,8 +7152,10 @@ steht doppelt, und Einrichtung steht im Alltag im Weg.
   das Ziel. Wochenziele und der Ring liegen zugeklappt darunter. Steht oben
   der Hinweis aus vier Wochen, nennt die Karte darunter nur den Schritt: zwei
   Prozentzahlen über zwei Zeiträume lasen sich als Widerspruch.
-- **Schlaf** ist ein eigener Menüpunkt unter Training. Ohne Phasen steht die
-  Dauer gross oben, mit dem Abstand zum eigenen Schnitt.
+- **Schlaf** ist ein eigener Menüpunkt unter Fortschritt, so wollte es der
+  Nutzer. Die Seite mit Schlafindex, vier Bögen und Phasen bleibt, wie sie ist.
+  Nur wenn keine Phasen da sind, steht die Dauer gross oben, mit dem Abstand
+  zum eigenen Schnitt. Die Demo bringt Nächte mit Phasen mit.
 - **Leere Blöcke erscheinen nicht.** "Was auffällt", "Trainierst du immer
   dann?" und "Zusammenhänge" gibt es nur, wenn etwas drinsteht.
 - **Keine Sätze darüber, wie die App rechnet**, ausser hinter dem Info Zeichen.

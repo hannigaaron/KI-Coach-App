@@ -4153,10 +4153,10 @@ button small, button .erfassen-sub, button .me-werte, button .me-werte *,
    Serife, zwei Schriften für dieselbe Sorte Element. Daten bleiben Satoshi:
    Zeilen mit Namen und Werten, Raster, Wasserknöpfe, Symbole. Reiter und
    Pillen eine Stufe größer, sonst wirkt die schmale Serife dort blass. */
-button:not(.bib-knopf):not(.icon-btn):not(.bib-herz):not(.bib-plus):not(.balken-zeile):not(.tr-masse):not(.kr-zelle):not(.kr-kopf-tag):not(.pl-verlauf-knopf):not(.tr-ersatz):not(.pl-tag):not(.pl-wt):not(.su-zeile):not(.fb button) {
+button:not(.bib-knopf):not(.icon-btn):not(.bib-herz):not(.bib-plus):not(.balken-zeile):not(.tr-masse):not(.kr-zelle):not(.kr-kopf-tag):not(.pl-verlauf-knopf):not(.tr-ersatz):not(.pl-tag):not(.pl-wt):not(.su-zeile):not(.schlaf-tag):not(.fb button) {
   font-family: var(--schrift-akzent); font-weight: 400;
 }
-button.seg-btn, button[role="tab"], button.pill, .me-reiter button, button.regen-chip {
+button.seg-btn, button[role="tab"]:not(.schlaf-tag), button.pill, .me-reiter button, button.regen-chip {
   font-family: var(--schrift-akzent); font-weight: 400; font-size: 18px; letter-spacing: 0;
 }
 .bib-detail-knopf, .me-aktionen button, .pl-mini { font-size: 17px; letter-spacing: 0; }
@@ -6057,3 +6057,6 @@ button.kr-agenda-auf { min-height: 44px; padding: 0 var(--s-2); border: 0; backg
    dadurch die Serife, Schritte daneben nicht. */
 .bw-karte .bw-name, .bw-karte small, .bw-wert i { font-family: var(--schrift-text); }
 .bw-karte .bw-wert b { font-family: var(--schrift-akzent); font-weight: 400; font-size: 30px; letter-spacing: 0; }
+
+/* Die Tage über dem Schlafindex sind Zahlen, keine Überschriften. */
+button.schlaf-tag { font-family: var(--schrift-text); letter-spacing: 0; }

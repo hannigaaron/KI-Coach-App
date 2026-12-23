@@ -1927,11 +1927,11 @@ function renderSchlaf() {
     <h2 class="abschnitt">Phasen</h2>
     <div class="sl-zeilen">${zeilen}</div>
     ${koerperHtml()}
-    <p class="fineprint">Gemessen von ${escapeHtml(n.quelle || "deiner Uhr")}, gelesen aus Apple Health. Uhren und Ringe erkennen Schlaf und
+    <details class="info-klapp"><summary>So rechnet der Schlafindex</summary><p class="fineprint">Gemessen von ${escapeHtml(n.quelle || "deiner Uhr")}, gelesen aus Apple Health. Uhren und Ringe erkennen Schlaf und
       Wachsein recht gut, die Phasen deutlich ungenauer. Der Schlafindex ist eine Regel
       von daevo: Dauer gegen dein Ziel 50, Ruhe 20 (wie viel der Zeit im Bett du schläfst), Tief 15 und REM 15 Punkte. Das Ziel ist dein Plan aus
       Schlafens und Aufstehzeit, nie unter sieben Stunden. Die üblichen Spannen, auf den Spuren als helles Band, sind
-      Richtwerte für junge Erwachsene, keine Diagnose.<span class="quelle">Quellen: de Zambotti und andere 2019; Watson und andere 2015; Ohayon und andere 2004</span></p>`;
+      Richtwerte für junge Erwachsene, keine Diagnose.<span class="quelle">Quellen: de Zambotti und andere 2019; Watson und andere 2015; Ohayon und andere 2004</span></p></details>`;
   inhalt.appendChild(rest);
 }
 

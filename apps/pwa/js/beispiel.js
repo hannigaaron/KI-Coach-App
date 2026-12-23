@@ -125,6 +125,41 @@ const MAHLZEITEN = [
 ];
 
 /**
+ * Eine Nacht mit Phasen, wie Apple Health sie liefert: Zyklen um 90 Minuten,
+ * Tiefschlaf eher am Anfang, REM eher am Ende. Ohne sie zeigte die Schlafseite
+ * der Demo leere Ringe statt des Schlafindex. Kein Zufall aus `wuerfel`, damit
+ * die übrigen erfundenen Tage gleich bleiben.
+ */
+function nachtBauen(tag, schlafMin, abstand) {
+  const [j, m, t] = tag.split("-").map(Number);
+  const phasen = [];
+  const summe = { d: 0, r: 0, c: 0, w: 0 };
+  let ab = 0, schlaf = 0;
+  const dazu = (dauer, art) => {
+    const n = art === "w" ? dauer : Math.min(dauer, schlafMin - schlaf);
+    if (n <= 0) return;
+    phasen.push([ab, n, art]);
+    summe[art] += n; ab += n;
+    if (art !== "w") schlaf += n;
+  };
+  const TIEF = [32, 24, 14, 6, 0, 0], REM = [10, 18, 26, 30, 30, 20];
+  for (let z = 0; z < TIEF.length && schlaf < schlafMin; z++) {
+    dazu(14 + ((abstand + z) % 3) * 4, "c");
+    dazu(Math.max(0, TIEF[z] - (abstand % 4) * 2), "d");
+    dazu(22 + ((abstand * 2 + z) % 4) * 3, "c");
+    dazu(REM[z], "r");
+    if ((z + abstand) % 2 === 1 && schlaf < schlafMin) dazu(4 + (abstand % 3) * 2, "w");
+  }
+  dazu(schlafMin - schlaf, "c");
+  const beginn = new Date(j, m - 1, t - 1, 22, 50 + (abstand % 5) * 6).getTime();
+  return {
+    beginn, ende: beginn + ab * 60000,
+    tiefMin: summe.d, remMin: summe.r, kernMin: summe.c, wachMin: summe.w,
+    wachPhasen: phasen.filter((x) => x[2] === "w").length, quelle: "Beispieldaten", phasen,
+  };
+}
+
+/**
  * Baut die vierzehn Tage.
  *
  * Der Tag mit Abstand 4 bleibt bis auf Wasser leer. Ein lückenloser Verlauf
@@ -202,6 +237,7 @@ function tageBauen(heute) {
       ruhepuls: 48 + Math.floor(rnd() * 8),
       hrv: 55 + Math.floor(rnd() * 30),
     };
+    if (gesundheit) gesundheit.nacht = nachtBauen(tag, gesundheit.schlafMinuten, abstand);
     // In derselben Form, die `mittagsCheckin` schreibt. Die erste Fassung
     // trug eigene Feldnamen, und in der Liste stand "Schlaf -, Stimmung -".
     if (!luecke && (abstand === 0 || rnd() < 0.7) && schonVorbei(abstand, "14:00")) {
