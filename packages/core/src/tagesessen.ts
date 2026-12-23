@@ -424,11 +424,17 @@ export function tagesessen(p: {
           .map((l) => ({ von: Math.max(l.von, untergrenze, wunsch), bis: Math.min(l.bis, a.wachBis) }))
           .filter((l) => l.bis - l.von >= lang)
           .sort((x, y) => x.von - y.von)[0];
+        // Ein Frühstück oder Mittagessen "zum Mitnehmen" um 20:00, weil der
+        // Kalender bis zum Abend voll war, ist kein Vorschlag, sondern ein
+        // Fehler. Liegt die nächste Lücke mehr als drei Stunden hinter dem
+        // Wunsch und davor gibt es keine, gilt der Tag als Arbeitsblock: die
+        // Mahlzeit steht zur Wunschzeit, zum Mitnehmen, wie bei einem Lehrgang.
+        const zuSpaet = !davor && danach && art !== "abendessen" && art !== "snack" && danach.von - wunsch > 180 * 60000;
         if (davor) {
           um = Math.floor((davor.bis - lang) / 300000) * 300000;
           mitnehmen = true;
           grund = `zwischen ${uhrzeit(amTag(a.tag, f.von))} und ${uhrzeit(bis)} ist kein Platz von ${dauer} Minuten. Bereite es vor und iss unterwegs`;
-        } else if (danach) {
+        } else if (danach && !zuSpaet) {
           um = Math.ceil(danach.von / 300000) * 300000;
           mitnehmen = true;
           grund = `zwischen ${uhrzeit(amTag(a.tag, f.von))} und ${uhrzeit(bis)} ist kein Platz von ${dauer} Minuten, die nächste Lücke ist später`;
