@@ -5361,7 +5361,9 @@ keiner, und die App legt nach der Ablehnung über `kontoStand` ein neues an.
 
 ### Testphase und Abo
 
-Jedes neue Konto hat sieben Tage Testphase, Stufe `test` mit `bis`. Danach
+Jedes neue Konto hat drei Tage Testphase, Stufe `test` mit `bis`, seit dem
+23. Dezember 2026 auf Wunsch des Betreibers, vorher sieben. Die Zahl steht als
+`TESTTAGE` im Worker und in `kauf.js`, ein Test vergleicht beide. Danach
 fällt es auf `frei`, und `frei` heisst: gesperrt. Das ist eine harte Paywall
 und eine Entscheidung des Betreibers: ohne Testphase und ohne Abo lässt sich
 die App gar nicht mehr benutzen, auch nicht ohne KI. Der Regelweg ist damit
@@ -5421,10 +5423,10 @@ Anmeldewort und `{ konto, stufe, bis }`, oder ein Kauf.
 
 ### Testphase als Teil des Abos
 
-`TESTPHASE=abo` im Worker: ein neues Konto startet ohne KI, die sieben Tage
+`TESTPHASE=abo` im Worker: ein neues Konto startet ohne KI, die drei Tage
 sind das Einführungsangebot des Abos. Abgeschlossen wird am Anfang, gezahlt
-ab Tag 8, gekündigt bis Tag 7 kostenlos. Ohne den Wert bleibt die alte Form,
-sieben Tage ohne Abo. Umgestellt wird erst, wenn App Store oder Stripe
+ab Tag 4, gekündigt bis Tag 3 kostenlos. Ohne den Wert bleibt die alte Form,
+drei Tage ohne Abo. Umgestellt wird erst, wenn App Store oder Stripe
 eingerichtet sind, sonst kann niemand die Testphase starten. Schritte in
 `docs/ABO-EINRICHTEN.md`.
 

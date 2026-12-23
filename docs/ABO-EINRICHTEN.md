@@ -7,7 +7,7 @@ Betreiber in den Konten bei Apple, Google, Stripe und Cloudflare anlegen.
 
 Der Worker kennt zwei Formen. Ohne Einstellung bekommt jedes neue Konto
 sieben Tage ohne Abo, danach ist die App gesperrt, bis ein Abo da ist. Mit
-`TESTPHASE=abo` startet ein neues Konto gesperrt, und die sieben Tage beginnen mit dem abgeschlossenen Abo.
+`TESTPHASE=abo` startet ein neues Konto gesperrt, und die drei Tage beginnen mit dem abgeschlossenen Abo.
 Der Nutzer zahlt ab Tag 8 und kann bis Tag 7 kostenlos kündigen.
 
 Erst einschalten, wenn App Store oder Stripe wie unten eingerichtet sind.
@@ -30,7 +30,7 @@ Bestehende Konten bleiben, wie sie sind. Dein eigenes Pro bleibt Pro.
 3. Unter Abonnements eine Gruppe "daevo" mit zwei Abos: `de.daevo.voll.monat`
    und `de.daevo.voll.jahr`, 14,99 und 119,99 Euro. Alle Felder zum
    Eintragen stehen in `docs/APPLE-ABO.md`.
-4. Je Abo ein Einführungsangebot: Kostenlos, Dauer 1 Woche.
+4. Je Abo ein Einführungsangebot: Kostenlos, Dauer 3 Tage.
 5. Unter App Informationen, App Store Server Notifications, Fassung 2, für
    Produktion und Sandbox dieselbe Adresse:
    `https://daevo-push.ittaste.workers.dev/appstore/meldung`
@@ -50,7 +50,7 @@ Connect. Ein Sandbox Kauf prüft der Server genauso wie ein echter.
 1. In Stripe ein Produkt, die Vollversion, mit einem Preis monatlich und
    einem jährlich. Beim Preis den Lookup Key setzen, etwa `daevo_voll_monat`.
    Das Wort voll darin bestimmt die Stufe.
-2. Je Preis einen Payment Link mit "Kostenlose Testphase 7 Tage". Die
+2. Je Preis einen Payment Link mit "Kostenlose Testphase 3 Tage". Die
    Zahlungsart wird dabei gleich erfasst, abgebucht wird ab Tag 8.
 3. Die zwei Links in `demo.config.json` unter `abo.vollUrl` und
    `abo.vollJahrUrl`. Den Link zum

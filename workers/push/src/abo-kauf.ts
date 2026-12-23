@@ -6,9 +6,9 @@ import type { KVNamespace } from "./umgebung.js";
  * Abos aus dem App Store und von Stripe setzen die Stufe eines Kontos.
  *
  * Die Testphase ist ein Teil des Abos und keine Stufe ohne Abo: wer sie
- * startet, schliesst das Abo ab, und der erste Monat kostet erst ab Tag 8.
- * Bei Apple heisst das Einführungsangebot "kostenlos, 1 Woche", bei Stripe
- * "trial_period_days: 7". Beides richtet der Betreiber dort ein, hier kommt
+ * startet, schliesst das Abo ab, und gezahlt wird erst ab Tag 4.
+ * Bei Apple heisst das Einführungsangebot "kostenlos, 3 Tage", bei Stripe
+ * "trial_period_days: 3". Beides richtet der Betreiber dort ein, hier kommt
  * nur an, was daraus folgt: die Stufe und bis wann sie gilt.
  *
  * Ein Tag Kulanz über das Ende hinaus. Eine Verlängerung meldet Apple oder
