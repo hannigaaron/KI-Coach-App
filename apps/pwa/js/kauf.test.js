@@ -51,4 +51,7 @@ test("die Testphase ist in App, Server und Bedingungen dieselbe", async () => {
   const wort = { 3: "drei", 5: "fünf", 7: "sieben" }[TESTTAGE];
   assert.match(lesen("../rechtliches/nutzungsbedingungen.html"), new RegExp(`${wort} Tage kostenlos testen`));
   assert.equal(startAnlass({ stufe: "frei", testphaseMitAbo: true, quelle: null }).marke, `${TESTTAGE} Tage kostenlos`);
+  const seite = lesen("../../../landing/index.html");
+  assert.ok(seite.includes(`${TESTTAGE} Tage kostenlos testen`), "die Website nennt andere Testtage");
+  assert.doesNotMatch(seite, TESTTAGE === 7 ? /3 Tage kostenlos/ : /7 Tage kostenlos/);
 });

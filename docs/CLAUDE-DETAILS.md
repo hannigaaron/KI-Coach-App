@@ -7117,3 +7117,43 @@ Dezember 2026, auf Wunsch des Nutzers: sind zwei Nächte in Folge schlechter als
 Zwei Wege. Ist die App offen oder wird sie geöffnet, rechnet sie nach jedem Abgleich mit Health und schreibt den Hinweis in den Chat: "Ich habe deinen Schlaf analysiert", "Ich glaube, es liegt daran", "Probier mal", einmal je letzter Nacht. Ist sie zu, weckt iOS `SchlafWache.swift` über die Hintergrundlieferung für Schlaf. Dort steht jetzt `zweiSchlechte`: dieselbe Regel in Swift, auf den Schlafminuten aus Health. Trifft sie zu, kommt statt "Deine Nacht ist da" die Mitteilung "Ich habe deinen Schlaf analysiert" (Art `schlafanalyse`), nie beide. Ein Tipp öffnet den Chat, `impulsOeffnen` rechnet die Ursache und schreibt sie hinein.
 
 Die Mitteilung trägt die Ursache nicht. Essen und Training der Abende liegen nur in der Web Ansicht, der Hintergrundlauf in Swift sieht sie nicht, und eine zweite Rechnung dort liefe nach drei Monaten anders. Deshalb kommt die Ursache beim Tipp. Weil Swift und Kern dieselbe Schwelle getrennt führen, antwortet die App auf den Tipp auch dann, wenn sie anders rechnet und nichts findet. Ungeprüft: das Swift ist nicht kompiliert, ob iOS die App in der Nacht weckt, entscheidet iOS, und ob "Schlaf" in Health die Phasen so zählt wie `schlafMinuten` in der Web Ansicht (alles außer Wach und im Bett) ist nicht verglichen.
+
+## Die Website daevo.de
+
+`landing/`, eine Seite ohne Bauschritt, gehostet bei Netlify. Hochgeladen wird
+der ganze Ordner `landing`, nicht nur `index.html`: Bilder, Schriften und Film
+liegen daneben. Die Schriften kommen vom eigenen Server, keine Anfrage an Google.
+
+Umbau vom 23. Dezember 2026, Auftrag "mach daraus eine 10 von 10":
+
+- **Keine Bühne hält den Besucher fest.** Vorher sperrte jede Bühne, die von
+  selbst lief, das Scrollen, das Telefon über acht Sekunden lang. Nur der erste
+  Wisch im Einstieg spielt noch einen festen Ablauf, das hat der Betreiber so gewollt.
+- Der Einstieg sagt den Nutzen ("Sag es einfach. daevo macht es."), die Wortmarke
+  bleibt groß darüber.
+- Film und vier echte Bildschirme direkt nach dem Einstieg.
+- Eine Stufe statt Plus und Pro, 3 Tage statt 7, Fragen, Leiste mit Knopf auf dem Handy.
+- Was nur die iPhone App kann, trägt die Marke "in Vorbereitung".
+
+Die Zahlen (63 Werkzeuge, 165 Übungen, 77 Rezepte, 30 Fragen) stehen fest im HTML.
+Wer Preis oder Testphase ändert, ändert sie auch dort. Ein Test in `kauf.test.js`
+vergleicht die Testtage.
+
+## Der Werbefilm
+
+`tools/spot`, 30 Sekunden, nur Code: `film.js` stellt mit `zeige(t)` jedes Bild her,
+`ton.mjs` rechnet Musik und Geräusche, ohne Samples und ohne Dienst. Ein Takt von
+96 Schlägen je Minute steckt in beiden, alle Schnitte liegen auf einem Schlag.
+Die Bildschirme sind Aufnahmen der Demo mit den Daten der erfundenen Person.
+
+```bash
+npm run build:demo
+node tools/spot/aufnehmen.cjs             # Bildschirme nach tools/spot/app
+node tools/spot/rechnen.cjs quer 3.1 9.4  # einzelne Bilder zur Vorschau
+rm -f tools/spot/aus/ton.wav              # nur nach einer Änderung am Ton
+tools/spot/bauen.sh                       # beide Formate, Bild und Ton
+```
+
+Die Website bekommt eine kleine Fassung (`landing/video`), die grossen liegen in
+`tools/spot/aus` und nicht im Repo.
+
