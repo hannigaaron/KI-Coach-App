@@ -19,20 +19,25 @@ const orte = { orbs: [], block: null };
   const basis = `http://localhost:${server.address().port}/`;
   const b = await chromium.launch();
 
-  async function neu(uhr) {
-    const ctx = await b.newContext({ viewport: { width: 390, height: 800 }, deviceScaleFactor: 3, serviceWorkers: "block", colorScheme: "dark", hasTouch: true, isMobile: true, timezoneId: "Europe/Berlin", locale: "de-DE" });
+  async function neu(uhr, hoehe = 800) {
+    const ctx = await b.newContext({ viewport: { width: 390, height: hoehe }, deviceScaleFactor: 3, serviceWorkers: "block", colorScheme: "dark", hasTouch: true, isMobile: true, timezoneId: "Europe/Berlin", locale: "de-DE" });
     await ctx.route((u) => !u.href.startsWith("http://localhost"), (r) => r.abort());
     const p = await ctx.newPage();
     await p.clock.install({ time: new Date(`2026-12-22T${uhr}:00+01:00`) });
     await p.goto(basis); await p.clock.runFor(3500);
-    const klick = (muster) => p.evaluate((m) => [...document.querySelectorAll("button")].find((x) => new RegExp(m).test(x.textContent))?.click(), muster);
+    const klick = (muster) => p.evaluate((m) => { const alle = [...document.querySelectorAll("button")].filter((x) => new RegExp(m).test(x.textContent)); (alle.find((x) => x.offsetParent) ?? alle[0])?.click(); }, muster);
     await klick("Einführung beenden"); await p.clock.runFor(500);
     // Ohne Einführung, und ohne das d: das zeichnet der Film selbst, damit es sich bewegt.
     await p.addStyleTag({ content: ".ef-ebene{display:none!important} .orb-canvas{visibility:hidden!important} .orb::after{opacity:.0!important}" });
     return {
       p, klick,
       bild: (n) => p.screenshot({ path: path.join(ZIEL, `${n}.jpg`), type: "jpeg", quality: 94 }),
-      geh: async (v, t = 2500) => { await p.evaluate((v) => document.querySelector(`[data-go="${v}"]`).click(), v); await p.clock.runFor(t); },
+      geh: async (v, t = 2500) => {
+        // Unter Last ging der erste Klick manchmal verloren, und das Bild zeigte die falsche Seite
+        const offen = () => p.evaluate((v) => { const r = document.querySelector(`[data-view="${v}"]`)?.getBoundingClientRect(); return Boolean(r && r.height > 0); }, v);
+        for (let i = 0; i < 5; i++) { await p.evaluate((v) => document.querySelector(`[data-go="${v}"]`).click(), v); await p.clock.runFor(t); if (await offen()) return; }
+        throw new Error(`Seite ${v} ging nicht auf`);
+      },
     };
   }
 
@@ -79,9 +84,40 @@ const orte = { orbs: [], block: null };
     await geh("assistant", 500); await geh("kalender"); await bild("kalender-nach");
     orte.block = await p.evaluate(() => { let e = [...document.querySelectorAll('[data-view="kalender"] *')].find((x) => x.children.length === 0 && x.textContent.trim() === "Krafttraining"); while (e.parentElement.getBoundingClientRect().height < 90 && e.parentElement.getBoundingClientRect().width < 340) e = e.parentElement; const r = e.getBoundingClientRect(); return [r.x, r.y, r.width, r.height]; });
     for (const v of ["bereitschaft", "balance", "uebungen", "tag"]) { await geh(v); await bild(v); }
+    // Für "Was kommt zu kurz": derselbe Tag, dazu eine Stunde für sich selbst
+    await p.evaluate(async () => {
+      const { store } = await import("/js/storage.js");
+      const k = store.getKalender(), z = (h) => new Date(2026, 11, 22, h).getTime();
+      k.termine.push({ ...k.termine[0], uid: "me", eid: "me", titel: "Me Time", ort: "", von: z(19), bis: z(20), ganztags: false, daevo: true });
+      store.setKalender(k);
+    });
+    await geh("assistant", 500); await geh("kalender"); await bild("kalender-me");
   };
 
-  await Promise.all([gespraech(), heute(), rest()]);
+  // Für die weiteren Filme: die Woche vor und nach dem Planen, lange Seiten zum Durchlaufen, das Briefing am Morgen
+  const woche = async () => {
+    const { p, klick, bild, geh } = await neu("12:20");
+    await geh("kalender"); await klick("^\\s*Woche\\s*$"); await p.clock.runFor(1500); await bild("woche-vor");
+    await p.evaluate(async () => {
+      const { store } = await import("/js/storage.js");
+      const k = store.getKalender(), vorlage = k.termine[0];
+      const z = (t, h, m) => new Date(2026, 11, t, h, m).getTime();
+      for (const [t, h, titel] of [[22, 17, "Krafttraining"], [24, 17, "Krafttraining"], [26, 14, "Laufen"]]) k.termine.push({ ...vorlage, uid: `film${t}`, eid: `film${t}`, titel, ort: "", von: z(t, h, 0), bis: z(t, h + 1, 30), ganztags: false, daevo: true });
+      store.setKalender(k);
+    });
+    await geh("assistant", 500); await geh("kalender"); await klick("^\\s*Woche\\s*$"); await p.clock.runFor(1500); await bild("woche-nach");
+  };
+  const lang = async () => {
+    const { bild, geh } = await neu("12:20", 1400);
+    for (const v of ["rezepte", "uebungen", "standards", "checkin"]) { await geh(v, 3500); await bild(`lang-${v}`); }
+  };
+  const morgens = async () => {
+    const { p, klick, bild, geh } = await neu("06:40");
+    await geh("tag"); await klick("Tagesbriefing"); await p.clock.runFor(1500); await bild("briefing-1");
+    for (const i of [2, 3]) { await p.mouse.click(330, 500); await p.clock.runFor(1500); await bild(`briefing-${i}`); }
+  };
+
+  await Promise.all([gespraech(), heute(), rest(), woche(), lang(), morgens()]);
   fs.writeFileSync(path.join(ZIEL, "orte.json"), JSON.stringify(orte));
   await b.close(); server.close();
 })();

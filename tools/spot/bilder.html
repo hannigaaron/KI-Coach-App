@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="de"><head><meta charset="utf-8"><title>daevo Bilder</title>
+<style>
+@font-face { font-family: Poppins; font-weight: 300; src: url(../../landing/schrift/poppins-300.woff2); }
+@font-face { font-family: Poppins; font-weight: 500; src: url(../../landing/schrift/poppins-500.woff2); }
+@font-face { font-family: Poppins; font-weight: 600; src: url(../../landing/schrift/poppins-600.woff2); }
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { background: #07090c; font-family: Poppins, sans-serif; color: #eef6fa; -webkit-font-smoothing: antialiased; }
+/* 1080 x 1350, das Format 4:5. Alles Wichtige bleibt 60 px vom Rand und in der Mitte, das Profilraster schneidet oben und unten nichts Lesbares weg. */
+.bild { position: relative; width: 1080px; height: 1350px; overflow: hidden; background: #07090c; }
+.bild > * { position: absolute; }
+.licht { inset: 0; }
+.dunst { left: 0; right: 0; bottom: 0; height: 330px; background: linear-gradient(transparent, #07090c 62%); }
+h1 { left: 70px; right: 70px; top: 84px; font-weight: 300; font-size: 112px; line-height: 1.04; letter-spacing: -.045em; text-align: center; }
+b { font-weight: 600; } .blau { color: #96d8f0; }
+.unter { left: 70px; right: 70px; text-align: center; font-weight: 300; font-size: 41px; line-height: 1.32; letter-spacing: -.02em; color: #b9cad6; }
+.fuss { left: 70px; right: 70px; bottom: 58px; height: 74px; display: flex; align-items: center; justify-content: space-between; }
+.fuss .marke { width: 190px; } .fuss svg { display: block; width: 100%; height: auto; overflow: visible; }
+.cta { font-weight: 600; font-size: 31px; letter-spacing: -.02em; color: #07131a; padding: 17px 34px; border-radius: 60px; background: linear-gradient(100deg, #66c2e4, #96d8f0 55%, #d4f1fb); box-shadow: 0 18px 60px -14px rgba(150, 216, 240, .7); }
+.raum { inset: 0; perspective: 2200px; }
+.tel { position: absolute; left: 50%; top: 0; width: 414px; height: 868px; margin-left: -207px; border-radius: 66px; transform-origin: 50% 0; }
+.tel .rahmen { position: absolute; inset: 0; border-radius: 66px; background: linear-gradient(135deg, #515d6b, #1a2028 18%, #0c0f13 50%, #1c232c 82%, #5a6877); box-shadow: 0 0 0 1px #000, 0 60px 130px -40px #000, 0 0 130px -20px rgba(70, 160, 200, .4); }
+.tel .schwarz { position: absolute; inset: 4px; border-radius: 62px; background: #000; }
+.tel .schirm { position: absolute; left: 12px; top: 12px; width: 390px; height: 844px; border-radius: 54px; overflow: hidden; background: #0d1118; }
+.tel img { position: absolute; left: 0; top: 44px; width: 390px; height: auto; }
+.tel .status { position: absolute; z-index: 2; left: 0; right: 0; top: 0; height: 46px; padding: 6px 30px 0 40px; display: flex; justify-content: space-between; align-items: center; font-weight: 600; font-size: 16px; background: linear-gradient(180deg, #0d1118 80%, transparent); }
+.tel .status i { width: 25px; height: 12px; border-radius: 4px; box-shadow: inset 0 0 0 1.3px rgba(238, 246, 250, .55); position: relative; } .tel .status i::after { content: ""; position: absolute; inset: 2.4px 9px 2.4px 2.4px; border-radius: 2px; background: #eef6fa; }
+.tel .insel { position: absolute; z-index: 3; left: 137px; top: 11px; width: 116px; height: 33px; border-radius: 20px; background: #000; }
+.tel .glanz { position: absolute; inset: 12px; border-radius: 54px; background: linear-gradient(115deg, transparent 52%, rgba(255, 255, 255, .06) 58%, transparent 68%); }
+.glut { position: absolute; z-index: 1; border-radius: 9px; box-shadow: 0 0 46px rgba(150, 216, 240, .85), 0 0 0 1.5px #96d8f0; }
+.kachel { position: absolute; border-radius: 14px; padding: 12px 16px; font-weight: 500; font-size: 25px; letter-spacing: -.02em; overflow: hidden; white-space: nowrap; background: linear-gradient(180deg, #2b3a4a, #1d2835); color: #c3d2dd; box-shadow: inset 4px 0 0 rgba(150, 216, 240, .5), 0 14px 40px -14px #000; }
+.app { width: 148px; height: 148px; border-radius: 27%; display: grid; place-items: center; box-shadow: 0 30px 70px -24px #000, inset 0 0 0 1.5px rgba(255, 255, 255, .14); }
+.app svg { width: 52%; height: 52%; fill: none; stroke: #fff; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.blatt { left: 50%; width: 560px; height: 540px; margin-left: -280px; border-radius: 34px; background: linear-gradient(180deg, #f7fafc, #dfe7ed); color: #0b1218; box-shadow: 0 60px 140px -40px #000; overflow: hidden; text-align: center; }
+.blatt .kopf { height: 112px; line-height: 112px; background: #1e7fa8; color: #fff; font-weight: 600; font-size: 40px; letter-spacing: -.02em; }
+.blatt .text { margin-top: 76px; font-size: 92px; line-height: 1; white-space: nowrap; letter-spacing: -.05em; font-weight: 300; }
+</style></head><body>
+<script>
+const FUSS = (cta) => `<div class="fuss"><div class="marke">${window.WORTMARKE}</div><div class="cta">${cta}</div></div>`;
+const LICHT = (x, y, f, k = .6) => `<div class="licht" style="background:radial-gradient(75% 48% at ${x}% ${y}%,rgba(${f},${k}),rgba(${f},${k * .28}) 46%,transparent 78%)"></div>`;
+const tel = (n, { x = 0, y, s, ry = 0, rz = 0, hoch = 0, uhr = "12:20", mehr = "", hell = 1, z = 1 }) => `<div class="tel" style="z-index:${z};filter:brightness(${hell});transform:translate3d(${x}px,${y}px,0) scale(${s}) rotateY(${ry}deg) rotateZ(${rz}deg)"><div class="rahmen"></div><div class="schwarz"></div><div class="schirm"><div class="status"><span>${uhr}</span><i></i></div><div class="insel"></div><img src="app/${n}.jpg" style="top:${44 - hoch}px">${mehr}</div><div class="glanz"></div></div>`;
+const BLAU = "38,130,172";
+
+/* 1: Keine Zeit */
+const WAS = ["Meeting", "E-Mails", "Pendeln", "Haushalt", "Deadline", "Rückruf", "Einkauf", "Überstunden", "Steuer", "Wäsche", "Termin", "Telefonat"];
+let s = 5; const r = () => (s = s * 16807 % 2147483647) / 2147483647, k = [];
+for (let c = 0; c < 6; c++) for (let y = 0; y < 15;) { const h = 1 + Math.floor(r() * 2.4); k.push(`<div class="kachel" style="left:${c * 236 - 130}px;top:${y * 84 - 60}px;width:224px;height:${h * 84 - 10}px">${WAS[Math.floor(r() * WAS.length)]}</div>`); y += h; }
+const b1 = `${LICHT(50, 68, BLAU, .75)}<div style="inset:0;transform:rotate(-6deg) scale(1.1);opacity:.5;-webkit-mask:linear-gradient(#000 20%,transparent 62%)">${k.join("")}</div>
+<div class="licht" style="background:radial-gradient(85% 32% at 50% 18%,rgba(7,9,12,.97) 58%,transparent)"></div>
+<h1>Keine <b>Zeit?</b><br>War <b class="blau">gestern.</b></h1><div class="unter" style="top:352px">daevo findet die freie Lücke in deinem Kalender<br>und plant dein Training hinein.</div>
+<div class="raum">${tel("kalender-nach", { y: 512, s: 1.36, ry: -9, mehr: `<div class="glut" style="left:62px;top:${580 + 44 - 330}px;width:310px;height:65px"></div>`, hoch: 330 })}</div><div class="dunst"></div>${FUSS("3 Tage kostenlos testen")}`;
+
+/* 2: Ein Satz */
+const b2 = `${LICHT(50, 66, "40,130,96", .6)}<h1>Ein <b>Satz.</b><br>Essen <b class="blau">steht drin.</b></h1>
+<div style="left:50%;top:350px;transform:translateX(-50%);white-space:nowrap;font-weight:500;font-size:36px;letter-spacing:-.02em;padding:24px 40px;border-radius:38px 38px 10px 38px;background:linear-gradient(180deg,#24445a,#1b3547);box-shadow:inset 0 0 0 1.5px rgba(150,216,240,.35)">200 g Hähnchen, 250 g Reis und Brokkoli</div>
+<div class="raum">${tel("heute-30", { y: 492, s: 1.42 })}</div><div class="dunst"></div>${FUSS("Jetzt ausprobieren")}`;
+
+/* 3: Fünf Apps */
+const APPS = [["#c65b45,#7d2c22", '<path d="M12 3c1 4 5 5.500 5 10.500a5 5 0 0 1-10 0c0-2 1-3 2-4 .5 1.500 1.500 2 2 2C12 9 10.500 6 12 3z"/>'], ["#4c9a63,#235436", '<path d="M3 9v6M6 7v10M18 7v10M21 9v6M6 12h12"/>'], ["#b99035,#6d4f13", '<rect x="4" y="5" width="16" height="15" rx="3"/><path d="M4 10h16M8.500 3v4M15.500 3v4"/>'], ["#6474c4,#2f3a78", '<path d="M4 7l1.500 1.500L8.500 5.500M4 16l1.500 1.500 3-3M12 7h8M12 16h8"/>'], ["#8a62b8,#472c68", '<path d="M19.500 14.500A8 8 0 1 1 9.500 4.500a6.500 6.500 0 0 0 10 10z"/>']];
+const b3 = `${LICHT(50, 74, BLAU, .7)}<h1>Fünf Apps?<br><b class="blau">Eine</b> <b>reicht.</b></h1>
+${APPS.map(([f, p], i) => `<div class="app" style="left:${466 + (i - 2) * 190}px;top:${372 + [18, 4, 0, 4, 18][i]}px;transform:rotate(${(i - 2) * 5}deg);background:linear-gradient(160deg,${f})"><svg viewBox="0 0 24 24">${p}</svg></div>`).join("")}
+<div class="unter" style="top:556px">Essen, Training, Kalender, Aufgaben und Schlaf.</div>
+<div class="raum">${tel("uebungen", { x: -325, y: 700, s: 1.02, ry: 20, hell: .7 })}${tel("bereitschaft", { x: 325, y: 700, s: 1.02, ry: -20, hell: .7 })}${tel("tag", { y: 650, s: 1.2, z: 3 })}</div><div class="dunst"></div>${FUSS("3 Tage kostenlos testen")}`;
+
+/* 4: Netz der Lebensbereiche */
+const B5 = [["Fitness", "46,195,121", .92], ["Ernährung", "230,148,173", .84], ["Schlaf", "182,160,233", .8], ["Tagesstruktur", "76,185,213", .9], ["Reflexion", "240,190,110", .82]];
+const P = (i, q) => { const w = -Math.PI / 2 + i / 5 * Math.PI * 2; return [540 + Math.cos(w) * 305 * q, 815 + Math.sin(w) * 305 * q]; }, L = (q) => B5.map((_, i) => P(i, q).join(",")).join(" ");
+const b4 = `${LICHT(50, 57, BLAU, .85)}<h1 style="font-size:104px">Die wichtigsten<br><b>Lebensbereiche.</b></h1><div class="unter" style="top:326px;color:#96d8f0;font-weight:500;font-size:46px">In einer App.</div>
+<svg style="inset:0" width="1080" height="1350"><defs><radialGradient id="g"><stop offset="0" stop-color="#96d8f0" stop-opacity=".16"/><stop offset="1" stop-color="#96d8f0" stop-opacity=".5"/></radialGradient><filter id="gl" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="16"/></filter></defs>
+${[.33, .66, 1].map((q) => `<polygon points="${L(q)}" fill="none" stroke="#96d8f0" stroke-opacity="${q === 1 ? .32 : .14}" stroke-width="1.6"/>`).join("")}${B5.map((b, i) => { const [x, y] = P(i, 1); return `<line x1="540" y1="815" x2="${x}" y2="${y}" stroke="rgb(${b[1]})" stroke-opacity=".4" stroke-width="2"/>`; }).join("")}
+${["filter=\"url(#gl)\" stroke-width=\"10\"", "stroke-width=\"4\""].map((a) => `<polygon points="${B5.map((b, i) => P(i, b[2]).join(",")).join(" ")}" fill="url(#g)" stroke="#96d8f0" ${a}/>`).join("")}
+${B5.map((b, i) => { const [x, y] = P(i, b[2]), [ex, ey] = P(i, 1); return `<circle cx="${x}" cy="${y}" r="26" fill="rgb(${b[1]})" opacity=".45" filter="url(#gl)"/><circle cx="${x}" cy="${y}" r="13" fill="rgb(${b[1]})"/><text x="${ex}" y="${ey + (ey > 850 ? 70 : -40)}" text-anchor="middle" font-family="Poppins" font-weight="600" font-size="44" letter-spacing="-1.4" fill="rgb(${b[1]})">${b[0]}</text>`; }).join("")}</svg>${FUSS("3 Tage kostenlos testen")}`;
+
+/* 5: Ab Montag */
+const b5 = `${LICHT(50, 55, "70,92,110", .55)}<h1>Diesmal mit <b class="blau">Plan.</b></h1><div class="unter" style="top:232px">daevo plant deinen Tag, erinnert dich<br>und geht mit dir los.</div>
+<div class="blatt" style="top:500px;transform:rotate(7deg);filter:brightness(.55)"><div class="kopf"></div></div><div class="blatt" style="top:488px;transform:rotate(-1.5deg);filter:brightness(.8)"><div class="kopf"></div></div>
+<div class="blatt" style="top:470px;transform:rotate(-7deg)"><div class="kopf">Ich fang an</div><div class="text"><span style="opacity:.45;text-decoration:line-through;text-decoration-thickness:9px;text-decoration-color:#c65b45">Ab Montag</span><br><b style="display:inline-block;margin-top:22px;font-size:138px">Heute.</b></div></div>${FUSS("Fang heute an")}`;
+
+[b1, b2, b3, b4, b5].forEach((h, i) => { const d = document.createElement("div"); d.className = "bild"; d.id = `b${i + 1}`; d.innerHTML = h; document.body.append(d); });
+</script></body></html>
