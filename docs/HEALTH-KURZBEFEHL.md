@@ -91,12 +91,56 @@ Der Lauf um 21:30 bringt die Schritte des ganzen Tages. Ein späterer Lauf
 - In daevo gelten dieselben Regeln wie beim Export: Schritte überschreiben,
   ein selbst eingetragenes Gewicht bleibt stehen.
 
+## Schlaf, ungeprüft
+
+Diese Anleitung ist nicht an einem echten Gerät getestet. Die Namen der
+Aktionen und Werte in der Kurzbefehle App können abweichen. Teste sie mit dem
+Play Knopf und vergleiche die Zahl mit der Schlafanzeige in Apple Health,
+bevor du dich darauf verlässt.
+
+Warum Schlaf eigene Schritte braucht: Die Schlafanalyse kommt als einzelne
+Abschnitte mit einem Zustand, etwa "Im Bett", "Wach", "Kern", "Tief", "REM".
+Ihre Summe ist nicht die Schlafdauer, denn "Im Bett" und "Wach" zählen nicht
+als Schlaf. Gezählt werden darf nur, was wirklich geschlafen wurde.
+
+### 7. Schlafdauer (vor dem Abschicken einbauen)
+
+1. Aktion "Health-Messungen suchen", Typ "Schlafanalyse".
+2. Filter "Enddatum" auf "ist heute". Nicht "Startdatum": Die Nacht beginnt
+   gestern Abend, und sie gehört dem Tag, an dem du aufwachst.
+3. Zweiter Filter "Wert" auf "ist nicht" "Im Bett". Dritter Filter "Wert"
+   auf "ist nicht" "Wach". Übrig bleiben Kern, Tief, REM und "Schlafend".
+4. Aktion "Statistik berechnen", Statistik "Summe", Eigenschaft "Dauer".
+5. Aktion "Zahl berechnen": Summe durch 60, falls die Dauer in Sekunden
+   kommt, und durch 1, falls sie schon in Minuten kommt. Prüfe das mit
+   "Ergebnis anzeigen": Eine Nacht muss zwischen 300 und 600 Minuten liegen.
+6. Aktion "Variable festlegen", Name: Schlaf.
+7. Im Schritt "Abschicken" ein sechstes Feld: Schlüssel `schlafMinuten`, Typ
+   "Zahl", Wert die Variable Schlaf.
+
+Der Worker nimmt Werte von 0 bis 1440 Minuten an. Eine Nacht ohne Messung
+liefert 0 und wird nicht als Schlaf gezählt.
+
+### Die Amazfit
+
+Ob die Zepp App Schlaf nach Apple Health schreibt, hängt von ihren
+Einstellungen ab. Prüfe es in Apple Health unter Schlaf, Datenquellen: Steht
+dort eine Nacht von Zepp, kann der Kurzbefehl sie lesen. Steht dort nichts,
+liegt der Fehler vor daevo, in der Zepp App oder in der Freigabe in Health.
+
+Mit zwei Quellen, etwa Amazfit und iPhone, zählt Health dieselbe Nacht
+zweimal in die Summe, wenn beide Abschnitte schreiben. Lass nur eine Quelle
+für Schlaf zu: Apple Health, Teilen, Datenquellen, Schlaf, die Reihenfolge
+festlegen oder die andere Quelle abschalten.
+
+Die Phasen der Amazfit (Tief, Leicht, REM) kommen je nach App Version als
+"Kern", "Tief" und "REM" oder nur als "Schlafend" in Health an. Beides zählt
+als Schlaf, die Filter oben schließen nur "Im Bett" und "Wach" aus.
+
 ## Noch nicht dabei
 
-Schlaf. Die Schlafanalyse kommt als Abschnitte mit Zuständen wie "Im Bett",
-"Kern" oder "REM", und die Summe aller Abschnitte ist nicht die Schlafdauer.
-Der Worker nimmt `schlafMinuten` bereits an. Wie der Kurzbefehl die Dauer
-sauber ausrechnet, wird am echten Gerät geprüft, bevor es hier steht.
+Die Phasen einzeln (Tiefschlaf, REM). `tiefschlafMinuten` und `remMinuten`
+nimmt die App an, der Kurzbefehl schickt sie noch nicht.
 
 Die genauen Namen der Aktionen und Typen können je nach iOS Version leicht
 abweichen.

@@ -4789,9 +4789,12 @@ Stempel ist getrennt, damit sichtbar bleibt, wie alt die grosse Kopie ist.
 ist UTC, und kurz nach Mitternacht läge der Berliner Tag sonst in der Zukunft
 und würde verworfen.
 
-Schlaf fehlt noch. Die Schlafanalyse kommt als Abschnitte mit Zuständen, und
-deren Summe ist nicht die Schlafdauer. Der Worker nimmt `schlafMinuten`
-bereits an, der Kurzbefehl dafür wird am echten Gerät gebaut.
+Schlaf ist beschrieben, aber ungetestet. Die Schlafanalyse kommt als Abschnitte
+mit Zuständen, und deren Summe ist nicht die Schlafdauer. Der Worker nimmt
+`schlafMinuten` an. Die Anleitung steht in `docs/HEALTH-KURZBEFEHL.md`
+(Abschnitt "Schlaf, ungeprüft"). Gezählt wird ohne "Im Bett" und "Wach", die
+Nacht gehört dem Aufwachtag. Bis jemand sie am Gerät gebaut hat, kommt der
+Schlaf nur über den Knopf "Ich geh jetzt schlafen".
 
 Der Abschnitt steht auf der Kalenderseite, und dort wurde der Stand bisher
 nie gezeigt: `healthStandZeigen` lief nur beim Öffnen des Profils.
