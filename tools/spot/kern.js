@@ -104,7 +104,7 @@ function telefon() {
   const ebene = (n) => { const i = bild(n); i.className = "voll"; bereit.push(i.decode()); schirm.append(i); return i; };
   const status = (uhr) => { const s = document.createElement("div"); s.className = "status"; s.innerHTML = `<span>${uhr}</span><i></i><b class="insel"></b>`; schirm.append(s); return s.firstChild; };
   /** Eine lange Seite, die im Telefon durchläuft: y ist der Weg in Bildpunkten der App. */
-  const lang = (n) => { const i = ebene(n); i.style.height = "1400px"; el.classList.add("laeuft"); return (y) => { i.style.transform = `translateY(${-y}px)`; }; };
+  const lang = (n, hoehe = 1400) => { const i = ebene(n); i.style.height = `${hoehe}px`; el.classList.add("laeuft"); return (y) => { i.style.transform = `translateY(${-y}px)`; }; };
   return { el, schirm, ebene, lang, status, glanz: el.querySelector(".glanz") };
 }
 const stellen = (tel, [x, y, s, rx = 0, ry = 0, rz = 0], op = 1) => {
@@ -202,7 +202,7 @@ function erklaeren({ ab, bis, seite = 1, zeilen, hochZeilen, unter, hochUnter, j
   return (t) => teile.forEach((f) => f(t));
 }
 /** Auftritt eines Telefons zu `erklaeren`: schwingt herein, treibt weiter, reisst weg. */
-function auftritt(tel, t, ab, bis, seite = 1, { nah = 1, y = 0 } = {}) {
+function auftritt(tel, t, ab, bis, seite = 1, { nah = 1, y = 0, zurueck = false } = {}) {
   const X = hoch ? 0 : seite * W * .2, Y = (hoch ? H * .21 : 0) + y * E, s = (hoch ? 1.42 : 1.12) * nah;
   const da = t > ab - .22 && t < bis + .14;
   if (!da) { stellen(tel, [0, 0, 1], 0); return; }
@@ -210,7 +210,8 @@ function auftritt(tel, t, ab, bis, seite = 1, { nah = 1, y = 0 } = {}) {
     [ab - .22, [X + seite * W * .75, Y + H * .06, s * .86, 6, -seite * 74, seite * 7]],
     [ab + .5, [X, Y, s, 3, -seite * (hoch ? 7 : 15), 0], raus],
     [bis - .24, [X - seite * 14 * E, Y - 8 * E, s * 1.05, 2, -seite * (hoch ? 2 : 7), 0], (k) => k],
-    [bis + .14, [X - seite * W * (hoch ? 1.1 : .95), Y, s * .92, 4, seite * 62, -seite * 5], rein],
+    // `zurueck`: zur eigenen Seite hinaus, damit es nicht über die Schrift fliegt
+    [bis + .14, [X - (zurueck ? -seite : seite) * W * (hoch ? 1.1 : .95), Y, s * .92, 4, (zurueck ? -seite : seite) * 62, -seite * 5], rein],
   ]);
   stellen(tel, l, 1);
 }

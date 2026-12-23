@@ -87,7 +87,7 @@ const STUECKE = {
 
   /* Drum and Bass, 174: schnell, dicht, kurz */
   apps() {
-    const s = studio({ bpm: 174, dauer: 74 * 60 / 174, saat: 37, hallSek: 2 }), B = s.B, t = (b) => b * B;
+    const s = studio({ bpm: 174, dauer: 134 * 60 / 174, saat: 37, hallSek: 2 }), B = s.B, t = (b) => b * B;
     const AK = [[52, 59, 62, 66, 67], [48, 59, 62, 64, 67], [55, 59, 62, 66, 69], [50, 57, 61, 64, 69]], BA = [28, 24, 31, 26], ak = (b) => Math.floor(((b - 16) % 32 + 32) % 32 / 8);
     [0, 2, 4, 6, 8].forEach((b, i) => { s.kick(t(b), .75, { duck: false }); s.snare(t(b + 1), .22 + i * .05, { ton: 230 }); s.saegen(t(b), t(.8), [52, 59, 64, 67].map((m) => m + [0, 1, 3, 5, 7][i]), .3, { fc: 1600 + i * 600, aus: .06, raum: .3 }); s.zupf(t(b), 76 + [0, 1, 3, 5, 7][i], .22, { pan: i * .3 - .6 }); s.zisch(t(b) - .12, .22, 700, 3800, .2, { gipfel: .6 }); });
     s.reese(t(0), t(10), 28, .13, { tempo: .5, fc: 260 }); for (const b of reihe(0, 14.5, .5)) s.hut(t(b), .07 + b * .006, { pan: b % 1 ? .4 : -.3 });
@@ -106,8 +106,21 @@ const STUECKE = {
     s.bums(t(16), .9, 31); s.becken(t(16), .5, 1.5); beat(16, 24, { haken: false }); beat(24, 44);
     for (const b of [24, 28, 32, 36, 40]) { s.zisch(t(b) - .16, .32, 500, 4600, .28, { gipfel: .55 }); s.becken(t(b), .16, .5); }
     s.bums(t(44), .6, 30); for (const b of [44, 48]) { const a = AK[b === 44 ? 0 : 3]; s.saegen(t(b), t(4), a.map((m) => m + 12), .3, { fc: (k) => 900 + k * 1500 + (b - 44) * 500, an: .05, raum: .6 }); a.forEach((m) => s.klavier(t(b), m, .2)); }
-    s.saegen(t(52), t(3.3), AK[1].map((m) => m + 12), .3, { fc: (k) => 2500 + k * 5000, raum: .5 }); s.wirbel(t(50), t(55.3), .42); s.anlauf(t(48), t(55.35), 52, .13); s.stille(t(55.35), t(56));
-    s.bums(t(56), 1, 31); s.becken(t(56), .5, 1.8); beat(56, 72); s.bums(t(72), .55, 28); s.saegen(t(72), t(1), AK[0], .24, { fc: 1500, aus: .4, raum: .7 });
+    // Vier Paare: vier Schläge Frage mit Luft, dann fällt der Beat mit der Antwort
+    [52, 64, 76, 88].forEach((b, i) => {
+      const a = AK[[1, 3, 0, 2][i]];
+      s.saegen(t(b), t(3.7), a.map((m) => m + 12), .24, { fc: (k) => 500 + 3800 * k * k, an: .04, raum: .55 }); a.slice(1).forEach((m) => s.klavier(t(b), m, .18)); s.klavier(t(b + 1.5), a[4] + 12, .14, { ech: .4 });
+      for (const o of reihe(0, 3.5, .5)) s.hut(t(b + o), .08 + o * .02, { pan: o % 1 ? .4 : -.3 }); s.tick(t(b), .16, 0, 1700);
+      s.wirbel(t(b + 2), t(b + 3.7), .3); s.stille(t(b + 3.75), t(b + 4));
+      s.bums(t(b + 4), .7, 31); s.becken(t(b + 4), .34, 1); beat(b + 4, b + 12, { haken: i % 2 === 1, ton: .9 }); s.zisch(t(b + 4) - .14, .4, 500, 4600, .28, { gipfel: .4 });
+      [76, 79, 83].forEach((m, k) => s.glocke(t(b + 4 + k * .5), m, .13, k * .3 - .3, { lang: .4 }));
+    });
+    s.glocke(t(93), 88, .2, -.3); s.glocke(t(93.5), 91, .16, -.3);
+    // 100 bis 116: alles öffnet sich, dann die Marke
+    s.bums(t(100), .6, 30); for (const [b, k] of [[100, 1], [106, 0], [110, 3]]) { const a = AK[k]; s.saegen(t(b), t(b === 100 ? 6 : b === 106 ? 4 : 5.3), a.map((m) => m + 12), .32, { fc: (x) => 900 + (b - 100) * 260 + x * 1500, an: .05, raum: .6 }); a.forEach((m) => s.klavier(t(b), m, .22)); s.klavier(t(b + 2), a[3] + 12, .16, { ech: .4 }); }
+    s.bums(t(106), .6, 32); s.becken(t(106), .24, 1.2); for (const [o, l, m] of [[0, 1.4, 74], [1.5, .9, 76], [2.5, 2.5, 78], [6, 1.4, 79], [7.5, .9, 78], [8.5, 2.5, 74]]) s.stimme(t(100 + o), t(l), m, .2, { vokal: "o", von: m - 2 });
+    s.wirbel(t(109), t(115.3), .42); s.anlauf(t(107), t(115.35), 52, .13); s.stille(t(115.35), t(116));
+    s.bums(t(116), 1, 31); s.becken(t(116), .5, 1.8); beat(116, 132); s.bums(t(132), .55, 28); s.saegen(t(132), t(1), AK[0], .24, { fc: 1500, aus: .4, raum: .7 });
     s.fertig("apps", { pumpen: .35, ausklang: .75, echoZeit: 1.5 });
   },
 

@@ -6,7 +6,7 @@
  */
 const { chromium } = require("playwright");
 const http = require("http"), fs = require("fs"), path = require("path");
-const DEMO = path.join(__dirname, "../../dist-demo"), ZIEL = path.join(__dirname, "app");
+const DEMO = process.env.DEMO || path.join(__dirname, "../../dist-demo"), ZIEL = path.join(__dirname, "app");
 const TYP = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".svg": "image/svg+xml", ".json": "application/json" };
 fs.mkdirSync(ZIEL, { recursive: true });
 const orte = { orbs: [], block: null };
@@ -117,7 +117,17 @@ const orte = { orbs: [], block: null };
     for (const i of [2, 3]) { await p.mouse.click(330, 500); await p.clock.runFor(1500); await bild(`briefing-${i}`); }
   };
 
-  await Promise.all([gespraech(), heute(), rest(), woche(), lang(), morgens()]);
+  // Zwei echte Antworten für "Fünf Apps", ganz auf einer langen Seite
+  const antworten = () => Promise.all([["lang-schlaf", "Hab schlecht geschlafen. Soll ich heute trainieren?"], ["lang-sortiert", "Plane meinen Tag"]].map(async ([n, frage]) => {
+    const { p, klick, bild } = await neu("12:20", 1900);
+    await p.fill("#chatInput", frage); await p.press("#chatInput", "Enter"); await p.clock.runFor(500); await klick("Ohne KI weiter");
+    for (let i = 0; i < 5; i++) { await p.clock.runFor(1500); await p.waitForTimeout(100); }
+    await p.evaluate(() => { document.querySelector("#transcript").scrollTop = 0; }); await bild(n);
+  }));
+
+  // Ein Name hinter dem Befehl nimmt nur diesen Teil neu auf
+  if (process.argv[2] === "antworten") { await antworten(); await b.close(); server.close(); return; }
+  await Promise.all([antworten(), gespraech(), heute(), rest(), woche(), lang(), morgens()]);
   fs.writeFileSync(path.join(ZIEL, "orte.json"), JSON.stringify(orte));
   await b.close(); server.close();
 })();
