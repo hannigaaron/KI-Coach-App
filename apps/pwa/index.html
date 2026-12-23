@@ -369,14 +369,6 @@ try {
         <span class="erfassen-chev" aria-hidden="true"></span>
       </button>
 
-      <!-- Die Texteingabe bleibt, sie klappt aus dem Blatt heraus auf. -->
-      <div class="composer" id="mealComposer" hidden>
-        <textarea id="mealText" rows="3" placeholder="200 g Hähnchenbrust, 150 g Reis und ein Apfel"></textarea>
-        <div class="composer-actions">
-          <button id="btnVoice" class="ghost">Diktieren</button>
-          <button id="btnParse" class="primary">Erfassen</button>
-        </div>
-      </div>
       <div id="mealFeedback" class="feedback" hidden></div>
 
       <details class="ci-jetzt">
@@ -490,6 +482,28 @@ try {
         <div id="twKalender" class="ev-kalender"></div>
         <button type="button" id="twAnzeigen" class="primary breit tw-anzeigen">Anzeigen</button>
         <button type="button" id="twHeute" class="ghost breit">Heute</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Essen sprechen oder tippen: ein Feld, das den Text live zeigt. Das
+       Mikrofon geht erst auf Diktieren an, Fertig hält es an, Absenden trägt ein. -->
+  <div id="sprechBlatt" class="blatt" hidden>
+    <div class="blatt-innen" role="dialog" aria-modal="true" aria-labelledby="spTitel">
+      <header class="blatt-kopf">
+        <h2 id="spTitel">Was hast du gegessen?</h2>
+        <button id="spSchliessen" class="icon-btn" aria-label="Schließen"><span class="kreuz"></span></button>
+      </header>
+      <div class="blatt-scroll">
+        <div class="sp-feld" id="spFeld">
+          <textarea id="spText" rows="5" aria-label="Was du gegessen hast" placeholder="200 g Hähnchenbrust, 150 g Reis und ein Apfel"></textarea>
+          <div class="sp-welle" id="spWelle" aria-hidden="true"></div>
+        </div>
+        <p class="sp-stand" id="spStand" role="status"></p>
+        <div class="sp-knoepfe">
+          <button type="button" id="spDiktat" class="primary">Diktieren</button>
+          <button type="button" id="spSenden" class="primary" hidden>Absenden</button>
+        </div>
       </div>
     </div>
   </div>
@@ -1185,7 +1199,12 @@ try {
 
       <h2 class="abschnitt">Regeneration je Muskel</h2>
       <p class="sub" id="regenSub">Grün ist frisch, Rot erholt sich noch.</p>
+      <div class="kater-frage" id="katerFrage" hidden>
+        <b>Wo hast du Muskelkater?</b>
+        <button type="button" class="ghost" id="katerKeiner">Nirgends</button>
+      </div>
       <div class="regen-karte" id="regenKarte"></div>
+      <p class="regen-tipp">Tipp auf einen Muskel: Muskelkater an oder aus.</p>
       <div class="regen-legende" aria-hidden="true"><span>Belastet</span><i></i><span>Frisch</span></div>
       <div class="regen-liste" id="regenListe"></div>
       <details class="info-klapp" id="regenOhneKlapp" hidden><summary>Muskelkater melden oder nicht trainierte Partien</summary><div class="regen-ohne" id="regenOhne" hidden></div></details>
@@ -1903,6 +1922,7 @@ try {
         <label class="mb-alle"><input type="checkbox" id="mbAlle"> Alle Erinnerungen, nicht nur diese</label>
         <label class="mb-alle"><input type="checkbox" id="mbTitel"> Termintitel in Mitteilungen zeigen</label>
         <label class="mb-alle"><input type="checkbox" id="mbUeber"> Am Abend davor auf überschneidende Termine hinweisen</label>
+        <label class="mb-alle"><input type="checkbox" id="mbKater"> Am Tag nach dem Krafttraining nach Muskelkater fragen</label>
         <p class="sub">Eigene Erinnerungen, Kalender und die Nachfrage nach einem schwachen Morgen kommen immer.</p>
       </div>
       <div data-nur-nativ hidden>

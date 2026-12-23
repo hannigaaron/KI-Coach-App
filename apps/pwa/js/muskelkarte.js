@@ -190,9 +190,10 @@ export function regenerationSvg(werte, farbton, { farben = KARTE_DUNKEL } = {}) 
     // Gilt die schwächste Partie der Fläche: der Deltamuskel von vorn ist
     // vordere und seitliche Schulter, und müde ist er, wenn eine davon müde ist.
     const p = partien.map((x) => werte[x]).filter((x) => typeof x === "number");
-    if (!p.length) return `<path d="${d}" fill="${f.muskel}"/>`;
+    const id = `data-partien="${partien.join(",")}"`;
+    if (!p.length) return `<path ${id} d="${d}" fill="${f.muskel}"/>`;
     const wert = Math.min(...p);
-    return `<path d="${d}" fill="${f.muskel}"/><path d="${d}" fill="hsl(${farbton(wert)} 72% 50%)" fill-opacity="0.78"/>`;
+    return `<path d="${d}" fill="${f.muskel}"/><path ${id} d="${d}" fill="hsl(${farbton(wert)} 72% 50%)" fill-opacity="0.78"/>`;
   };
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${R.x} ${R.y} ${R.breite} ${R.hoehe + 20}" role="img" aria-label="Regeneration je Muskel, vorn und hinten">`
     + schein

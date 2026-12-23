@@ -83,7 +83,7 @@ import { NATIV_PUSH, gesundheitHolen, postfachHolen, pushAbmelden, pushAbo, push
 import { essensTag, kodierungReparieren, newId, nowTime, store, todayIso } from "./storage.js";
 import { aktiverPlan, bestellteEinheit, einheitAmTag, hatWochentage, planEinheitFuer } from "./vorhaben.js";
 import { REGIONEN, KARTE_DUNKEL, KARTE_HELL, regenerationSvg, muskelkarteSvg } from "./muskelkarte.js";
-import { regenTrainings, regenGefuehlHeute } from "./regeneration-daten.js";
+import { katerFrageDran, katerTage, katerUmschalten, regenAngaben, regenTrainings, regenGefuehlHeute } from "./regeneration-daten.js";
 import { healthEinfangen, healthkitAbgleichen } from "./healthkit.js";
 import { wasserAusAktion } from "./schnellaktion.js";
 import { antwortAufFrage, trainingErkannt } from "./training-erkannt.js";
@@ -1947,12 +1947,21 @@ $("schlafInhalt").addEventListener("click", (e) => {
 /** Gefühl je Partie: kein Eintrag, frisch, Muskelkater, wieder von vorn. */
 const REGEN_STUFE = { "": "frisch", frisch: "kater", kater: "" };
 
+/** Die Frage nach Muskelkater steht offen da. var: refreshAll läuft beim Start davor. */
+// eslint-disable-next-line no-var
+var katerOffen = false;
+
 function renderRegeneration() {
   const s = store.getSettings();
   const tempo = s.regenTempo || "normal";
   $("regenTempo").value = tempo;
-  const partien = regeneration(regenTrainings(store), Date.now(), { tempo, gefuehl: regenGefuehlHeute(s, todayIso()) });
+  const partien = regeneration(regenTrainings(store), Date.now(), regenAngaben(s, todayIso()));
   const werte = Object.fromEntries(partien.map((p) => [p.id, p.prozent]));
+  // Die Frage bleibt stehen, bis der Nutzer fertig ist. Verschwände sie beim
+  // ersten Tipp, rutschte die Karte hoch und der zweite Tipp träfe daneben.
+  if (katerFrageDran(store, todayIso())) katerOffen = true;
+  $("katerFrage").hidden = !katerOffen;
+  $("katerKeiner").textContent = Object.values(katerTage(s, todayIso())).some((n) => n < 3) ? "Fertig" : "Nirgends";
   $("regenKarte").innerHTML = regenerationSvg(werte, regenFarbton, { farben: hellerModus() ? KARTE_HELL : KARTE_DUNKEL });
   const bekannt = partien.filter((p) => p.stand !== "keine");
   $("regenSub").textContent = bekannt.length
@@ -1986,14 +1995,44 @@ function renderRegeneration() {
     zeile.addEventListener("click", () => {
       const st = store.getSettings();
       const heute = regenGefuehlHeute(st, todayIso());
-      const neu = REGEN_STUFE[heute[p.id] ?? ""];
-      if (neu) heute[p.id] = neu; else delete heute[p.id];
-      store.setSettings({ ...st, regenGefuehl: { datum: todayIso(), werte: heute } });
-      renderRegeneration();
+      const neu = REGEN_STUFE[p.gefuehl ?? ""];
+      if (neu === "frisch") {
+        store.setSettings({ ...st, regenGefuehl: { datum: todayIso(), werte: { ...heute, [p.id]: "frisch" } } });
+        renderRegeneration();
+      } else if ((neu === "kater") !== ((katerTage(st, todayIso())[p.id] ?? 9) < 3)) katerTippen([p.id]);
+      else { delete heute[p.id]; store.setSettings({ ...st, regenGefuehl: { datum: todayIso(), werte: heute } }); renderRegeneration(); }
     });
     (chip ? ohne : liste).appendChild(zeile);
   }
 }
+
+/** Muskelkater für diese Partien an oder aus, gespeichert mit dem Tipp. */
+function katerTippen(partien) {
+  store.setSettings(katerUmschalten(store.getSettings(), partien, todayIso()));
+  spueren("leicht");
+  renderRegeneration();
+  planSpaeter();
+}
+
+/*
+ * Ein Tipp auf die Karte. Bizeps und Waden sind auf dem Telefon schmaler als
+ * eine Fingerkuppe, deshalb zählt auch der nächste Muskel im Umkreis.
+ */
+$("regenKarte").addEventListener("click", (e) => {
+  for (const r of [0, 6, 12]) {
+    for (let w = 0; w < (r ? 8 : 1); w++) {
+      const x = e.clientX + r * Math.cos((w * Math.PI) / 4), y = e.clientY + r * Math.sin((w * Math.PI) / 4);
+      const muskel = document.elementFromPoint(x, y)?.closest?.("#regenKarte [data-partien]");
+      if (muskel) { katerTippen(muskel.dataset.partien.split(",")); return; }
+    }
+  }
+});
+$("katerKeiner").addEventListener("click", () => {
+  store.setSettings({ ...store.getSettings(), katerGefragt: todayIso() });
+  katerOffen = false;
+  renderRegeneration();
+  planSpaeter();
+});
 
 function renderBereitschaft() {
   renderRegeneration();
@@ -4427,42 +4466,6 @@ function ersterSatz(text) {
   return ende > 0 ? t.slice(0, ende + 1) : t.slice(0, 120);
 }
 
-$("btnParse").addEventListener("click", async () => {
-  const text = $("mealText").value.trim();
-  if (!text) return;
-  const feedback = $("mealFeedback");
-  const button = $("btnParse");
-  button.disabled = true;
-  button.textContent = "Rechne";
-  feedback.hidden = false;
-  feedback.className = "feedback";
-  feedback.textContent = "Ich rechne das gerade durch.";
-  try {
-    const before = store.getDay(day).meals.length;
-    const antwort = await buildActions({ onChange: refreshAll }).mahlzeitErfassen(text);
-    const after = store.getDay(day).meals;
-    if (after.length > before) {
-      lastMealId = after[after.length - 1].id;
-      $("mealText").value = "";
-      feedback.className = "feedback ok";
-      // Gesprochen oder getippt, die Mengen sind eine Schätzung. Ein Tipp
-      // öffnet die Mahlzeit, dort lässt sich jede Menge ändern.
-      const id = lastMealId; const tag = day;
-      setTimeout(() => toastAktion("Eingetragen. Mengen prüfen?", "Ändern", () => mahlzeitOeffnen(id, tag), 8000), 50);
-    } else {
-      feedback.className = "feedback err";
-    }
-    feedback.textContent = antwort;
-    refreshAll();
-  } catch (error) {
-    feedback.className = "feedback err";
-    feedback.textContent = `Das hat nicht geklappt: ${error.message}`;
-  } finally {
-    button.disabled = false;
-    button.textContent = "Erfassen";
-  }
-});
-
 /**
  * Teller fotografieren, direkt aus der Essensansicht.
  *
@@ -4819,7 +4822,7 @@ const ERFASSEN_KNOEPFE = ["btnErfassen", "btnErfassenHeute"];
 function erfassenOeffnen(event) {
   // Auf Heute mit einem früheren Tag geht es direkt in den Editor für diesen
   // Tag. Foto und Sprache tragen für heute ein und würden den Tag verfehlen.
-  if (event?.currentTarget?.id === "btnErfassenHeute" && heuteTag !== todayIso()) {
+  if (event?.currentTarget?.id === "btnErfassenHeute" && heuteTag !== essensTag()) {
     mahlzeitNeu("suche", heuteTag);
     return;
   }
@@ -4841,21 +4844,10 @@ $("ebSchliessen").addEventListener("click", erfassenSchliessen);
 $("erfassenBlatt").addEventListener("click", (event) => {
   if (event.target === $("erfassenBlatt")) erfassenSchliessen();
 });
-/*
- * Tippen und Sprechen brauchen das Textfeld, und das steht auf der Essen
- * Seite. Wer von Heute aus kommt, wird deshalb erst dorthin gebracht: ein
- * Feld, das in einer versteckten Ansicht den Fokus bekommt, tut sichtbar
- * nichts, und der Nutzer hält den Knopf für kaputt.
- */
-function zurEssenEingabe() {
-  showView("essen");
-  $("mealComposer").hidden = false;
-}
-
 $("ebTippen").addEventListener("click", () => {
   erfassenSchliessen();
-  zurEssenEingabe();
-  $("mealText").focus();
+  sprechOeffnen();
+  $("spText").focus();
 });
 
 $("erfassenBlatt").addEventListener("click", (event) => {
@@ -4867,8 +4859,7 @@ $("erfassenBlatt").addEventListener("click", (event) => {
   if (weg === "barcode") mahlzeitNeu("barcode");
   if (weg === "suche") mahlzeitNeu("suche");
   if (weg === "sprache") {
-    zurEssenEingabe();
-    $("btnVoice").click();
+    sprechOeffnen();
   }
 });
 
@@ -4881,45 +4872,81 @@ function diktatErstesMal() {
 }
 
 /**
- * Ein Knopf zum Diktieren in ein Feld. Er hört zu, bis er noch einmal
- * gedrückt wird, und heisst solange "Fertig". Pausen beenden nichts: wer
- * aufzählt, was er gegessen hat, überlegt zwischen den Posten.
+ * Diktieren in ein Feld. Das Mikrofon geht erst auf einen Tipp an und erst
+ * auf Fertig wieder aus, der Text steht dabei live im Feld. Ein Tipp in den
+ * Text hält ebenfalls an: wer ein falsches Wort sieht, will es ändern und
+ * nicht erst den richtigen Knopf suchen. Solange zugehört wird, ist das Feld
+ * gesperrt, sonst überschreibt das nächste Wort die Korrektur.
+ *
+ * @param feldId  das Textfeld
+ * @param trenner was zwischen vorhandenem Text und neuem Diktat steht
+ * @param onStand bekommt "hoert", "ruhe" oder "fehler" mit Meldung
  */
-function diktatKnopf(knopfId, feldId, hinweis, { nachFertig } = {}) {
+function diktatInFeld(feldId, { trenner = " ", onStand = () => {}, onPegel = () => {}, nachFertig = () => {} } = {}) {
   let laufend = null;
-  let fertigGedrueckt = false;
+  let gewollt = false;
+  const feld = $(feldId);
+  const steuerung = {
+    get hoert() { return Boolean(laufend?.active); },
+    start() {
+      if (steuerung.hoert) return;
+      if (!listener?.supported) { onStand("fehler", "Dieser Browser kann nicht diktieren. Tipp es ein."); return; }
+      stopSpeaking();
+      // Das Gespräch und dieses Feld teilen sich ein Mikrofon.
+      if (listener.active) listener.abbrechen();
+      gewollt = false;
+      const vorher = feld.value.trim();
+      const naht = !vorher || /[,.;:!?]$/.test(vorher) ? " " : trenner;
+      const zeigen = (t) => {
+        if (laufend !== dieser) return;
+        feld.value = vorher ? `${vorher}${naht}${t}` : t;
+        feld.scrollTop = feld.scrollHeight;
+      };
+      const dieser = new Listener({
+        bisStopp: true,
+        onPartial: zeigen,
+        // Erst hier und nicht beim Wechsel auf "idle": die native Erkennung
+        // liefert das letzte Wort nach dem Anhalten.
+        onFinal: (t) => { zeigen(t); if (laufend === dieser && gewollt) nachFertig(); },
+        onLevel: onPegel,
+        onState: (state, detail) => {
+          if (laufend !== dieser) return;
+          feld.readOnly = state === "listening";
+          onStand(state === "listening" ? "hoert" : state === "error" ? "fehler" : "ruhe", detail);
+        },
+      });
+      laufend = dieser;
+      laufend.start();
+    },
+    /** Fertig: anhalten, Text bleibt stehen. */
+    fertig() { if (steuerung.hoert) { gewollt = true; laufend.stop(); } },
+    /** Seite oder Blatt zu: Mikrofon aus, was schon da steht bleibt. */
+    aus() { if (steuerung.hoert) laufend.abbrechen(); laufend = null; feld.readOnly = false; },
+  };
+  feld.addEventListener("pointerdown", () => steuerung.fertig());
+  // Im Hintergrund hört niemand zu. Der Text bis hierhin bleibt.
+  document.addEventListener("visibilitychange", () => { if (document.hidden) steuerung.fertig(); });
+  return steuerung;
+}
+
+/** Ein einzelner Knopf dafür. Er heisst "Fertig", solange zugehört wird. */
+function diktatKnopf(knopfId, feldId, hinweis, { nachFertig } = {}) {
   const knopf = $(knopfId);
   const ruhe = knopf.textContent;
-  knopf.addEventListener("click", () => {
-    if (laufend?.active) { fertigGedrueckt = true; laufend.stop(); return; }
-    fertigGedrueckt = false;
-    if (!listener?.supported) { toast("Dieser Browser kann keine Spracherkennung."); return; }
-    stopSpeaking();
-    const vorher = $(feldId).value.trim();
-    const mit = (t) => (vorher ? `${vorher} ${t}` : t);
-    laufend = new Listener({
-      bisStopp: true,
-      onPartial: (t) => { $(feldId).value = mit(t); },
-      onFinal: (t) => {
-        $(feldId).value = mit(t);
-        // Fertig hält an und lässt den Text stehen, wie das Viereck im
-        // Chat. Eingetragen wird erst mit dem Knopf daneben: im Betrieb
-        // stand "Lufka" statt Yufka da, die Suche fand nichts, und der Fehler
-        // war schon eingetragen, bevor man ihn sehen konnte. Erst hier und
-        // nicht beim Wechsel auf "idle": die native Erkennung liefert das
-        // letzte Wort nach dem Anhalten.
-        if (fertigGedrueckt && $(feldId).value.trim()) { fertigGedrueckt = false; nachFertig?.(); }
-      },
-      onState: (state, detail) => {
-        const an = state === "listening";
-        knopf.textContent = an ? "Fertig" : ruhe;
-        knopf.classList.toggle("hoert", an);
-        if (state === "error") toast(`Mikrofon: ${detail}`, 5000);
-      },
-    });
-    laufend.start();
-    if (diktatErstesMal()) toast(hinweis);
+  const diktat = diktatInFeld(feldId, {
+    nachFertig,
+    onStand: (stand, detail) => {
+      knopf.textContent = stand === "hoert" ? "Fertig" : ruhe;
+      knopf.classList.toggle("hoert", stand === "hoert");
+      if (stand === "fehler") toast(detail, 5000);
+    },
   });
+  knopf.addEventListener("click", () => {
+    if (diktat.hoert) { diktat.fertig(); return; }
+    diktat.start();
+    if (diktat.hoert && diktatErstesMal()) toast(hinweis);
+  });
+  return diktat;
 }
 /** Nach dem Diktat: Feld mit dem Cursor am Ende, damit ein falsches Wort ein Tipp ist. */
 function zumKorrigieren(feldId) {
@@ -4927,8 +4954,110 @@ function zumKorrigieren(feldId) {
   feld.focus();
   try { feld.setSelectionRange(feld.value.length, feld.value.length); } catch { /* nicht jedes Feld kann das */ }
 }
-diktatKnopf("btnVoice", "mealText", "Sprich in Ruhe. Tipp auf Fertig, prüf den Text, dann Erfassen.", {
-  nachFertig: () => zumKorrigieren("mealText"),
+
+/* ---------- Essen sprechen oder tippen ---------- */
+
+/*
+ * Drei Zustände, je Zustand höchstens zwei Knöpfe:
+ *   leer      Diktieren
+ *   hört zu   Fertig
+ *   Text da   Weiter diktieren, Absenden
+ * Vorher ging das Mikrofon beim Öffnen von selbst an, und das Feld lag
+ * mitten auf der Mahlzeiten Seite zwischen Wochenschnitt und Vorrat.
+ */
+let spSendet = false;
+const SP_BALKEN = 32;
+const spDiktat = diktatInFeld("spText", {
+  trenner: ", ",
+  onStand: (stand, detail) => {
+    if (stand === "hoert") spueren("leicht");
+    // Nach einem Fehler meldet der Listener noch "ruhe". Die Meldung bleibt stehen.
+    if (stand !== "ruhe") $("spStand").classList.toggle("fehler", stand === "fehler");
+    if (stand === "fehler") $("spStand").textContent = detail;
+    else if (stand === "hoert") $("spStand").textContent = "Ich höre zu. Tipp auf Fertig, wenn du durch bist.";
+    else if (!$("spStand").classList.contains("fehler")) $("spStand").textContent = "";
+    if (stand === "ruhe") $("spWelle").innerHTML = "<i></i>".repeat(SP_BALKEN);
+    sprechKnoepfe();
+  },
+  onPegel: (pegel) => {
+    const box = $("spWelle");
+    if (!box.children.length) return;
+    // Der älteste Balken wandert nach hinten und wird der neueste.
+    const balken = box.firstElementChild;
+    balken.style.height = `${3 + Math.round(Math.min(1, pegel) * 21)}px`;
+    box.append(balken);
+  },
+  nachFertig: () => sprechKnoepfe(),
+});
+
+function sprechKnoepfe() {
+  const hoert = spDiktat.hoert;
+  const text = Boolean($("spText").value.trim());
+  $("spFeld").classList.toggle("hoert", hoert);
+  $("spDiktat").textContent = hoert ? "Fertig" : text ? "Weiter diktieren" : "Diktieren";
+  $("spDiktat").className = text && !hoert ? "ghost" : "primary";
+  $("spSenden").hidden = hoert || !text;
+  $("spSenden").textContent = spSendet ? "Rechne" : "Absenden";
+  $("spDiktat").disabled = $("spSenden").disabled = $("spText").disabled = spSendet;
+}
+
+function sprechOeffnen() {
+  $("spStand").textContent = "";
+  $("spWelle").innerHTML = "<i></i>".repeat(SP_BALKEN);
+  $("sprechBlatt").hidden = false;
+  document.body.classList.add("blatt-offen");
+  sprechKnoepfe();
+}
+function sprechSchliessen() {
+  spDiktat.aus();
+  $("sprechBlatt").hidden = true;
+  document.body.classList.remove("blatt-offen");
+}
+
+$("spSchliessen").addEventListener("click", sprechSchliessen);
+$("sprechBlatt").addEventListener("click", (event) => {
+  // Während des Diktats schliesst ein Tipp daneben nicht, der Text wäre weg.
+  if (event.target === $("sprechBlatt") && !spDiktat.hoert && !spSendet) sprechSchliessen();
+});
+$("spText").addEventListener("input", () => { $("spStand").textContent = ""; sprechKnoepfe(); });
+$("spDiktat").addEventListener("click", () => { if (spDiktat.hoert) spDiktat.fertig(); else spDiktat.start(); });
+
+$("spSenden").addEventListener("click", async () => {
+  const text = $("spText").value.trim();
+  if (!text || spSendet) return;
+  spSendet = true;
+  $("spStand").classList.remove("fehler");
+  $("spStand").textContent = "Ich rechne das gerade durch.";
+  sprechKnoepfe();
+  try {
+    // Nach Mitternacht geht Essen noch in den Vortag, `day` wäre dann leer.
+    const tag = essensTag();
+    const davor = store.getDay(tag).meals.length;
+    const antwort = await buildActions({ onChange: refreshAll }).mahlzeitErfassen(text);
+    const meals = store.getDay(tag).meals;
+    if (meals.length > davor) {
+      const id = lastMealId = meals[meals.length - 1].id;
+      $("spText").value = "";
+      $("spStand").textContent = "";
+      sprechSchliessen();
+      $("mealFeedback").hidden = false;
+      $("mealFeedback").className = "feedback ok";
+      $("mealFeedback").textContent = antwort;
+      // Die Mengen sind eine Schätzung. Ein Tipp öffnet die Mahlzeit, dort
+      // lässt sich jede ändern.
+      setTimeout(() => toastAktion("Eingetragen. Mengen prüfen?", "Ändern", () => mahlzeitOeffnen(id, tag), 8000), 50);
+    } else {
+      // Nichts eingetragen: das Blatt bleibt offen, der Text auch.
+      $("spStand").textContent = antwort;
+    }
+    refreshAll();
+  } catch (error) {
+    $("spStand").classList.add("fehler");
+    $("spStand").textContent = `Das hat nicht geklappt: ${error.message}`;
+  } finally {
+    spSendet = false;
+    sprechKnoepfe();
+  }
 });
 
 $("feelingRow").addEventListener("click", (event) => {
@@ -8725,6 +8854,7 @@ function mitteilungsBereicheZeigen() {
   $("mbAlle").checked = !!s.mitteilungenAlle;
   $("mbTitel").checked = !!s.mitteilungenMitTitel;
   $("mbUeber").checked = !(s.mitteilungenAus || {}).ueberschneidung;
+  $("mbKater").checked = !(s.mitteilungenAus || {}).muskelkater;
   $("mbZaehler").textContent = s.mitteilungenAlle || !wahl.length
     ? (s.mitteilungenAlle ? "Du bekommst alle Erinnerungen." : "Noch kein Bereich gewählt. Bis dahin kommen nur deine eigenen Erinnerungen und der Kalender.")
     : `${wahl.length} von ${MAX_BEREICHE} Bereichen gewählt. Nur dazu schickt daevo Erinnerungen.`;
@@ -8744,6 +8874,11 @@ $("mbListe").addEventListener("click", (event) => {
 $("mbUeber").addEventListener("change", () => {
   const s = store.getSettings();
   store.setSettings({ ...s, mitteilungenAus: { ...(s.mitteilungenAus || {}), ueberschneidung: !$("mbUeber").checked } });
+  mitteilungenNativ();
+});
+$("mbKater").addEventListener("change", () => {
+  const s = store.getSettings();
+  store.setSettings({ ...s, mitteilungenAus: { ...(s.mitteilungenAus || {}), muskelkater: !$("mbKater").checked } });
   mitteilungenNativ();
 });
 $("mbAlle").addEventListener("change", () => {
@@ -9155,6 +9290,7 @@ function impulsOeffnen(daten, { still = false } = {}) {
     showView(ziel.ansicht);
     if (ziel.aktion === "erfassen") erfassenOeffnen({ currentTarget: $("btnErfassenHeute") });
     else if (ziel.aktion === "wasser") setTimeout(() => $("wBar")?.closest(".balken-zeile")?.scrollIntoView({ block: "center", behavior: "smooth" }), 250);
+    else if (ziel.aktion === "muskelkater") setTimeout(() => $("regenKarte").scrollIntoView({ block: "center", behavior: "smooth" }), 250);
     else if (ziel.aktion === "rueckblick") { renderBericht(); $("berichtRueckblick").open = true; setTimeout(rueckblickShow, 260); }
     else if (ziel.aktion === "morgen") {
       document.querySelector('#kalBriefingWahl [data-briefing="abend"]')?.click();

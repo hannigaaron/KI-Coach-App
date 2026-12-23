@@ -1764,6 +1764,27 @@ Messung, die Stunden sind Regeln der App, und das steht in der Ansicht.
 `trainingsplan_abrufen` gibt den Stand für heute an den Coach. Trainings ohne
 Übungen, etwa Volleyball aus Health, kennt die Rechnung nicht.
 
+### Muskelkater auf der Karte
+
+Wunsch des Nutzers: am Tag nach einem eingetragenen Krafttraining fragt daevo
+"Wo hast du Muskelkater?". Der Tipp auf die Mitteilung (`muskelkater`, drei
+Stunden nach dem Aufstehen, nur iPhone App) öffnet die Karte, jeder Muskel
+lässt sich antippen und bleibt markiert, `settings.muskelkater` mit dem Datum
+je Partie. Heute rot, morgen orange, übermorgen gelbgrün, ab dem dritten Tag
+grün, `KATER_PROZENT` im Kern. Ein zweiter Tipp nimmt ihn weg. Der angetippte
+Kater geht der Rechnung vor, nur ein neues Training danach zählt mit.
+
+Auch ohne Muskelkater ist nach 72 Stunden jede Partie grün,
+`ERHOLT_NACH_STUNDEN`, ausser wer sein Tempo selbst auf langsam stellt. Vorher
+standen Beine nach vielen Sätzen über vier Tage auf müde. Beides sind Regeln
+der App und keine Messung.
+
+Die Frage steht auch ohne Mitteilung über der Karte und bleibt bis "Fertig"
+stehen: verschwände sie beim ersten Tipp, rutschte die Karte hoch und der
+zweite Tipp träfe daneben. Neben schmalen Muskeln zählt ein Umkreis von 12
+Pixeln. Die Mitteilung hat einen Schalter im Profil, `mitteilungenAus.muskelkater`,
+und kommt unabhängig von den gewählten Bereichen. Auf dem Gerät ungeprüft.
+
 ## Schmerz in der Übungsnotiz
 
 `schmerzHinweis` in `training.js`. Steht in der letzten Notiz einer Übung
@@ -2698,13 +2719,22 @@ den Startbildschirm. Der Weg aus Siri läuft über das Postfach.
 
 ## Essen sprechen: Fertig hält an, Erfassen trägt ein
 
-Beim Diktieren auf der Essen Seite und im Blatt "Ändern" des Briefings hält
-"Fertig" die Aufnahme an und lässt den Text im Feld, der Cursor steht am
-Ende, `zumKorrigieren` in `app.js`. Eingetragen wird erst mit Erfassen oder
-Übernehmen, wie beim Viereck im Chat. Eine Fassung davor trug sofort ein,
-und im Betrieb stand "Lufka" statt Yufka da: die Suche fand nichts, und der
-Fehler war eingetragen, bevor man ihn sehen konnte. `diktatKorrektur`
-macht aus Lufka und Jufka jetzt Yufka.
+Ein eigenes Blatt, `sprechBlatt`, für Sprechen und für "Lieber tippen". Das
+Mikrofon geht **nie von selbst** an, auch nicht beim Öffnen: der Nutzer tippt
+auf Diktieren. Danach heisst der Knopf Fertig, der Text steht live im Feld.
+Nach Fertig gibt es "Weiter diktieren" und "Absenden", und der Text lässt sich
+ändern. Ein Tipp in den Text hält ebenfalls an, solange zugehört wird ist das
+Feld gesperrt, sonst überschreibt das nächste Wort die Korrektur. Erkennt
+daevo keine Mahlzeit, bleibt das Blatt mit dem Text offen. Eine Fassung davor
+trug sofort ein, und im Betrieb stand "Lufka" statt Yufka da.
+`diktatKorrektur` macht aus Lufka und Jufka jetzt Yufka.
+
+`diktatInFeld` in `app.js` trägt die Regeln für jedes Feld mit Diktat, auch im
+Blatt "Ändern" des Briefings und bei Kopf leeren (`diktatKnopf`). Geht die App
+in den Hintergrund, hört das Mikrofon auf und der Text bleibt.
+
+Zwischen 0 und 3 Uhr zählt für "ist das heute" beim Essen `essensTag()`, nicht
+`todayIso()`: sonst öffnete Essen erfassen nachts nur die Suche.
 
 ## Was offen bleibt, wird nachgeschlagen
 

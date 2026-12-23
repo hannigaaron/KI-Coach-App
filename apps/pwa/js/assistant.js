@@ -8,7 +8,7 @@ import {
 import { ZUTATEN, vorratTrifft, zyklusStand, essenszeitAus, foldUmlauts, schlafwert, schlafZiel, wochenrueckblick, wochenbeginn, wochenschnitt, wochenschnittText, tagKurz, tagStand, rueckblickArt, periodeBeenden, periodeBeginnen, suchWoerter, symptomUmschalten, trefferWerten, zyklusText, SYMPTOME, uebungErlaubt, vorausblick, vorausblickText, vorausblickUhrzeit, tagesessen, tagesessenText, trainingAusProfil, tagesbriefing, freienPlatzFinden, platzText, tagLang, tagWort, tagAufloesen, istNacht, tagVerschieben, tagAusText, aufgabeStufe, vernachlaessigteBereiche, bereichDerAufgabe, familienNamenAus, anheben, einzeltrainingBauen, abdeckungsLuecken, FOKUS_NAME, alternativen, planNachrechnen, positionFuer, regeneration, regenText, koerperlage, koerperlageText,
 } from "@daevo/core";
 import { REGIONEN } from "./muskelkarte.js";
-import { regenTrainings, regenGefuehlHeute } from "./regeneration-daten.js";
+import { regenTrainings, regenAngaben } from "./regeneration-daten.js";
 import { trainingsTageAusQuellen } from "./luecke.js";
 import { UEBUNGEN } from "./uebungen-daten.js";
 import { GERAETE, uebungenFiltern } from "./uebungen.js";
@@ -178,7 +178,7 @@ function provider({ ohneZaehlung = false } = {}) {
 /** Die Regeneration je Muskel jetzt, als Text für den Coach. */
 export function regenAktuell() {
   const st = store.getSettings();
-  return regenText(regeneration(regenTrainings(store), Date.now(), { tempo: st.regenTempo || "normal", gefuehl: regenGefuehlHeute(st, todayIso()) }), REGIONEN);
+  return regenText(regeneration(regenTrainings(store), Date.now(), regenAngaben(st, todayIso())), REGIONEN);
 }
 
 export function offOptionen() {
