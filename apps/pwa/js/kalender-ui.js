@@ -25,7 +25,10 @@ const minutenAusFeld = (wert) => { const [h, m] = String(wert || "").split(":").
 export function kalenderUiStarten({ heute, toast, toastAktion, spueren, nachAenderung }) {
   const el = (id) => document.getElementById(id);
   const gespeichert = store.getSettings().kalModus;
-  let modus = MODI.includes(gespeichert) ? gespeichert : "tag";
+  // Die Übersicht mit dem Ring kam später dazu. Wer schon eine Ansicht gewählt
+  // hatte, sieht sie einmal als erste, danach gilt wieder die eigene Wahl.
+  const neu = !store.getSettings().kalRing;
+  let modus = !neu && MODI.includes(gespeichert) ? gespeichert : "liste";
   let tag = heute();
   let aktivesZiehen = false;
   // Wo der Nutzer das Raster hingescrollt hat. Beim Neuzeichnen nach einer Änderung bleibt es dort, sonst springt die Ansicht.
@@ -76,7 +79,7 @@ export function kalenderUiStarten({ heute, toast, toastAktion, spueren, nachAend
 
   function modusSetzen(neu) {
     modus = neu;
-    store.setSettings({ ...store.getSettings(), kalModus: neu });
+    store.setSettings({ ...store.getSettings(), kalModus: neu, kalRing: true });
     zeichnen();
   }
 

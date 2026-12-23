@@ -1418,6 +1418,9 @@ try {
       </div>
 
 
+      <!-- Der Tag als Band: was fest ist, wo Essen und Training liegen, wo Luft bleibt. -->
+      <button type="button" class="tagesband buehne" id="tagesband" data-go="kalender" aria-label="Dein Tag als Band, öffnet den Kalender"></button>
+
       <!-- Die Aufgaben stehen oben: das ist der Grund, warum jemand diese Seite
            öffnet. Kopf leeren ist ein Werkzeug für einen bestimmten Moment und
            steht deshalb unten. -->
@@ -1480,7 +1483,7 @@ try {
           <button type="button" class="icon-btn ev-vor" id="krVor" aria-label="Weiter"><span class="chev"></span></button>
         </div>
         <div class="seg kr-modus" id="krModus" role="tablist">
-          <button class="seg-btn" role="tab" aria-selected="false" data-kr-modus="liste">Liste</button>
+          <button class="seg-btn" role="tab" aria-selected="false" data-kr-modus="liste">Übersicht</button>
           <button class="seg-btn is-on" role="tab" aria-selected="true" data-kr-modus="tag">Tag</button>
           <button class="seg-btn" role="tab" aria-selected="false" data-kr-modus="woche">Woche</button>
           <button class="seg-btn" role="tab" aria-selected="false" data-kr-modus="monat">Monat</button>
@@ -1494,6 +1497,8 @@ try {
       </div>
       <div id="kalRaster"></div>
       <div class="kz-tage" id="kalTage" role="group" aria-label="Tag wählen" data-kal-liste></div>
+      <!-- Der Tag als Ring über 24 Stunden, himmel.js. Darunter dieselben Punkte als Zeitleiste. -->
+      <div id="kalRing" class="buehne" data-kal-liste></div>
       <p class="kz-zeile" id="kalTagZeile" data-kal-liste></p>
       <div id="kalZeitleiste" data-kal-liste></div>
       <p class="kr-hinweis kr-hinweis-unten" id="krHinweis"></p>

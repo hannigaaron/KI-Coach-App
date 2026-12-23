@@ -14,6 +14,7 @@
  *
  * Bis `abendStarten` fasst das Modul weder `document` noch `window` an.
  */
+import { himmelHtml } from "./himmel.js";
 import { abendplan, belastung, schlafbedarf, schlafDauer, schlafWoche, schlafZiel, spaeterAls, stundenText } from "@daevo/core";
 import { randMitKalender } from "./mitteilungen.js";
 import { spueren } from "./haptik.js";
@@ -102,13 +103,13 @@ export function schlafWocheFuer(store, heute) {
 
 /* ---------- Darstellung ---------- */
 
-const MOND = `<svg class="ab-mond" viewBox="0 0 100 100" aria-hidden="true"><path d="M62 8a42 42 0 1 0 30 62A36 36 0 0 1 62 8z"/></svg>`;
 const HAKEN = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
 
 export function abendHtml(plan, stand) {
   if (!plan) return `<p class="ab-leer">Trag im Profil deine Schlafens und Aufstehzeit ein, dann plant daevo deinen Abend.</p>`;
   const erledigt = new Set(stand.erledigt || []);
-  return `<div class="ab-kopf">${MOND}
+  return `<div class="ab-kopf ab-himmel">${himmelHtml("nacht")}
+      <span class="ab-vor">Ins Bett um ${esc(plan.schlafen ?? plan.schritte.at(-1)?.uhrzeit ?? "")}</span>
       <b class="ab-stunden">${esc(stundenText(plan.schlafMinuten))}</b>
       <span class="ab-unter">Schlaf bis zu deinem Wecker um ${esc(plan.wecker)}</span>
     </div>

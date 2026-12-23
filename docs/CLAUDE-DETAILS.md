@@ -7243,3 +7243,23 @@ steht doppelt, und Einrichtung steht im Alltag im Weg.
 - **Leere Blöcke erscheinen nicht.** "Was auffällt", "Trainierst du immer
   dann?" und "Zusammenhänge" gibt es nur, wenn etwas drinsteht.
 - **Keine Sätze darüber, wie die App rechnet**, ausser hinter dem Info Zeichen.
+
+## Himmel, Band und Ring
+
+Regel des Nutzers: die Werbung zeigt nur, was in der App genauso aussieht. Der
+Look der Filme steht deshalb in `apps/pwa/js/himmel.js` und wird von der App
+benutzt. `himmelHtml` zeichnet den Sonnenaufgang im Tagesbriefing und den
+Nachthimmel im Abendbriefing und in der Abendroutine.
+
+`bandBloecke` macht aus dem Tagesablauf Blöcke: Schlaf, Arbeit, Termine, Essen,
+Training, Zeit für dich. Dieselben Blöcke zeigen `bandHtml` auf Dein Tag und
+`ringHtml` in der Übersicht des Kalenders, dem ersten Reiter. Freie Zeit zählt
+ab 45 Minuten am Stück. In der Mitte des Rings steht, was läuft, in einer Lücke
+was gleich kommt, nach einem Tipp der gewählte Block. `settings.kalRing` sorgt
+dafür, dass die Übersicht einmal als Erstes aufgeht, danach gilt die eigene Wahl.
+
+Band und Ring stehen in Hell und Dunkel auf derselben dunklen Bühne, `.buehne`.
+Auf Weiss wirkten die Farben hart, der Nutzer hat das ausdrücklich abgelehnt.
+
+Rezepte: oben eine Zeile "Noch 700 kcal offen.", dann das Foto, darauf Name,
+Minuten, kcal und Protein. Wischen heisst dasselbe wie das Kreuz.

@@ -21,6 +21,7 @@ import {
   istEinmalig,
   bilanzKurz, bilanzSatz, tageListe, tagStand, zeitraumText, uebungsTrend,
   vo2maxEinordnung, koerperfettEinordnung, ruhepulsEinordnung, mikroSumme,
+  bereichVon,
 } from "@daevo/core";
 import { MODELL_JE_MODUS, MODELL_OPTIONEN, MODELLE, PREISE_STAND, aktuellesModell, produktPerBarcode, produkteSuchen } from "@daevo/coach";
 import { Coach, AnthropicProvider, FOODS } from "@daevo/coach";
@@ -102,6 +103,7 @@ import { schlafHinweis, naechteAusSpeicher, ursachenText } from "./schlafursache
 import { schlafUrsachen as schlafUrsachenRechnen } from "@daevo/core";
 import { kennzahlenAus as karteAus, trainingskarteHtml, trainingTeilen } from "./trainingskarte.js";
 import { dauerVergleich, indexVergleich, schlafBasis } from "./schlafbasis.js";
+import { bandBloecke, bandHtml, ringHtml } from "./himmel.js";
 import { ARTEN as AK_ARTEN, aktivitaetBauen, aktivitaetVorschlaege, artZuName } from "./aktivitaet.js";
 import { kalenderTrainingFrage, kalenderTrainingGefragtMerken, kalenderTrainingOffen } from "./kalender-training.js";
 import { detailZeilen, favoriten, favoritUmschalten, istFavorit, makroZeile, einheitenAnwenden, einheitenMerken, anteilAmZiel, eigeneLebensmittel, eigeneSuche, eigenerPosten, lebensmittelLoeschen, lebensmittelSpeichern, eigeneRezepte, essensplanFrei, proFrei, hauptMakro, rezeptGrenze, rezeptLoeschen, rezeptSpeichern, summe as postenSumme, tabellenBild, tabellenPosten, tabellenSuche, zuletztGegessen, vorschlaege, produktGemerkt, produktPosten } from "./bibliothek.js";
@@ -5402,8 +5404,49 @@ $("btnBalanceZiele").addEventListener("click", () => {
  * Die Reihenfolge der Aufgaben kommt aus dem Rechenkern, nicht aus dieser
  * Datei. Hier wird nur angezeigt und angetippt.
  */
+/** Der Tag als Band über 24 Stunden, oben auf Dein Tag. Ein Tipp öffnet den Kalender. */
+function tagesbandZeichnen() {
+  $("tagesband").innerHTML = bandHtml(tagesbloecke(todayIso()), { jetzt: minuteDesTages() });
+}
+const minuteDesTages = () => Math.floor((Date.now() - new Date(`${todayIso()}T00:00:00`).getTime()) / 60000);
+
+/**
+ * Schlaf, Arbeit, Termine, Essen, Training und Zeit für sich als Blöcke eines
+ * Tages, für das Band und den Ring. Arbeit ist, was so heisst, oder ein
+ * beruflicher Block ab zweieinhalb Stunden. Ein einzelnes Meeting bleibt Termin.
+ */
+function tagesbloecke(tag, punkte = null) {
+  const a = ablaufFuer(tag);
+  const arbeit = /\b(arbeit|arbeiten|b(ü|ue)ro|schicht|fr(ü|ue)hschicht|sp(ä|ae)tschicht|nachtschicht|dienst|home ?office|schule|uni)\b/i;
+  return bandBloecke(a, {
+    mitternacht: new Date(`${tag}T00:00:00`).getTime(),
+    istTraining: (t) => a.training.includes(t),
+    istFuerMich: (t) => bereichVon(t.titel) === "me_time",
+    istArbeit: (t) => arbeit.test(t.titel) || (bereichVon(t.titel) === "karriere" && t.bis - t.von >= 150 * 60000),
+    punkte: punkte ?? tagesbriefingFuer(tag === todayIso() ? "morgen" : "abend", Date.now(), tag).punkte,
+  });
+}
+
+/** Der Ring in der Übersicht des Kalenders. Ein Tipp auf ein Stück zeigt es in der Mitte. */
+let ringWahl = null;
+let ringTag = "";
+function tagesringZeichnen(tag, punkte) {
+  if (ringTag !== tag) ringWahl = null;
+  ringTag = tag;
+  $("kalRing").innerHTML = ringHtml(tagesbloecke(tag, punkte), { jetzt: tag === todayIso() ? minuteDesTages() : null, gewaehlt: ringWahl });
+}
+$("kalRing").addEventListener("click", (e) => {
+  const s = e.target.closest("[data-tr]");
+  ringWahl = s && Number(s.dataset.tr) !== ringWahl ? Number(s.dataset.tr) : null;
+  spueren("leicht");
+  $("kalRing").classList.add("ruhig");
+  tagesringZeichnen(ringTag);
+});
+$("kalRing").addEventListener("keydown", (e) => { if ((e.key === "Enter" || e.key === " ") && e.target.closest("[data-tr]")) { e.preventDefault(); e.target.closest("[data-tr]").dispatchEvent(new MouseEvent("click", { bubbles: true })); } });
+
 function renderTag() {
   const plan = aufgabenPlan();
+  try { tagesbandZeichnen(); } catch (e) { console.error(e); $("tagesband").hidden = true; }
   renderTodos();
 
   fuelleAufgaben("aufgabenHeute", plan.heute, "Heute steht nichts mehr an.", { heute: true });
@@ -5710,7 +5753,10 @@ let bsSteuerung = null;
 const ABSCHLUSS_KARTEN = ["rueckblick", "untergrenze", "feierabend", "abend", "ende"];
 let bsNur = null;
 function briefingRechnen() {
-  const b = tagesbriefingFuer(bsArt === "abend" ? "abend" : "morgen");
+  const b = { ...tagesbriefingFuer(bsArt === "abend" ? "abend" : "morgen"), himmel: bsArt === "abend" ? "nacht" : "morgen" };
+  // Morgens steht die Uhrzeit gross über dem Gruss, wie auf dem Wecker.
+  // Abends steht der Mond schon am Himmel, ein zweiter als Zeichen wäre doppelt.
+  b.folien = (b.folien || []).map((f) => (f?.art === "start" ? { ...f, himmel: true, ...(bsArt !== "abend" ? { uhr: nowTime().replace(/^0/, "") } : {}) } : f));
   if (!bsNur) return b;
   const folien = (b.folien || []).filter((f) => bsNur.includes(f.art));
   return { ...b, folien: folien.length > 1 ? folien : b.folien };
@@ -6289,6 +6335,7 @@ function zeitleisteZeichnen(a = ablaufFuer(kalenderTag)) {
   try { b = tagesbriefingFuer(kalenderTag === todayIso() ? "morgen" : "abend", Date.now(), kalenderTag); }
   catch (e) { console.error(e); $("kalZeitleiste").innerHTML = '<p class="kz-leer">Der Tag liess sich nicht rechnen.</p>'; return; }
   const punkte = b.punkte;
+  try { tagesringZeichnen(kalenderTag, punkte); } catch (e) { console.error(e); $("kalRing").innerHTML = ""; }
   const jetzt = kalenderTag === todayIso() ? naechsterPunkt(punkte, Date.now()) : -1;
   $("kalZeitleiste").innerHTML = zeitleisteHtml(punkte, {
     jetzt, uhr: uhrzeit,

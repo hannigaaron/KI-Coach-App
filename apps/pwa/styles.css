@@ -6089,3 +6089,117 @@ button.schlaf-tag { font-family: var(--schrift-text); letter-spacing: 0; }
 .sl-chips { gap: 10px; }
 .sl-verlauf { margin-top: var(--s-6, 32px); }
 .sl-zeilen { gap: var(--s-5); }
+
+/* ---------- Himmel: Sonnenaufgang am Morgen, Nacht am Abend, himmel.js ----------
+   Dieselben Farben wie in den Filmen. `--lauf` geht von der ersten Karte (0)
+   bis zur letzten (1), damit zieht die Sonne weiter und der Mond steigt. */
+.himmel { position: absolute; inset: 0; z-index: 0; overflow: hidden; pointer-events: none; }
+.himmel i { position: absolute; display: block; }
+.hi-sonne {
+  left: 50%; bottom: -34%; width: max(190%, 900px); aspect-ratio: 1.5; margin-left: calc(max(190%, 900px) / -2);
+  background: radial-gradient(closest-side, rgba(255,220,160,.98), rgba(247,166,104,.78) 17%, rgba(206,96,100,.52) 38%, rgba(104,62,122,.36) 60%, rgba(34,62,100,.24) 80%, transparent);
+  transform: translateY(calc(var(--lauf, 0) * -16%)) scale(calc(1 + var(--lauf, 0) * .18)); opacity: calc(1 - var(--lauf, 0) * .5);
+  transition: transform 1.1s var(--kurve, ease), opacity 1.1s var(--kurve, ease); animation: hi-auf 3.4s cubic-bezier(.16,.7,.2,1) both;
+}
+@keyframes hi-auf { from { translate: 0 58%; filter: saturate(1.3) brightness(.35); } to { translate: 0 0; filter: none; } }
+.hi-luft { inset: 0; background: linear-gradient(180deg, #0b1220 0%, rgba(17,28,48,.55) 45%, transparent 75%); }
+.himmel.nacht { background: linear-gradient(180deg, #080b18 0%, #0e1230 46%, #171640 78%, #22183f 100%); }
+.hi-daemmer { left: -30%; right: -30%; bottom: -22%; height: 62%; background: radial-gradient(closest-side, rgba(222,122,120,.6), rgba(130,74,142,.44) 42%, transparent); opacity: calc(1 - var(--lauf, 0) * 1.05); transition: opacity 1.1s ease; }
+.hi-sterne { inset: 0; }
+.hi-sterne b { position: absolute; border-radius: 50%; background: #e9eeff; opacity: var(--o); animation: hi-funkeln 5.5s ease-in-out var(--w) infinite alternate; }
+@keyframes hi-funkeln { from { opacity: var(--o); } to { opacity: calc(var(--o) * .25); } }
+.hi-mond { right: 12%; top: 11%; width: 92px; height: 92px; transform: translateY(calc((1 - var(--lauf, 0)) * 26px)) rotate(-8deg); transition: transform 1.1s var(--kurve, ease); animation: hi-mond 2.4s cubic-bezier(.16,.7,.2,1) both; }
+.hi-mond svg { width: 100%; height: 100%; fill: #f4ecd8; filter: drop-shadow(0 0 26px rgba(214,206,255,.75)); }
+@keyframes hi-mond { from { opacity: 0; translate: 0 60px; } to { opacity: 1; translate: 0 0; } }
+@media (prefers-reduced-motion: reduce) { .hi-sonne, .hi-mond, .hi-sterne b { animation: none; } .hi-sonne, .hi-mond, .hi-daemmer { transition: none; } }
+
+.bs.mit-himmel .bs-leisten, .bs.mit-himmel .bs-hilfe { position: relative; z-index: 1; }
+.bs.mit-himmel .bs-buehne { z-index: 1; }
+.bs.mit-himmel .bs-hilfe { color: rgba(255,255,255,.82); text-shadow: 0 0 10px rgba(60,20,10,.8), 0 1px 3px rgba(0,0,0,.6); }
+.bs.mit-himmel .bs-folie::before { opacity: 0; }
+.bs.mit-himmel .bs-datum, .bs.mit-himmel .bs-satz, .bs.mit-himmel .bs-unter { color: rgba(255,255,255,.86); }
+/* Der Punkt der Zeitleiste stanzte sich mit einem Ring in Schwarz aus, das passt vor dem Himmel nicht. */
+.bs.mit-himmel .bs-punkt { box-shadow: none; }
+.bs.mit-himmel .bs-anpassen { background: rgba(10,14,24,.42); }
+.bs-uhr { margin: 0 0 22px; font-size: 104px; line-height: .9; font-weight: 300; letter-spacing: -.05em; color: #fff4e2; font-variant-numeric: tabular-nums; }
+.bs[data-himmel="morgen"] .bs-f-start .bs-etikett { color: #ffd9a6; }
+
+/* Der Kopf der Abendroutine ist derselbe Nachthimmel, in beiden Modi dunkel. */
+.ab-kopf.ab-himmel { position: relative; overflow: hidden; isolation: isolate; margin: var(--s-2) 0 var(--s-5); padding: 116px var(--s-4) 30px; border-radius: 28px; color: #fff; justify-items: start; text-align: left; }
+.ab-himmel > :not(.himmel) { position: relative; z-index: 1; }
+.ab-himmel .hi-mond { top: 26px; right: 26px; width: 84px; height: 84px; transform: rotate(-8deg); }
+.ab-vor { font-size: var(--t-sm); font-weight: 600; color: #cdc6ff; }
+.ab-himmel .ab-stunden { margin-top: 6px; font-size: 54px; font-weight: 300; letter-spacing: -.045em; }
+.ab-himmel .ab-unter { color: rgba(255,255,255,.8); }
+/* Die Schritte hängen an einer Linie, damit man sie als Ablauf liest. */
+.ab-liste { position: relative; }
+
+/* ---------- Der Tag als Band ---------- */
+.tagesband { display: block; width: 100%; margin: var(--s-4) 0 var(--s-5); padding: 0; border: 0; background: none; box-shadow: none; color: inherit; text-align: left; font-family: var(--schrift-text) !important; font-size: var(--t-xs) !important; }
+.tagesband[hidden] { display: none; }
+.tb-spur { position: relative; height: 64px; border-radius: 16px; background: var(--flaeche); box-shadow: var(--haarlinie); overflow: hidden; }
+.tb-spur i { position: absolute; top: 5px; bottom: 5px; min-width: 5px; border-radius: 9px; background: var(--ton); box-shadow: inset 0 0 0 1px rgba(255,255,255,.12); animation: tb-fall .7s cubic-bezier(.2,1.2,.3,1) calc(var(--i) * 45ms) both; }
+@keyframes tb-fall { from { opacity: 0; transform: translateY(-46px); } to { opacity: 1; transform: none; } }
+.tb-spur i.tb-schlaf, .tb-spur i.tb-arbeit, .tb-spur i.tb-termin { animation-name: tb-breit; transform-origin: 0 50%; }
+@keyframes tb-breit { from { opacity: 0; transform: scaleX(0); } to { opacity: 1; transform: none; } }
+.tb-schlaf { --ton: #7d86e0; } .tb-arbeit { --ton: #3f8db5; } .tb-termin { --ton: #cf9c5a; } .tb-frei { --ton: rgba(226,238,246,.2); } .tb-essen { --ton: #f093b2; } .tb-training { --ton: #35d07f; } .tb-ich { --ton: #c79cf0; }
+.tb-spur em { position: absolute; top: 0; bottom: 0; width: 2px; margin-left: -1px; border-radius: 2px; background: var(--text); box-shadow: 0 0 0 2px color-mix(in srgb, var(--bg) 70%, transparent); }
+.tb-stunden { display: flex; justify-content: space-between; margin: 6px 2px 0; color: var(--muted); font-variant-numeric: tabular-nums; }
+.tb-legende { display: flex; flex-wrap: wrap; gap: 6px 14px; margin: var(--s-2) 2px 0; color: var(--muted); }
+.tb-legende span { display: inline-flex; align-items: center; gap: 6px; } .tb-legende span::before { content: ""; width: 9px; height: 9px; border-radius: 3px; background: var(--ton); }
+@media (prefers-reduced-motion: reduce) { .tb-spur i { animation: none; } }
+.ab-liste .ab-haken { box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--text) 34%, transparent); }
+.ab-liste .ab-schritt.an .ab-haken { box-shadow: none; }
+
+/* Band wie im Film: Namen in den breiten Blöcken, was daevo plant, leuchtet. */
+.tb-spur { height: 78px; }
+.tb-spur i { display: grid; place-items: center; font-style: normal; font-size: 13px; font-weight: 500; color: #fff; overflow: hidden; white-space: nowrap; }
+.tb-spur i.tb-essen, .tb-spur i.tb-training, .tb-spur i.tb-ich { box-shadow: 0 0 18px -1px var(--ton); z-index: 1; }
+.tb-legende { justify-content: center; font-size: 13px; }
+
+/* ---------- Der Tag als Ring, oben in der Übersicht des Kalenders ---------- */
+#kalRing { margin: var(--s-3) 0 var(--s-4); }
+.tagesring { position: relative; max-width: 360px; margin: 0 auto; }
+.tagesring::before { content: ""; position: absolute; inset: 16%; border-radius: 50%; background: radial-gradient(closest-side, color-mix(in srgb, var(--brand-deep) 46%, transparent), transparent); }
+.tagesring svg { position: relative; display: block; width: 100%; height: auto; overflow: visible; }
+.tr-spur { fill: none; stroke: color-mix(in srgb, var(--text) 6%, transparent); stroke-width: 34; }
+.tr-strich { stroke: color-mix(in srgb, var(--text) 26%, transparent); stroke-width: 1.6; stroke-linecap: round; } .tr-strich.gross { stroke: color-mix(in srgb, var(--text) 60%, transparent); stroke-width: 2.2; }
+.tr-zahl { fill: var(--muted); font-size: 13px; text-anchor: middle; font-family: var(--schrift-text); }
+.tr-stueck { fill: var(--ton); cursor: pointer; outline: none; transform-origin: 180px 180px; transition: transform .35s cubic-bezier(.2,1.3,.3,1), opacity .25s; animation: tr-auf .6s cubic-bezier(.2,1.1,.3,1) calc(var(--i) * 55ms) both; }
+@keyframes tr-auf { from { opacity: 0; scale: .82; } to { opacity: 1; scale: 1; } }
+#kalRing.ruhig .tr-stueck { animation: none; }
+.tr-stueck.tb-schlaf, .tr-stueck.tb-arbeit, .tr-stueck.tb-termin { opacity: .85; } .tr-stueck.tb-frei { opacity: .45; }
+.tr-stueck.tb-essen, .tr-stueck.tb-training, .tr-stueck.tb-ich { filter: drop-shadow(0 0 7px var(--ton)); }
+.tr-stueck.an { opacity: 1; transform: scale(1.055); filter: drop-shadow(0 0 12px var(--ton)); }
+.tr-stueck:focus-visible { stroke: var(--text); stroke-width: 2; }
+.tr-zeiger { stroke: var(--text); stroke-width: 3; stroke-linecap: round; pointer-events: none; }
+.tr-mitte { position: absolute; left: 50%; top: 50%; width: 47%; transform: translate(-50%, -50%); display: grid; gap: 5px; text-align: center; pointer-events: none; }
+.tr-mitte small { font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.tr-mitte b { font-size: 21px; font-weight: 600; line-height: 1.15; letter-spacing: -.02em; overflow-wrap: anywhere; color: color-mix(in srgb, var(--ton) 62%, var(--text)); display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.tr-mitte.tb-frei b { color: var(--text); }
+.tr-mitte span { font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.tr-legende { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 22px; margin: var(--s-5) auto 0; max-width: 340px; font-size: 14px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.tr-legende span { display: flex; align-items: center; gap: 8px; } .tr-legende span::before { content: ""; width: 10px; height: 10px; border-radius: 4px; background: var(--ton); flex: none; }
+.tr-legende b { font-weight: 500; color: var(--text); margin-right: auto; }
+@media (prefers-reduced-motion: reduce) { .tr-stueck { animation: none; transition: none; } }
+
+/* ---------- Rezepte wie im Film: eine Zeile, dann das Bild ---------- */
+.rz-rest { display: block; margin: var(--s-3) 0 var(--s-4); padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; text-align: center; font-size: 27px; font-weight: 300; line-height: 1.2; letter-spacing: -.03em; color: var(--text); }
+.rz-rest b { font: inherit; font-weight: 600; } .rz-rest.drueber b { color: var(--bad); }
+#rzKarte { touch-action: pan-y; aspect-ratio: 1 / 1; border-radius: 30px; box-shadow: 0 30px 70px -34px rgba(0,0,0,.8), 0 0 90px -20px color-mix(in srgb, #a3512e 55%, transparent); -webkit-user-select: none; user-select: none; }
+#rzKarte:has(.rz-leer) { aspect-ratio: auto; box-shadow: none; }
+#rzKarte .rz-foto { -webkit-user-drag: none; pointer-events: none; }
+#rzKarte .rz-titel { padding: 90px 22px 54px; background: linear-gradient(to top, rgba(6,9,14,.94) 24%, rgba(6,9,14,.55) 62%, transparent); }
+#rzKarte .rz-titel h2 { margin: 0; font-family: var(--schrift-text); font-size: 25px; letter-spacing: -.03em; }
+#rzKarte .rz-titel span { display: block; margin-top: 8px; font-size: 15px; font-weight: 300; opacity: .92; font-variant-numeric: tabular-nums; }
+
+/*
+ * Ring und Band stehen in Hell und Dunkel auf derselben dunklen Bühne wie im
+ * Film. Dieselben Farben auf Weiss wirkten hart und leuchteten nicht, und die
+ * Werbung zeigte etwas anderes als die App. Die Marken innen sind fest gesetzt.
+ */
+.buehne { --text: #eaf5fa; --muted: #9fb2be; color: var(--text); border-radius: 26px; background: radial-gradient(90% 75% at 50% 42%, #14364a 0%, #0c1a26 52%, #080c13 100%); box-shadow: inset 0 0 0 1px rgba(255,255,255,.07); }
+#kalRing.buehne { padding: var(--s-4) var(--s-4) var(--s-5); }
+.tagesband.buehne { padding: var(--s-3) var(--s-3) var(--s-4); color: var(--text); }
+.tagesband.buehne .tb-spur { background: rgba(255,255,255,.05); box-shadow: none; }
+.tagesband.buehne .tb-spur em { background: #fff; box-shadow: 0 0 10px rgba(255,255,255,.6); }
