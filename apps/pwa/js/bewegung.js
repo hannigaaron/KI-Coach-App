@@ -233,3 +233,83 @@ export function wischenZumLoeschen(liste, auswahl, loeschen) {
     if (e.target.closest(auswahl)?.classList.contains("wischt")) { e.stopPropagation(); e.preventDefault(); }
   }, true);
 }
+
+/** So breit ist der Streifen am linken Rand, in dem das Wischen beginnen darf. */
+export const MENUE_RAND = 36;
+
+/**
+ * Ob das Menü nach dem Loslassen offen steht. `anteil` ist, wie viel davon zu
+ * sehen ist (0 bis 1), `tempo` die Geschwindigkeit in Pixeln je Millisekunde,
+ * nach rechts positiv. Ein schneller Schwung zählt mehr als der Weg.
+ */
+export function menueOffenNach(anteil, tempo) {
+  if (tempo > 0.4) return true;
+  if (tempo < -0.4) return false;
+  return anteil > 0.4;
+}
+
+/**
+ * Das Menü vom linken Rand hereinwischen und nach links wieder hinaus. Es
+ * folgt dem Finger. Gehört wird nur auf `flaeche`, den Startbildschirm: Blätter
+ * liegen daneben im Dokument und lösen deshalb nichts aus. Senkrechte
+ * Bewegungen bleiben Scrollen.
+ */
+export function menueWischen({ flaeche, menue, oeffnen, schliessen }) {
+  if (!flaeche || !menue) return;
+  let zug = null;
+  let uhr = 0;
+  const sauber = () => { clearTimeout(uhr); menue.style.transition = ""; menue.style.transform = ""; };
+  const stellen = (x) => { menue.style.transform = `translateX(${x}px)`; };
+
+  const los = (e, warOffen) => {
+    if (e.touches.length !== 1) { abbruch(); return; }
+    const t = e.touches[0];
+    if (!warOffen && (!menue.hidden || t.clientX > MENUE_RAND)) return;
+    zug = { warOffen, x0: t.clientX, y0: t.clientY, richtung: null, x: 0, breite: 0, letzte: t.clientX, zeit: e.timeStamp, tempo: 0 };
+  };
+  const ziehen = (e) => {
+    if (!zug) return;
+    const t = e.touches[0];
+    const mx = t.clientX - zug.x0;
+    const my = t.clientY - zug.y0;
+    if (!zug.richtung) {
+      if (Math.hypot(mx, my) <= 8) return;
+      const passt = zug.warOffen ? mx < 0 : mx > 0;
+      if (!passt || Math.abs(mx) <= Math.abs(my) * 1.2) { zug = null; return; }
+      zug.richtung = "x";
+      sauber();
+      if (!zug.warOffen) oeffnen();
+      zug.breite = menue.getBoundingClientRect().width || 1;
+    }
+    if (e.cancelable) e.preventDefault();
+    const dt = e.timeStamp - zug.zeit;
+    if (dt > 0) { zug.tempo = (t.clientX - zug.letzte) / dt; zug.letzte = t.clientX; zug.zeit = e.timeStamp; }
+    zug.x = Math.min(0, Math.max(-zug.breite, (zug.warOffen ? 0 : -zug.breite) + mx));
+    stellen(zug.x);
+  };
+  const fertig = (offen) => {
+    const { breite } = zug;
+    zug = null;
+    const ende = () => { sauber(); if (!offen) schliessen(); };
+    if (wenigBewegung()) { ende(); return; }
+    menue.style.transition = `transform 240ms ${KURVE}`;
+    stellen(offen ? 0 : -breite);
+    uhr = setTimeout(ende, 250);
+  };
+  const loslassen = (e) => {
+    if (!zug?.richtung) { zug = null; return; }
+    // Wer den Finger vor dem Loslassen still hält, schwingt nicht mehr.
+    const tempo = e.timeStamp - zug.zeit > 80 ? 0 : zug.tempo;
+    fertig(menueOffenNach(1 + zug.x / zug.breite, tempo));
+  };
+  function abbruch() {
+    if (zug?.richtung) fertig(zug.warOffen); else zug = null;
+  }
+
+  for (const [el, warOffen] of [[flaeche, false], [menue, true]]) {
+    el.addEventListener("touchstart", (e) => los(e, warOffen), { passive: true });
+    el.addEventListener("touchmove", ziehen, { passive: false });
+    el.addEventListener("touchend", loslassen);
+    el.addEventListener("touchcancel", abbruch);
+  }
+}

@@ -114,7 +114,7 @@ import { gruppieren, profilUnter, profilZeilen, uebersichtHtml } from "./profil-
 import { tageLeisteHtml, tagZeile, zeitleisteHtml } from "./kalender-zeitleiste.js";
 import { kalenderUiStarten } from "./kalender-ui.js";
 import { todoistOeffnen } from "./kalender-bearbeiten.js";
-import { bewegungStarten, wischenZumLoeschen, zahlenZaehlen, zeileRaus } from "./bewegung.js";
+import { bewegungStarten, menueWischen, wischenZumLoeschen, zahlenZaehlen, zeileRaus } from "./bewegung.js";
 import { einwilligungOffen, einwilligungSetzen, einwilligungText, kiErlaubt } from "./einwilligung.js";
 import { ABO_STUFEN, ABO_TAKTE, aboPreis, ersparnisProzent, aboAnlass, aboAnlassLeer, aboLeiste, aboLink, kontoLoeschen, kontoSicherstellen, kontoStand, kontoText, sperreFuer } from "./konto.js";
 
@@ -4066,8 +4066,14 @@ function menuSeite(name) {
 }
 // Das Menü öffnet immer auf der Startseite. Wer es zuletzt in einer Gruppe
 // verlassen hat, sucht beim nächsten Mal sonst den Weg zurück.
-$("btnMenu").addEventListener("click", () => { menuSeite("start"); $("menu").hidden = false; });
-$("btnMenuClose").addEventListener("click", () => { $("menu").hidden = true; });
+const menuOeffnen = () => { menuSeite("start"); $("menu").hidden = false; };
+const menuSchliessen = () => { $("menu").hidden = true; };
+$("btnMenu").addEventListener("click", menuOeffnen);
+$("btnMenuClose").addEventListener("click", menuSchliessen);
+menueWischen({
+  flaeche: $("assistant"), menue: $("menu"), schliessen: menuSchliessen,
+  oeffnen: () => { document.activeElement?.blur?.(); menuOeffnen(); },
+});
 // Ausserhalb des Menüs führt `data-go` ebenso in eine Ansicht, etwa die
 // Schlafkarte auf Heute oder der Knopf zum Schlaf unter Bereitschaft.
 document.addEventListener("click", (event) => {

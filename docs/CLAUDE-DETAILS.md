@@ -5192,6 +5192,11 @@ Wahl, eine Seite mit vier Zeilen ist eine zweite. Gesteuert über
 `app.js`. Die Symbole kommen aus `symbole.js` über `data-sym` und sind dieselbe
 Familie wie im Bericht.
 
+Auf dem Startbildschirm öffnet auch ein Wischen vom linken Rand nach rechts das
+Menü, `menueWischen` in `bewegung.js`. Es folgt dem Finger, nach links schließt
+es wieder. Beginnen muss es in den ersten 36 Pixeln, und nur auf `#assistant`:
+offene Blätter liegen daneben im Dokument und lösen nichts aus.
+
 Zwei Seiten hiessen "Empfehlungen": die Rezepte und die Muster und
 Widersprüche. Zwei Ziele mit demselben Namen nimmt niemand als zwei wahr.
 Jetzt "Rezepte" und "Auswertung".
