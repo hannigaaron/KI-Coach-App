@@ -424,6 +424,14 @@ export function tagesessen(p: {
           .map((l) => ({ von: Math.max(l.von, untergrenze, wunsch), bis: Math.min(l.bis, a.wachBis) }))
           .filter((l) => l.bis - l.von >= lang)
           .sort((x, y) => x.von - y.von)[0];
+        // Ein Frühstück oder Mittagessen "zum Mitnehmen" um 20:00, weil der
+        // Kalender bis zum Abend voll war, ist kein Vorschlag, sondern ein
+        // Fehler. Liegt die nächste Lücke mehr als drei Stunden hinter dem
+        // Wunsch und davor gibt es keine, entfällt die Mahlzeit mit Hinweis.
+        if (!davor && danach && art !== "abendessen" && art !== "snack" && danach.von - wunsch > 180 * 60000) {
+          hinweise.push(`Für ${info.name} ist vor ${uhrzeit(danach.von)} kein Block frei. Iss nebenbei etwas Kleines, ich plane keine Uhrzeit dafür.`);
+          continue;
+        }
         if (davor) {
           um = Math.floor((davor.bis - lang) / 300000) * 300000;
           mitnehmen = true;

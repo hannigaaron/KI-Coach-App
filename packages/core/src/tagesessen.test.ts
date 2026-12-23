@@ -224,3 +224,10 @@ test("Gewohnte Zutaten: das Tagesessen nimmt dieselben Rezepte weniger mit Ungew
   assert.ok(fremd(mit) <= fremd(ohne), `mit ${fremd(mit)}, ohne ${fremd(ohne)}`);
   assert.equal(mit.mahlzeiten.length, ohne.mahlzeiten.length);
 });
+
+test("ein Tag voller Termine schiebt das Frühstück nicht auf den Abend", () => {
+  const jetzt = new Date(`${TAG}T08:15:00`).getTime();
+  const p = plan([t("08:00", "19:30", "Arbeit")], { jetzt });
+  const fruehstueck = p.mahlzeiten.find((m) => m.art === "fruehstueck");
+  if (fruehstueck) assert.ok(fruehstueck.um < new Date(`${TAG}T12:00:00`).getTime(), `Frühstück um ${uhrzeit(fruehstueck.um)}`);
+});

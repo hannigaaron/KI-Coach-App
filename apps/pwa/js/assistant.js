@@ -1,3 +1,4 @@
+import { austauschAus, zutatTauschen } from "./essen-tausch.js";
 import {
   Agent, AnthropicProvider, Coach, checkinKarte, karteText, addiere, buildShoppingList, cacheQuote, denktiefe, dollarText,
   einstufeAufgabe, einstufungText, ersparnis, extractGrams, parseMealOffline, HAIKU, NICHT_GESPEICHERT, fehlerErklaerung, hochrechnung, kopfLeeren, kopfText, leereSumme,
@@ -2380,6 +2381,15 @@ export function geplanteMahlzeitEintragen(art, jetzt = Date.now()) {
 
 /** Text oder Diktat zu Posten, über denselben Weg wie beim Eintragen, ohne etwas einzutragen. */
 export async function essenWahlAusText(tagIso, art, text) {
+  // "Statt Reis nimm Kartoffeln" ändert den Vorschlag, es ist kein eigenes Essen.
+  const tausch = austauschAus(text);
+  if (tausch) {
+    const vorschlag = tagesessenFuer(tagIso).mahlzeiten.find((x) => x.art === art);
+    const zutaten = vorschlag?.rezept?.zutaten || [];
+    const neu = zutatTauschen(zutaten, tausch.alt, tausch.neu);
+    if (!neu) return { ok: false, text: `Im Vorschlag steht kein ${tausch.alt}. Sag, was du isst, etwa 200 g Hähnchen mit ${tausch.neu}.` };
+    text = `${vorschlag.rezept.name}: ${neu.join(", ")}`;
+  }
   const coach = new Coach(provider({ ohneZaehlung: true }));
   const parsed = await parseMitRezepten(coach, text, store.getSettings());
   if (!parsed.entries.length) return { ok: false, text: parsed.followUpQuestion || "Daraus konnte ich kein Essen lesen. Sag es mit Menge, etwa 200 g Reis mit Hähnchen." };
