@@ -771,7 +771,10 @@ async function execute(
           tag: typeof input.tag === "string" ? input.tag : undefined,
           uhrzeit: typeof input.uhrzeit === "string" ? input.uhrzeit : undefined,
         });
-        return { text, notiz: "Mahlzeit eingetragen" };
+        // Die App zeigt den Eintrag als Karte. Ohne den Hinweis stand dieselbe
+        // Liste zweimal untereinander. Die Summe bleibt, für Uhr und Vorlesen.
+        const karte = /Diese Mahlzeit zusammen/.test(text) ? " (Die App zeigt die Posten als Karte. Zähle sie nicht noch einmal auf, nenne höchstens die Summe.)" : "";
+        return { text: text + karte, notiz: "Mahlzeit eingetragen" };
       }
       case "mahlzeit_korrigieren": {
         const mengeText = typeof input.mengeText === "string" && input.mengeText.trim() ? input.mengeText.trim() : undefined;

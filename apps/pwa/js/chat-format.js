@@ -159,3 +159,27 @@ export function chatSprechbar(text) {
     .map((z) => (TABELLE.test(z) ? z.trim().replace(/^\||\|$/g, "").split("|").map((c) => c.trim()).filter(Boolean).join(", ") + "." : z))
     .join("\n");
 }
+
+/**
+ * Die Karte für eine eingetragene Mahlzeit: Posten, Summe, was noch offen ist.
+ *
+ * Der Satz "Eingetragen: 200 g Hähnchenbrust (240 kcal), 250 g Reis (325 kcal)"
+ * ist richtig und trotzdem kaum zu prüfen: der falsche Posten steht mitten in
+ * der Zeile. Untereinander sieht man ihn sofort. Die Zahlen kommen aus dem
+ * gespeicherten Eintrag, nie aus dem Text der Antwort.
+ */
+export function essenskarteHtml(karte) {
+  if (!karte?.posten?.length) return "";
+  return `<div class="ek"><b class="ek-titel">Eingetragen${karte.wann ? ` ${esc(karte.wann)}` : ""}.</b>` +
+    `<ul>${karte.posten.map((p) => `<li>${esc([p.menge, p.name].filter(Boolean).join(" "))}, <span>${esc(p.kcal)} kcal</span></li>`).join("")}</ul>` +
+    `<div class="ek-summe"><b>${esc(karte.kcal)} kcal und ${esc(karte.protein)} g Protein</b>${karte.rest ? `<span>${esc(karte.rest)}</span>` : ""}</div></div>`;
+}
+
+/** Der Text ohne die Sätze, die schon in der Karte stehen. Alles andere bleibt, auch jede Rückfrage. */
+export function textOhneKarte(text, karte) {
+  let t = String(text ?? "")
+    .replace(/Eingetragen: [\s\S]*?Diese Mahlzeit zusammen -?\d+ kcal und \d+ g Protein\./g, "")
+    .replace(/Für (?:heute|gestern|vorgestern), \d{2}:\d{2} Uhr(?: \([^)]*\))?\./g, "");
+  if (karte?.rest) t = t.replace(karte.rest, "");
+  return t.replace(/[ \t]{2,}/g, " ").replace(/^[ \t]+/gm, "").replace(/\n{3,}/g, "\n\n").trim();
+}

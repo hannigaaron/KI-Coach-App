@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { chatHtml, chatSprechbar } from "./chat-format.js";
+import { chatHtml, chatSprechbar, essenskarteHtml, textOhneKarte } from "./chat-format.js";
 
 test("Übungszeilen werden eine Tabelle mit Sätzen, Wiederholungen und RIR", () => {
   const html = chatHtml("Training für heute steht.\n- Bankdrücken: 3 x 6-10, 2 in Reserve. Heute 82,5 kg\n- Dips: 3 x 6-10, 2 in Reserve");
@@ -58,4 +58,15 @@ test("Entscheidungen werden zu Knöpfen", async () => {
   assert.ok(!chatHtml("Frage? [[Ja|Nein]]").includes("[["));
   assert.ok(!chatHtml("Frage? [[Ja|Ne").includes("[["));
   assert.ok(!chatSprechbar("Frage? [[Ja|Nein]]").includes("[["));
+});
+
+test("eine eingetragene Mahlzeit steht als Karte da, der Satz dazu fällt weg", () => {
+  const karte = { posten: [{ menge: "200 g", name: "Hähnchen <b>", kcal: 240 }], kcal: 240, protein: 46, rest: "Offen sind noch 1244 kcal und 71 g Protein." };
+  const html = essenskarteHtml(karte);
+  assert.match(html, /200 g Hähnchen &lt;b&gt;, <span>240 kcal<\/span>/);
+  assert.match(html, /240 kcal und 46 g Protein/);
+  const satz = "Eingetragen: 200 g Hähnchen (240 kcal). Diese Mahlzeit zusammen 240 kcal und 46 g Protein.";
+  assert.equal(textOhneKarte(`${satz} ${karte.rest}`, karte), "");
+  assert.equal(textOhneKarte(`${satz} Wie viel Soße war dabei? ${karte.rest}`, karte), "Wie viel Soße war dabei?", "eine Rückfrage darf nie verschwinden");
+  assert.equal(essenskarteHtml(undefined), "");
 });

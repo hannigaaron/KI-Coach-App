@@ -5350,6 +5350,7 @@ export async function ask(nachricht, { onChange, anhaenge = [], onStrom } = {}) 
   // Start, etwa ohne Netz, wird es hier nachgeholt.
   if (KONFIG.chatUrl) await kontoSicherstellen();
 
+  const vorherDa = new Set(mahlzeitenZuletzt().map((x) => x.m.id));
   const reply = await agent.respond({
     nachricht,
     verlauf: store.getChat().slice(knapp ? -6 : -16).map((m) => ({ role: m.role, content: m.text })),
@@ -5397,9 +5398,38 @@ export async function ask(nachricht, { onChange, anhaenge = [], onStrom } = {}) 
     bilder: anhaenge.filter((a) => a.vorschau).map((a) => a.vorschau).slice(0, 4),
     dateien: anhaenge.filter((a) => !a.vorschau && !a.fehler).map((a) => a.name).slice(0, 4),
   });
-  chat.push({ role: "assistant", text: reply.text, at: new Date().toISOString(), ausgeführt: reply.ausgeführt });
+  // Was in dieser Antwort eingetragen wurde, steht als Karte da. Gelesen wird
+  // aus dem Speicher und nicht aus dem Text: hat der Coach den Eintrag in
+  // derselben Antwort noch korrigiert, stimmt die Karte trotzdem.
+  const neu = (reply.ausgeführt || []).some((a) => /Mahlzeit|Foto/.test(a)) ? mahlzeitenZuletzt().filter((x) => !vorherDa.has(x.m.id)) : [];
+  chat.push({
+    role: "assistant", text: reply.text, at: new Date().toISOString(), ausgeführt: reply.ausgeführt,
+    ...(neu.length ? { essen: neu.map(({ m, tag }, i) => essenskarte(m, tag, i === neu.length - 1)) } : {}),
+  });
   store.setChat(chat);
   return { ...reply, modus };
+}
+
+/** Alle Mahlzeiten von heute und den zwei Tagen davor, weiter zurück trägt der Chat nichts nach. */
+function mahlzeitenZuletzt() {
+  const heute = essensTag();
+  return [2, 1, 0].flatMap((z) => { const tag = z ? isoMinus(heute, z) : heute; return (store.getDay(tag).meals || []).map((m) => ({ m, tag })); });
+}
+
+/** Die Zahlen für die Karte unter einer Antwort, `essenskarteHtml` in chat-format.js. */
+export function essenskarte(m, tag, mitRest = true) {
+  const heute = essensTag();
+  const minuten = (z) => { const [h, min] = String(z || "0:0").split(":").map(Number); return h * 60 + min; };
+  const wort = tag === heute ? "heute" : tag === isoMinus(heute, 1) ? "gestern" : "vorgestern";
+  const spaeter = tag !== heute || Math.abs(minuten(m.at) - minuten(nowTime())) > 20;
+  const n = dayNumbers(tag);
+  const summe = (f) => Math.round((m.entries || []).reduce((s, e) => s + (e[f] || 0), 0));
+  return {
+    posten: (m.entries || []).map((e) => ({ menge: String(e.quantity ?? ""), name: e.name, kcal: Math.round(e.kcal) })),
+    kcal: summe("kcal"), protein: summe("proteinG"),
+    ...(spaeter && m.at ? { wann: `für ${wort}, ${m.at} Uhr` } : {}),
+    ...(mitRest && tag === heute ? { rest: restText(n.rest) } : {}),
+  };
 }
 
 /**

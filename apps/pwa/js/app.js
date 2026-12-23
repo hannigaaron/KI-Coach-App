@@ -1,5 +1,5 @@
 import "./nativ.js";
-import { chatHtml, chatSprechbar, optionenAus } from "./chat-format.js";
+import { chatHtml, chatSprechbar, essenskarteHtml, optionenAus, textOhneKarte } from "./chat-format.js";
 import { briefingZeigen } from "./briefing-show.js";
 import {
   BEREICHE, BEREICH_NAME, CHECKIN_BOEGEN, CHECKIN_MITTE, STANDARD_ZIELE, WOCHENTAGE,
@@ -375,7 +375,9 @@ function renderTranscript() {
   el.innerHTML = chat
     .slice(-40)
     .map((m, idx) => {
-      const done = m.ausgeführt?.length ? `<span class="msg-done">${escapeHtml(m.ausgeführt.join(" und "))}</span>` : "";
+      // Die Karte sagt schon, dass die Mahlzeit eingetragen ist.
+      const getan = (m.ausgeführt || []).filter((a) => !(m.essen && a === "Mahlzeit eingetragen"));
+      const done = getan.length ? `<span class="msg-done">${escapeHtml(getan.join(" und "))}</span>` : "";
       const bilder = m.bilder?.length
         ? `<div class="msg-bilder">${m.bilder.map((b) => `<img src="${b}" alt="Mitgeschicktes Bild">`).join("")}</div>`
         : "";
@@ -415,7 +417,7 @@ function renderTranscript() {
         ? `<div class="msg-aktionen msg-optionen">${opt.map((o, i) => `<button type="button" class="${i === 0 ? "primary" : "ghost"}" data-option="${escapeHtml(o.text)}">${escapeHtml(o.label)}</button>`).join("")}</div>`
         : "";
       return `<div class="msg assistant">${markeSvg()}` +
-        `<div class="msg-text">${bilder}${dateien}${chatHtml(m.text)}${m.trainingskarte ? trainingskarteHtml(m.trainingskarte) : ""}${done}${idx === letzteSortierung ? sortierung : ""}${optionen}${knopf}</div></div>`;
+        `<div class="msg-text">${bilder}${dateien}${m.essen ? m.essen.map(essenskarteHtml).join("") + chatHtml(m.essen.reduce(textOhneKarte, m.text)) : chatHtml(m.text)}${m.trainingskarte ? trainingskarteHtml(m.trainingskarte) : ""}${done}${idx === letzteSortierung ? sortierung : ""}${optionen}${knopf}</div></div>`;
     })
     .join("");
   sortiertGezeigt(el);

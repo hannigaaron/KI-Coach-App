@@ -6832,10 +6832,20 @@ App, und der Nutzer schickt die Frage nochmal.
 
 ## Der Chat
 
-Die Antwort steht ohne Sprechblase auf dem Grund, in 16,5 Pixeln mit 1,62
-Zeilenhöhe. Eine Blase um zehn Zeilen Coaching macht daraus eine Chatnachricht,
-und eine Chatnachricht liest man quer. Die eigene Nachricht behält eine Blase,
-damit beim Scrollen sichtbar bleibt, wo man selbst gesprochen hat.
+Beide Seiten stehen in einer Sprechblase, Dezember 2026, auf Wunsch des Nutzers
+nach dem Vorbild der Werbebilder. Bis dahin stand die Antwort ohne Blase auf dem
+Grund. Die eigene Nachricht ist gedecktes Blau, die Antwort eine ruhige Fläche
+(`--blase-ich-*`, `--blase-er-*`, je Modus), die spitze Ecke zeigt, wer spricht.
+Ein kurzer Satz bekommt eine kleine Blase, Tabellen, Karten und Knöpfe die ganze
+Breite.
+
+Eine eingetragene Mahlzeit steht als Karte da: Posten untereinander, Linie, Summe,
+was noch offen ist. `ask` legt sie als `essen` an die Nachricht, `essenskarte` in
+`assistant.js` liest sie aus dem gespeicherten Eintrag, nie aus dem Text, damit sie
+auch nach einer Korrektur in derselben Antwort stimmt. `essenskarteHtml` und
+`textOhneKarte` stehen in `chat-format.js`: Sätze, die schon in der Karte stehen,
+fallen aus dem Text, jede Rückfrage bleibt. `text` bleibt vollständig, für Uhr,
+Vorlesen und Verlauf. Ältere Nachrichten haben keine Karte.
 
 Der Assistent steht auf einem Verlauf: oben der dunkle Grundton, unten das
 Logoblau, stark abgedunkelt. Der Verlauf endet in der eigenen Farbe, nicht in
