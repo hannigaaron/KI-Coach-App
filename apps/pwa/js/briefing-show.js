@@ -17,6 +17,8 @@
  * damit sie ohne Browser getestet werden können.
  */
 
+import { himmelHtml } from "./himmel.js";
+
 const esc = (t) => String(t ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
 /** Linien in einer Stärke mit runden Enden, wie überall in daevo. */
@@ -140,7 +142,7 @@ export function folieHtml(f) {
   switch (f.art) {
     case "start":
       innen = `
-        <div ${rein(0)}>${zeichen(f.morgens ? "sonne" : "mond", "bs-gross-zeichen")}</div>
+        ${f.uhr ? `<p class="bs-uhr" ${rein(0)}>${esc(f.uhr)}</p>` : f.himmel ? "" : `<div ${rein(0)}>${zeichen(f.morgens ? "sonne" : "mond", "bs-gross-zeichen")}</div>`}
         <p class="bs-etikett" ${rein(1)}>${f.morgens ? "Tagesbriefing" : "Briefing für morgen"}</p>
         <h2 class="bs-gruss" ${rein(2)}>${esc(f.gruss)}</h2>
         <p class="bs-datum" ${rein(3)}>${esc(f.datum)}</p>
@@ -366,7 +368,13 @@ export function briefingZeigen(briefing, wurzel, { aktion, anpassen, antworten, 
   // Eine neue Präsentation ersetzt eine geparkte.
   wurzel.dispatchEvent(new CustomEvent("bs-zu", { detail: { name } }));
   const wenigBewegung = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+  // Hinter dem Briefing steht der Himmel: morgens geht die Sonne auf, abends
+  // kommt die Nacht. Mit jeder Karte zieht er weiter, `--lauf` von 0 bis 1.
+  const himmel = briefing.himmel ?? null;
+  wurzel.classList.toggle("mit-himmel", Boolean(himmel));
+  wurzel.dataset.himmel = himmel ?? "";
   wurzel.innerHTML = `
+    ${himmel ? himmelHtml(himmel) : ""}
     <div class="bs-leisten"></div>
     <button type="button" class="bs-x" aria-label="${esc(name)} schliessen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
     <div class="bs-buehne" aria-live="polite"></div>
@@ -389,6 +397,7 @@ export function briefingZeigen(briefing, wurzel, { aktion, anpassen, antworten, 
   const zeigen = (i, { ohneAnimation = false } = {}) => {
     index = Math.max(0, Math.min(folien.length - 1, i));
     buehne.innerHTML = folieHtml(folien[index]);
+    wurzel.style.setProperty("--lauf", (folien.length > 1 ? index / (folien.length - 1) : 0).toFixed(3));
     const f = buehne.firstElementChild;
     // Ein Bild später, damit die Übergänge vom Anfang aus laufen.
     if (ohneAnimation) f?.classList.add("an", "fest");

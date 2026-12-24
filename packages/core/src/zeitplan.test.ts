@@ -88,8 +88,7 @@ test("der Text nennt die Luft als Regel und markiert Wichtiges", () => {
     ab: um("08:00"),
   }));
   assert.match(text, /09:00 bis 10:00: Angebot \(wichtig\)/);
-  assert.match(text, new RegExp(`${PUFFER_MINUTEN} Minuten Luft`));
-  assert.match(text, /Regel und keine Messung/);
+  assert.doesNotMatch(text, /Minuten Luft|keine Messung/, "die Uhrzeiten zeigen den Abstand schon");
 });
 
 test("ohne Aufgaben sagt der Text das, statt leer zu bleiben", () => {

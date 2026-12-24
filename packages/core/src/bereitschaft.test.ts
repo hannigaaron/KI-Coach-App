@@ -84,7 +84,7 @@ test("der Text nennt jede Quelle und die Grenze der Zahl", () => {
   const b = bereitschaft({ schlafQualitaet: 7, energie: 6, belastung: stabil, stress: 40, stressAlterTage: 2 });
   assert.ok(b);
   const text = bereitschaftText(b);
-  assert.match(text, /keine Messung/);
+  assert.doesNotMatch(text, /keine Messung/, "wie gerechnet wird, steht unter So rechnet daevo");
   for (const teil of b.teile) assert.ok(text.includes(teil.quelle), `Quelle fehlt: ${teil.quelle}`);
   assert.match(text, /Stress 40 von 100 in deinem Check-in von vor 2 Tagen/);
 });

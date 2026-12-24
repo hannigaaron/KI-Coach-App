@@ -19,22 +19,20 @@ export function schlafBasis(bis, werteFuer, { tage = BASIS_TAGE } = {}) {
 
 const zahlDe = (x) => String(Math.round(x * 10) / 10).replace(".", ",");
 
-/** Ein Satz: wie die Nacht zum Schnitt steht, in Minuten als Stunden und Minuten. */
+/** Die Dauer gegen den eigenen Schnitt aus 30 Tagen, in einer kurzen Zeile. */
 export function dauerVergleich(minuten, basis, kurzDauer) {
   if (!basis) return null;
   const g = gegenBasis(minuten, basis);
-  const schnitt = kurzDauer(basis.schnitt);
-  if (g.richtung === "gleich") return `Dein Schnitt der letzten 30 Tage: ${schnitt}. Diese Nacht liegt genau dort.`;
-  return `Dein Schnitt der letzten 30 Tage: ${schnitt}. Diese Nacht ${kurzDauer(Math.abs(g.diff))} ${g.richtung === "mehr" ? "darüber" : "darunter"}.`;
+  if (g.richtung === "gleich") return "So lang wie dein Schnitt";
+  return `${kurzDauer(Math.abs(g.diff))} ${g.richtung === "mehr" ? "länger" : "kürzer"} als dein Schnitt`;
 }
 
-/** Ein Satz für den Index, 0 bis 100. */
+/** Der Schlafindex gegen den eigenen Schnitt, ebenso kurz. */
 export function indexVergleich(index, basis) {
   if (!basis) return null;
   const g = gegenBasis(index, basis);
-  const schnitt = Math.round(basis.schnitt);
-  if (g.richtung === "gleich") return `Schlafindex, dein Schnitt der letzten 30 Tage: ${schnitt}. Diese Nacht gleich.`;
-  return `Schlafindex, dein Schnitt der letzten 30 Tage: ${schnitt}. Diese Nacht ${Math.abs(Math.round(g.diff))} Punkte ${g.richtung === "mehr" ? "darüber" : "darunter"}.`;
+  if (g.richtung === "gleich") return "Schlafindex wie dein Schnitt";
+  return `Schlafindex ${Math.abs(Math.round(g.diff))} Punkte ${g.richtung === "mehr" ? "über" : "unter"} deinem Schnitt`;
 }
 
 export { zahlDe };

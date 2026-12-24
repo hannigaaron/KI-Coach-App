@@ -234,7 +234,6 @@ export function ergebnisHtml(r) {
       <p class="mg-warum">${esc(r.warum)}</p>
       <h3 class="mg-titel">Training</h3>${liste(r.training)}
       ${r.tipps.length ? `<h3 class="mg-titel">Für heute</h3>${liste(r.tipps)}` : ""}
-      <p class="mg-grenze">Das ist keine Messung, sondern deine eigene Einschätzung, zusammengefasst.</p>
       <button type="button" class="ghost mg-show" data-morgen-show>Als Präsentation ansehen</button>
     </div>`;
 }
@@ -344,7 +343,7 @@ export function morgenStarten({ store, heute, melde, gespeichert, tagesbriefing,
     // das Briefing von heute Morgen.
     if (modus === "morgen" && kalenderFrisch) {
       knopf.disabled = true;
-      knopf.textContent = "Kalender wird gelesen";
+      knopf.textContent = "Einen Moment";
       await Promise.race([kalenderFrisch().catch(() => {}), new Promise((ok) => setTimeout(ok, 4000))]);
     }
     // Der Schlaf der letzten Nächte steht morgens direkt unter dem Ergebnis:

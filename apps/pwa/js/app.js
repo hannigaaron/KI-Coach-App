@@ -1,11 +1,11 @@
 import "./nativ.js";
-import { chatHtml, chatSprechbar, essenskarteHtml, optionenAus, textOhneKarte } from "./chat-format.js";
+import { chatHtml, chatSprechbar, essenskarteHtml, ohneTagesliste, optionenAus, textOhneKarte } from "./chat-format.js";
 import { briefingZeigen } from "./briefing-show.js";
 import {
   BEREICHE, BEREICH_NAME, CHECKIN_BOEGEN, CHECKIN_MITTE, STANDARD_ZIELE, WOCHENTAGE,
   MAHLZEITEN, bogenAmTag, bogenFuer, eintragAus100g, energyBreakdown, hatAngebot, mengeLesen,
   ORDNER, eigeneEinheitAnlegen, eigeneEinheitEntfernen, einheitGrammSetzen, einheitenFuer, packungGramm, mengeInEinheitLesen, mengeInEinheitSetzen, mengeSetzen, nachOrdnern, naehrwerteFuer, offeneMahlzeiten, portionsVorschlag, skalierbar,
-  impulseFuerTag, naechsterPunkt, planFuer, saubereUrl, uhrzeit, undListe, weckwortGehoert, weightTrend,
+  impulseFuerTag, naechsterPunkt, planFuer, saubereUrl, uhrzeit, undListe, weightTrend,
   belastung,
   belastungKurz,
   regeneration, regenFarbton, regenSatz, schlafwert, schlafZiel, PHASEN_SPANNE, schlafIndex, koerperlage, essensUhrzeiten, tagesrandFuer,
@@ -21,6 +21,7 @@ import {
   istEinmalig,
   bilanzKurz, bilanzSatz, tageListe, tagStand, zeitraumText, uebungsTrend,
   vo2maxEinordnung, koerperfettEinordnung, ruhepulsEinordnung, mikroSumme,
+  bereichVon,
 } from "@daevo/core";
 import { MODELL_JE_MODUS, MODELL_OPTIONEN, MODELLE, PREISE_STAND, aktuellesModell, produktPerBarcode, produkteSuchen } from "@daevo/coach";
 import { Coach, AnthropicProvider, FOODS } from "@daevo/coach";
@@ -43,7 +44,7 @@ import { healthDateiLesen, healthSchreiben, kurzbefehlSchreiben, schreibBericht 
 import {
   ablaufFuer, ask, aufgabeAnlegenEingestuft, aufgabeLoeschen, aufgabeUmstufen, aufgabeVerschieben, aufgabenPlan,
   balanceFuer, balanceRat, briefing,
-  buildActions, begruessung, dayNumbers, einkaufslisteText, ensureStandards, kalenderNotizAufraeumen, aufgabenAufraeumen, herausforderungSpeichern,
+  buildActions, begruessung, dayNumbers, einkaufslisteText, ensureStandards, kalenderNotizAufraeumen, aufgabenAufraeumen,
   aktuelleLage, frischesGespraech, gegesseneArten, gespraechBegonnen, gespraecheMitInhalt, gespraechLoeschen, gespraechNachziehen,
   gespraechOeffnen, gespraecheSuchen,
   aufgabenPlanText, eigeneUebungAnleitung, eigeneUebungQuelle, energieCheck, kopfSortieren, kopfLetzter, musterBefunde, mittagscheck, mittagscheckText, musterUebersicht,
@@ -71,7 +72,7 @@ import { EXIF_LESEN_BYTES, aufnahmezeit, tagVor, tageZurueck, zeitVorschlag } fr
 import { gewichtsKurve, gewichtsSpanne } from "./gewichtkurve.js";
 import { bereichFarbe, anteilsRing, kurzDauer, netzDiagramm, ringMitZahl, schlafIndexHtml, wertungsRing } from "./rings.js";
 import {
-  Listener, alleStimmen, istDeutsch, istMaennlich, speak, stimmQualitaet, stimmSchluessel, stimmenBereit, stopSpeaking,
+  Listener, alleStimmen, istDeutsch, istMaennlich, speak, stimmQualitaet, stimmSchluessel, stimmenBereit, stopSpeaking, mikrofonOffen, aufnahmenAnhalten,
   voiceSupport, waehlbareStimmen,
 } from "./voice.js";
 import { SetupFlow } from "./setup-ui.js";
@@ -82,11 +83,11 @@ import { symbol } from "./symbole.js";
 import { NATIV_PUSH, gesundheitHolen, postfachHolen, pushAbmelden, pushAbo, pushAnmelden, pushLage, pushProbe } from "./push.js";
 import { essensTag, kodierungReparieren, newId, nowTime, store, todayIso } from "./storage.js";
 import { aktiverPlan, bestellteEinheit, einheitAmTag, hatWochentage, planEinheitFuer } from "./vorhaben.js";
-import { REGIONEN, KARTE_DUNKEL, KARTE_HELL, regenerationSvg, muskelkarteSvg } from "./muskelkarte.js";
-import { regenTrainings, regenGefuehlHeute } from "./regeneration-daten.js";
+import { REGIONEN, KARTE_DUNKEL, regenerationSvg, muskelkarteSvg } from "./muskelkarte.js";
+import { katerFrageDran, katerTage, katerUmschalten, regenAngaben, regenTrainings, regenGefuehlHeute } from "./regeneration-daten.js";
 import { healthEinfangen, healthkitAbgleichen } from "./healthkit.js";
 import { wasserAusAktion } from "./schnellaktion.js";
-import { antwortAufFrage, trainingErkannt } from "./training-erkannt.js";
+import { antwortAufFrage, antwortSatz, trainingErkannt } from "./training-erkannt.js";
 import { abosAbgleichen, kaufenNativ, startAnlass } from "./kauf.js";
 import { anmeldeWege, anmeldenApple, anmeldenGoogleNativ, anmeldungSenden, anmeldungText } from "./anmeldung.js";
 import { aboEntfernen, aboHinzufuegen, APPLE_QUELLE, appleKalenderTrennen, appleKalenderVerbinden, kalenderAbgleichen, kalenderAbos } from "./kalender-sync.js";
@@ -102,6 +103,7 @@ import { schlafHinweis, naechteAusSpeicher, ursachenText } from "./schlafursache
 import { schlafUrsachen as schlafUrsachenRechnen } from "@daevo/core";
 import { kennzahlenAus as karteAus, trainingskarteHtml, trainingTeilen } from "./trainingskarte.js";
 import { dauerVergleich, indexVergleich, schlafBasis } from "./schlafbasis.js";
+import { bandBloecke, bandHtml, ringHtml } from "./himmel.js";
 import { ARTEN as AK_ARTEN, aktivitaetBauen, aktivitaetVorschlaege, artZuName } from "./aktivitaet.js";
 import { kalenderTrainingFrage, kalenderTrainingGefragtMerken, kalenderTrainingOffen } from "./kalender-training.js";
 import { detailZeilen, favoriten, favoritUmschalten, istFavorit, makroZeile, einheitenAnwenden, einheitenMerken, anteilAmZiel, eigeneLebensmittel, eigeneSuche, eigenerPosten, lebensmittelLoeschen, lebensmittelSpeichern, eigeneRezepte, essensplanFrei, proFrei, hauptMakro, rezeptGrenze, rezeptLoeschen, rezeptSpeichern, summe as postenSumme, tabellenBild, tabellenPosten, tabellenSuche, zuletztGegessen, vorschlaege, produktGemerkt, produktPosten } from "./bibliothek.js";
@@ -320,7 +322,6 @@ $("anhangMenue").addEventListener("click", (event) => {
   // Die beiden Betriebsarten haben ihre eigenen Knöpfe, die erst beim Laufen
   // sichtbar werden. Das Menü stößt sie nur an.
   if (button.dataset.anhang === "dump") $("btnDump").click();
-  if (button.dataset.anhang === "weckwort") $("btnWeckwort").click();
 });
 for (const id of ["dateiWahl", "kameraWahl"]) {
   $(id).addEventListener("change", async (event) => {
@@ -376,7 +377,7 @@ function renderTranscript() {
     .slice(-40)
     .map((m, idx) => {
       // Die Karte sagt schon, dass die Mahlzeit eingetragen ist.
-      const getan = (m.ausgeführt || []).filter((a) => !(m.essen && a === "Mahlzeit eingetragen"));
+      const getan = (m.ausgeführt || []).filter((a) => !(m.essen && a === "Mahlzeit eingetragen") && !(sortierung && idx === letzteSortierung && a === "Tag sortiert"));
       const done = getan.length ? `<span class="msg-done">${escapeHtml(getan.join(" und "))}</span>` : "";
       const bilder = m.bilder?.length
         ? `<div class="msg-bilder">${m.bilder.map((b) => `<img src="${b}" alt="Mitgeschicktes Bild">`).join("")}</div>`
@@ -417,7 +418,7 @@ function renderTranscript() {
         ? `<div class="msg-aktionen msg-optionen">${opt.map((o, i) => `<button type="button" class="${i === 0 ? "primary" : "ghost"}" data-option="${escapeHtml(o.text)}">${escapeHtml(o.label)}</button>`).join("")}</div>`
         : "";
       return `<div class="msg assistant">${markeSvg()}` +
-        `<div class="msg-text">${bilder}${dateien}${m.essen ? m.essen.map(essenskarteHtml).join("") + chatHtml(m.essen.reduce(textOhneKarte, m.text)) : chatHtml(m.text)}${m.trainingskarte ? trainingskarteHtml(m.trainingskarte) : ""}${done}${idx === letzteSortierung ? sortierung : ""}${optionen}${knopf}</div></div>`;
+        `<div class="msg-text">${bilder}${dateien}${m.essen ? m.essen.map(essenskarteHtml).join("") + chatHtml(m.essen.reduce(textOhneKarte, m.text)) : chatHtml(sortierung && idx === letzteSortierung ? ohneTagesliste(m.text) : m.text)}${m.trainingskarte ? trainingskarteHtml(m.trainingskarte) : ""}${done}${idx === letzteSortierung ? sortierung : ""}${optionen}${knopf}</div></div>`;
     })
     .join("");
   sortiertGezeigt(el);
@@ -497,7 +498,7 @@ async function send(text, { vonUhr = false } = {}) {
   }
   offeneFrage = null;
 
-  // Die Antwort auf "vorgezogen oder zweimal" nach einem Training von der Uhr.
+  // Die Antwort auf die Frage zum geplanten Training nach einem Training von der Uhr.
   // Eindeutige Antworten erledigt die App selbst, alles andere geht wie
   // immer an den Coach.
   const tf = trainingFrage;
@@ -506,10 +507,8 @@ async function send(text, { vonUhr = false } = {}) {
   if (gemeint) {
     $("chatInput").value = "";
     appendBubble("user", nachricht);
-    const um = `${String(Math.floor(tf.um / 60)).padStart(2, "0")}:${String(tf.um % 60).padStart(2, "0")}`;
-    let antwort;
-    if (gemeint === "vorgezogen") {
-      antwort = `Alles klar, dann war das dein Training für heute. ${tf.titel} um ${um} ist damit erledigt.`;
+    let antwort = antwortSatz(gemeint, tf, new Date().getHours() * 60 + new Date().getMinutes());
+    if (gemeint === "vorgezogen" || gemeint === "ausfall") {
       if (tf.eid) {
         const { kalenderTermin } = await import("./kalender-schreiben.js");
         const satz = await kalenderTermin({ aktion: "loeschen", eid: tf.eid, beginn: tf.von });
@@ -517,8 +516,6 @@ async function send(text, { vonUhr = false } = {}) {
       } else {
         antwort += " Dein Wochenplan bleibt, wie er ist.";
       }
-    } else {
-      antwort = `Dann bleibt ${tf.titel} um ${um} stehen. Iss etwa 90 Minuten vorher eine Mahlzeit mit Protein und Kohlenhydraten, und trink bis dahin mindestens einen halben Liter.`;
     }
     const chat = store.getChat();
     chat.push({ role: "user", text: nachricht, at: new Date().toISOString() });
@@ -612,7 +609,8 @@ async function send(text, { vonUhr = false } = {}) {
     }
     // Eine Frage von der Uhr liest die Uhr selbst vor. Sprächen beide, hörte
     // man dieselbe Antwort zweimal und versetzt.
-    if (options.speak && !vonUhr) {
+    // Nicht, solange das Mikrofon offen ist: daevo hörte sonst sich selbst zu.
+    if (options.speak && !vonUhr && !mikrofonOffen()) {
       orb.setState("speaking");
       setStatus("spricht");
       const stimmEinst = store.getSettings();
@@ -623,15 +621,13 @@ async function send(text, { vonUhr = false } = {}) {
         onEnd: () => {
           orb.setState("idle");
           setStatus("bereit");
-          if (weckwortLaeuft) weckwortWeiterhoeren();
-          else if (options.handsFree) startListening();
+          freihandWeiter();
         },
       });
-    } else {
+    } else if (!mikrofonOffen()) {
       orb.setState("idle");
       setStatus("bereit");
-      if (weckwortLaeuft) weckwortWeiterhoeren();
-      else if (options.handsFree) startListening();
+      freihandWeiter();
     }
   } catch (error) {
     pending.node.remove();
@@ -661,10 +657,24 @@ async function send(text, { vonUhr = false } = {}) {
  */
 let dumpListener = null;
 
+/** Nach einer Antwort weiter zuhören, aber nur, solange das Gespräch zu sehen ist. */
+function freihandWeiter() {
+  if (options.handsFree && !document.hidden && !$("assistant").hidden && !mikrofonOffen()) startListening();
+}
+
+/** Vorlesen beenden und den Kreis zurückstellen. */
+function vorlesenAus() {
+  stopSpeaking();
+  if (busy || listener?.active) return;
+  orb.setState("idle");
+  setStatus("bereit");
+}
+
 async function dumpFertig(text) {
   const roh = String(text || "").trim();
   $("btnDump").setAttribute("aria-pressed", "false");
-  $("chatInput").value = "";
+  // Zu kurz: der Text bleibt im Feld, statt verloren zu gehen.
+  if (roh.length >= 20) $("chatInput").value = "";
   if (roh.length < 20) {
     orb.setState("idle");
     setStatus("bereit");
@@ -720,7 +730,6 @@ $("btnDump").addEventListener("click", () => {
     return;
   }
   stopSpeaking();
-  listener?.stop?.();
 
   dumpListener = new Listener({
     bisStopp: true,
@@ -730,7 +739,13 @@ $("btnDump").addEventListener("click", () => {
     onPartial: (t) => { $("chatInput").value = t; },
     onFinal: (t) => { dumpFertig(t); },
     onLevel: (level) => orb.setLevel(level),
-    onState: (state) => {
+    onState: (state, detail) => {
+      if (state !== "listening") {
+        // Verweigert oder ohne ein Wort beendet: Knopf und Kreis zurück.
+        $("btnDump").setAttribute("aria-pressed", "false");
+        if (state === "error") toast(`Mikrofon: ${detail}`, 5000);
+        if (!busy) { orb.setState("idle"); setStatus("bereit"); begruessungZeigen(); }
+      }
       if (state === "listening") {
         orb.setState("listening");
         setStatus("hört zu, tipp auf Fertig, wenn du durch bist");
@@ -738,242 +753,92 @@ $("btnDump").addEventListener("click", () => {
       }
     },
   });
-  dumpListener.start();
   $("btnDump").setAttribute("aria-pressed", "true");
+  dumpListener.start();
   toast("Red alles raus. Ich sortiere danach.");
 });
 
-/* ---------- Weckwort ---------- */
-
-/**
- * "Hey daevo" im Dauerbetrieb.
- *
- * Das Mikrofon läuft, und erst das Weckwort macht aus einem Satz im Raum eine
- * Frage an die App. Gedacht für die Momente, in denen das Handy daneben liegt
- * und die Hände beschäftigt sind: Kochen, Auto, zwischen zwei Sätzen im
- * Training.
- *
- * Auf dem iPhone geht das nur, solange die App offen und der Bildschirm an
- * ist. iOS lässt keine fremde App im Hintergrund das Mikrofon abhören, und
- * daran ändert auch eine gekaufte Weckworterkennung nichts.
- */
-let weckwortLaeuft = false;
-let weckwortTimer = 0;
-/** Wurde das Weckwort gehört und die Frage fehlt noch. */
-let warteAufFrage = false;
-
-/**
- * Nach dieser Zeit ohne Ansprache geht das Mikrofon aus.
- *
- * Dauerhaft zuzuhören zieht Akku. Ein Modus, der den Akku leert, wird einmal
- * ausprobiert und danach nie wieder eingeschaltet.
- */
-const WECKWORT_AUS_NACH_MS = 10 * 60 * 1000;
-
-/**
- * Warum das Zuhören hier gerade nicht geht, in einem Satz.
- *
- * Vorher stand da ein Satz für jeden Fall. Wenn der Knopf nichts tut, ist
- * das die falsche Antwort: der Nutzer probiert es fünfmal und hält die App
- * für kaputt. Geprüft wird deshalb einzeln, und genannt wird, was fehlt.
- */
-function weckwortHindernis() {
-  if (!listener?.supported) {
-    if (istNativ()) {
-      return "Die iPhone App hat noch keine Spracherkennung. Bis sie kommt, tippst du oder nutzt die Diktiertaste der Tastatur.";
-    }
-    const standalone = globalThis.matchMedia?.("(display-mode: standalone)")?.matches
-      || globalThis.navigator?.standalone;
-    if (standalone) {
-      return "Dieses iPhone gibt der installierten App keine Spracherkennung. "
-        + "Nutz den Siri Kurzbefehl im Profil, oder öffne daevo in Safari.";
-    }
-    return "Dieser Browser kann keine Spracherkennung. In Safari und Chrome geht sie, in Firefox nicht.";
-  }
-  if (!globalThis.isSecureContext) {
-    return "Ohne https gibt der Browser kein Mikrofon frei.";
-  }
-  if (!navigator.mediaDevices?.getUserMedia) {
-    return "Dieser Browser gibt kein Mikrofon frei.";
-  }
-  return "";
-}
-
-function weckwortStarten() {
-  const hindernis = weckwortHindernis();
-  if (hindernis) {
-    toast(hindernis, 6000);
-    return;
-  }
-  weckwortLaeuft = true;
-  warteAufFrage = false;
-  listener.handsFree = true;
-  stopSpeaking();
-  listener.start();
-  weckwortFristSetzen();
-  $("btnWeckwort")?.setAttribute("aria-pressed", "true");
-  setStatus("wartet auf Hey daevo");
-  toast("Sag Hey daevo, dann deine Frage.");
-}
-
-function weckwortStoppen(grund = "") {
-  weckwortLaeuft = false;
-  warteAufFrage = false;
-  clearTimeout(weckwortTimer);
-  listener.handsFree = false;
-  listener.stop();
-  $("btnWeckwort")?.setAttribute("aria-pressed", "false");
-  setStatus("bereit");
-  if (grund) toast(grund);
-}
-
-/**
- * Nach einem verworfenen Satz wieder zuhören.
- *
- * Der Listener startet von selbst nur neu, wenn nichts verstanden wurde. Ein
- * Satz, der nicht an die App gerichtet war, ist für ihn aber ein Ergebnis,
- * und danach stünde das Mikrofon still. Genau so ist der Weckwortmodus beim
- * ersten Versuch nach einem Nebensatz verstummt.
- *
- * Die kleine Verzögerung ist nötig, weil die Erkennung im selben Moment noch
- * abgeräumt wird und einen sofortigen Start ablehnt.
- */
-function weckwortWeiterhoeren() {
-  if (!weckwortLaeuft) return;
-  setTimeout(() => {
-    if (weckwortLaeuft && !listener.active) listener.start();
-  }, 400);
-}
-
-function weckwortFristSetzen() {
-  clearTimeout(weckwortTimer);
-  weckwortTimer = setTimeout(
-    () => weckwortStoppen("Zehn Minuten nichts gehört, Mikrofon aus. Spart Akku."),
-    WECKWORT_AUS_NACH_MS,
-  );
-}
-
-/**
- * Ein Stück erkannter Text im Weckwortmodus.
- *
- * Drei Fälle: das Weckwort mit Frage geht sofort raus, das Weckwort ohne
- * Frage lässt die App auf den nächsten Satz warten, und alles andere wird
- * verworfen. Ohne den mittleren Fall bricht jeder ab, der nach der Anrede
- * kurz überlegt.
- */
-function weckwortPruefen(text) {
-  weckwortFristSetzen();
-
-  if (warteAufFrage) {
-    warteAufFrage = false;
-    const frage = text.trim();
-    if (frage) { $("chatInput").value = ""; send(frage); return; }
-    setStatus("wartet auf Hey daevo");
-    weckwortWeiterhoeren();
-    return;
-  }
-
-  const ruf = weckwortGehoert(text);
-  if (!ruf.erkannt) {
-    // Nicht an die App gerichtet. Das Feld leeren, sonst steht das
-    // Mitgehörte im Eingabefeld und wandert in die nächste Nachricht.
-    $("chatInput").value = "";
-    weckwortWeiterhoeren();
-    return;
-  }
-
-  if (ruf.frage) {
-    $("chatInput").value = "";
-    send(ruf.frage);
-    return;
-  }
-
-  // Nur der Name. Der nächste Satz ist die Frage.
-  warteAufFrage = true;
-  $("chatInput").value = "";
-  setStatus("ja, ich höre");
-  orb.setState("listening");
-  weckwortWeiterhoeren();
-}
-
 function startListening() {
-  // Wer aufs Mikrofon tippt, will direkt reden und nicht erst eine Anrede
-  // sagen. Beides gleichzeitig wäre ein Mikrofon mit zwei Bedeutungen.
-  if (weckwortLaeuft) weckwortStoppen();
   if (!listener?.supported) {
     toast("Dieser Browser kann keine Spracherkennung. Nutze Safari oder Chrome.");
     return;
   }
   if (listener.active) {
-    listener.stop();
+    // Freihand schickt ab, dort will niemand tippen. Sonst hält ein Tipp auf
+    // den Kreis an, und der Text steht zum Prüfen im Feld.
+    if (listener.handsFree) listener.stop(); else chatDiktatAnhalten({ fokus: true });
     return;
   }
   stopSpeaking();
   listener.handsFree = options.handsFree;
+  // Was schon im Feld steht, bleibt: das Diktat hängt sich an.
+  chatVorher = $("chatInput").value.trim();
   listener.start();
+}
+
+/** Text, der vor dem Diktat im Feld stand. */
+// eslint-disable-next-line no-var
+var chatVorher = "";
+const mitVorher = (text) => (chatVorher ? `${chatVorher} ${text}`.trim() : text);
+
+/** Hält das Diktat im Gespräch an. Der Text bleibt zum Korrigieren im Feld. */
+async function chatDiktatAnhalten({ fokus = false } = {}) {
+  if (!listener?.active) return;
+  const text = mitVorher(await listener.beenden());
+  const feld = $("chatInput");
+  feld.value = text;
+  if (!fokus) return;
+  feld.focus();
+  try { feld.setSelectionRange(text.length, text.length); } catch { /* nicht jedes Feld kann das */ }
 }
 
 function setupAssistant() {
   orb = new Orb($("orb"));
   listener = new Listener({
     // Diktieren endet nur auf Senden, Stopp oder einen Tipp auf den Kreis,
-    // nie durch eine Sprechpause. Freihand und Weckwort schalten das über
+    // nie durch eine Sprechpause. Freihand schaltet das über
     // `handsFree` selbst wieder auf das Ende durch Stille.
     bisStopp: true,
-    onPartial: (text) => {
+    onPartial: (teil) => {
+      const text = mitVorher(teil);
       $("chatInput").value = text;
       const vorschau = $("diktatText");
       vorschau.textContent = text;
       vorschau.scrollTop = vorschau.scrollHeight;
     },
-    onFinal: (text) => {
-      // Im Weckwortmodus ist nicht alles Gesagte an daevo gerichtet. Erst das
-      // Weckwort macht aus einem Satz im Raum eine Frage an die App.
-      if (weckwortLaeuft) { weckwortPruefen(text); return; }
+    onFinal: (teil, grund) => {
+      const text = mitVorher(teil);
+      // Ein Fehler oder die Obergrenze ist kein Senden. Der halbe Satz bleibt stehen.
+      if ((grund === "fehler" || grund === "zeit") && !listener.handsFree) { $("chatInput").value = text; return; }
       send(text);
     },
     onLevel: (level) => { orb.setLevel(level); welle.pegel = level; },
     onState: (state, detail) => {
       $("btnMic").setAttribute("aria-pressed", state === "listening" ? "true" : "false");
-      diktatAnzeige(state === "listening" && listener.ohneStille && !weckwortLaeuft);
+      diktatAnzeige(state === "listening" && listener.ohneStille);
       if (state === "listening") {
         // Spürbar, dass das Mikrofon offen ist, auch wer nicht hinsieht.
-        // Nicht im Weckwortmodus und nicht beim Neustart im Freihandbetrieb:
+        // Nicht beim Neustart im Freihandbetrieb:
         // dort startet das Mikrofon nach jedem Satz neu, und ein Summen nach
         // jedem Satz im Raum wäre Lärm.
-        if (!weckwortLaeuft && !listener.handsFree) spueren("leicht");
+        if (!listener.handsFree) spueren("leicht");
         orb.setState("listening");
-        // Im Weckwortmodus heisst zuhören etwas anderes als beim Diktieren:
-        // dort wartet die App auf die Anrede, hier auf den Satz. Ohne den
-        // Unterschied stünde "tipp auf Fertig" da, während niemand tippen soll.
-        if (weckwortLaeuft) {
-          setStatus(warteAufFrage ? "ja, ich höre" : "wartet auf Hey daevo");
-          $("orbHint").textContent = warteAufFrage
-            ? "Sag jetzt, was du willst."
-            : "Sag Hey daevo, dann deine Frage.";
-        } else {
-          setStatus("hört zu");
-          // Die Erklärung nur beim allerersten Diktat. Danach weiss man es,
-          // und ein Satz, der jedes Mal dasteht, wird zur Tapete.
-          $("orbHint").textContent = diktatErstesMal()
-            ? "Sprich in Ruhe, Pausen sind in Ordnung. Senden schickt ab, das Viereck hält an zum Bearbeiten."
-            : "";
-        }
+        setStatus(detail === "startet" ? "Mikrofon startet" : "hört zu");
+        // Die Erklärung nur beim allerersten Diktat. Danach weiss man es,
+        // und ein Satz, der jedes Mal dasteht, wird zur Tapete.
+        $("orbHint").textContent = diktatErstesMal()
+          ? "Sprich in Ruhe, Pausen sind in Ordnung. Senden schickt ab, das Viereck hält an zum Bearbeiten."
+          : "";
         $("btnMic").classList.add("hoert");
       }
       else if (state === "error") {
         toast(`Mikrofon: ${detail}`, 5000);
-        // Im Weckwortmodus muss der Knopf zurückspringen. Ein gedrückter
-        // Knopf über einem toten Mikrofon ist eine Lüge, und der Nutzer
-        // redet weiter gegen eine App, die nicht zuhört.
-        if (weckwortLaeuft) weckwortStoppen("");
         orb.setState("idle"); setStatus("bereit");
         $("btnMic").classList.remove("hoert");
         begruessungZeigen();
       }
       else {
         $("btnMic").classList.remove("hoert");
-        if (weckwortLaeuft) return;
         begruessungZeigen();
         if (!busy) { orb.setState("idle"); setStatus("bereit"); }
       }
@@ -1086,6 +951,11 @@ function showView(name) {
   // nacheinander ergeben damit keinen Übergang, und das ist richtig: zwischen
   // zwei Nebenseiten gibt es kein Vor und Zurück.
   const zurueck = name !== letzteAnsicht && (nach < von || (nach === -1 && von === -1 ? false : nach < von));
+  // Auf einer anderen Seite sieht niemand, dass das Mikrofon noch läuft.
+  if (name !== letzteAnsicht && listener) {
+    if (name !== "assistant") chatDiktatAnhalten();
+    aufnahmenAnhalten(listener);
+  }
   letzteAnsicht = name;
 
   for (const view of document.querySelectorAll(".view")) view.hidden = view.dataset.view !== name;
@@ -1114,9 +984,7 @@ function showView(name) {
   if (name === "familienbuch") familienbuch.neuLesen();
   if (name === "supplements") renderSupplements();
   if (name === "todos") { renderTodos(); if (todoistVerbunden()) todoistAktualisieren().then(() => { if (document.querySelector('.view[data-view="todos"]:not([hidden])')) renderTodos(); }); }
-  // Der Health Abschnitt steht auf der Kalenderseite. Ohne den Aufruf hier
-  // blieb sein Stand leer, solange man nicht vorher im Profil war.
-  if (name === "kalender") { renderKalender(); healthStandZeigen(); }
+  if (name === "kalender") renderKalender();
   if (name === "tag") {
     renderTag();
     // Erst den gespeicherten Stand zeigen, dann neu lesen. Andersherum bleibt
@@ -1134,11 +1002,10 @@ function showView(name) {
   if (name === "schlaf") renderSchlaf();
   if (name === "zyklus") zyklus.zeichnen();
   if (name === "bericht") { berichtZeitraumFuellen(); renderBericht(); }
-  if (name === "standards") { renderStandards(); zeigeAngebot("standardsAngebot"); }
   if (name === "gespraeche") renderGespraeche();
   if (name === "wochencheck") wcStart();
   if (name === "empfehlungen") { renderRecommendations(); zeigeAngebot("empfehlungenAngebot"); }
-  if (name === "profil") { const pv = document.querySelector('[data-view="profil"]'); if (pv.dataset.pfOffen) { delete pv.dataset.pfOffen; pv.querySelector(".bar h1").textContent = "Profil"; } renderProfile(); healthStandZeigen(); eigeneErinnerungenZeigen(); mitteilungsBereicheZeigen(); }
+  if (name === "profil") { const pv = document.querySelector('[data-view="profil"]'); if (pv.dataset.pfOffen) { delete pv.dataset.pfOffen; pv.querySelector(".bar h1").textContent = "Profil"; } renderProfile(); verbindungenZeichnen(); eigeneErinnerungenZeigen(); mitteilungsBereicheZeigen(); }
   if (name === "assistant") renderTranscript();
   // Werte, die beim Öffnen gesetzt werden, etwa der Vorrat, lösen kein input
   // aus. Ohne das hier stand die zweite Zeile halb abgeschnitten im Feld.
@@ -1188,7 +1055,6 @@ function refreshAll() {
     document.querySelector(".bs-wahl")?.classList.toggle("abends", new Date().getHours() >= 17);
   }
   if (name === "balance") renderBalance();
-  if (name === "standards") { renderStandards(); zeigeAngebot("standardsAngebot"); }
 }
 
 /**
@@ -1266,7 +1132,7 @@ function renderTagWertung() {
 
   // Jede Kennzahl führt dorthin, wo man sie ändern kann. Eine Zahl ohne Weg
   // zur Handlung ist nur eine Zahl.
-  const ZIEL = { Balance: "balance", Aufgaben: "tag", Standards: "standards", Ernährung: "essen" };
+  const ZIEL = { Balance: "balance", Aufgaben: "tag", Ernährung: "essen" };
 
   const metriken = $("tagMetriken");
   metriken.innerHTML = "";
@@ -1866,15 +1732,20 @@ function renderSchlaf() {
   const basis = schlafBasis(schlafTag, (t) => schlafWerteFuer(t, profil));
   const rest = document.createElement("div");
   if (!n || !w) {
-    rest.innerHTML = `${Number.isFinite(g.schlafMinuten)
-      ? `<p class="sub">In dieser Nacht stehen ${kurzDauer(g.schlafMinuten)} Schlaf in Apple Health, aber keine Phasen.</p>` : ""}
-      <p class="sub">Schlafphasen kommen aus Apple Health, auch von Oura, Garmin und Whoop.</p>${koerperHtml()}`;
+    // Ohne Phasen bleibt die Dauer, und die ist die Zahl, wegen der man kommt.
+    // Vorher stand sie mitten in einem Satz über Apple Health.
+    const m = g.schlafMinuten;
+    rest.innerHTML = `${Number.isFinite(m)
+      ? `<div class="sl-hero"><p class="sl-dauer"><b class="sl-gross">${Math.floor(m / 60)}</b><span class="sl-klein">h</span><b class="sl-gross">${String(Math.round(m % 60)).padStart(2, "0")}</b><span class="sl-klein">min</span></p>${
+        basis.min ? `<p class="sl-ziel">${dauerVergleich(m, basis.min, kurzDauer)}</p>` : ""}</div>`
+      : `<p class="sub">Für diese Nacht ist nichts eingetragen.</p>`}${koerperHtml()}
+      <details class="info-klapp"><summary>Woher kommen Schlafphasen?</summary><p class="fineprint">Aus Apple Health. Dort schreiben Apple Watch, Oura, Garmin und Whoop hinein.</p></details>`;
     inhalt.appendChild(rest);
     return;
   }
 
   const held = document.createElement("div");
-  held.className = "wertung";
+  held.className = "wertung schlaf-held buehne gluht";
   held.innerHTML = schlafIndexHtml(schlafIndex(w), SCHLAF_FARBE_CSS);
   inhalt.appendChild(held);
 
@@ -1895,23 +1766,21 @@ function renderSchlaf() {
     const anteil = Math.round((m / w.schlafMin) * 100);
     // Gegen den eigenen Schnitt, nicht nur gegen den üblichen Rahmen.
     const eb = basis[{ r: "rem", c: "kern", d: "tief" }[k]];
-    const eigen = eb ? `. Dein Schnitt der letzten 30 Tage: ${kurzDauer(eb.schnitt)}` : "";
+    const eigen = eb ? `, dein Schnitt ${kurzDauer(eb.schnitt)}` : "";
     if (!spanne) {
       return `<div class="sl-zeile" style="--ton:${ton}"><div class="sl-kopf"><span class="sl-name">${name}</span><b>${kurzDauer(m)}</b></div>
         <div class="sl-spur"><i class="sl-fuell" style="width:${Math.min(100, (m / 60) * 100)}%"></i></div>
-        <p class="sl-unter">kurzes Aufwachen ist normal</p></div>`;
+        </div>`;
     }
-    const urteil = anteil < spanne[0] ? "unter dem üblichen Rahmen" : anteil > spanne[1] ? "über dem üblichen Rahmen" : "im üblichen Rahmen";
     return `<div class="sl-zeile" style="--ton:${ton}"><div class="sl-kopf"><span class="sl-name">${name}</span><b>${kurzDauer(m)}</b></div>
       <div class="sl-spur"><i class="sl-band" style="left:${(spanne[0] / SKALA) * 100}%;width:${((spanne[1] - spanne[0]) / SKALA) * 100}%"></i>
         <i class="sl-fuell" style="width:${Math.min(100, (anteil / SKALA) * 100)}%"></i></div>
-      <p class="sl-unter">${anteil} % der Schlafzeit, üblich ${spanne[0]} bis ${spanne[1]}, ${urteil}${eigen}</p></div>`;
+      <p class="sl-unter">${anteil} %${eigen}</p></div>`;
   }).join("");
   rest.innerHTML = `
     <div class="sl-hero">
       <p class="sl-dauer" aria-label="${kurzDauer(w.schlafMin)} geschlafen"><span class="sl-gross">${stunden}</span><span class="sl-klein">h</span><span class="sl-gross">${String(minuten).padStart(2, "0")}</span><span class="sl-klein">min</span></p>
-      <p class="sl-ziel">geschlafen. ${escapeHtml(zielSatz)}</p>
-      ${[dauerVergleich(w.schlafMin, basis.min, kurzDauer), indexVergleich(w.wert, basis.index)].filter(Boolean).map((t) => `<p class="sl-basis">${escapeHtml(t)}</p>`).join("")}
+      <p class="sl-ziel">${escapeHtml(dauerVergleich(w.schlafMin, basis.min, kurzDauer) || zielSatz)}${basis.index ? `<br>${indexVergleich(w.wert, basis.index)}` : ""}</p>
       <div class="sl-chips">
         <span>Eingeschlafen <b>${uhr(n.beginn)}</b></span>
         <span>Aufgewacht <b>${uhr(n.ende)}</b></span>
@@ -1923,11 +1792,11 @@ function renderSchlaf() {
     <h2 class="abschnitt">Phasen</h2>
     <div class="sl-zeilen">${zeilen}</div>
     ${koerperHtml()}
-    <p class="fineprint">Gemessen von ${escapeHtml(n.quelle || "deiner Uhr")}, gelesen aus Apple Health. Uhren und Ringe erkennen Schlaf und
+    <details class="info-klapp"><summary>So rechnet der Schlafindex</summary><p class="fineprint">Gemessen von ${escapeHtml(n.quelle || "deiner Uhr")}, gelesen aus Apple Health. Uhren und Ringe erkennen Schlaf und
       Wachsein recht gut, die Phasen deutlich ungenauer. Der Schlafindex ist eine Regel
       von daevo: Dauer gegen dein Ziel 50, Ruhe 20 (wie viel der Zeit im Bett du schläfst), Tief 15 und REM 15 Punkte. Das Ziel ist dein Plan aus
       Schlafens und Aufstehzeit, nie unter sieben Stunden. Die üblichen Spannen, auf den Spuren als helles Band, sind
-      Richtwerte für junge Erwachsene, keine Diagnose.<span class="quelle">Quellen: de Zambotti und andere 2019; Watson und andere 2015; Ohayon und andere 2004</span></p>`;
+      Richtwerte für junge Erwachsene, keine Diagnose.<span class="quelle">Quellen: de Zambotti und andere 2019; Watson und andere 2015; Ohayon und andere 2004</span></p></details>`;
   inhalt.appendChild(rest);
 }
 
@@ -1943,13 +1812,22 @@ $("schlafInhalt").addEventListener("click", (e) => {
 /** Gefühl je Partie: kein Eintrag, frisch, Muskelkater, wieder von vorn. */
 const REGEN_STUFE = { "": "frisch", frisch: "kater", kater: "" };
 
+/** Die Frage nach Muskelkater steht offen da. var: refreshAll läuft beim Start davor. */
+// eslint-disable-next-line no-var
+var katerOffen = false;
+
 function renderRegeneration() {
   const s = store.getSettings();
   const tempo = s.regenTempo || "normal";
   $("regenTempo").value = tempo;
-  const partien = regeneration(regenTrainings(store), Date.now(), { tempo, gefuehl: regenGefuehlHeute(s, todayIso()) });
+  const partien = regeneration(regenTrainings(store), Date.now(), regenAngaben(s, todayIso()));
   const werte = Object.fromEntries(partien.map((p) => [p.id, p.prozent]));
-  $("regenKarte").innerHTML = regenerationSvg(werte, regenFarbton, { farben: hellerModus() ? KARTE_HELL : KARTE_DUNKEL });
+  // Die Frage bleibt stehen, bis der Nutzer fertig ist. Verschwände sie beim
+  // ersten Tipp, rutschte die Karte hoch und der zweite Tipp träfe daneben.
+  if (katerFrageDran(store, todayIso())) katerOffen = true;
+  $("katerFrage").hidden = !katerOffen;
+  $("katerKeiner").textContent = Object.values(katerTage(s, todayIso())).some((n) => n < 3) ? "Fertig" : "Nirgends";
+  $("regenKarte").innerHTML = regenerationSvg(werte, regenFarbton, { farben: KARTE_DUNKEL });
   const bekannt = partien.filter((p) => p.stand !== "keine");
   $("regenSub").textContent = bekannt.length
     ? `${bekannt.filter((p) => p.stand === "erholt" || p.stand === "faellig").length} von ${bekannt.length} trainierten Partien sind wieder frisch.`
@@ -1982,14 +1860,44 @@ function renderRegeneration() {
     zeile.addEventListener("click", () => {
       const st = store.getSettings();
       const heute = regenGefuehlHeute(st, todayIso());
-      const neu = REGEN_STUFE[heute[p.id] ?? ""];
-      if (neu) heute[p.id] = neu; else delete heute[p.id];
-      store.setSettings({ ...st, regenGefuehl: { datum: todayIso(), werte: heute } });
-      renderRegeneration();
+      const neu = REGEN_STUFE[p.gefuehl ?? ""];
+      if (neu === "frisch") {
+        store.setSettings({ ...st, regenGefuehl: { datum: todayIso(), werte: { ...heute, [p.id]: "frisch" } } });
+        renderRegeneration();
+      } else if ((neu === "kater") !== ((katerTage(st, todayIso())[p.id] ?? 9) < 3)) katerTippen([p.id]);
+      else { delete heute[p.id]; store.setSettings({ ...st, regenGefuehl: { datum: todayIso(), werte: heute } }); renderRegeneration(); }
     });
     (chip ? ohne : liste).appendChild(zeile);
   }
 }
+
+/** Muskelkater für diese Partien an oder aus, gespeichert mit dem Tipp. */
+function katerTippen(partien) {
+  store.setSettings(katerUmschalten(store.getSettings(), partien, todayIso()));
+  spueren("leicht");
+  renderRegeneration();
+  planSpaeter();
+}
+
+/*
+ * Ein Tipp auf die Karte. Bizeps und Waden sind auf dem Telefon schmaler als
+ * eine Fingerkuppe, deshalb zählt auch der nächste Muskel im Umkreis.
+ */
+$("regenKarte").addEventListener("click", (e) => {
+  for (const r of [0, 6, 12]) {
+    for (let w = 0; w < (r ? 8 : 1); w++) {
+      const x = e.clientX + r * Math.cos((w * Math.PI) / 4), y = e.clientY + r * Math.sin((w * Math.PI) / 4);
+      const muskel = document.elementFromPoint(x, y)?.closest?.("#regenKarte [data-partien]");
+      if (muskel) { katerTippen(muskel.dataset.partien.split(",")); return; }
+    }
+  }
+});
+$("katerKeiner").addEventListener("click", () => {
+  store.setSettings({ ...store.getSettings(), katerGefragt: todayIso() });
+  katerOffen = false;
+  renderRegeneration();
+  planSpaeter();
+});
 
 function renderBereitschaft() {
   renderRegeneration();
@@ -2024,6 +1932,7 @@ function renderBereitschaft() {
 
   ring.appendChild(wertungsRing({
     wert: b.wert,
+    farbe: "#96d8f0",
     etikett: "BEREITSCHAFT",
     urteil: b.urteil === "bereit" ? "Gas geben" : b.urteil === "solide" ? "trägt" : "runterfahren",
     groesse: 230,
@@ -2605,36 +2514,6 @@ function renderEinkauf() {
   }).join("");
 }
 
-/* ---------- Mindeststandards ---------- */
-
-function renderStandards() {
-  const status = standardsUebersicht();
-  const el = $("standardList");
-  if (status.length === 0) {
-    el.innerHTML = `<li><div class="li-main"><div class="li-sub">Noch keine Standards. Setz dir unten einen.</div></div></li>`;
-    return;
-  }
-  el.innerHTML = status.map((s) => {
-    const prozent = Math.round(s.quote * 100);
-    const klasse = prozent >= 80 ? "" : prozent >= 40 ? "schwach" : "rot";
-    const messbar = ["protein", "wasser", "schritte", "erfassen"].includes(s.standard.kind);
-    return `<li class="std-eintrag ${klasse || "gut"}">
-      <div class="li-main">
-        <div class="li-title">${escapeHtml(s.standard.text)}</div>
-        <div class="li-sub">${escapeHtml(s.zahlen)}</div>
-      </div>
-      <div class="li-side ek-knoepfe">
-        ${messbar ? "" : `<button class="ghost" data-std-ok="${s.standard.id}">${s.aktuell ? "Gehalten" : "Heute ok"}</button>`}
-        <button class="aufgabe-knopf" data-std-del="${s.standard.id}" title="Entfernen" aria-label="Standard entfernen"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg></button>
-      </div>
-      <div class="std-quote">
-        <div class="std-bar"><i class="${klasse}" style="width:${prozent}%"></i></div>
-        <span class="std-zahl">${prozent} %</span>
-      </div>
-    </li>`;
-  }).join("");
-}
-
 // Wohin ein Befund aus der Auswertung führt, nach seinem Thema.
 const WIDERSPRUCH_ZIEL = {
   Protein: { zeichen: "flamme", ton: "var(--makro-protein)", ansicht: "heute", text: "Heute ansehen" },
@@ -2699,9 +2578,8 @@ function renderRecommendations() {
   $("widerspruchListe").innerHTML = widerspruch.length
     ? widerspruch.map((b) => befundHtml(b, i++)).join("")
     : '<p class="befund-leer">Zwischen Anspruch und Umsetzung sehe ich gerade keinen Widerspruch.</p>';
-  $("musterText").innerHTML = muster.length
-    ? muster.map((b) => befundHtml(b, i++)).join("")
-    : '<p class="befund-leer">Noch zu wenig gemeinsame Tage für einen Zusammenhang. Ab zehn Tagen mit Einträgen rechne ich.</p>';
+  $("musterBox").hidden = !muster.length;
+  $("musterText").innerHTML = muster.map((b) => befundHtml(b, i++)).join("");
 }
 
 $("empfehlungenInhalt").addEventListener("click", async (ev) => {
@@ -3442,6 +3320,8 @@ function profilTeilZu() {
   return true;
 }
 document.addEventListener("click", (ev) => {
+  const direkt = ev.target.closest("[data-pf-direkt]");
+  if (direkt) { showView("profil"); profilTeilOeffnen(direkt.dataset.pfDirekt); return; }
   const k = ev.target.closest("[data-pf-oeffnen]");
   if (k) profilTeilOeffnen(k.dataset.pfOeffnen);
 });
@@ -3970,7 +3850,7 @@ var widgetBeimStart = widgetAbholen();
 $("composer").addEventListener("submit", (event) => {
   event.preventDefault();
   // Senden beim Diktieren: anhalten und abschicken, was verstanden wurde.
-  if (listener?.active && listener.ohneStille && !weckwortLaeuft) {
+  if (listener?.active && listener.ohneStille) {
     spueren("leicht");
     listener.stop();
     return;
@@ -4042,18 +3922,18 @@ document.addEventListener("visibilitychange", () => {
 
 $("btnMic").addEventListener("click", startListening);
 // Das Viereck: anhalten, der Text bleibt im Feld und lässt sich korrigieren.
-$("btnDiktatStopp").addEventListener("click", async () => {
+$("btnDiktatStopp").addEventListener("click", () => {
   if (!listener?.active) return;
   spueren("leicht");
-  const text = await listener.beenden();
-  const feld = $("chatInput");
-  feld.value = text;
-  feld.focus();
-  try { feld.setSelectionRange(text.length, text.length); } catch { /* nicht jedes Feld kann das */ }
+  chatDiktatAnhalten({ fokus: true });
 });
-$("btnWeckwort").addEventListener("click", () => {
-  if (weckwortLaeuft) weckwortStoppen("Weckwort aus");
-  else weckwortStarten();
+// Wer zu tippen anfängt, hört nicht mehr zu.
+$("chatInput").addEventListener("focus", () => { if (orb?.state === "speaking") vorlesenAus(); });
+// Im Hintergrund hört daevo nicht zu.
+document.addEventListener("visibilitychange", () => {
+  if (!document.hidden) return;
+  chatDiktatAnhalten();
+  aufnahmenAnhalten(listener);
 });
 $("orb").addEventListener("click", startListening);
 
@@ -4384,7 +4264,7 @@ for (const button of document.querySelectorAll("[data-back]")) {
 $("btnSpeaker").addEventListener("click", () => {
   options.speak = !options.speak;
   $("btnSpeaker").setAttribute("aria-pressed", String(options.speak));
-  if (!options.speak) stopSpeaking();
+  if (!options.speak) vorlesenAus();
   saveOptions();
   toast(options.speak ? "Ich lese Antworten vor" : "Vorlesen aus");
 });
@@ -4421,42 +4301,6 @@ function ersterSatz(text) {
   const ende = t.search(/[.!?](\s|$)/);
   return ende > 0 ? t.slice(0, ende + 1) : t.slice(0, 120);
 }
-
-$("btnParse").addEventListener("click", async () => {
-  const text = $("mealText").value.trim();
-  if (!text) return;
-  const feedback = $("mealFeedback");
-  const button = $("btnParse");
-  button.disabled = true;
-  button.textContent = "Rechne";
-  feedback.hidden = false;
-  feedback.className = "feedback";
-  feedback.textContent = "Ich rechne das gerade durch.";
-  try {
-    const before = store.getDay(day).meals.length;
-    const antwort = await buildActions({ onChange: refreshAll }).mahlzeitErfassen(text);
-    const after = store.getDay(day).meals;
-    if (after.length > before) {
-      lastMealId = after[after.length - 1].id;
-      $("mealText").value = "";
-      feedback.className = "feedback ok";
-      // Gesprochen oder getippt, die Mengen sind eine Schätzung. Ein Tipp
-      // öffnet die Mahlzeit, dort lässt sich jede Menge ändern.
-      const id = lastMealId; const tag = day;
-      setTimeout(() => toastAktion("Eingetragen. Mengen prüfen?", "Ändern", () => mahlzeitOeffnen(id, tag), 8000), 50);
-    } else {
-      feedback.className = "feedback err";
-    }
-    feedback.textContent = antwort;
-    refreshAll();
-  } catch (error) {
-    feedback.className = "feedback err";
-    feedback.textContent = `Das hat nicht geklappt: ${error.message}`;
-  } finally {
-    button.disabled = false;
-    button.textContent = "Erfassen";
-  }
-});
 
 /**
  * Teller fotografieren, direkt aus der Essensansicht.
@@ -4814,7 +4658,7 @@ const ERFASSEN_KNOEPFE = ["btnErfassen", "btnErfassenHeute"];
 function erfassenOeffnen(event) {
   // Auf Heute mit einem früheren Tag geht es direkt in den Editor für diesen
   // Tag. Foto und Sprache tragen für heute ein und würden den Tag verfehlen.
-  if (event?.currentTarget?.id === "btnErfassenHeute" && heuteTag !== todayIso()) {
+  if (event?.currentTarget?.id === "btnErfassenHeute" && heuteTag !== essensTag()) {
     mahlzeitNeu("suche", heuteTag);
     return;
   }
@@ -4836,21 +4680,10 @@ $("ebSchliessen").addEventListener("click", erfassenSchliessen);
 $("erfassenBlatt").addEventListener("click", (event) => {
   if (event.target === $("erfassenBlatt")) erfassenSchliessen();
 });
-/*
- * Tippen und Sprechen brauchen das Textfeld, und das steht auf der Essen
- * Seite. Wer von Heute aus kommt, wird deshalb erst dorthin gebracht: ein
- * Feld, das in einer versteckten Ansicht den Fokus bekommt, tut sichtbar
- * nichts, und der Nutzer hält den Knopf für kaputt.
- */
-function zurEssenEingabe() {
-  showView("essen");
-  $("mealComposer").hidden = false;
-}
-
 $("ebTippen").addEventListener("click", () => {
   erfassenSchliessen();
-  zurEssenEingabe();
-  $("mealText").focus();
+  sprechOeffnen();
+  $("spText").focus();
 });
 
 $("erfassenBlatt").addEventListener("click", (event) => {
@@ -4862,8 +4695,7 @@ $("erfassenBlatt").addEventListener("click", (event) => {
   if (weg === "barcode") mahlzeitNeu("barcode");
   if (weg === "suche") mahlzeitNeu("suche");
   if (weg === "sprache") {
-    zurEssenEingabe();
-    $("btnVoice").click();
+    sprechOeffnen();
   }
 });
 
@@ -4876,45 +4708,79 @@ function diktatErstesMal() {
 }
 
 /**
- * Ein Knopf zum Diktieren in ein Feld. Er hört zu, bis er noch einmal
- * gedrückt wird, und heisst solange "Fertig". Pausen beenden nichts: wer
- * aufzählt, was er gegessen hat, überlegt zwischen den Posten.
+ * Diktieren in ein Feld. Das Mikrofon geht erst auf einen Tipp an und erst
+ * auf Fertig wieder aus, der Text steht dabei live im Feld. Ein Tipp in den
+ * Text hält ebenfalls an: wer ein falsches Wort sieht, will es ändern und
+ * nicht erst den richtigen Knopf suchen. Solange zugehört wird, ist das Feld
+ * gesperrt, sonst überschreibt das nächste Wort die Korrektur.
+ *
+ * @param feldId  das Textfeld
+ * @param trenner was zwischen vorhandenem Text und neuem Diktat steht
+ * @param onStand bekommt "hoert", "ruhe" oder "fehler" mit Meldung
  */
-function diktatKnopf(knopfId, feldId, hinweis, { nachFertig } = {}) {
+function diktatInFeld(feldId, { trenner = " ", onStand = () => {}, onPegel = () => {}, nachFertig = () => {} } = {}) {
   let laufend = null;
-  let fertigGedrueckt = false;
+  let gewollt = false;
+  const feld = $(feldId);
+  const steuerung = {
+    get hoert() { return Boolean(laufend?.active); },
+    start() {
+      if (steuerung.hoert) return;
+      if (!listener?.supported) { onStand("fehler", "Dieser Browser kann nicht diktieren. Tipp es ein."); return; }
+      vorlesenAus();
+      gewollt = false;
+      const vorher = feld.value.trim();
+      const naht = !vorher || /[,.;:!?]$/.test(vorher) ? " " : trenner;
+      const zeigen = (t) => {
+        if (laufend !== dieser) return;
+        feld.value = vorher ? `${vorher}${naht}${t}` : t;
+        feld.scrollTop = feld.scrollHeight;
+      };
+      const dieser = new Listener({
+        bisStopp: true,
+        onPartial: zeigen,
+        // Erst hier und nicht beim Wechsel auf "idle": die native Erkennung
+        // liefert das letzte Wort nach dem Anhalten.
+        onFinal: (t) => { zeigen(t); if (laufend === dieser && gewollt) nachFertig(); },
+        onLevel: onPegel,
+        onState: (state, detail) => {
+          if (laufend !== dieser) return;
+          feld.readOnly = state === "listening";
+          onStand(state === "listening" ? "hoert" : state === "error" ? "fehler" : "ruhe", detail);
+        },
+      });
+      laufend = dieser;
+      laufend.start();
+    },
+    /** Fertig: anhalten, Text bleibt stehen. */
+    fertig() { if (steuerung.hoert) { gewollt = true; laufend.stop(); } },
+    /** Seite oder Blatt zu: Mikrofon aus, was schon da steht bleibt. */
+    aus() { if (steuerung.hoert) laufend.abbrechen(); laufend = null; feld.readOnly = false; },
+  };
+  feld.addEventListener("pointerdown", () => steuerung.fertig());
+  // Im Hintergrund hört niemand zu. Der Text bis hierhin bleibt.
+  document.addEventListener("visibilitychange", () => { if (document.hidden) steuerung.fertig(); });
+  return steuerung;
+}
+
+/** Ein einzelner Knopf dafür. Er heisst "Fertig", solange zugehört wird. */
+function diktatKnopf(knopfId, feldId, hinweis, { nachFertig } = {}) {
   const knopf = $(knopfId);
   const ruhe = knopf.textContent;
-  knopf.addEventListener("click", () => {
-    if (laufend?.active) { fertigGedrueckt = true; laufend.stop(); return; }
-    fertigGedrueckt = false;
-    if (!listener?.supported) { toast("Dieser Browser kann keine Spracherkennung."); return; }
-    stopSpeaking();
-    const vorher = $(feldId).value.trim();
-    const mit = (t) => (vorher ? `${vorher} ${t}` : t);
-    laufend = new Listener({
-      bisStopp: true,
-      onPartial: (t) => { $(feldId).value = mit(t); },
-      onFinal: (t) => {
-        $(feldId).value = mit(t);
-        // Fertig hält an und lässt den Text stehen, wie das Viereck im
-        // Chat. Eingetragen wird erst mit dem Knopf daneben: im Betrieb
-        // stand "Lufka" statt Yufka da, die Suche fand nichts, und der Fehler
-        // war schon eingetragen, bevor man ihn sehen konnte. Erst hier und
-        // nicht beim Wechsel auf "idle": die native Erkennung liefert das
-        // letzte Wort nach dem Anhalten.
-        if (fertigGedrueckt && $(feldId).value.trim()) { fertigGedrueckt = false; nachFertig?.(); }
-      },
-      onState: (state, detail) => {
-        const an = state === "listening";
-        knopf.textContent = an ? "Fertig" : ruhe;
-        knopf.classList.toggle("hoert", an);
-        if (state === "error") toast(`Mikrofon: ${detail}`, 5000);
-      },
-    });
-    laufend.start();
-    if (diktatErstesMal()) toast(hinweis);
+  const diktat = diktatInFeld(feldId, {
+    nachFertig,
+    onStand: (stand, detail) => {
+      knopf.textContent = stand === "hoert" ? "Fertig" : ruhe;
+      knopf.classList.toggle("hoert", stand === "hoert");
+      if (stand === "fehler") toast(detail, 5000);
+    },
   });
+  knopf.addEventListener("click", () => {
+    if (diktat.hoert) { diktat.fertig(); return; }
+    diktat.start();
+    if (diktat.hoert && diktatErstesMal()) toast(hinweis);
+  });
+  return diktat;
 }
 /** Nach dem Diktat: Feld mit dem Cursor am Ende, damit ein falsches Wort ein Tipp ist. */
 function zumKorrigieren(feldId) {
@@ -4922,13 +4788,118 @@ function zumKorrigieren(feldId) {
   feld.focus();
   try { feld.setSelectionRange(feld.value.length, feld.value.length); } catch { /* nicht jedes Feld kann das */ }
 }
-diktatKnopf("btnVoice", "mealText", "Sprich in Ruhe. Tipp auf Fertig, prüf den Text, dann Erfassen.", {
-  nachFertig: () => zumKorrigieren("mealText"),
+
+/* ---------- Essen sprechen oder tippen ---------- */
+
+/*
+ * Drei Zustände, je Zustand höchstens zwei Knöpfe:
+ *   leer      Diktieren
+ *   hört zu   Fertig
+ *   Text da   Weiter diktieren, Absenden
+ * Vorher ging das Mikrofon beim Öffnen von selbst an, und das Feld lag
+ * mitten auf der Mahlzeiten Seite zwischen Wochenschnitt und Vorrat.
+ */
+let spSendet = false;
+const SP_BALKEN = 32;
+const spDiktat = diktatInFeld("spText", {
+  trenner: ", ",
+  onStand: (stand, detail) => {
+    if (stand === "hoert" && detail !== "startet") spueren("leicht");
+    // Nach einem Fehler meldet der Listener noch "ruhe". Die Meldung bleibt stehen.
+    if (stand !== "ruhe") $("spStand").classList.toggle("fehler", stand === "fehler");
+    if (stand === "fehler") $("spStand").textContent = detail;
+    else if (stand === "hoert") $("spStand").textContent = detail === "startet" ? "Mikrofon startet" : "Ich höre zu. Tipp auf Fertig, wenn du durch bist.";
+    else if (!$("spStand").classList.contains("fehler")) $("spStand").textContent = "";
+    if (stand === "ruhe") $("spWelle").innerHTML = "<i></i>".repeat(SP_BALKEN);
+    sprechKnoepfe();
+  },
+  onPegel: (pegel) => {
+    const box = $("spWelle");
+    if (!box.children.length) return;
+    // Der älteste Balken wandert nach hinten und wird der neueste.
+    const balken = box.firstElementChild;
+    balken.style.height = `${3 + Math.round(Math.min(1, pegel) * 21)}px`;
+    box.append(balken);
+  },
+  nachFertig: () => sprechKnoepfe(),
+});
+
+function sprechKnoepfe() {
+  const hoert = spDiktat.hoert;
+  const text = Boolean($("spText").value.trim());
+  $("spFeld").classList.toggle("hoert", hoert);
+  $("spDiktat").textContent = hoert ? "Fertig" : text ? "Weiter diktieren" : "Diktieren";
+  $("spDiktat").className = text && !hoert ? "ghost" : "primary";
+  $("spSenden").hidden = hoert || !text;
+  $("spSenden").textContent = spSendet ? "Rechne" : "Absenden";
+  $("spDiktat").disabled = $("spSenden").disabled = $("spText").disabled = spSendet;
+}
+
+function sprechOeffnen() {
+  $("spStand").textContent = "";
+  $("spWelle").innerHTML = "<i></i>".repeat(SP_BALKEN);
+  $("sprechBlatt").hidden = false;
+  document.body.classList.add("blatt-offen");
+  sprechKnoepfe();
+}
+function sprechSchliessen() {
+  spDiktat.aus();
+  $("sprechBlatt").hidden = true;
+  document.body.classList.remove("blatt-offen");
+}
+
+$("spSchliessen").addEventListener("click", sprechSchliessen);
+$("sprechBlatt").addEventListener("click", (event) => {
+  // Während des Diktats schliesst ein Tipp daneben nicht, der Text wäre weg.
+  if (event.target === $("sprechBlatt") && !spDiktat.hoert && !spSendet) sprechSchliessen();
+});
+$("spText").addEventListener("input", () => { $("spStand").textContent = ""; sprechKnoepfe(); });
+$("spDiktat").addEventListener("click", () => { if (spDiktat.hoert) spDiktat.fertig(); else spDiktat.start(); });
+
+$("spSenden").addEventListener("click", async () => {
+  const text = $("spText").value.trim();
+  if (!text || spSendet) return;
+  spSendet = true;
+  $("spStand").classList.remove("fehler");
+  $("spStand").textContent = "Ich rechne das gerade durch.";
+  sprechKnoepfe();
+  try {
+    // Nach Mitternacht geht Essen noch in den Vortag, `day` wäre dann leer.
+    const tag = essensTag();
+    const davor = store.getDay(tag).meals.length;
+    const antwort = await buildActions({ onChange: refreshAll }).mahlzeitErfassen(text);
+    const meals = store.getDay(tag).meals;
+    if (meals.length > davor) {
+      const id = lastMealId = meals[meals.length - 1].id;
+      $("spText").value = "";
+      $("spStand").textContent = "";
+      sprechSchliessen();
+      $("mealFeedback").hidden = false;
+      $("mealFeedback").className = "feedback ok";
+      $("mealFeedback").textContent = antwort;
+      // Die Mengen sind eine Schätzung. Ein Tipp öffnet die Mahlzeit, dort
+      // lässt sich jede ändern.
+      setTimeout(() => toastAktion("Eingetragen. Mengen prüfen?", "Ändern", () => mahlzeitOeffnen(id, tag), 8000), 50);
+    } else {
+      // Nichts eingetragen: das Blatt bleibt offen, der Text auch.
+      $("spStand").textContent = antwort;
+    }
+    refreshAll();
+  } catch (error) {
+    $("spStand").classList.add("fehler");
+    $("spStand").textContent = `Das hat nicht geklappt: ${error.message}`;
+  } finally {
+    spSendet = false;
+    sprechKnoepfe();
+  }
 });
 
 $("feelingRow").addEventListener("click", (event) => {
   const button = event.target.closest("[data-feel]");
   if (!button) return;
+  // Nach einem Neustart zählt die letzte Mahlzeit des Tages. Sonst hiess es
+  // "Erfasse zuerst eine Mahlzeit", obwohl darüber eine stand.
+  lastMealId ??= store.getDay(day).meals.at(-1)?.id ?? null;
   if (!lastMealId) { toast("Erfasse zuerst eine Mahlzeit."); return; }
   store.setMealFeeling(day, lastMealId, button.dataset.feel);
   for (const other of $("feelingRow").children) other.classList.remove("on");
@@ -5001,45 +4972,6 @@ document.addEventListener("click", (event) => {
   stufenZeichnen();
 });
 stufenZeichnen();
-
-$("btnCheckin").addEventListener("click", async () => {
-  const aktionen = buildActions({ onChange: refreshAll });
-  await aktionen.checkinSpeichern({
-    energie: Number($("energy").value) || undefined,
-    schlaf: Number($("sleepQ").value) || undefined,
-    stimmung: Number($("mood").value) || undefined,
-    notiz: $("checkNote").value.trim() || "Check-in ohne Notiz",
-  });
-  $("checkNote").value = "";
-  renderCheckins();
-  // Der eben gespeicherte ist der letzte des Tages. Seine Uhrzeit ist der
-  // Schlüssel, unter dem die Antwort von daevo danach im Tagebuch steht.
-  const tag = todayIso();
-  const at = (store.getDay(tag).checkins || []).filter((c) => c.kind !== "herausforderung").pop()?.at;
-  const knopf = $("btnCheckin");
-  const feld = $("ciAuswertung");
-  knopf.disabled = true;
-  knopf.textContent = "daevo liest";
-  feld.hidden = false;
-  feld.className = "feedback";
-  feld.textContent = "Gespeichert. Ich schaue mir das an.";
-  try {
-    const r = await aktionen.tagesCheckinKarte({ tag, at });
-    if (r) {
-      feld.className = "ck-feld";
-      feld.innerHTML = karteHtml(r.karte);
-      store.checkinTagAntwortSetzen(tag, at, r.text, r.karte);
-    } else {
-      feld.textContent = "Gespeichert. Eine Antwort von daevo gibt es mit KI, dein Eintrag steht im Tagebuch.";
-    }
-  } catch (error) {
-    feld.textContent = `Gespeichert. Die Antwort hat nicht geklappt: ${error.message}`;
-  } finally {
-    knopf.disabled = false;
-    knopf.textContent = "Check-in speichern";
-    renderCheckins();
-  }
-});
 
 $("gewichtZeitraum").addEventListener("click", (event) => {
   const knopf = event.target.closest("[data-tage]");
@@ -5115,8 +5047,8 @@ function renderBalance() {
   }
 
   $("netzHinweis").textContent = ohneZiel
-    ? `Für ${ohneZiel} von ${b.bereiche.length} Bereichen steht noch kein Wochenziel. Trag sie unten ein, dann wird die gestrichelte Form deine.`
-    : "Die gestrichelte Form ist dein Wochenziel, heruntergerechnet auf den Zeitraum. Das Netz reicht bis 160 Prozent.";
+    ? `Für ${ohneZiel} von ${b.bereiche.length} Bereichen steht noch kein Wochenziel. Trag sie hier ein.`
+    : "Stunden je Woche. Im Netz ist das die gestrichelte Form.";
 
   $("balanceNutzung").textContent = balanceTage === 1
     ? tagesnutzungFuer().satz
@@ -5145,8 +5077,7 @@ function renderBalance() {
   }
   if (b.nichtZugeordnet > 0) {
     teile.push(
-      `${kurzDauer(b.nichtZugeordnet)} konnte ich keinem Bereich zuordnen. ` +
-      "Diese Termine haben keinen Titel, aus dem sich etwas lesen lässt, und zählen nirgends mit.",
+      `${kurzDauer(b.nichtZugeordnet)} ohne Zuordnung.`,
     );
   }
   const leer = b.bereiche.filter((x) => x.minuten === 0).map((x) => x.name);
@@ -5155,9 +5086,11 @@ function renderBalance() {
 
   const rat = balanceRat(balanceTage === 1 ? 7 : balanceTage);
   $("balanceRat").innerHTML =
-    `<h3>${escapeHtml(rat.bereich ? BEREICH_NAME[rat.bereich] : "Nichts zu korrigieren")}</h3>` +
-    `<p>${escapeHtml(rat.befund)}</p>` +
-    `<div class="grund">${escapeHtml(rat.schritt)}</div>`;
+    // Steht oben schon, was fehlt, folgt hier nur der Schritt. Zwei Befunde mit
+    // zwei Prozentzahlen über zwei Zeiträume lasen sich wie ein Widerspruch.
+    (rat.bereich
+      ? `<h3>Dein nächster Schritt</h3>${schief ? "" : `<p>${escapeHtml(rat.befund)}</p>`}<p>${escapeHtml(rat.schritt)}</p>`
+      : `<h3>Alles im Lot</h3><p>${escapeHtml(rat.befund)}</p>`);
 
   renderBalanceZiele();
 }
@@ -5212,8 +5145,49 @@ $("btnBalanceZiele").addEventListener("click", () => {
  * Die Reihenfolge der Aufgaben kommt aus dem Rechenkern, nicht aus dieser
  * Datei. Hier wird nur angezeigt und angetippt.
  */
+/** Der Tag als Band über 24 Stunden, oben auf Dein Tag. Ein Tipp öffnet den Kalender. */
+function tagesbandZeichnen() {
+  $("tagesband").innerHTML = bandHtml(tagesbloecke(todayIso()), { jetzt: minuteDesTages() });
+}
+const minuteDesTages = () => Math.floor((Date.now() - new Date(`${todayIso()}T00:00:00`).getTime()) / 60000);
+
+/**
+ * Schlaf, Arbeit, Termine, Essen, Training und Zeit für sich als Blöcke eines
+ * Tages, für das Band und den Ring. Arbeit ist, was so heisst, oder ein
+ * beruflicher Block ab zweieinhalb Stunden. Ein einzelnes Meeting bleibt Termin.
+ */
+function tagesbloecke(tag, punkte = null) {
+  const a = ablaufFuer(tag);
+  const arbeit = /\b(arbeit|arbeiten|b(ü|ue)ro|schicht|fr(ü|ue)hschicht|sp(ä|ae)tschicht|nachtschicht|dienst|home ?office|schule|uni)\b/i;
+  return bandBloecke(a, {
+    mitternacht: new Date(`${tag}T00:00:00`).getTime(),
+    istTraining: (t) => a.training.includes(t),
+    istFuerMich: (t) => bereichVon(t.titel) === "me_time",
+    istArbeit: (t) => arbeit.test(t.titel) || (bereichVon(t.titel) === "karriere" && t.bis - t.von >= 150 * 60000),
+    punkte: punkte ?? tagesbriefingFuer(tag === todayIso() ? "morgen" : "abend", Date.now(), tag).punkte,
+  });
+}
+
+/** Der Ring in der Übersicht des Kalenders. Ein Tipp auf ein Stück zeigt es in der Mitte. */
+let ringWahl = null;
+let ringTag = "";
+function tagesringZeichnen(tag, punkte) {
+  if (ringTag !== tag) ringWahl = null;
+  ringTag = tag;
+  $("kalRing").innerHTML = ringHtml(tagesbloecke(tag, punkte), { jetzt: tag === todayIso() ? minuteDesTages() : null, gewaehlt: ringWahl });
+}
+$("kalRing").addEventListener("click", (e) => {
+  const s = e.target.closest("[data-tr]");
+  ringWahl = s && Number(s.dataset.tr) !== ringWahl ? Number(s.dataset.tr) : null;
+  spueren("leicht");
+  $("kalRing").classList.add("ruhig");
+  tagesringZeichnen(ringTag);
+});
+$("kalRing").addEventListener("keydown", (e) => { if ((e.key === "Enter" || e.key === " ") && e.target.closest("[data-tr]")) { e.preventDefault(); e.target.closest("[data-tr]").dispatchEvent(new MouseEvent("click", { bubbles: true })); } });
+
 function renderTag() {
   const plan = aufgabenPlan();
+  try { tagesbandZeichnen(); } catch (e) { console.error(e); $("tagesband").hidden = true; }
   renderTodos();
 
   fuelleAufgaben("aufgabenHeute", plan.heute, "Heute steht nichts mehr an.", { heute: true });
@@ -5231,10 +5205,6 @@ function renderTag() {
     ? "Heute schon beantwortet. Du kannst es überschreiben, wenn sich etwas geändert hat."
     : "Nach dem Mittagessen. Drei Zahlen, danach sage ich dir, ob es am Essen lag.";
 
-  const herausGemacht = heute.data.checkins.find((c) => c.kind === "herausforderung");
-  $("herausHinweis").textContent = herausGemacht
-    ? `Heute schon beantwortet: ${herausGemacht.note}`
-    : "Die Antwort geht an den Coach, der darauf eingeht.";
 }
 
 /**
@@ -5520,7 +5490,10 @@ let bsSteuerung = null;
 const ABSCHLUSS_KARTEN = ["rueckblick", "untergrenze", "feierabend", "abend", "ende"];
 let bsNur = null;
 function briefingRechnen() {
-  const b = tagesbriefingFuer(bsArt === "abend" ? "abend" : "morgen");
+  const b = { ...tagesbriefingFuer(bsArt === "abend" ? "abend" : "morgen"), himmel: bsArt === "abend" ? "nacht" : "morgen" };
+  // Morgens steht die Uhrzeit gross über dem Gruss, wie auf dem Wecker.
+  // Abends steht der Mond schon am Himmel, ein zweiter als Zeichen wäre doppelt.
+  b.folien = (b.folien || []).map((f) => (f?.art === "start" ? { ...f, himmel: true, ...(bsArt !== "abend" ? { uhr: nowTime().replace(/^0/, "") } : {}) } : f));
   if (!bsNur) return b;
   const folien = (b.folien || []).filter((f) => bsNur.includes(f.art));
   return { ...b, folien: folien.length > 1 ? folien : b.folien };
@@ -5679,14 +5652,16 @@ function tauschOeffnen(knopf, tag) {
 /**
  * "Anpassen" auf einer Karte. Essen und Fokus ändern sich direkt im
  * Briefing, die Präsentation hält so lange an. Der Rest gehört auf seine
- * Seite: Termine in den Kalender, Aufgaben auf Dein Tag, Standards zu den
- * Standards. Dorthin schliesst die Präsentation.
+ * Seite: Termine in den Kalender, Aufgaben auf Dein Tag, Standards ins
+ * Gespräch. Dorthin schliesst die Präsentation.
  */
 function briefingAnpassen(art, zeile, steuerung) {
   if (art === "todoist") { todoistOeffnen(); return; }
   if (art === "essen" && zeile) { steuerung.anhalten(true); bsaOeffnen(zeile); return; }
   if (art === "fokus") { steuerung.anhalten(true); bsfOeffnen(); return; }
-  const ziel = { tag: "kalender", achtung: "kalender", tun: "tag", untergrenze: "standards", rueckblick: "heute" }[art];
+  // Standards ändert man im Gespräch, eine eigene Seite gibt es nicht mehr.
+  if (art === "untergrenze") { showView("assistant"); $("chatInput").value = "Ändere meinen Standard: "; $("chatInput").focus(); return "schliessen"; }
+  const ziel = { tag: "kalender", achtung: "kalender", tun: "tag", rueckblick: "heute" }[art];
   if (!ziel) return;
   if (ziel === "heute") heuteTag = todayIso();
   showView(ziel);
@@ -5928,16 +5903,6 @@ $("btnMittagAlternative").addEventListener("click", async () => {
   }
 });
 
-$("btnHeraus").addEventListener("click", async () => {
-  const text = $("herausText").value.trim();
-  if (text.length < 3) { toast("Schreib einen Satz."); return; }
-  $("herausText").value = "";
-  herausforderungSpeichern(text);
-  renderTag();
-  showView("assistant");
-  await send(`Meine größte Herausforderung heute: ${text}. Was würdest du dagegen machen?`);
-});
-
 /* ---------- Kalender ---------- */
 
 /**
@@ -5983,9 +5948,10 @@ $("btnKalAlle").addEventListener("click", async () => {
 /** Die Kalenderansicht mit Raster, kalender-ui.js. Wird nach dem Aufbau der Seite angelegt. */
 let kalenderUi = null;
 
-function renderKalender() {
+/** Profil, Verbindungen: welche Kalender, Todoist und Health gerade angeschlossen sind. */
+function verbindungenZeichnen() {
   renderTodoist();
-  $("kalTag").value = kalenderTag;
+  healthStandZeigen();
   $("kalAnleitung").textContent = KALENDER_ANLEITUNG;
   const sync = store.getSettings();
   $("btnAppleKalender").hidden = Boolean(sync.appleKalender);
@@ -6038,6 +6004,12 @@ function renderKalender() {
     }
   }
 
+}
+
+function renderKalender() {
+  verbindungenZeichnen();
+  $("krTodoist").hidden = !todoistVerbunden();
+  $("kalTag").value = kalenderTag;
   const a = ablaufFuer(kalenderTag);
   zeitleisteZeichnen(a);
   // Als Dauer gesagt, nicht als Minutenzahl: "975 Minuten" rechnet jeder
@@ -6058,6 +6030,7 @@ function renderKalender() {
   essenZeichnen(kalenderTag);
 
   fuelleListe("kalHinweise", a.hinweise.map((h) => ({ titel: h, sub: "", seite: "" })), "Nichts Auffälliges.");
+  $("kalHinweisBox").hidden = !a.hinweise.length;
 
   briefingZeichnen();
 
@@ -6066,8 +6039,9 @@ function renderKalender() {
     titel: `${WEEKDAYS[v.weekday]} ${v.startsAt} ${v.titel}`,
     sub: `${v.minutes} Minuten, ${v.vorkommen} mal im Kalender`,
     seite: "",
-  })), "Noch keine Einheit, die sich regelmässig wiederholt.");
+  })), "Noch keine Einheit, die sich regelmäßig wiederholt.");
   $("btnPlanUebernehmen").hidden = vorschlag.length === 0;
+  $("planVorschlagBox").hidden = vorschlag.length === 0;
   kalenderUi?.zeichnen({ behalten: true });
 }
 
@@ -6090,9 +6064,11 @@ function zeitleisteZeichnen(a = ablaufFuer(kalenderTag)) {
   try { b = tagesbriefingFuer(kalenderTag === todayIso() ? "morgen" : "abend", Date.now(), kalenderTag); }
   catch (e) { console.error(e); $("kalZeitleiste").innerHTML = '<p class="kz-leer">Der Tag liess sich nicht rechnen.</p>'; return; }
   const punkte = b.punkte;
+  try { tagesringZeichnen(kalenderTag, punkte); } catch (e) { console.error(e); $("kalRing").innerHTML = ""; }
   const jetzt = kalenderTag === todayIso() ? naechsterPunkt(punkte, Date.now()) : -1;
+  const arten = new Map(tagesbloecke(kalenderTag, punkte).map((x) => [x.titel, x.art]));
   $("kalZeitleiste").innerHTML = zeitleisteHtml(punkte, {
-    jetzt, uhr: uhrzeit,
+    jetzt, uhr: uhrzeit, block: (p) => arten.get(p.titel),
     tausch: (p, zeit) => tauschKnopf(p.mahlzeit, p.titel, p.kcal, zeit).replace("Austauschen</button>", '<span class="kz-tausch-text">Austauschen</span></button>'),
   });
 }
@@ -6503,40 +6479,6 @@ $("einkaufList").addEventListener("click", async (event) => {
     }
   }
   renderEinkauf();
-});
-
-$("btnStdAdd").addEventListener("click", () => {
-  const text = $("stdText").value.trim();
-  if (text.length < 8) { toast("Schreib den Standard als ganzen Satz."); return; }
-  const standards = ensureStandards();
-  standards.push({
-    id: `std_${newId().slice(0, 8)}`,
-    kind: "frei",
-    text,
-    kadenz: $("stdKadenz").value,
-    ziel: Math.max(1, Number($("stdZiel").value) || 1),
-    aktiv: true,
-    seit: todayIso(),
-  });
-  store.setStandards(standards.slice(0, 8));
-  $("stdText").value = "";
-  renderStandards();
-  toast("Standard steht");
-});
-
-$("standardList").addEventListener("click", (event) => {
-  const ok = event.target.closest("[data-std-ok]");
-  if (ok) {
-    store.setStandardConfirmed(day, ok.dataset.stdOk, true);
-    renderStandards();
-    toast("Eingetragen");
-    return;
-  }
-  const del = event.target.closest("[data-std-del]");
-  if (del) {
-    store.setStandards(store.getStandards().filter((s) => s.id !== del.dataset.stdDel));
-    renderStandards();
-  }
 });
 
 $("memSearch").addEventListener("input", renderMemories);
@@ -8195,6 +8137,9 @@ async function healthNativ() {
   try {
     const bericht = await healthkitAbgleichen({ aufruf: nativAufruf, store, heute: todayIso() });
     if (bericht.tage || bericht.trainings || bericht.mahlzeiten || bericht.uebersprungen) refreshAll();
+    // Steht das Ergebnis des Morgens noch offen, erscheint die Nacht dort.
+    const feld = document.getElementById("schlafWocheFeld");
+    if (feld) feld.outerHTML = schlafWocheHtml(schlafWocheFuer(store, todayIso()));
     if (bericht.neueTrainings?.length) await trainingVonDerUhr(bericht.neueTrainings);
     try { await schlafHinweisSenden(); } catch (e) { console.error(e); }
   } catch {
@@ -8388,9 +8333,9 @@ async function trainingVonDerUhr(neue) {
   chat.push({
     role: "assistant", text: erkannt.text, at: new Date().toISOString(), uebungenFrage: erkannt.uebungenFrage || undefined,
     trainingskarte: erkannt.karte || undefined,
-    // Die Frage nach dem geplanten Training bekommt ihre Knöpfe: "Ja" nimmt es
-    // aus dem Kalender, "Nein" lässt es stehen. Gelöscht wird nur auf diesen Tipp.
-    optionen: erkannt.naechstes ? [{ label: "Ja, vorgezogen", text: "Ja, vorgezogen" }, { label: "Nein, zweimal", text: "Nein, ich trainiere zweimal" }] : undefined,
+    // Die Frage nach dem geplanten Training bekommt ihre Knöpfe. Aus dem
+    // Kalender genommen wird es nur auf "War sie schon" oder "Heute nicht".
+    optionen: erkannt.optionen,
   });
   store.setChat(chat);
   renderTranscript();
@@ -8623,10 +8568,11 @@ const morgen = morgenStarten({
   gespeichert: (r) => { refreshAll(); mitteilungenNativ(); morgenShow(r); },
   tagesbriefing: () => { try { return tagesbriefingFuer("morgen"); } catch { return null; } },
   schlafWoche: () => { try { return schlafWocheHtml(schlafWocheFuer(store, todayIso())); } catch { return ""; } },
+  // Auch die Nacht: die Uhr überträgt sie oft erst kurz vor dem Check-in.
   kalenderFrisch: async () => {
+    const nacht = healthNativ();
     const s = store.getSettings();
-    if (!s.appleKalender && !kalenderAbos(s).length) return;
-    await kalenderAbgleichen({ zwang: true });
+    await Promise.all([nacht, s.appleKalender || kalenderAbos(s).length ? kalenderAbgleichen({ zwang: true }) : null]);
   },
 });
 
@@ -8710,6 +8656,7 @@ function mitteilungsBereicheZeigen() {
   $("mbAlle").checked = !!s.mitteilungenAlle;
   $("mbTitel").checked = !!s.mitteilungenMitTitel;
   $("mbUeber").checked = !(s.mitteilungenAus || {}).ueberschneidung;
+  $("mbKater").checked = !(s.mitteilungenAus || {}).muskelkater;
   $("mbZaehler").textContent = s.mitteilungenAlle || !wahl.length
     ? (s.mitteilungenAlle ? "Du bekommst alle Erinnerungen." : "Noch kein Bereich gewählt. Bis dahin kommen nur deine eigenen Erinnerungen und der Kalender.")
     : `${wahl.length} von ${MAX_BEREICHE} Bereichen gewählt. Nur dazu schickt daevo Erinnerungen.`;
@@ -8729,6 +8676,11 @@ $("mbListe").addEventListener("click", (event) => {
 $("mbUeber").addEventListener("change", () => {
   const s = store.getSettings();
   store.setSettings({ ...s, mitteilungenAus: { ...(s.mitteilungenAus || {}), ueberschneidung: !$("mbUeber").checked } });
+  mitteilungenNativ();
+});
+$("mbKater").addEventListener("change", () => {
+  const s = store.getSettings();
+  store.setSettings({ ...s, mitteilungenAus: { ...(s.mitteilungenAus || {}), muskelkater: !$("mbKater").checked } });
   mitteilungenNativ();
 });
 $("mbAlle").addEventListener("change", () => {
@@ -9140,6 +9092,7 @@ function impulsOeffnen(daten, { still = false } = {}) {
     showView(ziel.ansicht);
     if (ziel.aktion === "erfassen") erfassenOeffnen({ currentTarget: $("btnErfassenHeute") });
     else if (ziel.aktion === "wasser") setTimeout(() => $("wBar")?.closest(".balken-zeile")?.scrollIntoView({ block: "center", behavior: "smooth" }), 250);
+    else if (ziel.aktion === "muskelkater") setTimeout(() => $("regenKarte").scrollIntoView({ block: "center", behavior: "smooth" }), 250);
     else if (ziel.aktion === "rueckblick") { renderBericht(); $("berichtRueckblick").open = true; setTimeout(rueckblickShow, 260); }
     else if (ziel.aktion === "morgen") {
       document.querySelector('#kalBriefingWahl [data-briefing="abend"]')?.click();

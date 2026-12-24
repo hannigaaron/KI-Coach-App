@@ -310,7 +310,7 @@ export const SCHRITTE = [
       ] },
     ],
     knopfLeer: "Ich nehme keine, weiter",
-    tipp: { symbol: "idee", text: "Du änderst alles später unter Menü, Alltag, Supplements. Dort steht auch, was du heute schon genommen hast." },
+    tipp: { symbol: "idee", text: "Du änderst alles später im Profil unter Benachrichtigungen, Supplements. Dort steht auch, was du heute schon genommen hast." },
   },
   {
     id: "allergien",

@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { chatHtml, chatSprechbar, essenskarteHtml, quellenTrennen, textOhneKarte } from "./chat-format.js";
+import { chatHtml, chatSprechbar, essenskarteHtml, ohneTagesliste, quellenTrennen, textOhneKarte } from "./chat-format.js";
 
 test("Übungszeilen werden eine Tabelle mit Sätzen, Wiederholungen und RIR", () => {
   const html = chatHtml("Training für heute steht.\n- Bankdrücken: 3 x 6-10, 2 in Reserve. Heute 82,5 kg\n- Dips: 3 x 6-10, 2 in Reserve");
@@ -81,4 +81,10 @@ test("Quellen stehen nie im Satz, sondern klein am Ende, und werden nicht vorgel
 
 test("ein Datum in Klammern ist keine Quelle", () => {
   for (const t of ["Stand (Dezember 2026) gilt.", "Seit dem Marathon (Berlin 2024) läufst du mehr.", "Das war im Sommer, Juli 2025.", "Verletzt (Bandscheibenvorfall 2024)."]) assert.deepEqual(quellenTrennen(t), { text: t, quellen: [] });
+});
+
+test("über dem sortierten Tag steht die Liste nicht noch einmal", () => {
+  assert.equal(ohneTagesliste("Dein Tag, wichtigstes zuerst:\n- 12:35 bis 12:45: Physio\n- 13:45 bis 14:30: Plan\nKein Platz mehr für: Einkauf (60 Minuten).\nKann warten: Steuer."), "Kein Platz mehr für: Einkauf (60 Minuten).");
+  const modell = "Fang mit dem Plan an.\n- Plan zuerst\n- Einkauf danach";
+  assert.equal(ohneTagesliste(modell), modell);
 });

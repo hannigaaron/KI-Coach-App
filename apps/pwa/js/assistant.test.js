@@ -439,7 +439,7 @@ test("Bereitschaft braucht den Morgen Check-in", async () => {
   store.addCheckin(tag, { kind: "morning", at: "07:30", note: "", energy: 8, sleepQuality: 7, mood: 7 });
   const text = await aktionen.bereitschaftAbrufen();
   assert.match(text, /Bereitschaft \d+ von 100/);
-  assert.match(text, /keine Messung/);
+  assert.doesNotMatch(text, /keine Messung/);
 });
 
 test("Der Bericht rechnet über die wirklich gespeicherten Tage", async () => {

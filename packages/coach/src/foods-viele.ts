@@ -208,7 +208,7 @@ okra|Okra|okra,süßkartoffel gebacken,maniok,yams,taro,plantain,kochbanane|80|2
 algen|Nori|nori,noriblätter,wakame,algen,spirulina,chlorella,seetang,kombu|45|6|0.7|5|5
 rucola_pesto|Pesto rosso|pesto rosso,rotes pesto,basilikumpesto,pesto genovese,bärlauchpesto|480|5|47|8|20
 rote_zwiebel|Rote Zwiebel|rote zwiebel,schalotte,frühlingszwiebel,lauchzwiebel,knoblauchzehe,zwiebeln|35|1.2|0.2|7|60
-avocado_halbe|Avocado halbe|avocado halbe,halbe avocado,avocadohälfte,avocadoaufstrich,avocadobrot|160|2|15|2|100
+avocado_halbe|Avocadoaufstrich|avocadoaufstrich,avocadobrot|160|2|15|2|100
 apfel_gross|Apfel gross|apfel gross,äpfel,boskop,elstar,granny smith,braeburn,pink lady,bratapfel,gala|52|0.3|0.2|11|180
 birne_pur|Birne|williams christ,conference,nashi,quitte roh,birnenstück|55|0.4|0.1|12|170
 honigmelone_stueck|Melonenstück|melonenstück,galiamelone,charentais,wassermelone stück,melone stück,zuckermelone stück|35|0.7|0.2|8|250

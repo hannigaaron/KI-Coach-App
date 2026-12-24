@@ -98,12 +98,6 @@ export function zeitplan(e: ZeitplanEingabe): Zeitplan {
   gelegt.sort((a, b) => a.von - b.von);
 
   const hinweise: string[] = [];
-  if (gelegt.length > 0) {
-    hinweise.push(
-      `Zwischen zwei Aufgaben liegen ${Math.round(puffer / 60000)} Minuten Luft. ` +
-      "Das ist eine Regel und keine Messung: ohne Luft hält ein Plan nur bis zur ersten Aufgabe, die länger dauert.",
-    );
-  }
   if (passtNicht.length > 0) {
     const laengste = Math.max(0, ...bloecke.map((b) => b.bis - b.zeiger)) / 60000;
     hinweise.push(

@@ -121,8 +121,8 @@ export function widersprueche(e: WiderspruchEingabe): Widerspruch[] {
   if (tage.length >= 14 && quote < 0.5) {
     out.push({
       thema: "Erfassung",
-      anspruch: "Du willst wissen, ob dein Plan funktioniert.",
-      wirklichkeit: `An ${mitEintrag.length} von ${tage.length} Tagen ist etwas erfasst, das sind ${Math.round(quote * 100)} Prozent.`,
+      anspruch: "Deine Einträge haben Lücken.",
+      wirklichkeit: `An ${mitEintrag.length} von ${tage.length} Tagen ist etwas erfasst.`,
       frage: "Ohne die andere Hälfte kann ich nichts messen. Reicht dir eine Woche sauber erfassen, um es zu prüfen?",
       gewicht: 80,
       zahl: `${Math.round(quote * 100)}`, einheit: "Prozent der Tage erfasst",

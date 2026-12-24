@@ -210,3 +210,18 @@ export function textOhneKarte(text, karte) {
   if (karte?.rest) t = t.replace(karte.rest, "");
   return t.replace(/[ \t]{2,}/g, " ").replace(/^[ \t]+/gm, "").replace(/\n{3,}/g, "\n\n").trim();
 }
+
+/**
+ * Unter der Antwort steht der sortierte Tag als Karte. Dieselben Aufgaben noch
+ * einmal als Liste darüber sind doppelt, also fällt die Liste des Regelwegs weg.
+ * Was das Modell selbst schreibt, bleibt.
+ */
+export function ohneTagesliste(text) {
+  return String(text ?? "").split("\n")
+    .filter((z, i, alle) => {
+      if (/^(Dein Tag, wichtigstes zuerst:|Heute noch, in dieser Reihenfolge:|Das kann bis morgen warten:|Kann (bis morgen )?warten: )/.test(z)) return false;
+      if (!/^- /.test(z)) return true;
+      let k = i; while (k > 0 && /^- /.test(alle[k])) k--;
+      return !/^(Dein Tag, wichtigstes zuerst:|Heute noch, in dieser Reihenfolge:|Das kann bis morgen warten:)/.test(alle[k]);
+    }).join("\n").trim();
+}

@@ -43,13 +43,20 @@ const ZAHL = "(?:\\d+|ein|einen|eine|zwei|drei|vier|fünf|sechs|sieben|acht|neun
 /** [Muster, Ersatz]. Gross und klein egal, Wortgrenzen über Leerzeichen und Satzzeichen. */
 const KORREKTUREN = [
   // "zwei Sitze", "3 Sitze": nach einer Zahl ist es ein Satz im Training.
-  [new RegExp(`\\b(${ZAHL})\\s+(?:sitze|sätzen?|setze|sitzer)\\b`, "gi"), "$1 Sätze"],
+  // Aber "sind fünf Sitze" und "zwei Sitze im Kino" bleiben Sitze: es muss
+  // etwas folgen, und kein Ort.
+  [new RegExp(`\\b(${ZAHL})\\s+(?:sätzen?|setze|sitzer)\\b`, "gi"), "$1 Sätze"],
+  [new RegExp(`\\b(${ZAHL})\\s+sitze(?=\\s+(?!(?:im|in|am|an|auf|hinten|vorne|frei|sind|waren|reserviert|gebucht)\\b)\\p{L})`, "giu"), "$1 Sätze"],
   // "Engel Klimmzüge", "engen Umzüge".
   [/\bengel?\s+(?:klimmzüge|umzüge|klimm züge)\b/gi, "enge Klimmzüge"],
   [/\b(breite|breiten|enge|engen)\s+(?:umzüge|klimm züge|kimmzüge)\b/gi, "$1 Klimmzüge"],
   [/\b(?:sigal|siegel|sigel|seel|seal|sil)\s+(?:ro|row|roh|rau|rov)\b/gi, "Seal Row"],
   // "und seit eben": Seitheben zerfällt in zwei Wörter.
-  [/\b(?:seit|seid)\s+(?:eben|heben)\b/gi, "Seitheben"],
+  // "Seit eben habe ich Schmerzen" ist keine Übung: vorn muss ein Satz, eine
+  // Zahl oder "und" stehen, und danach darf der Satz nicht weitergehen.
+  [/\b(?:seit|seid)\s+heben\b/gi, "Seitheben"],
+  [/((?:sätze|satz|\d|mal|und|dann|,)\s+)(?:seit|seid)\s+eben(?=\s*(?:$|[,.]|\d|mit\s+\d|und\b))/gi, "$1Seitheben"],
+  [/((?:sätze|satz)\s+)(?:seit|seid)\s+eben\b/gi, "$1Seitheben"],
   [/\bkabel\s+rudern\b/gi, "Kabelrudern"],
   [/\b(?:r\s?i\s?r|er\s+ihr\s+er)\b/gi, "RIR"],
   // "Lufka" für Yufka, im Betrieb beim Diktat eines Dürüm. Die Suche fand
@@ -60,20 +67,23 @@ const KORREKTUREN = [
 
 // Aus echten Diktaten: "Skyr" wird "Skier", "Whey" wird "Wei".
 KORREKTUREN.push(
-  [/(\d\s*(?:g|gramm|ml)?\s*)(?:skier|skyer|skür|skir)\b/gi, "$1Skyr"],
+  [/(\d\s*(?:g|gramm|ml|becher)\s*)(?:skier|skyer|skür|skir)\b/gi, "$1Skyr"],
   [/\b(?:wei|wey|weih|way)\s+(?=protein)/gi, "Whey "],
 );
 
 const ZAHLWORT = "ein|eine|einen|zwei|drei|vier|fünf|sechs|sieben|acht|neun|zehn";
 const EINHEIT = "g|gramm|kg|kilo|kilogramm|ml|l|liter|stück|stücke|scheibe|scheiben|el|tl|esslöffel|teelöffel|portion|portionen";
-const MENGE = `(?:\\d+(?:[.,]\\d+)?|${ZAHLWORT})(?:\\s*(?:${EINHEIT})\\b)?`;
+// Mit Wortgrenzen aus Unicode. Ohne sie traf "ein" mitten in Schwein, Wein und
+// kein: aus "200 Gramm Schweinefilet, nein 250 Gramm" wurde "Schw250 Grammefilet".
+const MENGE = `(?<![\\p{L}\\p{N}])(?:\\d+(?:[.,]\\d+)?|(?:${ZAHLWORT})(?![\\p{L}]))(?:\\s*(?:${EINHEIT})(?![\\p{L}]))?`;
 const ZAHL_NEU = "(?:\\d+|zwei|drei|vier|fünf|sechs|sieben|acht|neun|zehn|eine|einen)";
-// "ah nee", "nein", "ich meine", "warte", "doch": nur mit einer Zahl dahinter,
-// sonst wäre "ich habe doch Eier gegessen" eine Korrektur.
-const KORREKTUR_MARKE = "(?:(?:ah|äh|ähm|ach|oh|hm|ups|oops)[,.]?\\s+)*(?:nee|ne|nein|quatsch|stopp|moment|warte|sorry|korrektur|ich meine|ich mein|besser gesagt|oder doch|doch)\\b[,.]?(?:\\s+(?:ich meine|ich mein|also|doch|nur))?";
+// "ah nee", "nein", "ich meine", "warte", "oder doch": nur mit einer Zahl
+// dahinter. "doch" allein ist keine Marke: "200 g Reis und dann doch 2 Kugeln
+// Eis" sind zwei Posten, und das Reis fiel weg.
+const KORREKTUR_MARKE = "(?:(?:ah|äh|ähm|ach|oh|hm|ups|oops)[,.]?\\s+)*(?:nee|ne|nein|quatsch|stopp|moment|warte|sorry|korrektur|ich meine|ich mein|besser gesagt|oder doch)\\b[,.]?(?:\\s+(?:ich meine|ich mein|also|doch|nur))?";
 const MARKE_RE = new RegExp(`[,.]?\\s*\\b${KORREKTUR_MARKE}\\s*(?=${ZAHL_NEU}\\b)`, "i");
-const MENGE_RE = new RegExp(MENGE, "gi");
-const MENGE_ANFANG = new RegExp(`^\\s*${MENGE}`, "i");
+const MENGE_RE = new RegExp(MENGE, "giu");
+const MENGE_ANFANG = new RegExp(`^\\s*${MENGE}`, "iu");
 const NEUER_POSTEN_NICHT = /^\s*(?:gegessen|getrunken|und|sowie|plus|dazu|statt|[,.]|$)/i;
 
 /**
@@ -90,10 +100,23 @@ export function selbstkorrektur(text) {
     if (!m) break;
     const davor = t.slice(0, m.index);
     const danach = t.slice(m.index + m[0].length);
-    const alt = [...davor.matchAll(MENGE_RE)].pop();
+    // "ein Brot und nein 2 Eier": nach "und" kommt etwas Neues, keine Korrektur.
+    if (/(?:^|[^\p{L}])(?:und|dann|plus|dazu)\s*$/iu.test(davor)) break;
+    const mengen = [...davor.matchAll(MENGE_RE)];
+    const alt = mengen.at(-1);
     const neu = danach.match(MENGE_ANFANG);
     if (!alt || !neu) break;
     const restNeu = danach.slice(neu[0].length);
+    // Nennt die Verbesserung ein Lebensmittel, das weiter vorn schon steht,
+    // gilt sie dort: "100 g Reis, 200 g Hähnchen, ah nee, 150 g Reis" ändert
+    // den Reis und lässt das Hähnchen stehen.
+    const wort = restNeu.match(/^\s*([\p{L}-]{3,})/u);
+    const gleich = wort && mengen.slice(0, -1).reverse().find((x) =>
+      davor.slice(x.index + x[0].length).trimStart().toLowerCase().startsWith(wort[1].toLowerCase()));
+    if (gleich) {
+      t = davor.slice(0, gleich.index) + neu[0].trim() + davor.slice(gleich.index + gleich[0].length) + restNeu.slice(wort[0].length);
+      continue;
+    }
     const nachAlt = davor.slice(alt.index + alt[0].length);
     const eigenerPosten = !NEUER_POSTEN_NICHT.test(restNeu);
     t = davor.slice(0, alt.index) + neu[0].trim() + (eigenerPosten ? "" : nachAlt) + restNeu;
@@ -101,7 +124,7 @@ export function selbstkorrektur(text) {
   return t.replace(/\s{2,}/g, " ").trim();
 }
 
-const KUERZEL = new Set(["ca", "z", "b", "bzw", "ggf", "etc", "usw", "d", "h", "u", "a", "min", "max", "mind", "evtl", "inkl", "ml", "g", "kg", "tl", "el", "nr", "vs"]);
+const KUERZEL = new Set(["ca", "z", "b", "bzw", "ggf", "etc", "usw", "d", "h", "u", "a", "min", "max", "mind", "evtl", "inkl", "dr", "prof", "st", "str", "bspw", "ml", "g", "kg", "tl", "el", "nr", "vs"]);
 const KLEIN_DANACH = new Set(["und", "oder", "sowie", "dann", "mit", "noch", "auch", "plus", "dazu", "ausserdem", "außerdem", "also", "ich", "dazwischen", "danach", "davor"]);
 
 /**
@@ -113,10 +136,24 @@ const KLEIN_DANACH = new Set(["und", "oder", "sowie", "dann", "mit", "noch", "au
  */
 export function satzzeichenGlaetten(text) {
   let t = String(text ?? "");
+  if (!istAufzaehlung(t)) return t;
+  // "am 3. Januar", "der 2. Satz": der Punkt gehört zur Zahl.
+  t = t.replace(/(\b(?:am|der|die|das|den|dem|zum|vom|beim|im)\s+\d{1,2})\.(?=\s)/gi, "$1\u0001")
+    .replace(/(\d{1,2})\.(?=\s+(?:januar|februar|märz|april|mai|juni|juli|august|september|oktober|november|dezember)\b)/gi, "$1\u0001");
   t = t.replace(/([\p{L}\p{N}]+)\.\s+(?=[\p{L}\p{N}])/gu, (ganz, wort) => (KUERZEL.has(wort.toLowerCase()) ? ganz : `${wort}, `));
   // Nach dem neuen Komma schreibt die Erkennung noch gross: "sowie", "und".
   t = t.replace(/,\s+([\p{L}]+)/gu, (ganz, w) => (KLEIN_DANACH.has(w.toLowerCase()) ? `, ${w.toLowerCase()}` : ganz));
-  return t.replace(/([\p{L}\p{N}])\.\s*$/u, "$1").replace(/,\s*,/g, ",");
+  return t.replace(/([\p{L}\p{N}])\.\s*$/u, "$1").replace(/,\s*,/g, ",").replace(/\u0001/g, ".");
+}
+
+/**
+ * Zählt hier jemand auf, was er gegessen oder trainiert hat? Nur dann sind die
+ * Punkte Denkpausen. Wer erzählt, etwa von einem Streit, bekam sonst eine
+ * einzige Kommakette ohne Satzende.
+ */
+function istAufzaehlung(text) {
+  if (/\d|(?<!\p{L})(?:zwei|drei|vier|fünf|sechs|sieben|acht|neun|zehn|halbe[rs]?)(?!\p{L})/iu.test(text)) return true;
+  return text.split(/[.!?]\s+/).filter(Boolean).every((x) => x.trim().split(/\s+/).length <= 5);
 }
 
 /** Korrigiert, was die Erkennung regelmässig falsch schreibt, nimmt Selbstkorrekturen und glättet Punkte. */

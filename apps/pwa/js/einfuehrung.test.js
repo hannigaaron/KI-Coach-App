@@ -25,3 +25,7 @@ test("die Einführung endet dort, wo man anfängt: beim Assistenten", () => {
   assert.equal(EINFUEHRUNG_SCHRITTE.at(-1).ansicht, "assistant");
   assert.equal(EINFUEHRUNG_SCHRITTE[0].ansicht, "assistant");
 });
+
+test("die Einführung hat 16 Schritte, so will es der Nutzer", () => {
+  assert.equal(EINFUEHRUNG_SCHRITTE.length, 16);
+});

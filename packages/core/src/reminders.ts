@@ -8,7 +8,6 @@ export type ReminderKind =
   | "hydration"
   | "meal_log"
   | "midday_meal"
-  | "midday_challenge"
   | "midday_priorities"
   | "pre_training"
   | "post_training"
@@ -44,8 +43,6 @@ export interface DayState {
   middayCheckinDone?: boolean;
   /** Der Wochenbogen dieses Tages ist schon ausgefüllt. */
   wochenCheckinDone?: boolean;
-  /** Die Frage nach der Herausforderung ist schon beantwortet. */
-  middayChallengeDone?: boolean;
   /** Offene Aufgaben. Ohne offene Aufgaben gibt es nichts zu priorisieren. */
   offeneAufgaben?: number;
   /**
@@ -58,16 +55,14 @@ export interface DayState {
 const MAX_REMINDERS_PER_DAY = 8;
 
 /**
- * Die drei festen Punkte am Nachmittag.
+ * Die zwei festen Punkte am Nachmittag.
  *
  * 14:00, weil ein Einbruch nach dem Mittagessen dann da ist und der Tag noch
- * zu drehen ist. 14:30 für die Herausforderung, damit zwei Fragen nicht in
- * einer Nachricht stehen. 15:00 für die Prioritäten, weil eine Entscheidung
+ * zu drehen ist. 15:00 für die Prioritäten, weil eine Entscheidung
  * über den Rest des Tages vor dem letzten Drittel fallen muss und nicht um 18
  * Uhr, wenn nichts mehr geht.
  */
 const MITTAG_ESSEN = 14 * 60;
-const MITTAG_HERAUSFORDERUNG = 14 * 60 + 30;
 const MITTAG_PRIORITAETEN = 15 * 60;
 
 /**
@@ -177,16 +172,6 @@ export function buildDailyReminders(params: {
       title: "Kurz nach dem Mittag",
       body: "Was gab es zu essen, und wie sind Energie, Konzentration und Sättigung von 1 bis 10?",
       priority: 95,
-    });
-  }
-
-  if (!state.middayChallengeDone && MITTAG_HERAUSFORDERUNG < sleep - 120) {
-    out.push({
-      kind: "midday_challenge",
-      at: formatTime(MITTAG_HERAUSFORDERUNG),
-      title: "Was war bisher das Schwierigste",
-      body: "Sag mir die größte Herausforderung von heute. Ich sag dir, was ich dagegen machen würde.",
-      priority: 88,
     });
   }
 

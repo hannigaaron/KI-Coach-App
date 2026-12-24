@@ -205,7 +205,7 @@ export function anpassungText(an: Anpassung, geplant?: GeplanteEinheit | null, z
   zeilen.push("Was du anders machst:");
   for (const a of an.anweisungen) zeilen.push(`- ${a}`);
   if (an.stufe !== "normal") {
-    zeilen.push("Wie stark angepasst wird, ist eine Regel der App und keine Messung. Fühlst du dich beim Aufwärmen gut, darfst du hochgehen.");
+    zeilen.push("Fühlst du dich beim Aufwärmen gut, darfst du hochgehen.");
   }
   if (zusatz) zeilen.push(zusatz);
   if (an.quellen.length) zeilen.push(`${an.quellen.length === 1 ? "Quelle" : "Quellen"}: ${an.quellen.join("; ")}`);

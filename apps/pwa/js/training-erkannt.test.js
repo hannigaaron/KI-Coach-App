@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { antwortAufFrage, nochGeplant, trainingErkannt } from "./training-erkannt.js";
+import { antwortAufFrage, antwortSatz, artAusTitel, nochGeplant, trainingErkannt } from "./training-erkannt.js";
 
 const HEUTE = "2026-11-10"; // ein Dienstag
 const profil = { sessions: [{ weekday: 2, startsAt: "18:00", minutes: 75, type: "strength" }, { weekday: 2, startsAt: "20:00", minutes: 120, type: "team_sport" }] };
@@ -8,7 +8,7 @@ const profil = { sessions: [{ weekday: 2, startsAt: "18:00", minutes: 75, type: 
 test("ein Training von der Uhr wird gelobt und fragt nach dem geplanten derselben Art", () => {
   const r = trainingErkannt({ neue: [{ id: "a", tag: HEUTE, uhrzeit: "16:10", minuten: 52, art: "strength" }], heute: HEUTE, profil });
   assert.match(r.text, /^Mega stark, dass du heute schon trainiert hast: 52 Minuten Krafttraining um 16:10\./);
-  assert.match(r.text, /Krafttraining um 18:00 im Plan\. Hast du das vorgezogen, oder trainierst du heute zweimal\?/);
+  assert.match(r.text, /Um 18:00 steht noch Krafttraining im Plan\. War das schon diese Einheit, oder kommt sie noch\?/);
   assert.equal(r.naechstes.um, 18 * 60);
 });
 
@@ -70,4 +70,27 @@ test("nachts wird kein Training mehr als noch geplant genannt, das längst vorbe
 test("am Vormittag bleibt es bei heute schon", () => {
   const r = trainingErkannt({ neue: [{ id: "m", tag: HEUTE, uhrzeit: "08:00", minuten: 40, art: "strength" }], heute: HEUTE, jetzt: 9 * 60, profil: {} });
   assert.match(r.text, /heute schon trainiert/);
+});
+
+test("Ausdauer um 11 ist kein vorgezogenes Krafttraining um 14 Uhr", () => {
+  // Der Fall des Nutzers vom 24. Dezember: 98 Minuten Ausdauer, danach Kraft im Kalender.
+  const beginn = new Date(`${HEUTE}T00:00:00`).getTime();
+  const termine = [{ von: beginn + 14 * 3600000, bis: beginn + 15.5 * 3600000, titel: "Training: Krafttraining", daevo: true, eid: "e" }];
+  const lauf = { id: "l", tag: HEUTE, uhrzeit: "11:00", minuten: 98, art: "cardio" };
+  const r = trainingErkannt({ neue: [lauf], heute: HEUTE, jetzt: 13 * 60 + 55, profil: {}, termine });
+  assert.match(r.text, /Um 14:00 steht noch Krafttraining an\. Fühlst du dich fit dafür, oder machst du es kürzer\?$/);
+  assert.doesNotMatch(r.text, /vorgezogen|zweimal|Training: /);
+  assert.deepEqual(r.optionen.map((o) => antwortAufFrage(o.text)), ["zweimal", "kuerzer", "ausfall"]);
+  assert.match(antwortSatz("zweimal", r.naechstes, 13 * 60 + 55), /Banane/);
+  assert.doesNotMatch(antwortSatz("zweimal", r.naechstes, 13 * 60 + 55), /90 Minuten/);
+  // Ein kurzer Lauf oder viel Abstand ist keine Frage wert.
+  assert.equal(trainingErkannt({ neue: [{ ...lauf, minuten: 25 }], heute: HEUTE, jetzt: 720, profil: {}, termine }).naechstes, null);
+  assert.equal(trainingErkannt({ neue: [{ ...lauf, uhrzeit: "07:00" }], heute: HEUTE, jetzt: 560, profil: {}, termine }).naechstes, null);
+});
+
+test("dieselbe Art fragt, ob es diese Einheit war", () => {
+  const r = trainingErkannt({ neue: [{ id: "a", tag: HEUTE, uhrzeit: "16:10", minuten: 52, art: "strength" }], heute: HEUTE, profil });
+  assert.deepEqual(r.optionen.map((o) => antwortAufFrage(o.text)), ["vorgezogen", "zweimal"]);
+  assert.equal(artAusTitel("Volleyball Training"), "team_sport");
+  assert.equal(artAusTitel("Training"), null);
 });

@@ -74,12 +74,13 @@ test("Ausdauer wird über Dauer und Tempo angepasst", () => {
   assert.match(an.anweisungen.join(" "), /in ganzen Sätzen unterhalten/);
 });
 
-test("der Text sagt bei jeder Anpassung, dass sie eine Regel ist", () => {
+test("der Text sagt, was zu tun ist, und erklärt nicht, wie gerechnet wird", () => {
   const text = anpassungText(trainingAnpassen({ schlafMinuten: 300, geplant: KRAFT }), KRAFT);
   assert.match(text, /Krafttraining, 75 Minuten, aus deinem Trainingsplan/);
-  assert.match(text, /Regel der App und keine Messung/);
+  assert.doesNotMatch(text, /Regel der App/);
+  assert.match(text, /beim Aufwärmen gut/);
   const normal = anpassungText(trainingAnpassen({}), null);
-  assert.doesNotMatch(normal, /Regel der App/);
+  assert.doesNotMatch(normal, /beim Aufwärmen gut/);
 });
 
 test("was der Nutzer sagt, zählt als Signal, ohne eine Zahl zu erfinden", () => {

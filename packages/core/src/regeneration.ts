@@ -47,6 +47,16 @@ export const ERHOLUNG_STUNDEN: Record<string, number> = {
 /** Ab so vielen Stunden seit dem letzten Reiz ist eine Partie fällig. */
 export const FAELLIG_AB_STUNDEN = 5 * 24;
 
+/** Nach drei Tagen ist jede Partie wieder grün, ausser bei selbst gewähltem langsamem Tempo. Regel des Nutzers. */
+export const ERHOLT_NACH_STUNDEN = 72;
+
+/**
+ * Muskelkater, den der Nutzer auf der Karte angetippt hat, nach Tagen:
+ * am selben Tag rot, dann orange, dann gelbgrün, ab dem dritten Tag wieder
+ * grün. Eine Regel der App, abgestimmt mit dem Nutzer, keine Messung.
+ */
+export const KATER_PROZENT = [10, 38, 74];
+
 /** Wie schnell sich jemand erholt, im Profil wählbar. */
 export type ErholungsTempo = "schnell" | "normal" | "langsam";
 const TEMPO: Record<ErholungsTempo, number> = { schnell: 0.8, normal: 1, langsam: 1.25 };
@@ -71,6 +81,8 @@ export interface RegenPartie {
   bisStunden: number;
   /** Selbst gesetzt statt gerechnet. */
   gefuehl?: "frisch" | "kater";
+  /** Tage, seit Muskelkater angetippt wurde: 0 heute, 1 gestern, 2 vorgestern. */
+  katerTage?: number;
 }
 
 /**
@@ -95,7 +107,7 @@ function last(saetze: number): { tiefe: number; faktor: number } {
 export function regeneration(
   trainings: RegenTraining[],
   jetzt: number,
-  opt: { tempo?: ErholungsTempo; gefuehl?: Record<string, "frisch" | "kater"> } = {},
+  opt: { tempo?: ErholungsTempo; gefuehl?: Record<string, "frisch" | "kater">; kater?: Record<string, number> } = {},
 ): RegenPartie[] {
   const tempo = TEMPO[opt.tempo ?? "normal"] ?? 1;
   const fenster = jetzt - 28 * 86400000;
@@ -109,24 +121,36 @@ export function regeneration(
       if (!(n > 0) || t.zeit > jetzt || t.zeit < fenster) continue;
       if (letzte === null || t.zeit > letzte) letzte = t.zeit;
       const { tiefe, faktor } = last(n);
-      const dauer = basis * faktor * tempo;
+      const roh = basis * faktor * tempo;
+      const dauer = opt.tempo === "langsam" ? roh : Math.min(ERHOLT_NACH_STUNDEN, roh);
       const vergangen = (jetzt - t.zeit) / 3600000;
       const rest = Math.max(0, 1 - vergangen / dauer);
       ermuedung += tiefe * rest;
       if (rest > 0) bis = Math.max(bis, dauer - vergangen);
     }
     const seit = letzte === null ? null : Math.round((jetzt - letzte) / 3600000);
-    const gefuehl = opt.gefuehl?.[id];
+    const katerTage = opt.kater?.[id];
+    const imKater = katerTage !== undefined && katerTage >= 0 && katerTage < KATER_PROZENT.length;
+    const gefuehl = opt.gefuehl?.[id] ?? (imKater ? "kater" : undefined);
     let prozent = letzte === null ? null : Math.round(100 * (1 - Math.min(1, ermuedung)));
     if (gefuehl === "frisch") { prozent = 100; bis = 0; }
-    if (gefuehl === "kater") { prozent = Math.min(prozent ?? 100, 35); bis = Math.max(bis, 24); }
+    if (gefuehl === "kater") {
+      const stufe = imKater ? katerTage : 0;
+      // Der Muskelkater gilt, nicht die Rechnung: sonst bliebe eine Partie am
+      // zweiten Tag rot, nur weil das Training viele Sätze hatte. Kam danach ein
+      // neues Training dazu, zählt das schwächere von beiden.
+      const neuDanach = letzte !== null && jetzt - letzte < stufe * 24 * 3600000;
+      prozent = neuDanach ? Math.min(prozent ?? 100, KATER_PROZENT[stufe]!) : KATER_PROZENT[stufe]!;
+      bis = (KATER_PROZENT.length - stufe) * 24;
+    } else if (prozent === null && katerTage !== undefined) prozent = 100;
     ergebnis.push({
       id,
       prozent,
-      stand: standVon(prozent, seit, gefuehl),
+      stand: gefuehl === "kater" && prozent !== null && prozent >= 60 ? "fast" : standVon(prozent, seit, gefuehl),
       seitStunden: seit,
       bisStunden: Math.round(bis),
       ...(gefuehl ? { gefuehl } : {}),
+      ...(gefuehl === "kater" ? { katerTage: imKater ? katerTage : 0 } : {}),
     });
   }
   return ergebnis;
@@ -156,9 +180,13 @@ const DAUER = (h: number) => (h < 24 ? `${Math.max(1, Math.round(h))} Stunden` :
 /** Ein Satz je Partie, für die Liste unter der Karte und für den Coach. */
 export function regenSatz(p: RegenPartie): string {
   if (p.stand === "keine") return "In den letzten vier Wochen nicht trainiert.";
-  if (p.gefuehl === "kater") return "Du hast Muskelkater angegeben. Heute schonen.";
+  if (p.gefuehl === "kater") {
+    if (!p.katerTage) return "Muskelkater. Heute schonen.";
+    return p.katerTage === 1 ? "Muskelkater seit gestern. Höchstens leicht belasten." : "Muskelkater klingt ab. Leichtes Training geht.";
+  }
   if (p.stand === "muede") return `Erholt sich noch, wieder voll da in ${DAUER(p.bisStunden)}.`;
   if (p.stand === "fast") return `Fast erholt, leichtes Training geht. Voll da in ${DAUER(p.bisStunden)}.`;
+  if (p.seitStunden === null) return "Wieder belastbar.";
   const tage = Math.round((p.seitStunden ?? 0) / 24);
   if (p.stand === "faellig") return `Erholt, der letzte Reiz liegt ${tage} Tage zurück. Wieder dran.`;
   return "Erholt und im Fenster für den nächsten Reiz.";
@@ -174,5 +202,5 @@ export function regenText(partien: RegenPartie[], namen: Record<string, string>)
     ["Fällig, letzter Reiz über fünf Tage her", gruppe("faellig")],
   ].filter(([, l]) => (l as string[]).length).map(([t, l]) => `${t}: ${(l as string[]).join(", ")}`);
   if (!zeilen.length) return "Keine Trainings mit Übungen in den letzten vier Wochen, daevo kann die Regeneration nicht rechnen.";
-  return `Regeneration je Muskel, gerechnet aus dem Trainingsprotokoll, keine Messung:\n${zeilen.join("\n")}`;
+  return `Regeneration je Muskel, aus deinem Trainingsprotokoll:\n${zeilen.join("\n")}`;
 }
