@@ -8,6 +8,7 @@ import { linkHinweis, linksAus } from "./links.js";
 import { AGENT_TOOLS } from "./tools.js";
 import { modellFuer, SONNET } from "./modelle.js";
 import { parseMealOffline } from "./parse-offline.js";
+import { findFood } from "./foods.js";
 import { systemBloecke, type Modus } from "./persona.js";
 import { anhangBlock, ohneKaputteDenkbloecke, type Anhang, type ChatMessage, type CoachProvider, type ContentBlock } from "./provider.js";
 
@@ -1317,7 +1318,7 @@ const ML_PER_UNIT: Array<[RegExp, number]> = [
  */
 const NUMBER_WORDS: Record<string, number> = Object.fromEntries(
   Object.entries({
-    ein: 1, eine: 1, einen: 1, eins: 1,
+    ne: 1, nen: 1, ner: 1, ein: 1, eine: 1, einen: 1, eins: 1,
     zwei: 2, drei: 3, vier: 4, fünf: 5, sechs: 6, sieben: 7,
     acht: 8, neun: 9, zehn: 10, elf: 11, zwölf: 12,
     halben: 0.5, halbe: 0.5, halber: 0.5,
@@ -2858,7 +2859,24 @@ async function regelweg(
     return { text: `Dann ist heute noch alles offen. ${await actions.tagesstandAbrufen()}`, ausgeführt, source: "offline" };
   }
   // "Ich esse kein Fleisch" gilt dauerhaft und gehört ins Gedächtnis, von dort liest es der Essensplan.
-  if (/^ich (esse|mag|trinke|vertrag\w*) (\w+ )?(kein\w*|nicht)\b|\bvertrag\w* ich nicht\b/.test(text) && !/\b(heute|gerade|jetzt|gleich|morgen|mehr|so viel)\b|\?/.test(text)) {
+  // "Eier sind alle" trug ein Ei ein. Gemeint ist die Einkaufsliste.
+  const alle = /^(?:die |der |das |unser\w* |mein\w* )?([a-zäöüß][a-zäöüß ,-]{1,60}?) (?:ist|sind) (?:jetzt |schon |fast )?(?:alle|leer|aufgebraucht|ausgegangen)[.! ]*$/i.exec(nachricht.trim());
+  if (alle) {
+    const posten = alle[1]!.split(/,| und /).map((w) => w.trim().replace(/^(die|der|das) /i, "")).filter(Boolean);
+    if (posten.every((w) => findFood(w))) return { text: await actions.einkaufslisteErgaenzen({ posten }), ausgeführt: ["Einkaufsliste ergänzt"], source: "offline" };
+  }
+  if (/\b(brauche?|mach\w*|goenn\w*)\b.*\b(pause|auszeit|ruhetag)\b/.test(text) && !/\?|\b(minuten|satzpause)\b/.test(text)) {
+    return { text: "Dann nimm sie dir. Ein Ruhetag kostet dich nichts. Eine Sache für heute: zehn Minuten raus an die Luft, ohne Handy.", ausgeführt, source: "offline" };
+  }
+  if (/\b(trainingsplan|plan)\b.*\b(machen|erstellen|bauen|schreiben)\b|\b(mach|erstell|bau|schreib)\w* (mir )?(\w+ )?trainingsplan\b/.test(text) && !/\b(ess\w*|ernaehrung\w*|tag|woche|einkauf\w*|morgen|heute)\b/.test(text)) {
+    return { text: "Ja. Tipp im Menü auf Training und dann auf Plan erstellen. Ein paar Angaben zu Tagen, Geräten und Ziel, danach steht dein Plan für zwölf Wochen.", ausgeführt, source: "offline" };
+  }
+  // Eine Unverträglichkeit ist die wichtigste Angabe überhaupt, ohne KI blieb sie unverstanden.
+  if (/^(ich )?(bin|hab|habe) .*\b(\w*intoleran\w*|\w*unvertraeglich\w*|\w*allergi\w*|zoeliakie|vegetarier\w*|vegetarisch|vegan\w*)\b|^(ich )?(lebe|ernaehre mich|esse) (\w+ )?(vegan|vegetarisch)\b/.test(text) && !/\?|\b(nicht|kein\w*|schwester|bruder|frau|mann|freund\w*|kind\w*)\b/.test(text)) {
+    const antwort = await actions.merken({ text: nachricht.trim(), art: "fakt", wichtigkeit: 5, schlagworte: ["ernährung", "unverträglichkeit"] });
+    return { text: `Notiert, mit höchster Wichtigkeit. Rezepte und Essensplan achten darauf. ${antwort}`, ausgeführt: ["Gemerkt"], source: "offline" };
+  }
+  if (/^(?:ich )?(esse|mag|trinke|vertrag\w*) (\w+ )?(kein\w*|nicht)\b|\bvertrag\w* ich nicht\b/.test(text) && !/\b(heute|gerade|jetzt|gleich|morgen|mehr|so viel)\b|\?/.test(text)) {
     const antwort = await actions.merken({ text: nachricht.trim(), art: "praeferenz", wichtigkeit: 4, schlagworte: [] });
     return { text: `Notiert. ${antwort}`, ausgeführt: ["Gemerkt"], source: "offline" };
   }
@@ -3116,13 +3134,17 @@ async function regelweg(
   // Die Frage nach dem Rest des Tages ist eine andere als die nach einer
   // Mahlzeit. Ein Vorschlag ueber das gesamte Restbudget ist unbrauchbar, wenn
   // danach noch zweimal gegessen wird.
+  if (/\breicht (mein|das|mir|heute)\b.*\b(protein|eiweiss|kalorien)\b|\bhab ich genug (protein|eiweiss)\b/.test(text)) {
+    return { text: nurGefragt(await actions.tagesstandAbrufen(), text), ausgeführt, source: "offline" };
+  }
   if (pattern("heute noch essen", "rest des tages", "restlichen tag", "was passt noch",
     "protein noch voll", "noch voll krieg", "tag zu ende").test(text)) {
     return { text: await actions.tagZuEndePlanen({}), ausgeführt, source: "offline" };
   }
 
   if (pattern("was soll ich essen", "was (soll|kann) ich (\\w+ ){0,3}essen", "vorschlag", "kühlschrank", "kochen", "rezept").test(text)) {
-    return { text: await actions.mahlzeitVorschlagen(), ausgeführt, source: "offline" };
+    // Um 14 Uhr nach heute Abend gefragt, kam das Mittagessen.
+    return { text: await actions.mahlzeitVorschlagen(/\babend\w*\b/.test(text) ? "abendessen" : undefined), ausgeführt, source: "offline" };
   }
 
   // Nur Fragen nach dem eigenen Tag. "wie viel" und "stand" allein trafen im
@@ -3178,7 +3200,7 @@ async function regelweg(
     const ziel = /abnehmen/.test(text) ? "abnehmen" : "Muskelaufbau";
     return { text: `Soll ich dein Ziel umstellen? Dann sag: mein Ziel ist jetzt ${ziel}.`, ausgeführt, source: "offline" };
   }
-  if (pattern("zielgewicht", "wunschgewicht").test(text) || /\b(will|moechte|wuerde)\b.*\b\d{2,3}([.,]\d)?\s*(kg|kilo)\b.*\bwiegen\b/.test(text)) {
+  if (pattern("zielgewicht", "wunschgewicht").test(text) || /\b(will|moechte|wuerde)\b.*\b\d{2,3}([.,]\d)?\s*(kg|kilo)\b.*\b(wiegen|runter|hoch|kommen|schaffen)\b/.test(text)) {
     return {
       text: "Ein Zielgewicht als Zahl führt daevo nicht. Gerechnet wird mit deinem Ziel, also abnehmen, halten oder aufbauen, " +
         "und mit deinem aktuellen Gewicht. Das Ziel stellst du im Profil um, dann passen sich Kalorien und Makros an.",
@@ -3705,7 +3727,7 @@ function dauerAus(roh: string): number | null {
   // "Vor 60 Minuten trainiert" sagt, wann es war, und nicht, wie lange.
   const text = roh.replace(/\bvor (?:etwa |ca |rund |gut |knapp )?[\w,.]+ (?:stunden?|std|h|minuten?|min)\b/g, " ");
   const zahl = "(\\d+(?:[.,]\\d+)?|" + Object.keys(NUMBER_WORDS).join("|") + ")";
-  const stunden = new RegExp(`${zahl}\\s*(stunden|stunde|std|h)\\b`).exec(text);
+  const stunden = new RegExp(`${zahl}\\s*(?:gute|knappe|ganze|volle|gut|knapp)?\\s*(stunden|stunde|std|h)\\b`).exec(text);
   if (stunden) {
     const wert = parseAmount(stunden[1]);
     if (wert !== null && wert > 0 && wert <= 12) return Math.round(wert * 60);

@@ -1,6 +1,6 @@
 import { mikroFuer, type FoodEntry } from "@daevo/core";
 import { findFood, findFoodVertippt, normalize, PACKUNG_G } from "./foods.js";
-import { KONTEXT_PORTION } from "./foods-mehr.js";
+import { KONTEXT_PORTION, STUECK_G } from "./foods-mehr.js";
 import { zahlenGlaetten } from "./verstehen.js";
 
 // Zahl, dann optional ein Beiwort wie "gehäuft", dann die Einheit. Das
@@ -51,7 +51,7 @@ const LOEFFEL = new Set(["el", "essloeffel", "tl", "teeloeffel"]);
 // "einen Teelöffel" ist dieselbe Angabe wie "1 Teelöffel". Spracherkennung
 // schreibt kleine Zahlen meist als Wort.
 const ZAHLWORT: Record<string, string> = {
-  ein: "1", eine: "1", einen: "1", einem: "1", einer: "1",
+  ne: "1", nen: "1", ner: "1", ein: "1", eine: "1", einen: "1", einem: "1", einer: "1",
   zwei: "2", drei: "3", vier: "4", fuenf: "5", sechs: "6", sieben: "7", acht: "8", neun: "9", zehn: "10", elf: "11", zwoelf: "12", halben: "0.5", halbe: "0.5", halber: "0.5", halbes: "0.5", halbem: "0.5",
 };
 
@@ -90,10 +90,19 @@ export function parseMealOffline(roh: string): { entries: FoodEntry[]; unresolve
   // Posten ohne Menge heraus.
   const chunks = text
     .replace(/d(ö|oe)ner mit (hähnchen|haehnchen|hühnchen|huehnchen|huhn|chicken|geflügel|gefluegel|pute)/gi, "Hähnchendöner")
+    // "Sushi, so 12 Stück": die Zahl gehört zu dem, was davor steht.
+    .replace(/([a-zäöüß]{3,})\s*,\s*(?:so |etwa |ca\.? |circa |ungefähr |vielleicht )*(\d+|zwei|drei|vier|fünf|sechs|acht|zehn|zwölf)\s*(stück|stücke|scheiben)(?=\s*(?:[,.!]|$))/gi, "$2 $3 $1")
+    // "250 g Nudeln mit Bolognese": die Soße, nicht noch ein ganzer Teller Spaghetti Bolognese.
+    .replace(/(\d+\s*(?:g|gramm)\s+(?:nudeln|spaghetti|pasta|penne)) mit bolognese\b/gi, "$1 mit Bolognesesoße")
+    .replace(/\braclette\b(?=.*\bkäse\b)/gi, " ")
     // Der Belag steckt schon in den Werten des belegten Brötchens.
     .replace(/\bbelegte[sn]? (brötchen|semmeln?) mit [a-zäöüß]+/gi, "belegtes $1")
     // "Eine Pizza Salami halb": das halb steht hinten und gilt trotzdem.
     .replace(/(?<![\wäöüß])(?:einen?|ne|nen|1)\s+([a-zäöüß]+(?:\s+[a-zäöüß]+)?)\s+halb(?=\s*(?:[,.!]|$|gegessen))/gi, "halbe $1")
+    // "Drei Rühreier" sind drei Eier und nicht drei Portionen.
+    .replace(/\b(\d+|zwei|drei|vier|fünf|sechs) (?:Rühreier|Spiegeleier)\b/gi, "$1 Eier")
+    // Die Bowl ist die Schüssel, gezählt wird, was drin ist.
+    .replace(/(?:\bmir\s+)?(?<![\wäöüß])(?:einen?|ne|nen)\s+(?:\w+\s+)?bowl\s+(?:mit|aus)\s+/gi, " ")
     // "Rührei aus 3 Eiern" waren vier Eier, "Wrap mit Hähnchen" zählte das Fleisch doppelt.
     .replace(/(?:\beine?n?\s+)?\b(?:Rührei(?:er)?|Spiegeleier?|Omelette?)\s+(?:aus|mit|von)\s+(\d+|zwei|drei|vier|fünf|sechs)\s+Eiern?\b/gi, "$1 Eier")
     .replace(/\bwraps? mit (?:hähnchen|haehnchen|hühnchen|huehnchen|huhn|chicken|pute)\b/gi, "Hähnchen Wrap")
@@ -113,7 +122,9 @@ export function parseMealOffline(roh: string): { entries: FoodEntry[]; unresolve
     }
     // "Zwei Stücke Pizza" waren zwei ganze Pizzen, 1904 kcal. Ein Stück ist ein Achtel.
     const stueckG = food.pieceG && food.key.startsWith("pizza") && /\b(st(ü|ue)cke?|ecken?|slices?)\b/i.test(chunk) ? food.pieceG / 8 : food.pieceG;
-    const menge = extractGrams(chunk, stueckG, food.handvollG, food.glasG, PACKUNG_G[food.key], TROCKEN.has(food.key));
+    // "10 Mandeln" waren zehn Portionen, 300 g. Gezählt wird das Stück, die Portion gilt nur ohne Zahl.
+    const einzeln = /\d/.test(mengenText(chunk)) ? STUECK_G[food.key] : undefined;
+    const menge = extractGrams(chunk, einzeln ?? stueckG, food.handvollG, food.glasG, PACKUNG_G[food.key], TROCKEN.has(food.key));
     if (menge === null) {
       unresolved.push(chunk);
       continue;
@@ -169,11 +180,13 @@ function ohneKommas(chunk: string): string[] {
 // Wörter, die eine Bitte tragen und kein Lebensmittel. "Makros und
 // Nährwerte bitte" am Ende eines diktierten Satzes stand sonst als offener
 // Posten da, und die Antwort fragte nach der Menge von "Nährwerte bitte".
-const BITTE = new Set(["makros", "makro", "naehrwerte", "naehrwert", "kalorien", "kcal", "bitte", "danke", "und", "die", "mir", "gib", "sag", "zeig", "alle", "auch", "ich", "hab", "habe", "hatte", "wir", "haben", "gegessen", "getrunken", "heute", "also", "am", "essen", "gerade", "gefruehstueckt", "fruehstueck", "mittag", "mittagessen", "abendessen", "dass", "das", "war", "waren"]);
+const BITTE = new Set(["vergessen", "einzutragen", "eintragen", "nachtragen", "zum", "mir", "beim", "makros", "makro", "naehrwerte", "naehrwert", "kalorien", "kcal", "bitte", "danke", "und", "die", "mir", "gib", "sag", "zeig", "alle", "auch", "ich", "hab", "habe", "hatte", "wir", "haben", "gegessen", "getrunken", "heute", "also", "am", "essen", "gerade", "gefruehstueckt", "fruehstueck", "mittag", "mittagessen", "abendessen", "dass", "das", "war", "waren"]);
 
 /** Ein Teil ohne Zahl, der nur aus Wörtern einer Bitte besteht. */
 function istBitte(chunk: string): boolean {
   const woerter = normalize(chunk).split(" ").filter(Boolean);
+  // Wo und mit wem ist kein Posten: "zum Mittag war ich", "Kollegen beim Italiener".
+  if (!/\d/.test(chunk) && !findFood(chunk) && /\b(italiener|chinese|grieche|bäcker|restaurant|kantine|mensa|büro|kolleg\w*|freunde?n?|kunden?|familie|eltern)\b/i.test(chunk)) return true;
   if (/^(mein|dein|unser)\w*\s+[a-zäöüß]+$/i.test(chunk.trim()) && !findFood(chunk)) return true;
   return woerter.length > 0 && !/\d/.test(chunk) && woerter.every((w) => BITTE.has(w));
 }

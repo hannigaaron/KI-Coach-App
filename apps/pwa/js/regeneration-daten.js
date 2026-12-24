@@ -82,6 +82,15 @@ export function katerUmschalten(settings, partien, heute) {
   return { ...settings, muskelkater, regenGefuehl: { datum: heute, werte }, katerGefragt: heute };
 }
 
+/** Partien aus "Muskelkater in den Beinen". Leer, wenn keine genannt ist oder er vorbei ist. */
+export function katerAusSatz(satz) {
+  const t = String(satz || "").toLowerCase();
+  if (!/muskelkater/.test(t) || /\b(kein\w*|nicht mehr|weg|vorbei)\b/.test(t)) return [];
+  const WORTE = [[/\bbein|oberschenkel/, ["quadrizeps", "beinbeuger"]], [/\bpo\b|gesäß|hintern/, ["gesaess"]], [/wade/, ["waden"]], [/brust/, ["brust"]], [/schulter/, ["schulter_vorn", "schulter_seite", "schulter_hinten"]],
+    [/unter\w* rücken/, ["unterer_ruecken"]], [/(?<!unter\w* )rücken|\blat\b/, ["oberer_ruecken", "lat"]], [/bizeps|\barme?n?\b/, ["bizeps"]], [/trizeps|\barme?n?\b/, ["trizeps"]], [/bauch|core/, ["bauch"]], [/nacken|trapez/, ["trapez"]]];
+  return [...new Set(WORTE.filter(([re]) => re.test(t)).flatMap(([, ids]) => ids))];
+}
+
 /** Gab es an diesem Tag Krafttraining, aus dem Protokoll oder dem Tag? */
 export function kraftAmTag(store, tag) {
   const log = store.getSettings().trainingslog;
