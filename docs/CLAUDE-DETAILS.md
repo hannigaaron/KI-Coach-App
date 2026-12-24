@@ -7117,3 +7117,60 @@ Dezember 2026, auf Wunsch des Nutzers: sind zwei Nächte in Folge schlechter als
 Zwei Wege. Ist die App offen oder wird sie geöffnet, rechnet sie nach jedem Abgleich mit Health und schreibt den Hinweis in den Chat: "Ich habe deinen Schlaf analysiert", "Ich glaube, es liegt daran", "Probier mal", einmal je letzter Nacht. Ist sie zu, weckt iOS `SchlafWache.swift` über die Hintergrundlieferung für Schlaf. Dort steht jetzt `zweiSchlechte`: dieselbe Regel in Swift, auf den Schlafminuten aus Health. Trifft sie zu, kommt statt "Deine Nacht ist da" die Mitteilung "Ich habe deinen Schlaf analysiert" (Art `schlafanalyse`), nie beide. Ein Tipp öffnet den Chat, `impulsOeffnen` rechnet die Ursache und schreibt sie hinein.
 
 Die Mitteilung trägt die Ursache nicht. Essen und Training der Abende liegen nur in der Web Ansicht, der Hintergrundlauf in Swift sieht sie nicht, und eine zweite Rechnung dort liefe nach drei Monaten anders. Deshalb kommt die Ursache beim Tipp. Weil Swift und Kern dieselbe Schwelle getrennt führen, antwortet die App auf den Tipp auch dann, wenn sie anders rechnet und nichts findet. Ungeprüft: das Swift ist nicht kompiliert, ob iOS die App in der Nacht weckt, entscheidet iOS, und ob "Schlaf" in Health die Phasen so zählt wie `schlafMinuten` in der Web Ansicht (alles außer Wach und im Bett) ist nicht verglichen.
+
+## Die Website daevo.de
+
+`landing/`, eine Seite ohne Bauschritt, gehostet bei Netlify. Hochgeladen wird
+der ganze Ordner `landing`, nicht nur `index.html`: Bilder, Schriften und Film
+liegen daneben. Die Schriften kommen vom eigenen Server, keine Anfrage an Google.
+
+Umbau vom 23. Dezember 2026, Auftrag "mach daraus eine 10 von 10":
+
+- **Keine Bühne hält den Besucher fest.** Vorher sperrte jede Bühne, die von
+  selbst lief, das Scrollen, das Telefon über acht Sekunden lang. Nur der erste
+  Wisch im Einstieg spielt noch einen festen Ablauf, das hat der Betreiber so gewollt.
+- Der Einstieg sagt den Nutzen ("Sag es einfach. daevo macht es."), die Wortmarke
+  bleibt groß darüber.
+- Film und vier echte Bildschirme direkt nach dem Einstieg.
+- Eine Stufe statt Plus und Pro, 3 Tage statt 7, Fragen, Leiste mit Knopf auf dem Handy.
+- Was nur die iPhone App kann, trägt die Marke "in Vorbereitung".
+
+Die Zahlen (63 Werkzeuge, 165 Übungen, 77 Rezepte, 30 Fragen) stehen fest im HTML.
+Wer Preis oder Testphase ändert, ändert sie auch dort. Ein Test in `kauf.test.js`
+vergleicht die Testtage.
+
+## Der Werbefilm
+
+`tools/spot`, nur Code: keine Samples, kein Dienst, keine Generatoren. Fünf Filme,
+jeder quer und hoch.
+
+| Film | Stück | Länge | Inhalt |
+|---|---|---|---|
+| `satz` | 96 Schläge, ruhig | 30 s | Ein Satz, eingetragen. Läuft auf der Website |
+| `zeit` | House, 126 | 43 s | Keine Zeit war gestern |
+| `montag` | Hip-Hop, 100 | 37 s | Gegen das Aufschieben, ein Tag mit Uhrzeiten |
+| `apps` | Drum and Bass, 174 | 46 s | Fünf Apps, eine reicht, vier Probleme mit Antwort |
+| `balance` | Klavier, 84 | 30 s | Was kommt bei dir zu kurz |
+
+`kern.js` trägt, was alle teilen: Kurven, das d aus Punkten, das Telefon, die
+Schrift, das Netz, den Schluss mit Wortmarke. Jeder Film ist eine eigene Datei und
+ruft `spielen(dauer, zeige)` auf, `zeige(t)` stellt jedes Bild her. Die Musik steht
+in `stuecke.mjs` und spielt auf den Instrumenten aus `klang.mjs`, nur `satz` hat
+noch `ton.mjs`. Bild und Musik rechnen in Schlägen: wer eine Szene verschiebt,
+verschiebt sie in beiden Dateien. Die Bildschirme sind Aufnahmen der Demo mit den
+Daten der erfundenen Person.
+
+```bash
+npm run build:demo
+node tools/spot/aufnehmen.cjs                  # Bildschirme nach tools/spot/app
+tools/spot/blick.sh zeit 126 5 17 36           # Kontaktbogen, Zeiten in Schlägen
+node tools/spot/stuecke.mjs zeit               # Musik neu, nach einer Änderung am Ton
+tools/spot/bauen.sh zeit                       # beide Formate, Bild und Ton
+node tools/spot/bilder.cjs                     # fünfzehn Bilder für Instagram, 1080 x 1350
+```
+
+`aufnehmen.cjs antworten` nimmt nur die zwei Chat Antworten für `apps` neu auf, `DEMO=<Ordner>` nimmt sie aus einem anderen Build.
+
+Im Hochformat bleibt der Text unter den oberen elf Prozent und die Adresse über dem
+unteren Fünftel, weil Instagram und TikTok dort ihre Knöpfe zeigen. Nur `satz` schreibt
+in `landing/video`, die grossen Fassungen liegen in `tools/spot/aus` und nicht im Repo.
