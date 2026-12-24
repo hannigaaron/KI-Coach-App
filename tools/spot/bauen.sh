@@ -1,5 +1,6 @@
 #!/bin/sh
 # Rechnet einen Film, Bild und Ton, nach tools/spot/aus: bauen.sh <film>
+# ARTEN=hoch rechnet nur hochkant, so die Anzeigen aus format.js
 # satz (der erste, auch für die Website), zeit, montag, apps, balance
 # Vorher: npm run build:demo und node tools/spot/aufnehmen.cjs
 set -e
@@ -9,13 +10,13 @@ if [ "$f" = satz ]; then
   [ -f aus/ton-satz.wav ] || node ton.mjs
   ton="treble=g=2.5:f=5000,loudnorm=I=-15.2:TP=-1.2:LRA=9"
 else
-  [ -f "aus/ton-$f.wav" ] || { grep -q "^  $f()" stuecke2.mjs && node stuecke2.mjs "$f" || node stuecke.mjs "$f"; }
+  [ -f "aus/ton-$f.wav" ] || { grep -q "^  $f:" stuecke3.mjs && node stuecke3.mjs "$f"; } || { grep -q "^  $f()" stuecke2.mjs && node stuecke2.mjs "$f" || node stuecke.mjs "$f"; }
   # Auf -14 LUFS mit fester Verstärkung: ein regelnder Pegel würde den Unterschied vor und nach dem Einsatz wegbügeln
   hell="treble=g=3:f=4500"
   ist=$(ffmpeg -hide_banner -nostats -i "aus/ton-$f.wav" -af "$hell,ebur128" -f null - 2>&1 | awk '/I:/{v=$2} END{print v}')
   ton="$hell,volume=$(node -p "(-14 - ($ist)).toFixed(2)")dB,alimiter=limit=0.86:level=false:attack=2:release=60"
 fi
-for art in quer hoch; do
+for art in ${ARTEN:-quer hoch}; do
   node rechnen.cjs "$f" $art
   # Feines Korn gegen Streifen in den dunklen Verläufen
   ffmpeg -loglevel error -y -f concat -i "aus/$f-$art.txt" -i "aus/ton-$f.wav" -shortest \
