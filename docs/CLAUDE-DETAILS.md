@@ -2411,6 +2411,14 @@ keinen Vergleich, nur den Plan.
 Ungeprüft: der Tipp auf die Mitteilung am Gerät. Im Browser geprüft sind
 Blatt und Woche in beiden Modi.
 
+Dezember 2026: der Nutzer fragte, warum die vorletzte Nacht dasteht. Die letzte
+war noch nicht in Apple Health, und der Schnitt aus einer einzigen Nacht sah aus
+wie die letzte. Jetzt steht zuerst die letzte Nacht da oder "Noch nicht da", die
+Balken heissen nach dem Tag des Aufwachens, der letzte "Heute", einen Schnitt gibt
+es ab drei Nächten. Der Check-in liest Health vorher neu, und eine Nacht, die
+später kommt, erscheint im offenen Blatt. In `GesundheitPlugin.swift` zählt Schlaf,
+der nach 18 Uhr endet, zum nächsten Morgen (`nachtTag`, nicht kompiliert).
+
 ### Schlafbedarf für heute Nacht
 
 `schlafbedarf` in `schlafplan.ts`, angezeigt in `schlafWocheHtml` unter dem

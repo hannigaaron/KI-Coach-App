@@ -343,7 +343,7 @@ export function morgenStarten({ store, heute, melde, gespeichert, tagesbriefing,
     // das Briefing von heute Morgen.
     if (modus === "morgen" && kalenderFrisch) {
       knopf.disabled = true;
-      knopf.textContent = "Kalender wird gelesen";
+      knopf.textContent = "Einen Moment";
       await Promise.race([kalenderFrisch().catch(() => {}), new Promise((ok) => setTimeout(ok, 4000))]);
     }
     // Der Schlaf der letzten Nächte steht morgens direkt unter dem Ergebnis:

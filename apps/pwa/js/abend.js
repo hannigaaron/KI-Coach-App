@@ -81,7 +81,9 @@ export function schlafWocheFuer(store, heute) {
     const randMorgen = randMitKalender(profil, morgen, termine);
     const geplantMin = schlafDauer(randAbend.sleepTime, randMorgen.wakeTime);
     const stand = abendStand(store, abend);
-    const health = store.getDay(morgen).gesundheit?.schlafMinuten;
+    const g = store.getDay(morgen).gesundheit;
+    // Manche Uhren liefern nur die Phasen und keine Summe.
+    const health = g?.schlafMinuten ?? (g?.nacht ? (g.nacht.tiefMin || 0) + (g.nacht.remMin || 0) + (g.nacht.kernMin || 0) : null);
     const morgenCheck = (store.getDay(morgen).checkins || []).find((c) => c.kind === "morning" && c.morgen);
     let tatsaechlichMin = null, quelle = null;
     if (health !== null && health !== undefined && Number(health) > 0) { tatsaechlichMin = Number(health); quelle = "health"; }
@@ -122,27 +124,34 @@ export function abendHtml(plan, stand) {
     ${stand.zuBett ? `<p class="ab-bett">Ins Bett um ${esc(stand.zuBett)}. Gute Nacht.</p>` : ""}`;
 }
 
-/** Der Schlaf der letzten sieben Nächte, unter dem Morgen Check-in. */
+/**
+ * Der Schlaf unter dem Morgen Check-in. Zuerst die letzte Nacht, denn danach
+ * wurde gerade gefragt. Fehlt sie, steht das da. Vorher stand an ihrer Stelle
+ * der Schnitt der Woche, und mit nur einer gemessenen Nacht war das die
+ * vorletzte. Jede Nacht heisst nach dem Tag des Aufwachens, wie auf der
+ * Schlafseite. Einen Schnitt gibt es ab drei gemessenen Nächten.
+ */
 export function schlafWocheHtml(w) {
   if (!w || !w.naechte.length) return "";
+  const letzte = w.naechte[w.naechte.length - 1];
   const hoechst = Math.max(...w.naechte.map((n) => Math.max(n.geplantMin, n.tatsaechlichMin || 0)), 1);
-  const wt = (tag) => ["So", "Mo", "Di", "Mi", "Do", "Fr", "Sa"][new Date(`${tag}T12:00:00`).getDay()];
-  const balken = w.naechte.map((n) => `<div class="sw-nacht" title="${esc(wt(n.tag))}">
+  const wt = (n) => (n === letzte ? "Heute" : ["So", "Mo", "Di", "Mi", "Do", "Fr", "Sa"][new Date(`${tagPlus(n.tag, 1)}T12:00:00`).getDay()]);
+  const balken = w.naechte.map((n) => `<div class="sw-nacht${n === letzte ? " heute" : ""}">
       <div class="sw-saeule"><i class="sw-plan" style="height:${Math.round(n.geplantMin / hoechst * 100)}%"></i>${n.tatsaechlichMin !== null ? `<i class="sw-ist" style="height:${Math.round(n.tatsaechlichMin / hoechst * 100)}%"></i>` : ""}</div>
-      <small>${esc(wt(n.tag))}</small></div>`).join("");
+      <small>${esc(wt(n))}</small></div>`).join("");
   const nurApp = w.gemessen && w.naechte.every((n) => n.quelle !== "health");
-  const diff = w.abweichung;
-  return `<section class="sw">
-      <h3 class="mg-titel">Dein Schlaf, letzte 7 Nächte</h3>
-      <div class="sw-zahlen">
-        <div><b>${esc(stundenText(w.geplantSchnitt))}</b><span>vorgenommen, im Schnitt</span></div>
-        <div><b>${w.tatsaechlichSchnitt !== null ? esc(stundenText(w.tatsaechlichSchnitt)) : "keine Angabe"}</b><span>${nurApp ? "im Bett, aus der App" : "geschlafen"}${w.gemessen ? `, ${w.gemessen} von 7 Nächten` : ""}</span></div>
-      </div>
-      ${diff !== null ? `<p class="sw-diff${diff < -15 ? " minus" : ""}">${diff < 0 ? `${esc(stundenText(-diff))} weniger als geplant, je Nacht` : diff > 0 ? `${esc(stundenText(diff))} mehr als geplant, je Nacht` : "Genau wie geplant"}</p>` : ""}
+  const da = letzte.tatsaechlichMin !== null;
+  const diff = w.gemessen >= 3 ? w.abweichung : null;
+  return `<section class="sw" id="schlafWocheFeld">
+      <h3 class="mg-titel">Letzte Nacht</h3>
+      ${da
+        ? `<div class="sw-zahlen"><div><b>${esc(stundenText(letzte.tatsaechlichMin))}</b><span>${letzte.quelle === "app" ? "im Bett" : "geschlafen"}</span></div><div><b>${esc(stundenText(letzte.geplantMin))}</b><span>geplant</span></div></div>`
+        : `<p class="sw-fehlt"><b>Noch nicht da.</b> Öffne kurz die App deiner Uhr, dann kommt sie nach.</p>`}
       <div class="sw-balken" aria-hidden="true">${balken}</div>
-      <p class="sw-legende"><i class="sw-plan"></i>vorgenommen <i class="sw-ist"></i>${nurApp ? "im Bett" : "geschlafen"}</p>
-      ${w.bedarf ? `<div class="sw-bedarf"><b>${esc(stundenText(w.bedarf.bedarfMin))}</b><span>Schlafbedarf heute Nacht, ins Bett um ${esc(w.bedarf.schlafenszeit)}</span></div><p class="sw-diff">${esc(w.bedarf.satz)}</p>` : ""}
-      <p class="sw-tipp"><b>Für heute Abend:</b> ${esc(w.tipp)}</p>
+      <p class="sw-legende"><i class="sw-plan"></i>geplant <i class="sw-ist"></i>${nurApp ? "im Bett" : "geschlafen"}</p>
+      ${diff !== null ? `<p class="sw-diff${diff < -15 ? " minus" : ""}">Im Schnitt ${esc(stundenText(w.tatsaechlichSchnitt))}, ${diff < 0 ? `${esc(stundenText(-diff))} weniger als geplant` : diff > 0 ? `${esc(stundenText(diff))} mehr als geplant` : "genau wie geplant"}</p>` : ""}
+      ${w.bedarf ? `<div class="sw-bedarf"><b>${esc(w.bedarf.schlafenszeit)}</b><span>ins Bett, für ${esc(stundenText(w.bedarf.bedarfMin))} Schlaf</span></div>` : ""}
+      ${w.gemessen >= 3 ? `<p class="sw-tipp">${esc(w.tipp)}</p>` : ""}
     </section>`;
 }
 

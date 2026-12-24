@@ -8445,6 +8445,9 @@ async function healthNativ() {
   try {
     const bericht = await healthkitAbgleichen({ aufruf: nativAufruf, store, heute: todayIso() });
     if (bericht.tage || bericht.trainings || bericht.mahlzeiten || bericht.uebersprungen) refreshAll();
+    // Steht das Ergebnis des Morgens noch offen, erscheint die Nacht dort.
+    const feld = document.getElementById("schlafWocheFeld");
+    if (feld) feld.outerHTML = schlafWocheHtml(schlafWocheFuer(store, todayIso()));
     if (bericht.neueTrainings?.length) await trainingVonDerUhr(bericht.neueTrainings);
     try { await schlafHinweisSenden(); } catch (e) { console.error(e); }
   } catch {
@@ -8873,10 +8876,11 @@ const morgen = morgenStarten({
   gespeichert: (r) => { refreshAll(); mitteilungenNativ(); morgenShow(r); },
   tagesbriefing: () => { try { return tagesbriefingFuer("morgen"); } catch { return null; } },
   schlafWoche: () => { try { return schlafWocheHtml(schlafWocheFuer(store, todayIso())); } catch { return ""; } },
+  // Auch die Nacht: die Uhr überträgt sie oft erst kurz vor dem Check-in.
   kalenderFrisch: async () => {
+    const nacht = healthNativ();
     const s = store.getSettings();
-    if (!s.appleKalender && !kalenderAbos(s).length) return;
-    await kalenderAbgleichen({ zwang: true });
+    await Promise.all([nacht, s.appleKalender || kalenderAbos(s).length ? kalenderAbgleichen({ zwang: true }) : null]);
   },
 });
 

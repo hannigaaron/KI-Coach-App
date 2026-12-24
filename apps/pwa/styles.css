@@ -6212,3 +6212,8 @@ button.kz-haken::after { content: ""; position: absolute; inset: -12px; }
 .kz-text button.essen-tauschen::after { content: ""; position: absolute; inset: -11px -9px; }
 .tr-legende span { white-space: nowrap; }
 @media (max-width: 359px) { .kz-art { display: none; } .tr-legende { gap: 10px 14px; font-size: 13px; } }
+
+/* Ergebnis am Morgen: Luft um den Knopf, die letzte Nacht hebt sich ab. */
+.mg-show { margin: var(--s-5) 0 0; }
+.sw-fehlt { margin: var(--s-2) 0 0; color: var(--muted); line-height: 1.45; } .sw-fehlt b { color: var(--text); font-weight: 600; }
+.sw-nacht.heute small { color: var(--text); font-weight: 600; }
