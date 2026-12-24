@@ -24,7 +24,7 @@ fs.mkdirSync(AUS, { recursive: true });
     await p.addInitScript(([o, svg]) => { window.ORTE = o; window.BLOCK = o.block; window.ORBS = o.orbs; window.WORTMARKE = svg; }, [orte, fs.readFileSync(path.join(WURZEL, "apps/pwa/brand/daevo-wordmark.svg"), "utf8").replace(/<title>.*?<\/title>/, "").replace(/ width="\d+"/, "")]);
     await p.goto(`http://localhost:${server.address().port}/tools/spot/film.html?film=${film}`);
     await p.evaluate(() => window.bereitZumBild);
-    if (CTA) await p.evaluate(([alt, neu]) => { window.KNOPF = [...document.querySelectorAll("span")].find((e) => !e.children.length && alt.includes(e.textContent)); KNOPF.textContent = neu; }, [ALT, CTA]);
+    if (CTA) await p.evaluate(([alt, neu]) => { /* format.js bringt einen eigenen Knopf mit, der steht zuletzt */ window.KNOPF = [...document.querySelectorAll("#buehne span")].sort((a, b) => Number(!!b.closest("#ende")) - Number(!!a.closest("#ende"))).filter((e) => !e.children.length && alt.includes(e.textContent)).pop(); if (window.KNOPF) KNOPF.textContent = neu; }, [ALT, CTA]);
     return p;
   };
   if (punkte.length) {
