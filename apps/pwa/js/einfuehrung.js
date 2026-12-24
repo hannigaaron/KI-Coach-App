@@ -16,7 +16,7 @@
 export const EINFUEHRUNG_SCHRITTE = [
   { ansicht: "assistant", ziel: "orb", text: "Das ist daevo. Tipp auf den Kreis und sprich, ich höre zu.", textOben: true },
   { ansicht: "assistant", ziel: "btnMic", text: "Hier diktierst du. Was du sagst, geht als Nachricht an daevo.", rund: true },
-  { ansicht: "assistant", ziel: "btnAnhang", text: "Mit dem Plus fotografierst du Essen oder Etiketten, leerst deinen Kopf oder sprichst freihändig.", rund: true },
+  { ansicht: "assistant", ziel: "btnAnhang", text: "Mit dem Plus fotografierst du Essen oder Etiketten, schickst PDFs oder leerst deinen Kopf.", rund: true },
   { ansicht: "assistant", ziel: "btnGespraeche", text: "Hier liegen deine Gespräche, nach Themen sortiert und durchsuchbar.", rund: true },
   { ansicht: "assistant", ziel: "btnMenu", text: "Das Menü hat vier Bereiche: Ernährung, Training, Alltag und Fortschritt. Die wichtigsten Seiten zeige ich dir jetzt.", rund: true },
   { ansicht: "heute", ziel: "ringKcal", text: "Heute: dein Tagesziel und wie viel davon noch offen ist." },
@@ -28,7 +28,7 @@ export const EINFUEHRUNG_SCHRITTE = [
   { ansicht: "tag", ziel: "aufgabenHeute", text: "Dein Tag: Aufgaben in einer sinnvollen Reihenfolge, passend zu deinem Kalender." },
   { ansicht: "balance", ziel: "balanceNetz", text: "Das Balance Board zeigt dir, womit du deine Zeit tatsächlich verbringst, im Vergleich zu dem, was du dir vorgenommen hast." },
   { ansicht: "bericht", ziel: "berichtWerte", text: "Der Bericht fasst deine Wochen in Zahlen zusammen, zum Ansehen und Weitergeben." },
-  { ansicht: "profil", ziel: "pTarget", text: "Im Profil änderst du Ziele, Gewicht und Einstellungen. Die Einführung findest du dort auch wieder." },
+  { ansicht: "profil", ziel: "pfKacheln", text: "Im Profil änderst du Ziele, Gewicht und Einstellungen. Die Einführung findest du dort auch wieder." },
   { ansicht: "assistant", ziel: "chatInput", text: "Das war es. Sag oder schreib daevo einfach, was du gegessen hast." },
 ];
 
