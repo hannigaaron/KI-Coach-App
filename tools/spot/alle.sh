@@ -1,0 +1,3 @@
+#!/bin/sh
+# Rechnet mehrere Filme nacheinander: alle.sh hunger kater ...
+cd "$(dirname "$0")"; for f in "$@"; do ./bauen.sh "$f" && echo "fertig $f $(date +%H:%M)"; done

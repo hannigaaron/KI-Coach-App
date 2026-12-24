@@ -1,0 +1,4 @@
+/* Die Marke Personal Coach Aaron, Farben und Schriften von personalcoachaaron.de */
+for (const [n, d, g] of [["Archivo", "archivo", "400 800"], ["Instrument", "instrument", "400 700"]]) document.fonts.add(new FontFace(n, `url(app/coach/${d}.woff2)`, { weight: g }));
+const COACH = { schrift: "Archivo", text: "Instrument", eng: "-.034em", wort: ".07em", verlauf: "#0d5f79,#1a8fb2 45%,#5cc6e6", grund: "radial-gradient(90% 60% at 50% 38%,#ffffff,#eaf4f8)", wasch: ["#93ddf4", "#d3f1fb", "#b8e6f5"], glut: "rgba(60,160,195,.5)", punkt: "#1a8fb2", punkt2: "#10708d", nacht: "#0c1013", schirm: "linear-gradient(180deg,#0e2a35,#10708d 55%,#93ddf4)", logo: "coach", ctaFarbe: "#93ddf4", adresse: "personalcoachaaron.de", claim: "1:1 Online Coaching" };
+const PC = `<div style="width:37px;height:15px;background:url(app/coach/logo.png) 0 0/37px auto no-repeat;filter:saturate(1.6) brightness(.82)"></div>`;

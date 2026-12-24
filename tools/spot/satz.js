@@ -9,96 +9,7 @@
  * Die Bildschirme sind Aufnahmen der echten App mit Beispieldaten.
  */
 const B = 0.625;
-const W = innerWidth, H = innerHeight, hoch = H > W;
-const E = hoch ? W / 1080 : H / 1080;
-const $ = (id) => document.getElementById(id);
-
-const klemme = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
-const teil = (t, a, b) => klemme((t - a) / (b - a));
-const mix = (a, b, k) => a + (b - a) * k;
-const raus = (k) => 1 - Math.pow(1 - k, 4);          // schnell rein, weich an
-const rein = (k) => k * k * k;                        // zieht an
-const sanft = (k) => (k < .5 ? 8 * k ** 4 : 1 - Math.pow(-2 * k + 2, 4) / 2);
-const feder = (k) => (k <= 0 ? 0 : k >= 1 ? 1 : 1 - Math.pow(2, -9 * k) * Math.cos(k * 9.2));
-let saat = 7;
-const zufall = () => { saat = (saat * 16807) % 2147483647; return saat / 2147483647; };
-
-/** Schlüsselbilder: [[zeit, werte, kurve], ...], die Kurve gilt für den Weg dorthin. */
-function lauf(t, liste) {
-  if (t <= liste[0][0]) return liste[0][1];
-  for (let i = 1; i < liste.length; i++) if (t < liste[i][0]) {
-    const [a, von] = liste[i - 1], [b, nach, kurve = sanft] = liste[i];
-    const k = kurve((t - a) / (b - a));
-    return von.map((v, j) => mix(v, nach[j], k));
-  }
-  return liste[liste.length - 1][1];
-}
-
-/* ---------- Das d aus Punkten, dieselbe Geometrie wie orb.js ---------- */
-const CX = 325, CY = 483, R = 215, TUBE = 70, SWEEP = 280 * Math.PI / 180, KAPPE = TUBE / R;
-const punkte = [];
-{
-  const F = 30, faden = Array.from({ length: F }, () => [0.55 + zufall() * .45, zufall() * Math.PI * 2]);
-  for (let f = 0; f < F; f++) {
-    const b0 = f / F * Math.PI * 2, [r, s] = faden[f];
-    for (let j = 0; j < 128; j++) {
-      const a = -KAPPE + (j + zufall() * .6) / 128 * (SWEEP + 2 * KAPPE);
-      const ueber = a < 0 ? -a : a > SWEEP ? a - SWEEP : 0;
-      const kappe = ueber > 0 ? Math.sqrt(Math.max(0, 1 - (ueber / KAPPE) ** 2)) : 1;
-      if (kappe < 1 && zufall() > kappe) continue;
-      punkte.push({ ring: true, a, b: b0 + (zufall() - .5) * .18, r: r * kappe * (.9 + zufall() * .2), s, g: 2.1 + zufall() * 1.8, los: zufall() });
-    }
-    for (let j = 0; j < 50; j++) {
-      let y, weite;
-      do { y = -40 + zufall() * (CY + 40); const dy = y - 30; weite = y < 30 ? Math.sqrt(Math.max(0, 4900 - dy * dy)) : 70; } while (zufall() > weite / 70);
-      punkte.push({ ring: false, y, b: b0 + (zufall() - .5) * .18, r: weite * r * (.9 + zufall() * .2), s, g: 2.1 + zufall() * 1.8, los: zufall() });
-    }
-  }
-  for (const p of punkte) {
-    const w = zufall() * Math.PI * 2, u = 2 * zufall() - 1;
-    p.vx = Math.cos(w) * Math.sqrt(1 - u * u); p.vy = Math.sin(w) * Math.sqrt(1 - u * u); p.vz = u;
-    p.fern = .35 + zufall() * .9; p.warte = zufall();
-  }
-}
-function ort(p, t, amp) {
-  const wa = p.ring ? p.a : Math.PI / 2 - (CY - p.y) / R;
-  const welle = (Math.sin(wa * 3 + t * 1.1 + p.s) * .6 + Math.sin(wa * 5 - t * .7 + p.s * 1.7) * .3 + Math.sin(wa * 8 + t * 1.9) * .2) * amp;
-  const b = p.b + t * .45, tiefe = .42 + .58 * (.5 + .5 * Math.sin(b));
-  if (!p.ring) return [540 + Math.cos(b) * p.r + welle, p.y, tiefe * 1.1];
-  const rad = R + Math.cos(b) * TUBE * p.r + welle, w = p.a - Math.PI / 2;
-  const x = CX + Math.cos(w) * rad, y = CY + Math.sin(w) * rad;
-  if (y < CY) { const u = klemme((Math.abs(x - 540) - 49) / 31.5); if (p.los >= u * u * (3 - 2 * u)) return null; }
-  return [x, y, tiefe];
-}
-/**
- * Zeichnet das d. `ox, oy` ist der Ort der Entwurfsmitte (325, 360), `m` der
- * Massstab, `form` 0 (verstreut) bis 1 (Buchstabe), `weit` der Radius der Wolke.
- */
-function dMalen(ctx, { ox, oy, m, form = 1, weit = 900, t, hell = 1, amp = 10, dreh = 0, korn = 1 }) {
-  if (hell <= 0) return;
-  ctx.save(); ctx.globalCompositeOperation = "lighter";
-  const eimer = Array.from({ length: 10 }, () => []);
-  for (const p of punkte) {
-    const o = ort(p, t * .8, amp); if (!o) continue;
-    const k = form >= 1 ? 1 : sanft(klemme(form * 1.6 - p.warte * .6));
-    let x = (o[0] - 325) * m, y = (o[1] - 360) * m, h = o[2], g = p.g * (.6 + h * .7) * m * korn;
-    if (k < 1) {
-      const w = dreh + (1 - k) * 1.5, c = Math.cos(w), s = Math.sin(w);
-      const fx = (p.vx * c - p.vz * s) * p.fern * weit, fz = (p.vx * s + p.vz * c) * p.fern, fy = p.vy * p.fern * weit;
-      const pz = 1 / (1.5 - fz * .55);
-      x = mix(fx * pz, x, k); y = mix(fy * pz, y, k);
-      g = mix(Math.max(1.1, 3.1 * E * pz), g, k); h = mix(klemme(.25 + pz * .45), h, k);
-    }
-    eimer[Math.min(9, Math.max(0, Math.round(h * hell * 10) - 1))].push(ox + x - g / 2, oy + y - g / 2, g);
-  }
-  eimer.forEach((e, i) => { ctx.fillStyle = `rgba(150,216,240,${(i + 1) / 10})`; for (let j = 0; j < e.length; j += 3) ctx.fillRect(e[j], e[j + 1], e[j + 2], e[j + 2]); });
-  ctx.restore();
-}
-
 /* ---------- Aufbau ---------- */
-const staub = $("staub"); staub.width = W; staub.height = H; const sctx = staub.getContext("2d");
-const raum = $("raum");
-
 // Gedanken: Text, Ort im Raum (Anteil der halben Breite und Höhe), Tiefe, Zeit
 const GEDANKEN = [
   ["Was esse ich heute?", -.46, -.34, 60, 2.5], ["Steuer bis Freitag", .5, .3, -120, 2.5 + B], ["Training. Aber wann?", .34, -.42, 160, 2.5 + 1.5 * B],
@@ -110,24 +21,6 @@ const GEDANKEN = [
   const el = document.createElement("div"); el.className = "gedanke"; el.textContent = text; el.style.fontSize = `${(hoch ? 46 : 46) * E}px`; raum.append(el);
   return { el, x: x * (hoch ? .62 : .8) * W / 2 * 1.15, y: y * (hoch ? 1.02 : .86) * H / 2, z, ab, dreh: ((i * 37) % 13) - 6 };
 });
-
-const bild = (n) => { const i = new Image(); i.src = `app/${n}.jpg`; return i; };
-const bereit = [];
-function telefon() {
-  const el = document.createElement("div"); el.className = "tel";
-  el.innerHTML = '<div class="rahmen"></div><div class="schwarz"></div><div class="schirm"></div><div class="glanz"></div>';
-  raum.append(el);
-  const schirm = el.querySelector(".schirm");
-  const ebene = (n) => { const i = bild(n); i.className = "voll"; bereit.push(i.decode()); schirm.append(i); return i; };
-  const status = (uhr) => { const s = document.createElement("div"); s.className = "status"; s.innerHTML = `<span>${uhr}</span><i></i><b class="insel"></b>`; schirm.append(s); return s.firstChild; };
-  return { el, schirm, ebene, status, glanz: el.querySelector(".glanz") };
-}
-const stellen = (tel, [x, y, s, rx = 0, ry = 0, rz = 0], op = 1) => {
-  tel.el.style.visibility = op <= 0.001 ? "hidden" : "visible";
-  tel.el.style.opacity = op;
-  tel.el.style.transform = `translate3d(${x}px,${y}px,0) scale(${s * E}) rotateX(${rx}deg) rotateY(${ry}deg) rotateZ(${rz}deg)`;
-  tel.glanz.style.setProperty("--g", `${ry * 2.2 + rx}%`);
-};
 
 const haupt = telefon();
 const S = { start: haupt.ebene("start") };
@@ -149,27 +42,6 @@ const uhrTel = haupt.status("12:20");
 const REIGEN = ["heute-30", "uebungen", "bereitschaft", "tag", "balance"].map((n) => { const t = telefon(); t.ebene(n); t.status("12:20"); return t; });
 
 /* ---------- Text ---------- */
-const saetze = $("saetze");
-/** zeilen: Text je Zeile, *fett*, _blau_. Jedes Wort steigt aus seiner Zeile. */
-function satz(zeilen, { ab, bis, px, x, y, mitte = false, schritt = .055, je = null }) {
-  const el = document.createElement("div"); el.className = "satz"; el.style.fontSize = `${px * E}px`;
-  el.style.left = `${x}px`; el.style.top = `${y}px`; if (mitte) { el.style.transform = "translate(-50%,-50%)"; el.style.textAlign = "center"; } else el.style.transform = "translateY(-50%)";
-  el.innerHTML = zeilen.map((z) => `<span class="z">${z.split(" ").map((w) => {
-    const blau = w.includes("_"), fett = w.includes("*"); const r = w.replace(/[_*]/g, "");
-    return `<span class="w"><span class="${blau ? "blau" : ""}">${fett ? `<b>${r}</b>` : r}</span></span>`;
-  }).join(" ")}</span>`).join("");
-  saetze.append(el);
-  const w = [...el.querySelectorAll(".w > span")];
-  return (t) => {
-    if (t < ab - .1 || t > bis + .45) { el.style.visibility = "hidden"; return; }
-    el.style.visibility = "visible";
-    w.forEach((s, i) => {
-      const a = je ? je[i] : ab + i * schritt;
-      const k = raus(teil(t, a, a + .6)), o = rein(teil(t, bis + i * .006, bis + .28 + i * .006));
-      s.style.transform = `translateY(${(1 - k) * 155 - o * 155}%)`;
-    });
-  };
-}
 const links = hoch ? W / 2 : W * .085, tY = hoch ? H * .15 : H * .5, m = hoch;
 const WORTZEIT = [8.125, 8.4375, 8.75, 9.0625, 9.375, 9.6875, 10, 10.3125];
 const SAETZE = [
@@ -183,24 +55,6 @@ const SAETZE = [
   ...["Essen.", "Training.", "Schlaf.", "Kopf."].map((w, i) => satz([`*${w}*`], { ab: 20.625 + i * B, bis: 20.625 + (i + 1) * B - .16, px: hoch ? 170 : 210, x: W / 2, y: hoch ? H * .15 : H * .15, mitte: true })),
   satz(["Ein _*Coach.*_"], { ab: 23.125, bis: 24.2, px: hoch ? 170 : 210, x: W / 2, y: H * .15, mitte: true }),
 ];
-
-/* ---------- Wortmarke ---------- */
-const marke = $("marke"); marke.innerHTML = window.WORTMARKE || "";
-const mBreit = hoch ? W * .74 : W * .43, mE = mBreit / 317.5, mX = (W - mBreit) / 2, mY = hoch ? H * .36 : H * .3;
-Object.assign(marke.style, { width: `${mBreit}px`, left: `${mX}px`, top: `${mY}px` });
-const mSvg = marke.querySelector("svg"), mD = mSvg.querySelector("g"), mRest = [...mSvg.querySelectorAll("path")].slice(2);
-// Die Entwurfsmitte (325, 360) liegt in der Wortmarke bei (32.5, -40)
-const dZiel = { ox: mX + (32.5 + 6) * mE, oy: mY + (-40 + 86) * mE, m: mE / 10 };
-
-const ende = $("ende"), claim = ende.querySelector(".claim"), reihe = ende.querySelector(".reihe");
-claim.textContent = "Evolve your daily life";
-ende.style.top = `${mY + mBreit * .2926 + (hoch ? 60 : 46) * E}px`;
-claim.style.cssText = `font-weight:300;font-size:${(hoch ? 50 : 44) * E}px;letter-spacing:-.02em;color:#cfdde6`;
-reihe.style.cssText = `margin-top:${(hoch ? 110 : 84) * E}px;display:flex;${hoch ? "flex-direction:column;" : ""}gap:${(hoch ? 40 : 40) * E}px;align-items:center;justify-content:center`;
-reihe.children[0].style.cssText = `font-size:${(hoch ? 48 : 36) * E}px;padding:${26 * E}px ${52 * E}px`;
-reihe.children[1].style.cssText = `font-weight:500;font-size:${(hoch ? 52 : 40) * E}px;letter-spacing:-.03em`;
-
-const zeigen = (el, op) => { el.style.opacity = op; el.style.visibility = op <= .001 ? "hidden" : "visible"; };
 
 function zeige(t) {
   // Lichtstimmung
@@ -230,11 +84,6 @@ function zeige(t) {
     const form = teil(t, 5.02, 6.5), weg = sanft(teil(t, 7.3, 8.1));
     const z = orbImTelefon(t);
     dMalen(sctx, { ox: mix(d0.ox, z.x, weg), oy: mix(d0.oy, z.y, weg), m: mix(d0.m * (1 + (t - 5) * .02), z.m, weg), form, weit: raus(teil(t, 5.0, 5.7)) * (hoch ? W * .75 : H * .8), t, amp: 10 + 14 * (1 - teil(t, 6.2, 7.2)), hell: 1 - teil(t, 8.0, 8.12), korn: mix(1, 1.25, weg) });
-  }
-  if (t > 24) {
-    const form = teil(t, 24.05, 25.3), fest = teil(t, 26.1, 26.6);
-    const hin = sanft(teil(t, 25.1, 26.15)), gross = { ox: W / 2, oy: H * .44, m: (hoch ? .8 : .62) * E };
-    dMalen(sctx, { ox: mix(gross.ox, dZiel.ox, hin), oy: mix(gross.oy, dZiel.oy, hin), m: mix(gross.m, dZiel.m, hin), form, weit: (hoch ? W * .8 : H * .95) * raus(teil(t, 24, 24.8)), t, amp: 8 * (1 - teil(t, 25.4, 26.3)), hell: teil(t, 24, 24.25) * (1 - fest), korn: 1.35, dreh: (t - 24) * .3 });
   }
 
   // Das grosse Telefon
@@ -300,25 +149,14 @@ function zeige(t) {
     tel.el.style.filter = a > .5 ? `brightness(${1 - Math.min(1, a - .5) * .42})` : "none";
   });
 
-  // Schluss
-  zeigen(marke, t > 26 ? 1 : 0);
-  mD.style.opacity = sanft(teil(t, 26.1, 26.6));
-  mRest.forEach((p, i) => { const k = raus(teil(t, 26.25 + i * .09, 26.95 + i * .09)); p.style.opacity = k; p.style.transform = `translateX(${(1 - k) * -26}px)`; });
-  marke.style.filter = `drop-shadow(0 0 ${34 * E}px rgba(150,216,240,${.42 * teil(t, 26.1, 27)}))`;
-  const c = raus(teil(t, 27.1, 27.9)); claim.style.opacity = c; claim.style.transform = `translateY(${(1 - c) * 26 * E}px)`;
-  [...reihe.children].forEach((e, i) => { const k = raus(teil(t, 27.5 + i * .16, 28.2 + i * .16)); e.style.opacity = k; e.style.transform = `translateY(${(1 - k) * 30 * E}px) scale(${mix(.94, 1, k)})`; });
+  schluss(t, 26.25);
 
   $("blende").style.opacity = Math.max(1 - teil(t, 0, .1), 0);
 }
-// Orte des d im Bildschirm: Mitte und Massstab in Bildpunkten der App (Entwurfsraum 860, Ursprung -105/-66)
-const orbOrt = ([x, y, b]) => { const m = b / 860; return [x + (325 + 105) * m, y + (360 + 66) * m, m]; };
-const ORB = orbOrt(window.ORBS?.[0] || [61.7, 228, 266.5]), ORBK = orbOrt(window.ORBS?.[1] || [127.8, 59, 134.5]);
 /** Wo das d des Telefons in der Bühne steht, gemessen an der Lage bei Ankunft. */
 function orbImTelefon() {
   const X = hoch ? 0 : W * .19, Y = hoch ? H * .115 : 0, s = (hoch ? 1.62 : 1.1) * E;
   return { x: W / 2 + X + (ORB[0] - 195) * s * .97, y: H / 2 + Y + (ORB[1] + 44 + 12 - 434) * s, m: ORB[2] * s };
 }
 
-window.bereitZumBild = Promise.all([document.fonts.load("300 20px Poppins"), document.fonts.load("500 20px Poppins"), document.fonts.load("600 20px Poppins"), ...bereit]).then(() => { zeige(0); return true; });
-window.zeige = zeige;
-if (new URLSearchParams(location.search).has("spiel")) bereitZumBild.then(() => { const s = performance.now(); (function r() { zeige(((performance.now() - s) / 1000) % 30); requestAnimationFrame(r); })(); });
+spielen(30, zeige);

@@ -7141,19 +7141,36 @@ vergleicht die Testtage.
 
 ## Der Werbefilm
 
-`tools/spot`, 30 Sekunden, nur Code: `film.js` stellt mit `zeige(t)` jedes Bild her,
-`ton.mjs` rechnet Musik und Geräusche, ohne Samples und ohne Dienst. Ein Takt von
-96 Schlägen je Minute steckt in beiden, alle Schnitte liegen auf einem Schlag.
-Die Bildschirme sind Aufnahmen der Demo mit den Daten der erfundenen Person.
+`tools/spot`, nur Code: keine Samples, kein Dienst, keine Generatoren. Fünf Filme,
+jeder quer und hoch.
+
+| Film | Stück | Länge | Inhalt |
+|---|---|---|---|
+| `satz` | 96 Schläge, ruhig | 30 s | Ein Satz, eingetragen. Läuft auf der Website |
+| `zeit` | House, 126 | 43 s | Keine Zeit war gestern |
+| `montag` | Hip-Hop, 100 | 37 s | Gegen das Aufschieben, ein Tag mit Uhrzeiten |
+| `apps` | Drum and Bass, 174 | 46 s | Fünf Apps, eine reicht, vier Probleme mit Antwort |
+| `balance` | Klavier, 84 | 30 s | Was kommt bei dir zu kurz |
+
+`kern.js` trägt, was alle teilen: Kurven, das d aus Punkten, das Telefon, die
+Schrift, das Netz, den Schluss mit Wortmarke. Jeder Film ist eine eigene Datei und
+ruft `spielen(dauer, zeige)` auf, `zeige(t)` stellt jedes Bild her. Die Musik steht
+in `stuecke.mjs` und spielt auf den Instrumenten aus `klang.mjs`, nur `satz` hat
+noch `ton.mjs`. Bild und Musik rechnen in Schlägen: wer eine Szene verschiebt,
+verschiebt sie in beiden Dateien. Die Bildschirme sind Aufnahmen der Demo mit den
+Daten der erfundenen Person.
 
 ```bash
 npm run build:demo
-node tools/spot/aufnehmen.cjs             # Bildschirme nach tools/spot/app
-node tools/spot/rechnen.cjs quer 3.1 9.4  # einzelne Bilder zur Vorschau
-rm -f tools/spot/aus/ton.wav              # nur nach einer Änderung am Ton
-tools/spot/bauen.sh                       # beide Formate, Bild und Ton
+node tools/spot/aufnehmen.cjs                  # Bildschirme nach tools/spot/app
+tools/spot/blick.sh zeit 126 5 17 36           # Kontaktbogen, Zeiten in Schlägen
+node tools/spot/stuecke.mjs zeit               # Musik neu, nach einer Änderung am Ton
+tools/spot/bauen.sh zeit                       # beide Formate, Bild und Ton
+node tools/spot/bilder.cjs                     # fünfzehn Bilder für Instagram, 1080 x 1350
 ```
 
-Die Website bekommt eine kleine Fassung (`landing/video`), die grossen liegen in
-`tools/spot/aus` und nicht im Repo.
+`aufnehmen.cjs antworten` nimmt nur die zwei Chat Antworten für `apps` neu auf, `DEMO=<Ordner>` nimmt sie aus einem anderen Build.
 
+Im Hochformat bleibt der Text unter den oberen elf Prozent und die Adresse über dem
+unteren Fünftel, weil Instagram und TikTok dort ihre Knöpfe zeigen. Nur `satz` schreibt
+in `landing/video`, die grossen Fassungen liegen in `tools/spot/aus` und nicht im Repo.

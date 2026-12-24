@@ -1,7 +1,7 @@
 /*
  * Musik und Geräusche zum Film, gerechnet statt aufgenommen: keine Samples,
- * keine Lizenz, kein Dienst. Schreibt aus/ton.wav, 48 kHz Stereo.
- * Die Zeiten sind die aus film.js, 96 Schläge je Minute.
+ * keine Lizenz, kein Dienst. Schreibt aus/ton-satz.wav, 48 kHz Stereo.
+ * Die Zeiten sind die aus satz.js, 96 Schläge je Minute.
  */
 import { mkdirSync, writeFileSync } from "node:fs";
 const SR = 48000, DAUER = 30.4, N = Math.round(SR * DAUER), B = 0.625;
@@ -142,5 +142,5 @@ for (const k of [0, 1]) for (let i = 0; i < N; i++) {
 }
 const buf = Buffer.alloc(44 + N * 4); buf.write("RIFF", 0); buf.writeUInt32LE(36 + N * 4, 4); buf.write("WAVEfmt ", 8); buf.writeUInt32LE(16, 16); buf.writeUInt16LE(1, 20); buf.writeUInt16LE(2, 22); buf.writeUInt32LE(SR, 24); buf.writeUInt32LE(SR * 4, 28); buf.writeUInt16LE(4, 32); buf.writeUInt16LE(16, 34); buf.write("data", 36); buf.writeUInt32LE(N * 4, 40);
 let spitze = 0; for (let i = 0; i < N; i++) for (const k of [0, 1]) { spitze = Math.max(spitze, Math.abs(aus[k][i])); buf.writeInt16LE(Math.round(Math.max(-1, Math.min(1, aus[k][i])) * 32000), 44 + i * 4 + k * 2); }
-mkdirSync(new URL("aus/", import.meta.url), { recursive: true }); writeFileSync(new URL("aus/ton.wav", import.meta.url), buf);
+mkdirSync(new URL("aus/", import.meta.url), { recursive: true }); writeFileSync(new URL("aus/ton-satz.wav", import.meta.url), buf);
 console.log("Spitze", spitze.toFixed(3));
