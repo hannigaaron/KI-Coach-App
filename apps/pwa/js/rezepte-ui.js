@@ -150,10 +150,10 @@ export function rezepteAnsicht({ wurzel, toast, beiEintrag, planFrei = () => tru
           </div>` : ""}
         </li>`;
       }).join("")}</ul>
-      ${tag.ergaenzung.length ? `<p class="ep-ergaenzung"><b>Dazu am Tag:</b> ${tag.ergaenzung.map((p) => `${escapeHtml(p.menge)} ${escapeHtml(p.name)}`).join(" und ")}. Damit gehen Protein und Kalorien auf, etwa als Snack oder zum Frühstück.</p>` : ""}`;
+      ${tag.ergaenzung.length ? `<p class="ep-ergaenzung"><b>Dazu am Tag:</b> ${tag.ergaenzung.map((p) => `${escapeHtml(p.menge)} ${escapeHtml(p.name)}`).join(" und ")}.</p>` : ""}`;
 
     el("epHinweis").textContent = [...plan.hinweise,
-      "Die Nährwerte sind Richtwerte aus Nährwerttabellen und aus den Zutaten gerechnet. Allergien, Unverträglichkeiten und deine Ernährungsform aus dem Fragebogen sind berücksichtigt."].join(" ");
+      "Nährwerte sind Richtwerte. Allergien aus deinem Fragebogen sind berücksichtigt, prüf trotzdem die Zutaten."].join(" ");
   }
 
   /**
@@ -396,8 +396,7 @@ export function rezepteAnsicht({ wurzel, toast, beiEintrag, planFrei = () => tru
     el("rzHinweis").textContent = (n
       ? `${n} ${n === 1 ? "Rezept passt" : "Rezepte passen"} nicht zu deinen Angaben und ${n === 1 ? "ist" : "sind"} ausgeblendet, etwa ${r.ausgeblendet[0].name}: ${r.ausgeblendet[0].grund}. `
       : "")
-      + "Die Nährwerte sind Richtwerte aus Nährwerttabellen, für Markenprodukte weichen sie ab. "
-      + "Die Passung ist eine Regel der App: Kalorien und Protein zählen je 35 Prozent, Fett und Kohlenhydrate je 15.";
+      + "Nährwerte sind Richtwerte, Markenprodukte weichen ab.";
   }
 
   /**

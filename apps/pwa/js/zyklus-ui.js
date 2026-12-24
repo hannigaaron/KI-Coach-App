@@ -70,13 +70,13 @@ function chip(text, an, attr) {
 
 function einrichtenHtml() {
   return `<div class="zy-start">
-    <p class="sub">Trag ein, wann deine letzte Periode begonnen hat. daevo zeigt dir dann, wo du im Zyklus stehst, und passt das Training an deine Beschwerden an.</p>
+    <p class="sub">Wann hat deine letzte Periode begonnen?</p>
     <label class="field"><span>Erster Tag der letzten Periode</span><input type="date" id="zyStartDatum" value="${todayIso()}" max="${todayIso()}"></label>
     <fieldset class="zy-verh"><legend>Verhütest du hormonell, etwa mit Pille, Hormonspirale oder Ring?</legend>
       ${chip("Nein", true, 'data-zy-verh="keine"')}${chip("Ja", false, 'data-zy-verh="hormonell"')}
     </fieldset>
     <button type="button" class="primary breit" data-zy-aktion="start">Zyklus starten</button>
-    <p class="fineprint">Deine Zyklusdaten bleiben auf deinem Gerät. Eine Vorhersage aus deinen Einträgen, keine Messung, nicht zur Verhütung geeignet.</p>
+    <p class="fineprint">Bleibt auf deinem Gerät. Vorhersage, keine Messung. Nicht zur Verhütung geeignet.</p>
   </div>`;
 }
 
@@ -123,7 +123,7 @@ export function zyklusAnsicht({ wurzel, toast = () => {}, beiAenderung = () => {
       <div class="zy-zeile"><span>Länge</span><span>${stand.laengen.length ? `${stand.laengen.join(", ")} Tage` : "noch kein ganzer Zyklus"}</span></div>
       <div class="zy-zeile"><span>Periode</span><span>im Schnitt ${stand.periodenDauer} Tage</span></div>
       <div class="zy-zeile"><span>Hormonelle Verhütung</span><span>${chip("Nein", !stand.hormonell, 'data-zy-verh-wechsel="keine"')}${chip("Ja", stand.hormonell, 'data-zy-verh-wechsel="hormonell"')}</span></div>
-      <p class="fineprint">Eine Vorhersage aus deinen Einträgen, keine Messung. Den Eisprung bestimmt nur ein Test. Nicht zur Verhütung geeignet. Nach Phase zu trainieren ist wissenschaftlich nicht belegt, deshalb richtet sich daevo nach deinen Beschwerden.<span class="quelle">Quellen: McNulty 2020; Colenso-Semple 2023</span></p>
+      <p class="fineprint">Vorhersage, keine Messung. Nicht zur Verhütung geeignet. Das Training richtet sich nach deinen Beschwerden, nicht nach der Phase.<span class="quelle">Quellen: McNulty 2020; Colenso-Semple 2023</span></p>
       <button type="button" class="ghost breit zy-aus" data-zy-aktion="aus">Zyklus ausschalten</button>`;
   }
 

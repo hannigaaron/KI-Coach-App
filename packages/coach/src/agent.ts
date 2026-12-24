@@ -75,7 +75,7 @@ export interface AgentActions {
   produktNachschlagen(input: { suche: string; gramm?: number; erfassen?: boolean }): Promise<string>;
   tageszeitenSetzen(input: { tag?: string; aufstehen?: string; schlafen?: string }): Promise<string>;
   gespraecheDurchsuchen(input: { suche: string }): Promise<string>;
-  tagZuEndePlanen(input: { mahlzeiten?: string[] }): Promise<string>;
+  tagZuEndePlanen(input: { mahlzeiten?: string[]; genau?: boolean }): Promise<string>;
   gespraechEinordnenAktiv(input: { ordner: string; titel?: string }): Promise<string>;
   mahlzeitKorrigieren(input: { posten?: string; neueMenge: number; mengeText?: string; tag?: string }): Promise<string>;
   /** `letzter` nimmt genau das zurück, was zuletzt eingetragen wurde, `ml` nur diese Menge Wasser. */
@@ -86,7 +86,8 @@ export interface AgentActions {
   aufgabeVerschieben?(input: { text: string; tag: string }): Promise<string>;
   wasserEintragen(ml: number, wann?: { tag?: string }): Promise<string>;
   tagesstandAbrufen(): Promise<string>;
-  mahlzeitVorschlagen(wunsch?: string): Promise<string>;
+  /** `genau` nennt die Zutaten, für das Modell. Ohne steht nur Name, kcal, Protein und Zeit da. */
+  mahlzeitVorschlagen(wunsch?: string, wie?: { genau?: boolean }): Promise<string>;
   checkinSpeichern(input: {
     energie?: number; schlaf?: number; stimmung?: number; notiz: string; herausforderung?: string;
   }): Promise<string>;
@@ -826,7 +827,7 @@ async function execute(
         return { text: await actions.tagesstandAbrufen() };
       case "mahlzeit_vorschlagen": {
         const wunsch = typeof input.wunsch === "string" ? input.wunsch : undefined;
-        return { text: await actions.mahlzeitVorschlagen(wunsch) };
+        return { text: await actions.mahlzeitVorschlagen(wunsch, { genau: true }) };
       }
       case "checkin_speichern": {
         const text = await actions.checkinSpeichern({
@@ -961,7 +962,7 @@ async function execute(
         const erlaubt = ["fruehstueck", "mittagessen", "abendessen", "snack"];
         const roh = Array.isArray(input.mahlzeiten) ? input.mahlzeiten : [];
         const mahlzeiten = roh.map(String).filter((m) => erlaubt.includes(m));
-        return { text: await actions.tagZuEndePlanen({ mahlzeiten: mahlzeiten.length ? mahlzeiten : undefined }) };
+        return { text: await actions.tagZuEndePlanen({ mahlzeiten: mahlzeiten.length ? mahlzeiten : undefined, genau: true }) };
       }
       case "gespraeche_durchsuchen": {
         const suche = String(input.suche ?? "").trim();
@@ -1890,7 +1891,14 @@ function mahlzeitAusPlan(plan: string, nachricht: string): string {
     : /(frühstück|fruehstueck)/.test(klein) ? "Frühstück" : /snack/.test(klein) ? "Snack" : null;
   const zeilen = plan.split("\n");
   const treffer = mahlzeit ? zeilen.filter((z) => z.startsWith(`${mahlzeit}:`)) : [];
-  return treffer.length ? [zeilen[0], ...treffer].join("\n") : plan;
+  // Eine gefragte Mahlzeit mit Zutaten, der ganze Tag nur als Liste: sonst steht eine Textwand im Chat.
+  return treffer.length ? treffer.join("\n") : planKurz(plan);
+}
+
+/** "Frühstück: Overnight Oats, 743 kcal, 30 g Protein. 90 g Haferflocken, …" ohne die Zutaten. */
+function planKurz(plan: string): string {
+  const zeilen = plan.split("\n").map((z) => /^(Frühstück|Mittagessen|Snack|Abendessen): (.+? g Protein)\b/.exec(z)).filter((m) => m !== null);
+  return zeilen.length ? [...zeilen.map((m) => `- ${m[1]}: ${m[2]}`), "Zutaten stehen unter Rezepte, Wochenplan."].join("\n") : plan;
 }
 
 /** Heute als JJJJ-MM-TT in Ortszeit, wie die App es zählt. */
@@ -2538,13 +2546,7 @@ async function regelweg(
     const plan = await actions.essensplanAbrufen({ inTagen: essenTag });
     // "Was soll ich heute Abend essen" fragt nach einer Mahlzeit und nicht
     // nach dem ganzen Tag. Dann bleibt die Kopfzeile und genau diese Zeile.
-    const klein = nachricht.toLowerCase();
-    const mahlzeit = /abend/.test(klein) ? "Abendessen" : /mittag/.test(klein) ? "Mittagessen"
-      : /(frühstück|fruehstueck)/.test(klein) ? "Frühstück" : /snack/.test(klein) ? "Snack" : null;
-    const zeilen = plan.split("\n");
-    const treffer = mahlzeit ? zeilen.filter((z) => z.startsWith(`${mahlzeit}:`)) : [];
-    const text2 = treffer.length ? [zeilen[0], ...treffer].join("\n") : plan;
-    return { text: text2, ausgeführt, source: "offline" };
+    return { text: mahlzeitAusPlan(plan, nachricht), ausgeführt, source: "offline" };
   }
 
   // Eine Einheit für heute bestellen: "heute trainiere ich Push, 60 Minuten",
@@ -3263,9 +3265,7 @@ async function regelweg(
   if (frage) {
     return {
       text:
-        "Diese Frage kann ich nur mit der KI beantworten. Ohne sie kann ich: " +
-        "eintragen, was du gegessen, getrunken und trainiert hast, deinen Tag und deine Woche planen, " +
-        "Einkaufsliste, Mindeststandards und Erinnerungen pflegen.",
+        "Dafür brauche ich die KI. Eintragen und planen geht auch ohne.",
       ausgeführt,
       source: "offline",
       unverstanden: true,
@@ -3274,9 +3274,8 @@ async function regelweg(
 
   return {
     text:
-      "Ohne KI verstehe ich nur einfache Sätze. Das hier kann ich sicher: " +
-      "sag mir, was du gegessen hast, wie viel du getrunken hast, was du trainiert hast, wie es dir geht, " +
-      "frag nach deinem Stand, deinem Tag, deiner Einkaufsliste oder deinen Mindeststandards.",
+      "Das habe ich nicht verstanden. Sag es einfach, zum Beispiel:\n" +
+      "- 200 g Reis und 150 g Hähnchen gegessen\n- 60 Minuten trainiert\n- Was steht heute an?",
     ausgeführt,
     source: "offline",
     unverstanden: true,

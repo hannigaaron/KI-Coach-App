@@ -46,6 +46,14 @@ export interface MittagsBefund {
   aenderung: { kcal: number; proteinG: number; carbsG: number } | null;
   /** Was der Nutzer beim nächsten Mal anders macht, in Worten. */
   massnahmen: string[];
+  /** Dasselbe für die Anzeige: höchstens zwei Punkte, je ein Titel und ein kurzer Schritt. */
+  kurz: MittagsPunkt[];
+}
+
+export interface MittagsPunkt {
+  art: "schlaf" | "menge" | "satt" | "protein" | "wenig" | "wasser" | "nachtrag" | "pause";
+  titel: string;
+  tat: string;
 }
 
 /** Ab hier gilt ein Wert als schlecht. Unter fünf von zehn. */
@@ -54,6 +62,7 @@ const SCHWELLE = 4;
 export function mittagsBefund(e: MittagsEingabe): MittagsBefund {
   const befund: string[] = [];
   const massnahmen: string[] = [];
+  const kurz: MittagsPunkt[] = [];
   let aenderung: MittagsBefund["aenderung"] = null;
 
   const schlecht = e.energie <= SCHWELLE || e.konzentration <= SCHWELLE;
@@ -78,22 +87,25 @@ export function mittagsBefund(e: MittagsEingabe): MittagsBefund {
       if (anteil >= 0.4) {
         const ziel = Math.round(e.ziele.kcal * 0.3);
         aenderung = { kcal: ziel - Math.round(m.kcal), proteinG: 0, carbsG: 0 };
+        kurz.push({ art: "menge", titel: "Viel auf einmal", tat: `Nächstes Mal teilen, etwa ${ziel} kcal zuerst.` });
         massnahmen.push(
           `Teil diese Mahlzeit. ${Math.round(m.kcal)} kcal auf einmal ist viel. ` +
           `${ziel} kcal jetzt und der Rest zwei Stunden später belastet dich weniger.`,
         );
-      } else if (kohlenhydratAnteil >= 0.55 && m.proteinG < 30) {
+      } else if (e.saettigung <= 7 && kohlenhydratAnteil >= 0.55 && m.proteinG < 30) {
         const mehrProtein = Math.max(15, Math.round(35 - m.proteinG));
         const wenigerKh = Math.round((mehrProtein * 4) / 4);
         aenderung = { kcal: 0, proteinG: mehrProtein, carbsG: -wenigerKh };
+        kurz.push({ art: "protein", titel: "Wenig Protein, viele Kohlenhydrate", tat: `Nächstes Mal ${mehrProtein} g Protein mehr.` });
         massnahmen.push(
           `${Math.round(kohlenhydratAnteil * 100)} Prozent der Kalorien kamen aus Kohlenhydraten, ` +
           `bei ${Math.round(m.proteinG)} g Protein. Nimm beim nächsten Mal ${mehrProtein} g Protein mehr ` +
           `und ${wenigerKh} g Kohlenhydrate weniger, bei gleichen Kalorien.`,
         );
-      } else if (m.proteinG < 25) {
+      } else if (e.saettigung <= 7 && m.proteinG < 25) {
         const mehr = Math.round(30 - m.proteinG);
         aenderung = { kcal: 0, proteinG: mehr, carbsG: 0 };
+        kurz.push({ art: "protein", titel: `Nur ${Math.round(m.proteinG)} g Protein`, tat: `${mehr} g mehr halten dich länger satt.` });
         massnahmen.push(`Nur ${Math.round(m.proteinG)} g Protein in der Mahlzeit. ${mehr} g mehr halten dich länger satt.`);
       }
     }
@@ -101,12 +113,14 @@ export function mittagsBefund(e: MittagsEingabe): MittagsBefund {
     if (e.saettigung <= 3 && anteil < 0.2) {
       const fehlt = Math.round(e.ziele.kcal * 0.25 - m.kcal);
       aenderung = { kcal: fehlt, proteinG: 0, carbsG: 0 };
+      kurz.push({ art: "wenig", titel: "Zu wenig gegessen", tat: `Etwa ${fehlt} kcal mehr bringen dich weiter.` });
       massnahmen.push(
         `Die Mahlzeit war mit ${Math.round(m.kcal)} kcal zu klein für dich. ` +
         `Etwa ${fehlt} kcal mehr, dann kommst du bis zur nächsten Mahlzeit durch.`,
       );
     }
     if (e.saettigung >= 9) {
+      kurz.push({ art: "satt", titel: "Übervoll", tat: "Iss langsamer oder teil die Portion." });
       massnahmen.push(
         "Sättigung 9 oder 10 heißt übervoll. Iss die gleiche Menge langsamer oder in zwei Schritten, " +
         "dann merkst du die Sättigung, bevor der Teller leer ist.",
@@ -114,6 +128,7 @@ export function mittagsBefund(e: MittagsEingabe): MittagsBefund {
     }
   } else if (schlecht) {
     befund.push("Zu dieser Zeit ist keine Mahlzeit erfasst. Ohne Mahlzeit kann ich das Essen nicht als Ursache prüfen.");
+    kurz.push({ art: "nachtrag", titel: "Keine Mahlzeit eingetragen", tat: "Trag nach, was du gegessen hast." });
     massnahmen.push("Trag nach, was du gegessen hast. Dann sehe ich beim nächsten Mal, ob es daran liegt.");
   }
 
@@ -121,6 +136,7 @@ export function mittagsBefund(e: MittagsEingabe): MittagsBefund {
   const wasserSoll = Math.round(e.ziele.waterMl * 0.5);
   if (e.wasserMl < wasserSoll * 0.6) {
     befund.push(`Getrunken hast du bis jetzt ${e.wasserMl} ml. Bis zum frühen Nachmittag wären etwa ${wasserSoll} ml normal.`);
+    kurz.unshift({ art: "wasser", titel: `Erst ${e.wasserMl} ml getrunken`, tat: `Trink jetzt ${Math.min(500, wasserSoll - e.wasserMl)} ml.` });
     if (schlecht) massnahmen.push(`Trink jetzt ${Math.min(750, wasserSoll - e.wasserMl)} ml und schau in einer Stunde nochmal.`);
   }
 
@@ -129,10 +145,12 @@ export function mittagsBefund(e: MittagsEingabe): MittagsBefund {
       `Du hast heute früh die Schlafqualität mit ${e.schlafQualitaet} von 10 angegeben. ` +
       "Dann ist der Einbruch am Nachmittag eher der Schlaf als das Essen.",
     );
+    kurz.unshift({ art: "schlaf", titel: "Schlecht geschlafen", tat: "Geh heute früher ins Bett. Am Essen liegt es eher nicht." });
     massnahmen.push("Ändere heute nichts an der Ernährung. Geh dafür heute Abend früher ins Bett und miss es morgen erneut.");
   }
 
   if (schlecht && massnahmen.length === 0) {
+    kurz.push({ art: "pause", titel: "Am Essen liegt es nicht", tat: "Mach zehn Minuten Pause ohne Handy." });
     massnahmen.push(
       "An deinen Zahlen sehe ich keinen Grund im Essen. Häufigere Ursachen sind dann Schlaf, Stress " +
       "oder zu wenig Pause. Sag mir, was heute los war.",
@@ -143,7 +161,7 @@ export function mittagsBefund(e: MittagsEingabe): MittagsBefund {
     befund.push("Das passt. Merk dir diese Mahlzeit als eine, die funktioniert.");
   }
 
-  return { auffaellig: schlecht, befund, aenderung, massnahmen };
+  return { auffaellig: schlecht, befund, aenderung, massnahmen, kurz: kurz.slice(0, 2) };
 }
 
 /* ---------- Morgens: der Plan ---------- */

@@ -115,7 +115,7 @@ test("Unter zehn Sätzen steht ein Hinweis mit der Zahl, ohne Heilsversprechen",
   const plan = uebungsplanBauen(w({ tage: 2, minuten: 30 }), LIB);
   const text = plan.hinweise.join(" ");
   assert.match(text, /Direkte Sätze pro Woche/);
-  assert.match(text, /Einsteiger kommen mit weniger aus/);
+  assert.match(text, /als Einsteiger reichen weniger/);
   assert.doesNotMatch(text, /garantiert|sicher|beweist/i);
 });
 

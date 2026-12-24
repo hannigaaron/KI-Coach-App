@@ -266,8 +266,7 @@ function fazit(e: BerichtEingabe, werte: BerichtWert[], mitDaten: number, gesamt
 
   if (abdeckung < MIN_ABDECKUNG) {
     return [
-      `Nur ${mitDaten} von ${gesamt} Tagen haben einen Eintrag. Für mehr als eine Momentaufnahme `
-      + "reicht das nicht. Das ist keine Kritik, sondern der Grund, warum hier wenig steht.",
+      `Nur ${mitDaten} von ${gesamt} Tagen haben einen Eintrag. Das reicht noch nicht für ein Urteil.`,
     ];
   }
 
