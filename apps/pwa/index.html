@@ -370,20 +370,16 @@ try {
 
       <h2 class="abschnitt">Rest des Tages</h2>
       <p class="sub" id="restSatz"></p>
+      <div id="restKarten" class="vs-liste"></div>
 
       <details class="ci-jetzt">
-        <summary><span><b>Mahlzeiten und Vorrat</b><small>Was noch kommt und was du zu Hause hast</small></span><span class="ci-plus" aria-hidden="true"></span></summary>
+        <summary><span><b>Anpassen</b><small>Mahlzeiten und Vorrat</small></span><span class="ci-plus" aria-hidden="true"></span></summary>
         <label class="feld-label">Welche Mahlzeiten kommen heute noch</label>
         <div id="restMahlzeiten" class="pills"></div>
         <div class="field"><label for="fridgeInput">Was hast du zu Hause</label>
           <textarea id="fridgeInput" rows="2" placeholder="Eier, Reis, Brokkoli, Magerquark"></textarea>
         </div>
       </details>
-
-      <button id="btnRestPlanen" class="primary breit">Rest aufteilen und Vorschläge holen</button>
-      <button id="btnSuggest" class="ghost breit">Nur eine Mahlzeit vorschlagen</button>
-      <div id="restAusgabe" class="feedback" hidden></div>
-      <div id="suggestOut" class="card" hidden></div>
 
       <!--
         Der Verlauf. Heute zeigte nur heute, und was gestern auf dem Teller
@@ -695,7 +691,7 @@ try {
         <button id="mittagZu" class="icon-btn" aria-label="Schließen"><span class="kreuz"></span></button>
       </header>
       <div class="blatt-scroll" id="mittagInhalt">
-      <p class="fineprint" id="mittagSub">Nach dem Mittagessen. Drei Zahlen, danach sage ich dir, ob es am Essen lag.</p>
+      <p class="fineprint" id="mittagSub">Drei Zahlen nach dem Mittagessen.</p>
       <fieldset class="mg-frage ci-stufen"><legend>Energie</legend><input id="mEnergie" type="hidden" value="7"><div class="ci-skala" data-stufen="mEnergie" data-stufen-fuenf></div>
         <div class="mg-enden"><span>leer</span><span>voll da</span></div></fieldset>
       <fieldset class="mg-frage ci-stufen"><legend>Konzentration</legend><input id="mKonz" type="hidden" value="7"><div class="ci-skala" data-stufen="mKonz" data-stufen-fuenf></div>
@@ -703,8 +699,7 @@ try {
       <fieldset class="mg-frage ci-stufen"><legend>Sättigung</legend><input id="mSatt" type="hidden" value="5"><div class="ci-skala" data-stufen="mSatt" data-stufen-fuenf></div>
         <div class="mg-enden"><span>hungrig</span><span>übervoll</span></div></fieldset>
       <button id="btnMittag" class="primary big">Auswerten</button>
-      <pre class="pre" id="mittagBefund" hidden></pre>
-      <button id="btnMittagAlternative" class="ghost" hidden>Bessere Mahlzeit vorschlagen</button>
+      <div id="mittagBefund" class="mb" hidden></div>
       </div>
     </div>
   </div>
@@ -1152,9 +1147,7 @@ try {
 
       <pre class="pre" id="berichtFazit"></pre>
       <button id="btnBerichtTeilen" class="ghost breit">Bericht als Text kopieren</button>
-      <details class="info-klapp"><summary>So rechnet daevo</summary><p class="fineprint">Ein Schnitt aus weniger als einem Drittel der Tage steht nicht da. Er beschreibt
-        dann nicht den Zeitraum, sondern die Tage, an denen du Lust zum Eintragen hattest, und das sind fast
-        immer die guten. Ein Trend unter fünf Prozent gilt als unverändert.</p></details>
+      <details class="info-klapp"><summary>So rechnet daevo</summary><p class="fineprint">Einen Schnitt gibt es erst, wenn mindestens ein Drittel der Tage eingetragen ist. Unter 5 % gilt ein Trend als unverändert.</p></details>
     </div>
   </section>
 
@@ -1183,8 +1176,7 @@ try {
       <div class="wertung buehne gluht"><div id="bereitschaftRing"></div></div>
       <p class="sub" id="bereitschaftSub">Wird beim Öffnen gerechnet.</p>
       <div class="messwerte" id="bereitschaftTeile"></div>
-      <details class="info-klapp"><summary>So rechnet daevo</summary><p class="fineprint">Das ist keine Messung. daevo hat keinen Sensor. Die Zahl fasst zusammen, was du selbst
-        angegeben hast, plus deine eigene Trainingslast. Jeder Teil nennt seine Quelle.</p></details>
+      <details class="info-klapp"><summary>So rechnet daevo</summary><p class="fineprint">Keine Messung. Die Zahl fasst deine Angaben und deine Trainingslast zusammen.</p></details>
 
       <h2 class="abschnitt">Regeneration je Muskel</h2>
       <p class="sub" id="regenSub">Grün ist frisch, Rot erholt sich noch.</p>
@@ -1213,10 +1205,7 @@ try {
 
       <h2 class="abschnitt">Belastung</h2>
       <div class="last-kopf"><b id="belastungZahl">–</b><span><strong id="belastungUrteil"></strong><small id="belastungSatz"></small></span></div>
-      <details class="info-klapp"><summary>So rechnet daevo</summary><p class="fineprint">Die Minuten der letzten 7 Tage gegen deinen Schnitt aus 28 Tagen. Das Verfahren stammt aus dem Leistungssport und heißt dort acute chronic workload
-        ratio. Die Schwellen sind 0,8 und 1,5. Die Arbeit dahinter ist seit 2020 stark kritisiert worden. Der
-        Quotient beschreibt zuverlässig, wie deine Woche zu deinem Schnitt steht. Dass ein hoher Wert zu
-        Verletzungen führt, ist umstritten, und daevo behauptet es deshalb nicht.<span class="quelle">Quellen: Gabbett 2016, British Journal of Sports Medicine; Kritik: Impellizzeri und andere 2020</span></p></details>
+      <details class="info-klapp"><summary>So rechnet daevo</summary><p class="fineprint">Trainingsminuten der letzten 7 Tage gegen deinen Schnitt aus 28 Tagen. Normal ist 0,8 bis 1,5. Ob ein hoher Wert zu Verletzungen führt, ist umstritten.<span class="quelle">Quellen: Gabbett 2016, British Journal of Sports Medicine; Kritik: Impellizzeri und andere 2020</span></p></details>
     </div>
   </section>
 
@@ -1234,13 +1223,13 @@ try {
           <summary>Plan einstellen</summary>
           <div id="epAngabenForm"></div>
           <button type="button" id="epAngabenSpeichern" class="primary breit">Plan neu rechnen</button>
-          <p class="fineprint">Das sind deine Antworten aus dem Fragebogen. Was du hier änderst, gilt auch für Rezepte und den Coach. Bei Essstörung, Schwangerschaft, Diabetes oder anderen Erkrankungen gehört ein Plan zu Ärztin, Arzt oder Ernährungsberatung.</p>
+          <p class="fineprint">Gilt auch für Rezepte und den Coach. Bei Essstörung, Schwangerschaft oder Erkrankung sprich den Plan ärztlich ab.</p>
         </details>
         <details class="ep-haushalt" id="epHaushalt">
           <summary id="epHaushaltKopf">Wer isst mit?</summary>
           <div id="epPersonen"></div>
           <button type="button" id="epPersonNeu" class="ghost breit">Person hinzufügen</button>
-          <p class="fineprint">Der Plan bleibt auf dich gerechnet. Die Mengen zum Kochen und in der Einkaufsliste wachsen mit. Die Stufen sind Richtwerte nach den Energiereferenzwerten der DGE, den Faktor kannst du selbst setzen.</p>
+          <p class="fineprint">Der Plan bleibt auf dich gerechnet. Kochmengen und Einkaufsliste wachsen mit.</p>
         </details>
         <div class="pills" id="epZeitraum" role="tablist" aria-label="Zeitraum">
           <button type="button" class="pill on" role="tab" aria-selected="true" data-ep-zeit="woche">Woche</button>
@@ -1372,7 +1361,7 @@ try {
       </form>
       <section class="su-vorschlag">
         <h2 class="abschnitt">Besser schlafen</h2>
-        <p class="sub">daevo sucht in deinen Daten, woran schlechte Nächte liegen könnten, und schlägt vor, was du ändern oder nehmen könntest.</p>
+        <p class="sub">Findet, woran schlechte Nächte liegen könnten.</p>
         <button type="button" class="ghost breit" id="suAnalyse">Meinen Schlaf analysieren</button>
         <div id="suErgebnis"></div>
       </section>
@@ -1434,7 +1423,7 @@ try {
 
       <div class="tag-werkzeug" data-werkzeug="kopf" hidden>
       <h2 class="abschnitt">Kopf leeren</h2>
-      <p class="sub">Sag oder schreib alles, was dir gerade im Kopf herumgeht. Ungeordnet, mitten im Satz, egal. daevo trennt daraus Aufgaben, Entscheidungen und Sorgen und sagt dir, womit du anfängst.</p>
+      <p class="sub">Alles raus, ungeordnet. daevo sortiert es und sagt dir, womit du anfängst.</p>
       <div class="field"><label for="kopfText">Alles raus</label>
         <textarea id="kopfText" rows="5" placeholder="Ich muss noch das Angebot schreiben und eigentlich die Reels schneiden und ich weiß nicht ob ich zuerst..."></textarea></div>
       <div class="quick">
@@ -1610,7 +1599,7 @@ try {
              "Für zwölf Wochen nehmen" ersetzt den gespeicherten. -->
         <div id="plKonfig" hidden>
           <h3 class="ue-abschnitt">Plan anpassen</h3>
-          <p class="sub">Wie oft, wie lange, wo und was dir wichtig ist. Daraus rechnet daevo einen Plan für zwölf Wochen. Ein neuer Plan beginnt wieder bei Woche 1, deine Gewichte vom letzten Mal bleiben.</p>
+          <p class="sub">Ein neuer Plan beginnt bei Woche 1. Deine Gewichte bleiben.</p>
           <div id="plSteuerung" class="pl-steuerung"></div>
           <div id="plKopf" class="pl-kopf"></div>
           <div id="plVorschau"></div>
@@ -2059,13 +2048,11 @@ try {
         <p class="konto-kennung" id="kontoId">-</p>
         <button id="btnKontoKopieren" class="ghost breit" type="button">Kennung kopieren</button>
         <button id="btnAboZeigen" class="ghost" style="margin-top:12px">Abo ansehen</button>
-        <p class="fineprint" style="margin-bottom:0">Auf dem Server liegen nur Stufe und Verbrauch, keine Gespräche und keine Zahlen über dich. Dein Konto steckt in der Sicherung: ohne Sicherung ist es beim Löschen der App weg. Nachrichten an die KI zählen nur mit Modell, was ohne KI läuft, zählt nicht.</p>
+        <p class="fineprint" style="margin-bottom:0">Auf dem Server liegen nur Stufe und Verbrauch. Mach eine Sicherung, sonst ist dein Konto beim Löschen der App weg.</p>
       </div>
 
       <h2 class="abschnitt">Wie daevo mit dir reden soll</h2>
-      <p class="sub">Was hier steht, liest daevo bei jeder Nachricht mit. Schreib rein, wie du behandelt
-      werden willst, was dich nervt, worauf er achten soll. Er hält sich daran, außer es geht gegen
-      seine Grenzen oder er müsste dafür Zahlen erfinden.</p>
+      <p class="sub">Daran hält sich daevo in jedem Gespräch.</p>
       <div class="field">
         <label for="anweisungen">Eigene Anweisungen</label>
         <textarea id="anweisungen" rows="8" placeholder="Zum Beispiel: Sag mir die Wahrheit auch wenn sie unangenehm ist. Keine Floskeln. Frag mich abends nach meinem Schlaf. Ich reagiere schlecht auf Druck, aber gut auf Zahlen."></textarea>
@@ -2094,7 +2081,7 @@ try {
       <button id="btnEinfuehrung" class="ghost breit" type="button">Einführung ansehen</button>
 
       <h2 class="abschnitt">Sicherung</h2>
-      <p class="sub">Alles, was du eingestellt hast, in einem Text. Damit richtest du ein neues Gerät in zehn Sekunden ein, statt alles noch einmal einzutippen.</p>
+      <p class="sub">Alles in einem Text, für ein neues Gerät.</p>
       <button id="btnSicherung" class="primary breit">Sicherung erstellen</button>
       <div class="field" id="sicherungFeld" hidden>
         <label for="sicherungText">Deine Sicherung</label>

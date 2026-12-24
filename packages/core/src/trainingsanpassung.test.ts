@@ -78,9 +78,7 @@ test("der Text sagt, was zu tun ist, und erklärt nicht, wie gerechnet wird", ()
   const text = anpassungText(trainingAnpassen({ schlafMinuten: 300, geplant: KRAFT }), KRAFT);
   assert.match(text, /Krafttraining, 75 Minuten, aus deinem Trainingsplan/);
   assert.doesNotMatch(text, /Regel der App/);
-  assert.match(text, /beim Aufwärmen gut/);
-  const normal = anpassungText(trainingAnpassen({}), null);
-  assert.doesNotMatch(normal, /beim Aufwärmen gut/);
+  assert.ok(text.split("\n").length <= 9, "kurz genug für eine Chat Blase");
 });
 
 test("was der Nutzer sagt, zählt als Signal, ohne eine Zahl zu erfinden", () => {

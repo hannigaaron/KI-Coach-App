@@ -206,9 +206,7 @@ export function buildShoppingList(params: {
     gemieden: meidenRoh,
     hinweis:
       `Gerechnet für ${tage} ${tage === 1 ? "Tag" : "Tage"} aus deinen Tageszielen: ` +
-      `${params.targets.kcal} kcal, ${params.targets.proteinG} g Protein, ` +
-      `${params.targets.carbsG} g Kohlenhydrate, ${params.targets.fatG} g Fett. ` +
-      "Gewürze, Getränke und alles ausserhalb der Makros stehen nicht drauf.",
+      `${params.targets.kcal} kcal und ${params.targets.proteinG} g Protein. Gewürze und Getränke fehlen.`,
   };
 }
 

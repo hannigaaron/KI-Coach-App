@@ -255,7 +255,7 @@ test("Regelpfad merkt sich etwas auf Zuruf", async () => {
 
 test("Regelpfad sagt ehrlich, wenn er nicht weiterweiss", async () => {
   const reply = await runOffline("Erklär mir die Weltwirtschaft", stubActions([]));
-  assert.match(reply.text, /verstehe ich nur einfache Sätze/);
+  assert.match(reply.text, /nicht verstanden/);
   assert.equal(reply.ausgeführt.length, 0);
 });
 
@@ -809,7 +809,7 @@ test("eine Fachfrage ohne KI wird nicht mit dem Tagesstand beantwortet", async (
   const log: string[] = [];
   const r = await runOffline("Ist Kreatin sinnvoll für mich und wie viel sollte ich nehmen?", stubActions(log));
   assert.deepEqual(log, []);
-  assert.match(r.text, /nur mit der KI/);
+  assert.match(r.text, /brauche ich die KI/);
 });
 
 test("Steuererklärung ist keine Frage, Leere ist ein persönliches Thema", () => {
@@ -1028,7 +1028,10 @@ test("eine Frage nach einer Mahlzeit zeigt aus dem Essensplan nur diese", async 
   const plan = "Montag, 2300 von 2300 kcal.\nFrühstück: Skyr.\nMittagessen: Pizza.\nAbendessen: Lachs Bowl.";
   const a: AgentActions = { ...stubActions([]), async essensplanAbrufen() { return plan; } };
   const r = await runOffline("Was soll ich heute Abend essen?", a);
-  assert.equal(r.text, "Montag, 2300 von 2300 kcal.\nAbendessen: Lachs Bowl.");
+  assert.equal(r.text, "Abendessen: Lachs Bowl.");
+  // Der ganze Tag kommt als Liste ohne Zutaten.
+  const ganz: AgentActions = { ...stubActions([]), async essensplanAbrufen() { return "Montag.\nFrühstück: Skyr, 300 kcal, 30 g Protein. 250 g Skyr.\nDazu: 70 g Haferflocken."; } };
+  assert.doesNotMatch((await runOffline("Essensplan für heute", ganz)).text, /250 g|Haferflocken/);
 });
 
 test("was morgen ansteht, kommt aus dem Briefing für morgen", async (t) => {

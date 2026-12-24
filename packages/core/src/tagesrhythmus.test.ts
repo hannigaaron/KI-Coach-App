@@ -101,3 +101,9 @@ test("der Abschluss macht aus Offenem keine Schuld", () => {
   assert.ok(text.includes("nicht als Schuld"));
   assert.ok(text.includes("größte Herausforderung"));
 });
+
+test("wer übervoll ist, bekommt keinen Rat zum Sattwerden und höchstens zwei Punkte", () => {
+  const b = mittagsBefund({ ...GUT, energie: 4, konzentration: 6, saettigung: 10, wasserMl: 0, mahlzeit: { text: "Quark", kcal: 650, proteinG: 18, fatG: 28, carbsG: 50 } });
+  assert.deepEqual(b.kurz.map((k) => k.art), ["wasser", "satt"]);
+  assert.ok(b.kurz.every((k) => k.titel.length <= 40 && k.tat.length <= 60));
+});

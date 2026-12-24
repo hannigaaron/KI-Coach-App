@@ -1,6 +1,7 @@
 import "./nativ.js";
 import { chatHtml, chatSprechbar, essenskarteHtml, ohneTagesliste, optionenAus, textOhneKarte } from "./chat-format.js";
 import { briefingZeigen } from "./briefing-show.js";
+import { vorschlagAnsicht } from "./essens-vorschlag.js";
 import {
   BEREICHE, BEREICH_NAME, CHECKIN_BOEGEN, CHECKIN_MITTE, STANDARD_ZIELE, WOCHENTAGE,
   MAHLZEITEN, bogenAmTag, bogenFuer, eintragAus100g, energyBreakdown, hatAngebot, mengeLesen,
@@ -47,7 +48,7 @@ import {
   buildActions, begruessung, dayNumbers, einkaufslisteText, ensureStandards, kalenderNotizAufraeumen, aufgabenAufraeumen,
   aktuelleLage, frischesGespraech, gegesseneArten, gespraechBegonnen, gespraecheMitInhalt, gespraechLoeschen, gespraechNachziehen,
   gespraechOeffnen, gespraecheSuchen,
-  aufgabenPlanText, eigeneUebungAnleitung, eigeneUebungQuelle, energieCheck, kopfSortieren, kopfLetzter, musterBefunde, mittagscheck, mittagscheckText, musterUebersicht,
+  aufgabenPlanText, eigeneUebungAnleitung, eigeneUebungQuelle, energieCheck, kopfSortieren, kopfLetzter, musterBefunde, mittagscheck, essensVorschlaege, rezeptEintragen, musterUebersicht,
   schluesselPruefen, tagesnutzungFuer,
   trainingsplanUebernehmen, trainingsplanVorschlag, widerspruchListe,
   kalenderEntfernen, kalenderImportieren, kalenderStand, tagesbriefingFuer, wochenrueckblickFuer, tagesessenFuer,
@@ -1042,7 +1043,7 @@ function refreshAll() {
   if (!visible) return;
   const name = visible.dataset.view;
   if (name === "heute") renderToday();
-  if (name === "essen") renderVerlauf();
+  if (name === "essen") { renderVerlauf(); renderRestDesTages(); }
   if (name === "checkin") renderCheckins();
   if (name === "reflexion") renderMemories();
   if (name === "einkauf") renderEinkauf();
@@ -1667,10 +1668,7 @@ function koerperHtml() {
     ${stufe ? `<p class="ks-lage ks-${lage.stufe}"><b>${stufe}</b> ${escapeHtml(lage.text)}</p>` : `<p class="sub">${escapeHtml(lage.text)}</p>`}
     <div class="ks-liste">${zeilen}</div>
     ${extra.length ? `<div class="ks-zahlen">${extra.map(([n, w, u]) => `<div><small>${n}</small><b>${w}</b><span>${escapeHtml(u)}</span></div>`).join("")}</div>` : ""}
-    <details class="info-klapp"><summary>So rechnet daevo</summary><p class="fineprint">Einen Stresswert speichert Apple Health nicht, und Garmin, Oura und Whoop geben ihren nicht weiter.
-      daevo leitet die Lage aus HRV, Ruhepuls, Atmung und Temperatur gegen deinen eigenen Schnitt der letzten 28 Tage ab.
-      Eine niedrigere HRV und ein höherer Ruhepuls treten bei Stress, wenig Schlaf, viel Training und beginnenden Infekten
-      auf. Das ist eine Ableitung und keine Messung.<span class="quelle">Quellen: Kim und andere 2018; Buchheit 2014</span></p></details>`;
+    <details class="info-klapp"><summary>So rechnet daevo</summary><p class="fineprint">Abgeleitet aus HRV, Ruhepuls, Atmung und Temperatur gegen deinen Schnitt aus 28 Tagen. Keine Messung: auch wenig Schlaf, viel Training und Infekte verändern die Werte.<span class="quelle">Quellen: Kim und andere 2018; Buchheit 2014</span></p></details>`;
 }
 
 // Je Teil des Schlafindex eine Farbe aus der Familie der Schlafphasen, als
@@ -1790,11 +1788,7 @@ function renderSchlaf() {
     <h2 class="abschnitt">Phasen</h2>
     <div class="sl-zeilen">${zeilen}</div>
     ${koerperHtml()}
-    <details class="info-klapp"><summary>So rechnet der Schlafindex</summary><p class="fineprint">Gemessen von ${escapeHtml(n.quelle || "deiner Uhr")}, gelesen aus Apple Health. Uhren und Ringe erkennen Schlaf und
-      Wachsein recht gut, die Phasen deutlich ungenauer. Der Schlafindex ist eine Regel
-      von daevo: Dauer gegen dein Ziel 50, Ruhe 20 (wie viel der Zeit im Bett du schläfst), Tief 15 und REM 15 Punkte. Das Ziel ist dein Plan aus
-      Schlafens und Aufstehzeit, nie unter sieben Stunden. Die üblichen Spannen, auf den Spuren als helles Band, sind
-      Richtwerte für junge Erwachsene, keine Diagnose.<span class="quelle">Quellen: de Zambotti und andere 2019; Watson und andere 2015; Ohayon und andere 2004</span></p></details>`;
+    <details class="info-klapp"><summary>So rechnet der Schlafindex</summary><p class="fineprint">Gemessen von ${escapeHtml(n.quelle || "deiner Uhr")}, gelesen aus Apple Health. Dauer gegen dein Ziel 50, Ruhe 20, Tief 15, REM 15 Punkte. Phasen misst eine Uhr nur ungenau. Das helle Band zeigt übliche Werte, keine Diagnose.<span class="quelle">Quellen: de Zambotti und andere 2019; Watson und andere 2015; Ohayon und andere 2004</span></p></details>`;
   inhalt.appendChild(rest);
 }
 
@@ -2684,8 +2678,7 @@ async function renderStimmwahl() {
   if (liste.length === 0) {
     feld.innerHTML = '<option value="">Keine Stimme gefunden</option>';
     $("e-stimmhilfe").textContent =
-      "Dieses Gerät meldet keine Stimme. Auf dem iPhone lädst du welche unter Einstellungen, "
-      + "Bedienungshilfen, Gesprochene Inhalte, Stimmen. Danach die App einmal schließen und neu öffnen.";
+      "Lade eine Stimme: Einstellungen, Bedienungshilfen, Gesprochene Inhalte, Stimmen. Danach daevo neu öffnen.";
     return;
   }
 
@@ -2714,23 +2707,17 @@ async function renderStimmwahl() {
   const nativeListe = liste.some((v) => v.nativ);
 
   if (deutsch.length === 0) {
-    zeilen.push("Dieses Gerät meldet keine Stimme als Deutsch. Die gefundenen stehen trotzdem zur Wahl, "
-      + "sie sprechen deutschen Text meist sauber.");
+    zeilen.push("Dein Gerät meldet keine deutsche Stimme. Die anderen gehen meist auch.");
   } else if (nativeListe && (!hatGute || !hatMann)) {
     // In der iPhone App sieht daevo jede geladene Stimme. Fehlt eine gute
     // oder eine männliche, liegt sie noch nicht auf dem Gerät.
-    zeilen.push("Bessere Stimmen lädst du auf dem iPhone unter Einstellungen, Bedienungshilfen, "
-      + "Gesprochene Inhalte, Stimmen, Deutsch. Eine Männerstimme wie Markus oder Yannick in Erweitert "
-      + "oder Premium laden, dann hierher zurückkommen. Sie steht danach in der Liste.");
+    zeilen.push("Bessere Stimmen, etwa Markus: Einstellungen, Bedienungshilfen, Gesprochene Inhalte, Stimmen.");
   } else if (!hatGute && (istNativ() || /iPhone|iPad|iPod/.test(navigator.userAgent))) {
     // Safari und die Web App vom Homebildschirm sehen nur die Basisstimmen.
     // Was unter Bedienungshilfen geladen wird, nutzt erst die iPhone App.
-    zeilen.push("Im Browser gibt Apple nur die Basisstimmen frei. Geladene Stimmen wie Markus oder "
-      + "Yannick nutzt daevo erst in der iPhone App.");
+    zeilen.push("Im Browser gibt Apple nur Basisstimmen frei. Bessere nutzt die iPhone App.");
   } else if (!hatGute) {
-    zeilen.push("Deine deutschen Stimmen sind in Basisqualität. Bessere lädst du in den Einstellungen "
-      + "deines Geräts unter Bedienungshilfen, Gesprochene Inhalte. Danach die App einmal schließen "
-      + "und neu öffnen.");
+    zeilen.push("Bessere Stimmen lädst du in den Einstellungen deines Geräts. Danach die App neu öffnen.");
   }
 
   // Nur Hinweise, die etwas ändern. Eine Liste aller Gerätestimmen und
@@ -2763,6 +2750,7 @@ function renderRestDesTages() {
       // anders sitzt. Dieselbe Linie wie der Haken im Trainingsmodus.
       + `${escapeHtml(m.name)}${schon ? '<svg class="pill-haken" viewBox="0 0 24 24" role="img" aria-label="schon gegessen"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>' : ""}</button>`;
   }).join("");
+  restKartenZeichnen();
 }
 
 $("restMahlzeiten").addEventListener("click", (event) => {
@@ -2777,32 +2765,19 @@ $("restMahlzeiten").addEventListener("click", (event) => {
 
 $("btnRestTipp").addEventListener("click", () => {
   showView("essen");
-  const ziel = $("restSatz")?.previousElementSibling ?? $("restSatz");
-  setTimeout(() => {
-    ziel?.scrollIntoView({ block: "start" });
-    if (!$("btnRestPlanen").disabled) $("btnRestPlanen").click();
-  }, 250);
+  const ziel = $("restSatz").previousElementSibling ?? $("restSatz");
+  setTimeout(() => ziel.scrollIntoView({ block: "start" }), 250);
 });
 
-$("btnRestPlanen").addEventListener("click", async () => {
-  const knopf = $("btnRestPlanen");
-  const feld = $("restAusgabe");
-  knopf.disabled = true;
-  knopf.textContent = "daevo rechnet";
-  feld.hidden = false;
-  feld.textContent = "Ich teile das auf.";
-  try {
-    vorratLesen();
-    const text = await buildActions({ onChange: refreshAll })
-      .tagZuEndePlanen({ mahlzeiten: restWahl ?? undefined });
-    feld.textContent = text;
-  } catch (error) {
-    feld.textContent = `Das hat nicht geklappt: ${error.message}`;
-  } finally {
-    knopf.disabled = false;
-    knopf.textContent = "Rest aufteilen und Vorschläge holen";
-  }
-});
+/** Ein Vorschlag wird eingetragen, mit einem Weg zurück. */
+function vorschlagEintragen(empfehlung) {
+  rezeptEintragen(empfehlung);
+  const tag = essensTag(), id = store.getDay(tag).meals.at(-1)?.id;
+  restWahl = null;
+  refreshAll();
+  toastAktion(`${empfehlung.rezept.name} eingetragen`, "Rückgängig", () => { store.removeMeal(tag, id); refreshAll(); });
+}
+const restKartenZeichnen = vorschlagAnsicht($("restKarten"), { gruppen: () => essensVorschlaege(restWahl ?? undefined), eintragen: vorschlagEintragen, leer: "Für heute ist nichts mehr offen." });
 
 /* ---------- Gespräche ---------- */
 
@@ -3445,19 +3420,16 @@ function tempoVon(settings) {
 function renderGruendlich(tempo) {
   const texte = {
     schnell:
-      "Planung und Fachfragen antworten schneller und knapper. Persönliche Themen bleiben auf der "
-      + "höchsten Stufe, dort wird nicht gespart, auch wenn hier schnell steht.",
+      "Kürzere, schnellere Antworten. Persönliche Themen bleiben gründlich.",
     normal:
-      "Persönliche Themen und Planung denken auf der höchsten Stufe. Fachfragen laufen auf mittel, "
-      + "kurzes hin und her auf niedrig.",
+      "Denkt so tief, wie die Frage es braucht.",
     gruendlich:
       // Was "mehr" bedeutet, hängt davon ab, wer zahlt. Wer seinen eigenen
       // Schlüssel benutzt, zahlt je Nachricht. Wer die App geladen hat, wartet
       // nur länger, und ein Hinweis auf Kosten wäre dort schlicht falsch.
       istDemo()
-        ? "Jede Nachricht läuft auf der höchsten Denkstufe. Antworten dauern länger, auch beim reinen Eintragen."
-        : "Jede Nachricht läuft auf der höchsten Denkstufe. Antworten dauern länger und kosten mehr, "
-          + "auch beim reinen Eintragen.",
+        ? "Jede Antwort gründlich, dafür langsamer."
+        : "Jede Antwort gründlich, dafür langsamer und teurer.",
   };
   $("gruendlichNote").textContent = texte[tempo] ?? texte.normal;
 }
@@ -4918,26 +4890,7 @@ function vorratLesen() {
   store.setFridge(items);
   return items;
 }
-$("fridgeInput").addEventListener("blur", vorratLesen);
-
-$("btnSuggest").addEventListener("click", async () => {
-  const out = $("suggestOut");
-  const button = $("btnSuggest");
-  const items = $("fridgeInput").value.split(",").map((s) => s.trim()).filter(Boolean);
-  store.setFridge(items);
-  button.disabled = true;
-  button.textContent = "Denke nach";
-  out.hidden = false;
-  out.textContent = "Ich schaue, was passt.";
-  try {
-    out.textContent = await buildActions({ onChange: refreshAll }).mahlzeitVorschlagen();
-  } catch (error) {
-    out.textContent = `Das hat nicht geklappt: ${error.message}`;
-  } finally {
-    button.disabled = false;
-    button.textContent = "Mahlzeit vorschlagen";
-  }
-});
+$("fridgeInput").addEventListener("blur", () => { vorratLesen(); restKartenZeichnen(); });
 
 /**
  * Stufen von 1 bis 10 zum Antippen statt eines Zahlenfelds. Ein Zahlenfeld
@@ -5857,7 +5810,7 @@ $("kalShowNeben").addEventListener("click", () => {
 function mittagBlattOeffnen() {
   renderTag();
   $("mittagBefund").hidden = true;
-  $("btnMittagAlternative").hidden = true;
+  $("mittagInhalt").classList.remove("fertig");
   $("mittagBlatt").hidden = false;
   document.body.classList.add("blatt-offen");
 }
@@ -5871,34 +5824,38 @@ $("mittagBlatt").addEventListener("click", (ev) => { if (ev.target === $("mittag
 
 $("btnMittag").addEventListener("click", () => {
   const zahl = (id, min, max) => Math.max(min, Math.min(max, Number($(id).value) || min));
-  const befund = mittagscheck({
-    energie: zahl("mEnergie", 1, 10),
-    konzentration: zahl("mKonz", 1, 10),
-    saettigung: zahl("mSatt", 1, 10),
-  });
-  const text = mittagscheckText(befund);
-  $("mittagBefund").textContent = text;
-  $("mittagBefund").hidden = false;
-  $("btnMittagAlternative").hidden = !befund.auffaellig;
+  const werte = { energie: zahl("mEnergie", 1, 10), konzentration: zahl("mKonz", 1, 10), saettigung: zahl("mSatt", 1, 10) };
+  mittagZeigen(mittagscheck(werte), werte);
   renderTag();
   refreshAll();
 });
 
 /**
- * Bei schlechten Werten direkt eine bessere Mahlzeit rechnen.
- *
- * Der Vorschlag kommt aus derselben Funktion wie sonst, damit die Nährwerte
- * aus einer Quelle stammen. Der Mittagscheck sagt nur, was sich ändern soll.
+ * Das Ergebnis als Zahlen und höchstens zwei Schritte. Vorher stand hier ein
+ * Absatz mit jeder Zutat der letzten Mahlzeit, und wer "übervoll" angab, bekam
+ * darunter drei Snacks vorgeschlagen.
  */
-$("btnMittagAlternative").addEventListener("click", async () => {
-  const button = $("btnMittagAlternative");
-  button.disabled = true;
-  try {
-    const text = await buildActions({ onChange: refreshAll }).mahlzeitVorschlagen("viel Protein, nicht schwer");
-    $("mittagBefund").textContent += `\n\n${text}`;
-  } finally {
-    button.disabled = false;
-  }
+function mittagZeigen(befund, werte) {
+  const feld = $("mittagBefund");
+  const punkt = (k) => `<li class="mb-punkt"><div><b>${escapeHtml(k.titel)}</b><span>${escapeHtml(k.tat)}</span></div>${k.art === "wasser" ? '<button type="button" class="mb-tat" data-mb-wasser>+500 ml</button>' : k.art === "nachtrag" ? '<button type="button" class="mb-tat" data-mb-essen>Eintragen</button>' : ""}</li>`;
+  const hunger = werte.saettigung <= 5;
+  feld.innerHTML = `<div class="mb-werte">${[["Energie", werte.energie], ["Konzentration", werte.konzentration], ["Sättigung", werte.saettigung]].map(([n, w]) => `<div><b>${Math.ceil(w / 2)}<i>/5</i></b><span>${n}</span></div>`).join("")}</div>
+    ${befund.kurz.length ? `<ul class="mb-liste">${befund.kurz.map(punkt).join("")}</ul>` : '<p class="mb-gut">Passt. So kannst du mittags weiter essen.</p>'}
+    <button type="button" class="primary breit mb-fertig" data-mb-fertig>Fertig</button>
+    ${befund.auffaellig && hunger ? '<div id="mittagKarten" class="vs-liste"></div>' : ""}`;
+  feld.hidden = false;
+  $("mittagInhalt").classList.add("fertig");
+  if (befund.auffaellig && hunger) vorschlagAnsicht(feld.querySelector("#mittagKarten"), { gruppen: () => essensVorschlaege().slice(0, 1), eintragen: (e) => { vorschlagEintragen(e); mittagBlattSchliessen(); } })();
+  $("mittagInhalt").scrollTop = 0;
+}
+$("mittagBefund").addEventListener("click", (ev) => {
+  if (ev.target.closest("[data-mb-wasser]")) {
+    store.addWater(todayIso(), 500);
+    refreshAll();
+    ev.target.closest(".mb-punkt").remove();
+    toast("500 ml eingetragen");
+  } else if (ev.target.closest("[data-mb-fertig]")) { mittagBlattSchliessen();
+  } else if (ev.target.closest("[data-mb-essen]")) { mittagBlattSchliessen(); showView("essen"); }
 });
 
 /* ---------- Kalender ---------- */
@@ -8167,7 +8124,7 @@ function renderSupplements() {
   const gruppen = supplementsNachZeit(liste);
   $("suHeute").innerHTML = gruppen.length
     ? `<h2 class="abschnitt">Heute</h2>${gruppen.map((g) => `<div class="su-gruppe"><b>${escapeHtml(g.zeit)}</b>${g.eintraege.map((e) => `<button type="button" class="su-zeile${genommen.has(e.id) ? " an" : ""}" data-su-genommen="${escapeHtml(e.id)}" aria-pressed="${genommen.has(e.id)}"><span class="su-haken" aria-hidden="true"></span><span>${escapeHtml(supplementText(e))}</span></button>`).join("")}</div>`).join("")}`
-    : `<p class="sub">Noch nichts eingetragen. Trag unten ein, was du nimmst, wie viel und wann. daevo erinnert dich, wenn du es willst.</p>`;
+    : `<p class="sub">Noch nichts eingetragen.</p>`;
   $("suListe").innerHTML = liste.length
     ? `<h2 class="abschnitt">Alle</h2><ul class="su-alle">${liste.map((e) => `<li><div><b>${escapeHtml(e.name)}</b><small>${escapeHtml([e.dosis, e.zeit, e.erinnern ? "mit Erinnerung" : "ohne Erinnerung"].filter(Boolean).join(" · "))}</small></div><button type="button" class="ghost su-mini" data-su-bearbeiten="${escapeHtml(e.id)}">Ändern</button></li>`).join("")}</ul>`
     : "";
@@ -8223,7 +8180,7 @@ $("suAnalyse").addEventListener("click", () => {
   const n = naechteAusSpeicher(store, todayIso());
   const r = schlafUrsachenRechnen(n);
   if (!r) {
-    $("suErgebnis").innerHTML = `<p class="sub">Dafür brauche ich mindestens zehn Nächte mit Schlafdaten und zwei schlechte in Folge. ${n.length ? `Bisher sind es ${n.length} Nächte.` : "Schlafdaten kommen aus Apple Health."} Solange das nicht so ist, ist dein Schlaf nicht auffällig.</p>`;
+    $("suErgebnis").innerHTML = `<p class="sub">${n.length >= 10 ? "Dein Schlaf ist nicht auffällig." : n.length ? `Dafür brauche ich zehn Nächte, bisher sind es ${n.length}.` : "Dafür brauche ich zehn Nächte aus Apple Health."}</p>`;
     return;
   }
   const schlaf = suSchlafenszeit();

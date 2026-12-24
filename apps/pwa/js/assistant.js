@@ -84,7 +84,6 @@ import {
   standardZumNachhaken,
   standardsStatus,
   verteileRest,
-  verteilungText,
   tagesnutzung,
   suggestStandards,
   targetCorrection,
@@ -1802,7 +1801,7 @@ export function trainingsanpassungText(angaben = {}, jetzt = Date.now()) {
     geplant,
     angaben: { schlechtGeschlafen: angaben.schlechtGeschlafen === true, gestresst: angaben.gestresst === true },
   });
-  return anpassungText(an, geplant, geplant ? undefined : "In deinem Profil steht für heute keine Einheit. Die Anweisungen gelten, falls du trotzdem trainierst.");
+  return anpassungText(an, geplant, geplant ? undefined : "Für heute ist keine Einheit geplant.");
 }
 
 export function wochenplanTextFuer(jetzt = Date.now()) {
@@ -2234,6 +2233,7 @@ function stundenSeit(uhrzeit) {
 }
 
 export function mittagscheckText(befund) {
+  if (befund.kurz) return befund.kurz.length ? befund.kurz.map((k) => `- ${k.titel}: ${k.tat}`).join("\n") : "Gespeichert. Das Essen passt so.";
   const zeilen = [...befund.befund];
   if (befund.massnahmen.length) {
     zeilen.push("");
@@ -2991,8 +2991,22 @@ export function rezeptEintragen(empfehlung, { day = essensTag(), jetzt = Date.no
   return entries;
 }
 
-/** Text für den Coach: die drei besten Rezepte für die nächste Mahlzeit. */
-export function rezeptVorschlagText({ art } = {}) {
+/** Je offener Mahlzeit die passenden Rezepte, für die Karten auf Mahlzeiten und im Mittags Check-in. */
+export function essensVorschlaege(arten, jetzt = new Date()) {
+  const n = dayNumbers();
+  const offen = arten ?? offeneMahlzeiten(jetzt.getHours(), gegesseneArten(n.data.meals));
+  if (!offen.length || n.rest.kcal < 80) return [];
+  const rest = { kcal: n.rest.kcal, proteinG: Math.max(0, n.rest.proteinG), fatG: Math.max(0, n.rest.fatG), carbsG: Math.max(0, n.rest.carbsG) };
+  const ernaehrung = ernaehrungMitNotizen();
+  const gewohnt = gewohnteZutaten();
+  return verteileRest(rest, offen).anteile.map((a) => {
+    const ziel = { kcal: a.kcal, proteinG: a.proteinG, fatG: a.fatG, carbsG: a.carbsG };
+    return { art: a.art, name: a.name, ziel, empfehlungen: rezeptEmpfehlungen({ ziel, art: a.art, ernaehrung, vorrat: store.getFridge(), gewohnt }).empfehlungen.slice(0, 6) };
+  });
+}
+
+/** Text für den Coach: die drei besten Rezepte. Zutaten nur mit `genau`, für das Modell. */
+export function rezeptVorschlagText({ art, genau = false } = {}) {
   const r = rezeptVorschlaege({ art });
   if (!r.ziel) return r.hinweis || "Für heute ist nichts mehr offen, was ein Rezept füllen könnte.";
   if (r.empfehlungen.length === 0) {
@@ -3001,9 +3015,8 @@ export function rezeptVorschlagText({ art } = {}) {
   }
   const name = MAHLZEITEN.find((m) => m.art === r.art)?.name || "Mahlzeit";
   return [
-    `Für dein ${name} sind ${r.ziel.kcal} kcal und ${r.ziel.proteinG} g Protein vorgesehen. Am besten passen:`,
-    ...r.empfehlungen.slice(0, 3).map((e, i) => `${i + 1}. ${empfehlungText(e)}`),
-    "Zum Eintragen unter Ernährung, Rezepte.",
+    `${name}, ${r.ziel.kcal} kcal und ${r.ziel.proteinG} g Protein. Das passt:`,
+    ...r.empfehlungen.slice(0, 3).map((e) => `- ${genau ? empfehlungText(e) : `${e.rezept.name}: ${e.summe.kcal} kcal, ${e.summe.proteinG} g Protein, ${e.rezept.minuten} Min.`}`),
   ].join("\n");
 }
 
@@ -3331,7 +3344,7 @@ export function balanceUebersicht(tage = 7) {
   // und nicht mehr daran, ob ein Kalender verbunden ist.
   const b = balanceFuer(Math.max(1, Math.min(90, tage)));
   if (b.gesamtMinuten === 0) {
-    return "Noch keine Minute gemessen. Verbinde deinen Kalender, trag eine Zeit ein oder hak eine Aufgabe ab, dann rechne ich mit echten Zahlen.";
+    return "Noch keine Zeiten da. Verbinde deinen Kalender oder trag eine Zeit ein.";
   }
   return balanceText(b);
 }
@@ -4268,13 +4281,13 @@ export function buildActions({ onChange, anhaenge = [], anbieter = provider() } 
       return daySummaryText(dayNumbers());
     },
 
-    async mahlzeitVorschlagen(wunsch) {
+    async mahlzeitVorschlagen(wunsch, { genau = false } = {}) {
       // Erst die eigenen Rezepte: deren Zahlen kommen aus dem Rechenkern und
       // halten Allergien und Ausschlüsse aus dem Fragebogen sicher ein. Der
       // freie Vorschlag aus dem Vorrat kommt nur, wenn kein Rezept passt.
       const art = wunsch === "abendessen" ? { art: MAHLZEITEN.find((m) => /abend/i.test(m.name))?.art } : {};
       const rezepte = rezeptVorschlaege(art);
-      if (rezepte.empfehlungen.length) return rezeptVorschlagText(art);
+      if (rezepte.empfehlungen.length) return rezeptVorschlagText({ ...art, genau });
       const n = dayNumbers();
       const suggestion = await coach.suggestMeal({
         fridge: store.getFridge(),
@@ -4302,7 +4315,7 @@ export function buildActions({ onChange, anhaenge = [], anbieter = provider() } 
      * Vorschläge zurück, die einzeln plausibel sind und zusammen 600 Kalorien
      * über dem Ziel liegen.
      */
-    async tagZuEndePlanen({ mahlzeiten } = {}) {
+    async tagZuEndePlanen({ mahlzeiten, genau = false } = {}) {
       const n = dayNumbers();
       const stunde = new Date().getHours();
 
@@ -4322,32 +4335,14 @@ export function buildActions({ onChange, anhaenge = [], anbieter = provider() } 
       );
       if (v.anteile.length === 0) return v.hinweise.join(" ");
 
-      const vorrat = store.getFridge();
-      const teile = [verteilungText(v)];
-      if (vorrat.length === 0) {
-        teile.push(
-          "Was du zu Hause hast, weiß ich nicht, deshalb sind die Vorschläge allgemein. "
-          + "Trag deinen Vorrat ein, dann schlage ich dir vor, was du wirklich kochen kannst.",
-        );
+      // Je Mahlzeit ein Rezept gegen das eigene Teilbudget. Vorher dachte sich
+      // das Modell etwas aus, und heraus kam eine Reispfanne mit Banane.
+      const teile = [restText(n.rest)];
+      for (const g of essensVorschlaege(arten)) {
+        const e = g.empfehlungen[0];
+        teile.push(`- ${g.name}, ${g.ziel.kcal} kcal: ${e ? (genau ? empfehlungText(e) : `${e.rezept.name}, ${e.rezept.minuten} Min.`) : "kein passendes Rezept"}`);
       }
-
-      // Je Mahlzeit ein eigener Vorschlag gegen das eigene Teilbudget. Ohne
-      // Schlüssel liefert suggestMeal den Regelweg, dann steht wenigstens die
-      // Aufteilung da, und die ist der eigentliche Nutzen.
-      for (const a of v.anteile) {
-        try {
-          const s = await coach.suggestMeal({
-            fridge: vorrat,
-            targets: { kcal: a.kcal, proteinG: a.proteinG, fatG: a.fatG, carbsG: a.carbsG, waterMl: 0 },
-            consumed: [],
-            waterMl: 0,
-          });
-          const zutaten = s.ingredients.map((i) => `${i.quantity} ${i.name}`).join(", ");
-          teile.push(`${a.name}: ${s.title}.${zutaten ? ` ${zutaten}.` : ""}`);
-        } catch {
-          teile.push(`${a.name}: kein Vorschlag, aber das Budget steht oben.`);
-        }
-      }
+      if (genau) teile.push(...v.hinweise);
 
       return teile.join("\n");
     },

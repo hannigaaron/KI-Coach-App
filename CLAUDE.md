@@ -184,6 +184,8 @@ für den Nutzer einsehbar und löschbar.
   machte die App beim Öffnen weiss: das Modul lädt nicht, `#app` bleibt
   versteckt, und der Nutzer sieht den Anamnesebogen statt seiner Daten. Genau
   das ist passiert.
+- `build:pwa` sucht ausserdem mit TypeScript nach Namen, die es nicht gibt. Ein
+  vergessener Import ist gültige Syntax und fällt sonst erst beim Antippen auf.
 - `apps/pwa/js/assistant.test.js` läuft bei `npm test` mit. Die Schicht, die
   Essen, Gewicht, Training und Zeit in die Daten schreibt, war vorher
   ungetestet, und jeder Fehler des ersten Betriebswochenendes lag genau dort.
@@ -195,7 +197,7 @@ für den Nutzer einsehbar und löschbar.
 
 ```bash
 npm install
-npm test           # 1942 Tests
+npm test           # 1943 Tests
 npm run serve:pwa  # Web App auf http://localhost:8080
 npm run dev        # API auf http://localhost:8787
 npm run build:pwa  # statische Ausgabe nach dist-pages

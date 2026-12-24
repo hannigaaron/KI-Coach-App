@@ -598,7 +598,7 @@ export function trainingHtml(entwurf, log, { menue = false, vorschlaege = [], pa
     ${menueHtml}
     ${vorher}
     ${letzt ? `<details class="tr-entwicklung" data-tr-entwicklung${entwicklung ? " open" : ""}><summary>Fortschritt ansehen</summary>${entwicklung ? fortschrittHtml(log, u.id, entwurf.datum) : ""}</details>` : ""}
-    <p class="tr-rir-hilfe">${mitWdh ? "RIR heißt Wiederholungen in Reserve: wie viele noch gegangen wären, bevor nichts mehr geht. " : ""}Ein Tipp auf ${esc(mitWdh ? "KG oder WDH" : `${L.kopf} oder ${M.kopf}`)} wechselt die Einheit, etwa auf Sekunden, Minuten oder Stufe.</p>
+    <p class="tr-rir-hilfe">${mitWdh ? "RIR: Wiederholungen, die noch gegangen wären. " : ""}Ein Tipp auf ${esc(mitWdh ? "KG oder WDH" : `${L.kopf} oder ${M.kopf}`)} wechselt die Einheit.</p>
 `;
 }
 

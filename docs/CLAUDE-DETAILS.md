@@ -4208,11 +4208,19 @@ Frühstück, 10 g für Snacks. Eine Regel von Coach Aaron. Ein Rezept darunter
 rückt in den Vorschlägen 15 Punkte nach hinten, und `eiweissHinweis` sagt,
 wie es nachgeholt wird.
 
+Die Vorschläge kommen als Karten, nicht als Text: `apps/pwa/js/essens-vorschlag.js`
+zeichnet je offener Mahlzeit ein Rezept mit Foto, Name, kcal, Protein und
+Minuten, dazu Plus zum Eintragen, "Zutaten" zum Aufklappen und "Anderes
+Gericht". Die Gerichte kommen aus der Rezeptsammlung, `essensVorschlaege` in
+`assistant.js`, also auch ohne KI. Die Knöpfe "Vorschläge holen" sind weg. Der
+Coach bekommt über `genau: true` die Zutaten mit, der Nutzer liest nur die kurze
+Liste. Hintergrund: der Nutzer schickte ein Bild dieser Seite als Textwand.
+
 ## Der Tipp für den Rest steht auf dem ersten Bildschirm
 
 `#btnRestTipp` auf Heute, unter "Essen erfassen": "Was soll ich essen?" mit
 den offenen Kalorien und Gramm Protein. Ein Tipp öffnet Mahlzeiten bei "Rest
-des Tages" und startet `btnRestPlanen`, also dieselbe Rechnung wie dort. Der
+des Tages", dort stehen die Karten schon, `restKartenZeichnen`. Der
 Abstand darunter schiebt "Bewegung und Erholung" unter den ersten
 Bildschirm, der Rest erscheint erst beim Wischen. Nur für heute, an einem
 anderen Tag ist der Knopf weg.
@@ -4254,6 +4262,17 @@ Urteil und einem Satz, `belastungKurz` im Kern, statt sechs Zeilen Text.
 `belastungText` bleibt für den Coach. Partien ohne Training stehen als eine
 Reihe Chips, `#regenOhne`, nicht als neunzehn Zeilen "nicht trainiert". Die
 Quelle je Teil der Bereitschaft steht im Tooltip, nicht als dritte Zeile.
+
+Im Dezember 2026 kam dieselbe Klage noch einmal, mit Bildern vom Mittags
+Check-in und von "Rest des Tages". Beide schrieben eine Textausgabe des
+Assistenten direkt in die Seite. Seitdem gilt: **die Texte aus `assistant.js`
+sind für den Coach, nicht für eine Seite.** Eine Seite zeichnet Karten oder
+Werte. Der Mittags Check-in zeigt drei Werte und höchstens zwei Punkte
+(`kurz` in `tagesrhythmus.ts`), Vorschläge nur bei Hunger. Ein Absatz über 110
+Zeichen gehört gekürzt oder in ein `info-klapp`, und auch dort reichen zwei
+bis drei Sätze. Im Chat steht die Länge im `SCHREIBSTIL` in `persona.ts`: ein
+Satz für einen Eintrag, sonst drei bis fünf, länger nur auf Wunsch, im
+persönlichen Gespräch oder bei einem Plan.
 
 ## Die Tabelle schlägt die Schätzung
 

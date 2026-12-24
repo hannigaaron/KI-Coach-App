@@ -75,7 +75,7 @@ for (const [was, saetze] of Object.entries(NICHTS)) {
       leer(satz);
       assert.ok(!r.ausgeführt.some((a) => /eingetragen/.test(a)), `${satz}: Vermerk ${r.ausgeführt}`);
       // Und die Antwort bleibt beim Thema, statt aufzuzählen, was die App kann.
-      assert.doesNotMatch(r.text, /^(Ohne KI verstehe ich|Diese Frage kann ich nur|Daraus konnte ich)/, satz);
+      assert.doesNotMatch(r.text, /^(Das habe ich nicht verstanden|Dafür brauche ich die KI|Daraus konnte ich)/, satz);
     }
   });
 }
@@ -305,7 +305,7 @@ test("Befinden und Smalltalk bekommen eine passende Antwort", async () => {
     ["hab nur 4 Stunden geschlafen", /wenig/], ["Rückenschmerzen seit gestern", /Rücken/], ["hab Schmerzen in der Brust beim Laufen", /Arzt/],
     ["ich krieg keine Luft", /112/], ["hatte einen schlechten Tag", /anstrengend/], ["heute lief alles super", /freut/], ["wer bist du", /daevo/],
     ["ok", /Alles klar/], ["Bankdrücken 80 kg 8 Wiederholungen", /im Training/], ["hat Skyr viel Protein?", /g Protein/], ["passt noch ein Eis rein?", /105 kcal/],
-    ["warum soll ich so viel Protein essen", /mit der KI/], ["hab die Rechnung an Müller geschickt", /Aufgabe/],
+    ["warum soll ich so viel Protein essen", /brauche ich die KI/], ["hab die Rechnung an Müller geschickt", /Aufgabe/],
   ]) {
     const r = await sag(satz);
     assert.match(r.text, muster, satz);

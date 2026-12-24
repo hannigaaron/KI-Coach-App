@@ -878,7 +878,7 @@ function hinweise(w: PlanWunsch, einheiten: PlanEinheit[], saetze: Record<string
   const aus: string[] = [];
   const reserve = w.niveau === "beginner" ? "drei" : "ein bis drei";
   aus.push(`Wähle das Gewicht so, dass am Ende jedes Satzes noch ${reserve} Wiederholungen gegangen wären.`);
-  aus.push("Steigere zuerst die Wiederholungen. Schaffst du in allen Sätzen das obere Ende des Bereichs sauber, nimm etwas mehr Gewicht.");
+  aus.push("Steigere erst die Wiederholungen, dann das Gewicht.");
   if (w.deload) aus.push("Entlastung: halbe Satzzahl und mehr Reserve. Das Ziel ist Erholung, nicht ein neuer Bestwert.");
 
   // Nur Gruppen nennen, die der Plan wirklich direkt trainiert und die groß genug sind, um zu zählen.
@@ -886,32 +886,31 @@ function hinweise(w: PlanWunsch, einheiten: PlanEinheit[], saetze: Record<string
   const knapp = haupt.filter((g) => (saetze[g] ?? 0) > 0 && (saetze[g] ?? 0) < 10).map((g) => `${GRUPPEN_NAME[g]} ${saetze[g]}`);
   if (knapp.length) {
     aus.push(
-      `Direkte Sätze pro Woche: ${knapp.join(", ")}. Die Auswertung von Schoenfeld und Kollegen (2017) sieht den Zuwachs im Mittel ab etwa zehn Sätzen pro Muskelgruppe steigen. ` +
-        `Einsteiger kommen mit weniger aus. Für mehr Aufbau helfen mehr Tage oder längere Einheiten.`,
+      `Direkte Sätze pro Woche: ${knapp.join(", ")}. Für mehr Aufbau peile rund zehn an, als Einsteiger reichen weniger.`,
     );
   }
   const zuLang = einheiten.filter((e) => e.dauerMin > w.minuten);
-  if (zuLang.length) aus.push(`${zuLang.map((e) => e.titel).join(", ")} dauert voraussichtlich etwas länger als ${w.minuten} Minuten. Die Dauer ist eine Schätzung aus Sätzen und Pausen.`);
+  if (zuLang.length) aus.push(`${zuLang.map((e) => e.titel).join(", ")} dauert geschätzt etwas länger als ${w.minuten} Minuten.`);
   // Kürzer als gewählt sagen statt mit Sätzen auffüllen, die nichts bringen.
   // Bei Einsteigern fehlen für manche Tage genug geführte Übungen.
   const zuKurz = w.minuten > KURZ_BIS_MIN && !w.deload ? einheiten.filter((e) => e.dauerMin < w.minuten - 15) : [];
   if (zuKurz.length) {
-    aus.push(`${zuKurz.map((e) => `${e.titel} dauert rund ${e.dauerMin} Minuten`).join(", ")}. Mehr Übungen derselben Art bringen an diesem Tag keinen Vorteil, die übrige Zeit passt gut für Mobilität oder lockeres Ausdauertraining.`);
+    aus.push(`${zuKurz.map((e) => `${e.titel} dauert rund ${e.dauerMin} Minuten`).join(", ")}. Die übrige Zeit passt für Mobilität oder lockere Ausdauer.`);
   }
   if (w.minuten <= KURZ_BIS_MIN && !w.fokus?.includes("arme")) {
-    aus.push(`Bis ${KURZ_BIS_MIN} Minuten enthält jede Einheit nur Grundübungen: Knie, Hüfte, Drücken, Ziehen und eine Rumpfübung. Die schwerste Übung kommt zuerst. Isolation ginge in dieser Zeit auf Kosten einer Grundbewegung.`);
+    aus.push(`Bis ${KURZ_BIS_MIN} Minuten gibt es nur Grundübungen, die schwerste zuerst.`);
   }
   if (w.niveau === "beginner") {
-    aus.push("Als Einsteiger bekommst du für Beine, Drücken und Ziehen geführte Geräte, wo es welche gibt. Die Bahn ist vorgegeben, die Technik kann weniger schiefgehen.");
+    aus.push("Für Beine, Drücken und Ziehen nimmst du als Einsteiger Geräte, wo es welche gibt.");
   }
   if (w.beschwerden?.length) {
     aus.push(
       `Wegen Beschwerden an ${w.beschwerden.map((b) => BESCHWERDE_NAME[b]).join(", ")} sind Übungen raus, die diese Stelle stark belasten. `
-      + "Das ist eine Regel dieser App und keine Diagnose. Tut etwas trotzdem weh, lass die Übung weg. Bleiben die Schmerzen, gehört das zu Arzt oder Physiotherapie.",
+      + "Das ist keine Diagnose. Tut etwas trotzdem weh, lass es weg. Bleibt der Schmerz, geh zu Arzt oder Physiotherapie.",
     );
   }
   if (w.ort === "zuhause") aus.push("Für zu Hause stehen nur Übungen mit Kurzhanteln, Band und Körpergewicht im Plan.");
-  if (w.ort === "ohne") aus.push("Ohne Geräte stehen nur Übungen mit dem eigenen Körpergewicht im Plan. Für Rücken und Beine fehlt damit oft der Widerstand, ein Band hilft schon viel.");
+  if (w.ort === "ohne") aus.push("Ohne Geräte gibt es nur Übungen mit dem Körpergewicht. Ein Band für den Rücken hilft viel.");
   if (w.fokus?.length) {
     const namen = w.fokus.map((f) => FOKUS_NAME[f]).join(", ");
     aus.push(`Dein Fokus: ${namen}. Diese Übungen kommen in jeder passenden Einheit zuerst, solange du frisch bist. Danach geht es wie immer von schwer nach leicht.`);

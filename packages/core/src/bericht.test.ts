@@ -43,7 +43,7 @@ test("Ein Schnitt unter einem Drittel Abdeckung wird nicht ausgegeben", () => {
   const b = lauf(tage);
   assert.equal(b.werte.some((w) => w.name === "Kalorien"), false);
   assert.ok(b.tageMitDaten < 28 * MIN_ABDECKUNG);
-  assert.match(b.fazit[0] ?? "", /Momentaufnahme/);
+  assert.match(b.fazit[0] ?? "", /reicht noch nicht/);
 });
 
 test("Eine Lücke zieht den Schnitt nicht nach unten", () => {

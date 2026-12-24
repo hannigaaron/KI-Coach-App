@@ -6228,3 +6228,36 @@ button.kz-haken::after { content: ""; position: absolute; inset: -12px; }
 .info-klapp > summary::after { content: ""; position: absolute; inset: -12px -8px; }
 .tag-meta::after { content: ""; position: absolute; inset: -4px -8px -14px; }
 .befund-knopf::after { content: ""; position: absolute; inset: -5px -2px; }
+
+/* Vorschläge fürs Essen als Karten: Foto, Name, drei Zahlen, ein Plus. */
+.vs-liste { display: grid; gap: var(--s-5); margin: var(--s-4) 0 var(--s-5); }
+.vs-kopf { display: flex; justify-content: space-between; align-items: baseline; flex-wrap: wrap; gap: 2px 12px; margin-bottom: 10px; }
+.vs-kopf b { font-weight: 600; } .vs-kopf span { font-size: 13px; color: var(--muted); }
+.vs-karte { display: grid; grid-template-columns: 96px minmax(0, 1fr) auto; gap: 14px; align-items: center; padding: 10px 14px 10px 10px; border-radius: 22px; background: var(--kachel); box-shadow: inset 0 0 0 1px var(--border); }
+.vs-karte img, .vs-ohnebild { width: 96px; height: 96px; border-radius: 15px; object-fit: cover; display: block; background: var(--flaeche); }
+.vs-text { display: grid; gap: 5px; min-width: 0; } .vs-text b { font-weight: 600; line-height: 1.25; } .vs-text span { font-size: 13px; color: var(--muted); line-height: 1.4; }
+.vs-plus { width: 48px; height: 48px; padding: 0; border: 0; border-radius: 50%; background: var(--brand); display: grid; place-items: center; cursor: pointer; }
+.vs-plus span { width: 18px; height: 18px; background: linear-gradient(#07131a, #07131a) 50% / 100% 2.4px no-repeat, linear-gradient(#07131a, #07131a) 50% / 2.4px 100% no-repeat; }
+.vs-fuss { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; padding: 0 6px; }
+.vs-fuss summary, .vs-anders { min-height: 44px; display: inline-flex; align-items: center; font-size: 14px; font-weight: 500; color: var(--accent-text); cursor: pointer; list-style: none; white-space: nowrap; }
+.vs-fuss summary { font-family: var(--schrift-akzent); font-size: 17px; font-weight: 400; } .vs .vs-anders { font-size: 17px; font-weight: 400; }
+.vs-fuss summary::-webkit-details-marker { display: none; }
+.vs .vs-anders { border: 0; background: none; box-shadow: none; padding: 0; }
+.vs-fuss ul { margin: 0 0 6px; padding: 0; list-style: none; display: grid; gap: 4px; font-size: 14px; color: var(--muted); }
+.vs-leer { color: var(--muted); margin: 0; }
+
+/* Ergebnis des Mittags Check-ins: drei Zahlen, höchstens zwei Schritte. */
+.mb { margin-top: var(--s-5); scroll-margin-top: var(--s-4); }
+.mb-werte { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.mb-werte div { display: grid; justify-items: center; gap: 2px; padding: 14px 4px; border-radius: 18px; background: var(--kachel); box-shadow: inset 0 0 0 1px var(--border); }
+.mb-werte b { font-size: 30px; font-weight: 300; line-height: 1; } .mb-werte span { font-size: 13px; color: var(--muted); }
+.mb-liste { list-style: none; margin: var(--s-4) 0 0; padding: 0; display: grid; gap: 10px; }
+.mb-punkt { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 16px; border-radius: 20px; background: var(--kachel); box-shadow: inset 0 0 0 1px var(--border); }
+.mb-punkt div { display: grid; gap: 3px; min-width: 0; } .mb-punkt b { font-weight: 600; } .mb-punkt span { color: var(--muted); font-size: 15px; line-height: 1.4; }
+.mb-tat { flex: none; min-height: 44px; padding: 0 16px; border: 0; border-radius: 99px; background: var(--brand); color: #07131a; font: inherit; font-weight: 600; font-size: 14px; white-space: nowrap; cursor: pointer; }
+.mb-gut { margin: var(--s-4) 0 0; }
+@media (max-width: 359px) { .vs-karte { grid-template-columns: 72px minmax(0, 1fr) auto; gap: 10px; } .vs-karte img, .vs-ohnebild { width: 72px; height: 72px; } }
+.mb-werte i { font-style: normal; font-size: 15px; color: var(--muted); margin-left: 1px; }
+.mb-fertig { margin-top: var(--s-5); }
+#mittagInhalt.fertig > :not(#mittagBefund) { display: none; }
+#mittagInhalt.fertig .mb { margin-top: 0; }

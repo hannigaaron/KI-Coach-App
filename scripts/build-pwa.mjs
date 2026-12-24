@@ -89,6 +89,33 @@ for (const name of jsDateien) {
 console.log(`${jsDateien.length} Browserdateien syntaktisch geprüft.`);
 
 /*
+ * Kein Name, den es nicht gibt.
+ *
+ * Ein vergessener Import ist gültige Syntax und fällt erst beim Antippen auf:
+ * das Plus auf der Rezeptkarte rief `rezeptEintragen` auf, ohne es geladen zu
+ * haben, und tat nichts. TypeScript kennt diese Fehler auch in JavaScript. Nur
+ * drei Codes zählen: Name unbekannt (2304, 2552) und Export unbekannt (2305).
+ * Alles andere wäre Typprüfung, dafür ist der Browsercode nicht geschrieben.
+ */
+const NUR_IM_BROWSER = new Set(["BarcodeDetector"]);
+let namen = "";
+try {
+  execFileSync(process.execPath, [join(root, "node_modules/typescript/bin/tsc"), "--allowJs", "--checkJs", "--noEmit",
+    "--skipLibCheck", "--strict", "false", "--target", "esnext", "--module", "esnext", "--moduleResolution", "bundler",
+    "--lib", "esnext,dom,dom.iterable", "--types", "node", ...jsDateien.filter((n) => !n.endsWith(".test.js")).map((n) => join(jsDir, n))],
+  { stdio: "pipe", cwd: root, maxBuffer: 64 * 1024 * 1024 });
+} catch (fehler) {
+  namen = String(fehler.stdout || "") || String(fehler.stderr || fehler.message);
+  if (!namen.includes("error TS")) { console.error(namen); process.exit(1); }
+}
+const unbekannt = namen.split("\n").filter((z) => /error TS(2304|2552|2305):/.test(z)
+  && ![...NUR_IM_BROWSER].some((n) => z.includes(`'${n}'`)));
+if (unbekannt.length) {
+  console.error(`\nNamen, die es nicht gibt:\n${unbekannt.join("\n")}\n`);
+  process.exit(1);
+}
+
+/*
  * Jede angesprochene Kennung muss es im HTML auch geben.
  *
  * Der Syntaxtest oben findet das nicht. `$("btnFotoEssen")` ist einwandfreies

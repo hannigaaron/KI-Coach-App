@@ -104,9 +104,8 @@ export function widersprueche(e: WiderspruchEingabe): Widerspruch[] {
       const ziel = { fat_loss: "Fett verlieren", maintain: "Gewicht halten", lean_bulk: "Muskeln aufbauen" }[e.profile.goal];
       out.push({
         thema: "Kalorien",
-        anspruch: `Dein Ziel ist ${ziel}, dafür stehen ${e.ziele.kcal} kcal am Tag.`,
-        wirklichkeit: `An den erfassten Tagen waren es im Schnitt ${Math.round(kcalSchnitt)} kcal, ` +
-          `also ${Math.abs(Math.round(kcalSchnitt - e.ziele.kcal))} kcal ${zuViel ? "mehr" : "weniger"}.`,
+        anspruch: `Ziel ${ziel}: ${e.ziele.kcal} kcal am Tag.`,
+        wirklichkeit: `Im Schnitt ${Math.round(kcalSchnitt)} kcal, ${Math.abs(Math.round(kcalSchnitt - e.ziele.kcal))} ${zuViel ? "mehr" : "weniger"}.`,
         frage: zuViel
           ? "Ist das Ziel zu knapp gerechnet, oder fehlt die Umsetzung an den Abenden?"
           : "Isst du wirklich so wenig, oder fehlt einfach die Hälfte in der Erfassung?",
