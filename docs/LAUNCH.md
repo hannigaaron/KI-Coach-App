@@ -31,7 +31,7 @@ und in welcher Reihenfolge.
    `cd workers/push && npx wrangler deploy && cd ../..`
 4. `npm run ios`, iPhone anstecken, in Xcode auf Play.
 5. Beim ersten Gespräch "Zustimmen" tippen.
-6. Dein Konto auf Pro stellen, sonst endet die KI nach 7 Tagen Testphase.
+6. Dein Konto auf Pro stellen, sonst endet die KI nach 3 Tagen Testphase.
    Die Kontokennung steht im Profil unter Konto. Im Terminal, mit deinem
    Anmeldewort und deiner Kennung:
 

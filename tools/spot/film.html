@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="de"><head><meta charset="utf-8"><title>daevo Spot</title>
+<style>
+@font-face { font-family: Poppins; font-weight: 300; src: url(../../landing/schrift/poppins-300.woff2); }
+@font-face { font-family: Poppins; font-weight: 500; src: url(../../landing/schrift/poppins-500.woff2); }
+@font-face { font-family: Poppins; font-weight: 600; src: url(../../landing/schrift/poppins-600.woff2); }
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { background: #07090c; overflow: hidden; }
+body { font-family: Poppins, sans-serif; color: #eef6fa; -webkit-font-smoothing: antialiased; }
+#buehne { position: relative; width: 100vw; height: 100vh; overflow: hidden; background: #07090c; }
+#buehne > * { position: absolute; }
+#schein { inset: -20%; }
+#raum { inset: 0; perspective: 1900px; transform-style: preserve-3d; }
+#staub { inset: 0; width: 100%; height: 100%; }
+.gedanke { position: absolute; left: 50%; top: 50%; white-space: nowrap; font-weight: 500; font-size: 34px; letter-spacing: -.02em; padding: .62em 1em; border-radius: 1em; background: linear-gradient(180deg, rgba(48, 64, 82, .92), rgba(30, 41, 54, .92)); box-shadow: inset 0 0 0 1.5px rgba(150, 216, 240, .26), 0 30px 70px -20px #000; will-change: transform; }
+/* Telefon */
+.tel { position: absolute; left: 50%; top: 50%; width: 414px; height: 868px; margin: -434px 0 0 -207px; border-radius: 66px; transform-style: preserve-3d; will-change: transform; }
+.tel .rahmen { position: absolute; inset: 0; border-radius: 66px; background: linear-gradient(135deg, #515d6b 0%, #1a2028 18%, #0c0f13 50%, #1c232c 82%, #5a6877 100%); box-shadow: 0 0 0 1px #000, 0 90px 160px -50px rgba(0, 0, 0, .9), 0 0 130px -20px rgba(70, 160, 200, .28); }
+.tel .schwarz { position: absolute; inset: 4px; border-radius: 62px; background: #000; }
+.tel .schirm { position: absolute; left: 12px; top: 12px; width: 390px; height: 844px; border-radius: 54px; overflow: hidden; background: #0d1016; }
+.tel .schirm img, .tel .schirm canvas, .tel .block { position: absolute; }
+.tel .schirm img.voll { left: 0; top: 44px; width: 390px; height: 800px; }
+.tel .status { position: absolute; left: 0; right: 0; top: 0; height: 46px; display: flex; justify-content: space-between; align-items: center; padding: 6px 30px 0 40px; font-weight: 600; font-size: 16px; letter-spacing: -.02em; }
+/* Seiten, die durchlaufen, verschwinden hinter der Statusleiste statt darunter durchzuscheinen */
+.tel.laeuft .status { z-index: 2; height: 58px; padding-bottom: 18px; background: linear-gradient(180deg, #0d1118 76%, transparent); }
+.tel .insel { position: absolute; left: 50%; top: 11px; width: 116px; height: 33px; margin-left: -58px; border-radius: 20px; background: #000; }
+.tel .status i { display: inline-block; width: 25px; height: 12px; border-radius: 4px; box-shadow: inset 0 0 0 1.3px rgba(238, 246, 250, .55); position: relative; }
+.tel .status i::after { content: ""; position: absolute; left: 2.4px; top: 2.4px; bottom: 2.4px; width: 60%; border-radius: 2px; background: #eef6fa; }
+.tel .glanz { position: absolute; inset: 12px; border-radius: 54px; overflow: hidden; pointer-events: none; }
+.tel .glanz::before { content: ""; position: absolute; inset: -30%; background: linear-gradient(115deg, transparent 42%, rgba(255, 255, 255, .075) 48%, rgba(255, 255, 255, .02) 56%, transparent 57%); transform: translateX(var(--g, 0%)); }
+/* Schrift */
+.satz { position: absolute; font-weight: 300; letter-spacing: -.045em; line-height: 1.04; }
+.satz b { font-weight: 600; }
+.satz .z { display: block; white-space: nowrap; }
+.satz .w { display: inline-block; overflow: hidden; vertical-align: top; padding: .12em .05em .32em 0; margin: -.12em 0 -.32em; }
+.satz .w > span { display: inline-block; will-change: transform; }
+.blau { color: #96d8f0; }
+.satz.unter { color: #b4c5d1; letter-spacing: -.022em; line-height: 1.3; }
+.satz.vor { color: #96d8f0; font-weight: 500; letter-spacing: -.02em; }
+.satz.dunkel { color: #0b1218; }
+/* Kalenderwand und Abreissblatt */
+.wand { position: absolute; left: 50%; top: 50%; transform-style: preserve-3d; }
+.kachel { position: absolute; border-radius: 14px; padding: 12px 16px; font-weight: 500; letter-spacing: -.02em; overflow: hidden; white-space: nowrap; background: linear-gradient(180deg, #2b3a4a, #1d2835); color: #c3d2dd; box-shadow: inset 4px 0 0 rgba(150, 216, 240, .5), 0 14px 40px -14px #000; will-change: transform; }
+.blatt { position: absolute; left: 50%; top: 50%; border-radius: 34px; background: linear-gradient(180deg, #f7fafc, #dfe7ed); color: #0b1218; box-shadow: 0 60px 140px -40px #000; overflow: hidden; transform-origin: 50% 0; will-change: transform; }
+.blatt .kopf { background: #1e7fa8; color: #fff; font-weight: 600; letter-spacing: -.02em; display: flex; align-items: center; justify-content: center; }
+.blatt .text { font-weight: 600; letter-spacing: -.05em; line-height: 1; display: flex; align-items: center; justify-content: center; text-align: center; }
+/* Fünf Apps */
+.app { position: absolute; left: 50%; top: 50%; border-radius: 27%; display: grid; place-items: center; box-shadow: 0 40px 90px -30px #000, inset 0 0 0 1.5px rgba(255, 255, 255, .14); will-change: transform; }
+.app svg { width: 52%; height: 52%; fill: none; stroke: #fff; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+/* Fotos, Muskelkarte, Blasen, Mitteilungen: bunt.js */
+.foto { position: absolute; left: 50%; top: 50%; overflow: hidden; background: #131a22; box-shadow: 0 50px 110px -40px #000, 0 0 0 1.5px rgba(255, 255, 255, .1); will-change: transform; }
+.foto img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.foto .fuss { position: absolute; left: 0; right: 0; bottom: 0; font-weight: 600; letter-spacing: -.03em; line-height: 1.12; background: linear-gradient(transparent, rgba(7, 9, 12, .9) 60%); }
+.foto .fuss small { display: block; margin-top: .4em; font-weight: 300; color: #c3d2dd; letter-spacing: -.02em; }
+.koerper { position: absolute; left: 50%; top: 50%; width: 542px; height: 512px; margin: -256px 0 0 -271px; will-change: transform; } .koerper svg { width: 100%; height: 100%; overflow: visible; }
+.blase { position: absolute; left: 50%; padding: .85em 1.05em; border-radius: 1.1em 1.1em 1.1em .3em; background: linear-gradient(180deg, #1c2530, #151c25); box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, .09), 0 40px 90px -40px #000; font-weight: 300; line-height: 1.36; letter-spacing: -.02em; color: #d5e2ea; will-change: transform; }
+.blase.eigen { border-radius: 1.1em 1.1em .3em 1.1em; background: linear-gradient(180deg, #24445a, #1b3547); box-shadow: inset 0 0 0 1.5px rgba(150, 216, 240, .35), 0 40px 90px -40px #000; font-weight: 500; color: #eef6fa; }
+.blase hr { border: 0; height: 1.5px; background: rgba(150, 216, 240, .25); margin: .6em 0; } .blase b { font-weight: 600; color: #eef6fa; } .blase b.blau { color: #96d8f0; }
+.melde { position: absolute; left: 50%; top: 50%; display: flex; gap: .8em; align-items: center; padding: .72em .95em; border-radius: 1.15em; background: rgba(44, 54, 66, .94); box-shadow: 0 24px 60px -24px #000, inset 0 0 0 1.2px rgba(255, 255, 255, .1); letter-spacing: -.02em; will-change: transform; }
+.melde i { flex: none; width: 2.1em; height: 2.1em; border-radius: .52em; display: grid; place-items: center; } .melde i svg { width: 62%; height: 62%; overflow: visible; }
+.melde b { display: block; font-weight: 600; font-size: .92em; } .melde span { font-weight: 300; font-size: .84em; color: #c3d2dd; line-height: 1.25; display: block; } .melde em { margin-left: auto; align-self: flex-start; font-style: normal; font-size: .7em; color: #8fa3b1; }
+#marke svg { display: block; width: 100%; height: auto; overflow: visible; }
+#ende { left: 0; right: 0; text-align: center; }
+.cta { display: inline-block; font-weight: 600; color: #07131a; background: linear-gradient(100deg, #66c2e4, #96d8f0 55%, #d4f1fb); border-radius: 100px; letter-spacing: -.02em; box-shadow: 0 24px 80px -20px rgba(150, 216, 240, .75); }
+#vignette { inset: 0; background: radial-gradient(75% 75% at 50% 50%, transparent 55%, rgba(0, 0, 0, .5)); }
+#blende { inset: 0; background: #07090c; }
+</style></head>
+<body><div id="buehne">
+  <div id="schein"></div>
+  <div id="raum"></div>
+  <canvas id="staub"></canvas>
+  <div id="saetze" style="inset:0"></div>
+  <div id="marke"></div>
+  <div id="ende"><div class="claim"></div><div class="reihe"><span class="cta">3 Tage kostenlos testen</span><span class="adr">daevo.de</span></div></div>
+  <div id="vignette"></div><div id="blende"></div>
+</div>
+<script src="app/stoff.js"></script>
+<script src="kern.js"></script>
+<script src="bunt.js"></script>
+<script src="format.js"></script>
+<script>if (/^coach/.test(new URLSearchParams(location.search).get("film"))) document.write('<script src="coachgrund.js"><\/script>');</script>
+<script>document.write(`<script src="${(new URLSearchParams(location.search).get("film") || "satz").replace(/[^a-z]/g, "")}.js"><\/script>`);</script>
+</body></html>

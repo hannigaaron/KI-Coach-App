@@ -5459,7 +5459,9 @@ keiner, und die App legt nach der Ablehnung über `kontoStand` ein neues an.
 
 ### Testphase und Abo
 
-Jedes neue Konto hat sieben Tage Testphase, Stufe `test` mit `bis`. Danach
+Jedes neue Konto hat drei Tage Testphase, Stufe `test` mit `bis`, seit dem
+23. Dezember 2026 auf Wunsch des Betreibers, vorher sieben. Die Zahl steht als
+`TESTTAGE` im Worker und in `kauf.js`, ein Test vergleicht beide. Danach
 fällt es auf `frei`, und `frei` heisst: gesperrt. Das ist eine harte Paywall
 und eine Entscheidung des Betreibers: ohne Testphase und ohne Abo lässt sich
 die App gar nicht mehr benutzen, auch nicht ohne KI. Der Regelweg ist damit
@@ -5519,10 +5521,10 @@ Anmeldewort und `{ konto, stufe, bis }`, oder ein Kauf.
 
 ### Testphase als Teil des Abos
 
-`TESTPHASE=abo` im Worker: ein neues Konto startet ohne KI, die sieben Tage
+`TESTPHASE=abo` im Worker: ein neues Konto startet ohne KI, die drei Tage
 sind das Einführungsangebot des Abos. Abgeschlossen wird am Anfang, gezahlt
-ab Tag 8, gekündigt bis Tag 7 kostenlos. Ohne den Wert bleibt die alte Form,
-sieben Tage ohne Abo. Umgestellt wird erst, wenn App Store oder Stripe
+ab Tag 4, gekündigt bis Tag 3 kostenlos. Ohne den Wert bleibt die alte Form,
+drei Tage ohne Abo. Umgestellt wird erst, wenn App Store oder Stripe
 eingerichtet sind, sonst kann niemand die Testphase starten. Schritte in
 `docs/ABO-EINRICHTEN.md`.
 
@@ -7315,3 +7317,60 @@ professionell und individuell wirkt.
 
 Ältere Abschnitte hier beschreiben das Weckwort und die Seite Mindeststandards
 noch, sie gelten nicht mehr.
+
+## Die Website daevo.de
+
+`landing/`, eine Seite ohne Bauschritt, gehostet bei Netlify. Hochgeladen wird
+der ganze Ordner `landing`, nicht nur `index.html`: Bilder, Schriften und Film
+liegen daneben. Die Schriften kommen vom eigenen Server, keine Anfrage an Google.
+
+Umbau vom 23. Dezember 2026, Auftrag "mach daraus eine 10 von 10":
+
+- **Keine Bühne hält den Besucher fest.** Vorher sperrte jede Bühne, die von
+  selbst lief, das Scrollen, das Telefon über acht Sekunden lang. Nur der erste
+  Wisch im Einstieg spielt noch einen festen Ablauf, das hat der Betreiber so gewollt.
+- Der Einstieg sagt den Nutzen ("Sag es einfach. daevo macht es."), die Wortmarke
+  bleibt groß darüber.
+- Film und vier echte Bildschirme direkt nach dem Einstieg.
+- Eine Stufe statt Plus und Pro, 3 Tage statt 7, Fragen, Leiste mit Knopf auf dem Handy.
+- Was nur die iPhone App kann, trägt die Marke "in Vorbereitung".
+
+Die Zahlen (63 Werkzeuge, 165 Übungen, 77 Rezepte, 30 Fragen) stehen fest im HTML.
+Wer Preis oder Testphase ändert, ändert sie auch dort. Ein Test in `kauf.test.js`
+vergleicht die Testtage.
+
+## Der Werbefilm
+
+`tools/spot`, nur Code: keine Samples, kein Dienst, keine Generatoren. Fünf Filme,
+jeder quer und hoch.
+
+| Film | Stück | Länge | Inhalt |
+|---|---|---|---|
+| `satz` | 96 Schläge, ruhig | 30 s | Ein Satz, eingetragen. Läuft auf der Website |
+| `zeit` | House, 126 | 43 s | Keine Zeit war gestern |
+| `montag` | Hip-Hop, 100 | 37 s | Gegen das Aufschieben, ein Tag mit Uhrzeiten |
+| `apps` | Drum and Bass, 174 | 46 s | Fünf Apps, eine reicht, vier Probleme mit Antwort |
+| `balance` | Klavier, 84 | 30 s | Was kommt bei dir zu kurz |
+
+`kern.js` trägt, was alle teilen: Kurven, das d aus Punkten, das Telefon, die
+Schrift, das Netz, den Schluss mit Wortmarke. Jeder Film ist eine eigene Datei und
+ruft `spielen(dauer, zeige)` auf, `zeige(t)` stellt jedes Bild her. Die Musik steht
+in `stuecke.mjs` und spielt auf den Instrumenten aus `klang.mjs`, nur `satz` hat
+noch `ton.mjs`. Bild und Musik rechnen in Schlägen: wer eine Szene verschiebt,
+verschiebt sie in beiden Dateien. Die Bildschirme sind Aufnahmen der Demo mit den
+Daten der erfundenen Person.
+
+```bash
+npm run build:demo
+node tools/spot/aufnehmen.cjs                  # Bildschirme nach tools/spot/app
+tools/spot/blick.sh zeit 126 5 17 36           # Kontaktbogen, Zeiten in Schlägen
+node tools/spot/stuecke.mjs zeit               # Musik neu, nach einer Änderung am Ton
+tools/spot/bauen.sh zeit                       # beide Formate, Bild und Ton
+node tools/spot/bilder.cjs                     # fünfzehn Bilder für Instagram, 1080 x 1350
+```
+
+`aufnehmen.cjs antworten` nimmt nur die zwei Chat Antworten für `apps` neu auf, `DEMO=<Ordner>` nimmt sie aus einem anderen Build.
+
+Im Hochformat bleibt der Text unter den oberen elf Prozent und die Adresse über dem
+unteren Fünftel, weil Instagram und TikTok dort ihre Knöpfe zeigen. Nur `satz` schreibt
+in `landing/video`, die grossen Fassungen liegen in `tools/spot/aus` und nicht im Repo.

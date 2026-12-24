@@ -30,7 +30,7 @@ Was daevo für dich tut:
 
 Ohne Internet funktionieren Erfassen, Rechnen und Planen weiter. Die KI ergänzt, wo Sprache gefragt ist.
 
-Abo: Testphase mit sieben Tagen, danach die Vollversion für 14,99 Euro im Monat oder 119,99 Euro im Jahr. Verwaltung und Kündigung in den Einstellungen deines Apple Kontos.
+Abo: Testphase mit drei Tagen, danach die Vollversion für 14,99 Euro im Monat oder 119,99 Euro im Jahr. Verwaltung und Kündigung in den Einstellungen deines Apple Kontos.
 
 daevo ersetzt keine ärztliche Beratung und keine Diagnose. Bei Beschwerden, Verletzungen oder Vorerkrankungen sprich mit deiner Ärztin oder deinem Arzt.
 

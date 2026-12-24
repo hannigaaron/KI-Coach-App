@@ -233,12 +233,12 @@ test("ein unbekanntes Konto meldet 404, damit die App neu anlegt", async () => {
   assert.equal(stand.status, 404);
 });
 
-test("ein neues Konto hat sieben Tage Testphase, danach keine KI mehr", async () => {
+test("ein neues Konto hat drei Tage Testphase, danach keine KI mehr", async () => {
   const kv = kvAttrappe();
   const { konto } = await kontoAnlegen(kv, new Date("2026-10-18T09:00:00Z"));
-  assert.equal(konto.bis, "2026-10-24");
-  assert.equal(geltendeStufe(konto, "2026-10-24"), "test");
-  assert.equal(geltendeStufe(konto, "2026-10-25"), "frei");
+  assert.equal(konto.bis, "2026-10-20");
+  assert.equal(geltendeStufe(konto, "2026-10-20"), "test");
+  assert.equal(geltendeStufe(konto, "2026-10-21"), "frei");
 });
 
 test("ohne Konto gibt es keine KI, ausser der Betreiber schaltet es frei", async () => {

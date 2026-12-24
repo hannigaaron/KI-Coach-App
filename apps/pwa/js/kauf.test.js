@@ -42,3 +42,16 @@ test("Kauf: Beleg geht an den Server, Abbruch ist kein Fehler", async () => {
   assert.deepEqual(await kaufenNativ("plus", "monat", { aufruf: async () => { throw new Error("abgebrochen"); }, holen }), { abgebrochen: true });
   KONFIG.chatUrl = "";
 });
+
+test("die Testphase ist in App, Server und Bedingungen dieselbe", async () => {
+  const { readFileSync } = await import("node:fs");
+  const { TESTTAGE } = await import("./kauf.js");
+  const lesen = (p) => readFileSync(new URL(p, import.meta.url), "utf8");
+  assert.equal(Number(/TESTTAGE = (\d+)/.exec(lesen("../../../workers/push/src/konto.ts"))[1]), TESTTAGE);
+  const wort = { 3: "drei", 5: "fünf", 7: "sieben" }[TESTTAGE];
+  assert.match(lesen("../rechtliches/nutzungsbedingungen.html"), new RegExp(`${wort} Tage kostenlos testen`));
+  assert.equal(startAnlass({ stufe: "frei", testphaseMitAbo: true, quelle: null }).marke, `${TESTTAGE} Tage kostenlos`);
+  const seite = lesen("../../../landing/index.html");
+  assert.ok(seite.includes(`${TESTTAGE} Tage kostenlos testen`), "die Website nennt andere Testtage");
+  assert.doesNotMatch(seite, TESTTAGE === 7 ? /3 Tage kostenlos/ : /7 Tage kostenlos/);
+});

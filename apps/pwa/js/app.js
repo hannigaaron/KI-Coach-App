@@ -88,7 +88,7 @@ import { katerFrageDran, katerTage, katerUmschalten, regenAngaben, regenTraining
 import { healthEinfangen, healthkitAbgleichen } from "./healthkit.js";
 import { wasserAusAktion } from "./schnellaktion.js";
 import { antwortAufFrage, antwortSatz, trainingErkannt } from "./training-erkannt.js";
-import { abosAbgleichen, kaufenNativ, startAnlass } from "./kauf.js";
+import { abosAbgleichen, kaufenNativ, startAnlass, TESTTAGE } from "./kauf.js";
 import { anmeldeWege, anmeldenApple, anmeldenGoogleNativ, anmeldungSenden, anmeldungText } from "./anmeldung.js";
 import { aboEntfernen, aboHinzufuegen, APPLE_QUELLE, appleKalenderTrennen, appleKalenderVerbinden, kalenderAbgleichen, kalenderAbos } from "./kalender-sync.js";
 import { MITTEILUNG_ZIEL, erledigtHeute, mitteilungenPlanen } from "./mitteilungen.js";
@@ -8821,7 +8821,7 @@ function aboStufenZeigen() {
   $("aboKaufen").textContent = aboAnlassJetzt?.testphase ? `${aboAnlassJetzt.knopf}, danach ${p.preis} ${p.zeitraum}` : `${s.name} holen, ${p.preis} ${p.zeitraum}`;
   $("aboKaufen").hidden = !link && !(istNativ() && KONFIG.chatUrl);
   $("aboHinweis").textContent = aboAnlassJetzt?.testphase
-    ? `Die ersten 7 Tage kosten nichts. Ab Tag 8 ${p.preis} ${p.zeitraum}, bis Tag 7 kostenlos kündbar${istNativ() ? " in den Einstellungen deiner Apple ID" : " über den Link in der Bestätigungsmail"}.`
+    ? `Die ersten ${TESTTAGE} Tage kosten nichts. Ab Tag ${TESTTAGE + 1} ${p.preis} ${p.zeitraum}, bis Tag ${TESTTAGE} kostenlos kündbar${istNativ() ? " in den Einstellungen deiner Apple ID" : " über den Link in der Bestätigungsmail"}.`
     : istNativ()
     ? "Abgerechnet über deine Apple ID, kündbar in deren Einstellungen."
     : aboTakt === "jahr"
@@ -8877,7 +8877,7 @@ var gesperrtJetzt = false;
 
 const SPERR_ANLASS = {
   frei: { marke: "Testphase vorbei", titel: "Mach mit daevo weiter", text: "Deine Testphase ist zu Ende. Mit dem Abo geht es genau dort weiter, wo du aufgehört hast. Deine Daten bleiben erhalten." },
-  start: { marke: "7 Tage kostenlos", titel: "Starte deine Testphase", text: "Du schließt das Abo jetzt ab und zahlst erst ab Tag 8. Kündigst du bis Tag 7, kostet es nichts.", knopf: "7 Tage gratis testen", testphase: true },
+  start: { marke: `${TESTTAGE} Tage kostenlos`, titel: "Starte deine Testphase", text: `Du schließt das Abo jetzt ab und zahlst erst ab Tag ${TESTTAGE + 1}. Kündigst du bis Tag ${TESTTAGE}, kostet es nichts.`, knopf: `${TESTTAGE} Tage gratis testen`, testphase: true },
   abgelaufen: { marke: "Abo abgelaufen", titel: "Dein Abo ist abgelaufen", text: "Mit dem Abo geht es genau dort weiter, wo du aufgehört hast. Deine Daten bleiben erhalten." },
 };
 
