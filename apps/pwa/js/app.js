@@ -1289,10 +1289,8 @@ function renderBericht() {
   // fehlt nur der Abschnitt.
   try {
     const text = wochenrueckblickFuer().text;
-    $("berichtRueckblickText").innerHTML = chatHtml(text);
-    $("berichtRueckblick").hidden = !text;
     $("btnRueckblickShow").hidden = !text;
-  } catch { $("berichtRueckblick").hidden = true; $("btnRueckblickShow").hidden = true; }
+  } catch { $("btnRueckblickShow").hidden = true; }
   const b = berichtFuer($("berichtZeitraum").value || "7");
   const zr = $("berichtZeitraum");
   $("btnBerichtShowUnter").textContent = /^\d+$/.test(zr.value || "7") || zr.value === "seit"
@@ -9093,7 +9091,7 @@ function impulsOeffnen(daten, { still = false } = {}) {
     if (ziel.aktion === "erfassen") erfassenOeffnen({ currentTarget: $("btnErfassenHeute") });
     else if (ziel.aktion === "wasser") setTimeout(() => $("wBar")?.closest(".balken-zeile")?.scrollIntoView({ block: "center", behavior: "smooth" }), 250);
     else if (ziel.aktion === "muskelkater") setTimeout(() => $("regenKarte").scrollIntoView({ block: "center", behavior: "smooth" }), 250);
-    else if (ziel.aktion === "rueckblick") { renderBericht(); $("berichtRueckblick").open = true; setTimeout(rueckblickShow, 260); }
+    else if (ziel.aktion === "rueckblick") { renderBericht(); setTimeout(rueckblickShow, 260); }
     else if (ziel.aktion === "morgen") {
       document.querySelector('#kalBriefingWahl [data-briefing="abend"]')?.click();
       document.querySelector(`#kalTage [data-kal-tag="${folgetag(todayIso())}"]`)?.click();

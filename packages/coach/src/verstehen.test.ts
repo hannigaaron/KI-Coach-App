@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { Agent, runOffline, type AgentActions } from "./agent.js";
 import { glaetten, grundAus, tatsachen, zahlAusWort } from "./verstehen.js";
 import { AGENT_TOOLS } from "./tools.js";
+import { parseMealOffline } from "./parse-offline.js";
 import type { CoachProvider, ConverseRequest, ConverseResponse } from "./provider.js";
 
 test("Zahlwörter werden Ziffern, kleine Wörter bleiben", () => {
@@ -73,4 +74,33 @@ test("eine Bitte um einen Termin geht mit Titel und Uhrzeit an den Kalender", as
   await runOffline("trag morgen um 15 Uhr einen Termin mit Lisa ein", aktionen);
   const [name, auftrag] = log[0] as [string, { titel: string; uhrzeit: string }];
   assert.deepEqual([name, auftrag.titel, auftrag.uhrzeit], ["kalenderTermin", "Termin mit Lisa", "15:00"]);
+});
+
+test("gesprochene Mengen: Stückzahl, Nachsatz und Komma", () => {
+  const posten = (s: string) => parseMealOffline(s).entries.map((e) => `${e.quantity} ${e.name}`);
+  assert.deepEqual(posten("5 Kartoffeln"), ["450 g Kartoffeln"]);
+  assert.deepEqual(posten("Kartoffeln"), ["250 g Kartoffeln"], "ohne Zahl bleibt die Portion");
+  assert.deepEqual(posten("10 Mandeln und 5 Erdbeeren"), ["12 g Mandeln", "70 g Erdbeeren"]);
+  assert.deepEqual(posten("Sushi, so 12 Stück"), ["360 g Sushi mit Lachs"]);
+  assert.deepEqual(posten("250 g Nudeln mit Bolognese"), ["250 g Nudeln", "180 g Bolognesesoße"]);
+  const lang = parseMealOffline("Zum Mittag war ich mit Kollegen beim Italiener, ich hatte ne Pizza Salami");
+  assert.deepEqual(lang.unresolved, []);
+  assert.equal(lang.entries.length, 1);
+  assert.equal(glaetten("Heute früh auf der Waage 87 Komma 2"), "Heute früh auf der Waage 87,2");
+});
+
+test("ein Verb am Ende gilt für beide Posten, keiner fehlt still", () => {
+  assert.deepEqual(tatsachen("Hab mir zwei Brezeln und nen Cappuccino geholt").urteile, ["offen", "offen"]);
+});
+
+test("Vorrat, Pause und Ziel lösen keinen Essenseintrag aus", async () => {
+  const log: string[] = [];
+  const aktionen = new Proxy({}, { get: (_z, n) => async (x: unknown) => { log.push(`${String(n)}:${JSON.stringify(x)}`); return n === "standardAusSatz" ? null : "ok"; } }) as unknown as AgentActions;
+  await runOffline("Eier sind alle", aktionen);
+  assert.deepEqual(log.filter((l) => /Erfassen|Ergaenzen/.test(l)), ['einkaufslisteErgaenzen:{"posten":["Eier"]}']);
+  const plan = await runOffline("Kannst du mir einen Trainingsplan machen?", aktionen);
+  assert.match(plan.text, /Plan erstellen/);
+  const ziel = await runOffline("Ich will bis März auf 82 Kilo runter", aktionen);
+  assert.doesNotMatch(ziel.text, /Guten Appetit/);
+  assert.ok(!log.some((l) => /mahlzeitErfassen|gewichtEintragen/.test(l)));
 });

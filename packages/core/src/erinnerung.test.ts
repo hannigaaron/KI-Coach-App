@@ -91,3 +91,10 @@ test("einmalige Erinnerung kommt nur an ihrem Tag und fällt danach weg", () => 
   assert.equal(erinnerungFehler(e), null);
   assert.equal(erinnerungFehler({ ...e, datum: "morgen" }), "An welchem Tag?");
 });
+
+test("ein Handgriff ohne Tag ist einmalig, Tabletten bleiben täglich", () => {
+  const jetzt = { tag: "2026-11-01", uhrzeit: "14:00" };
+  assert.equal(erinnerungAus("Erinner mich um 20 Uhr daran, die Wäsche aufzuhängen", jetzt)?.datum, "2026-11-01");
+  assert.equal(erinnerungAus("Erinner mich jeden Tag um 20 Uhr an den Müll", jetzt)?.datum, undefined);
+  assert.equal(erinnerungAus("Erinner mich um 20 Uhr an meine Tabletten", jetzt)?.datum, undefined);
+});

@@ -60,6 +60,9 @@ export function zahlenGlaetten(satz: string): string {
   let s = String(satz ?? "");
   // "zwei hundert Gramm": die Erkennung trennt lange Zahlwörter.
   s = s.replace(/\b(ein|zwei|drei|vier|fünf|sechs|sieben|acht|neun)\s+hundert(?=\s|\b)/gi, "$1hundert");
+  // "87 Komma 2" auf der Waage wurde 87.
+  s = s.replace(/(\d+)\s+komma\s+(\d+)\b/gi, "$1,$2")
+    .replace(/(\d+)\s+komma\s+(null|eins|zwei|drei|vier|fünf|sechs|sieben|acht|neun)\b/gi, (_, a: string, b: string) => `${a},${/^null$/i.test(b) ? 0 : zahlAusWort(b)}`);
   s = s.replace(/(?<![\wäöüß])(anderthalb|eineinhalb|einundeinhalb)(?![\wäöüß])/gi, "1,5");
   s = s.replace(/(?<![\wäöüß])(ein|zwei|drei|vier|fünf|sechs)(?:und)?\s?einhalb(?![\wäöüß])/gi, (_, z: string) => `${zahlAusWort(z)},5`);
   s = s.replace(/(?<![\wäöüß])(?:ein(?:en)?\s+)?dreiviertel\s?stunde(?![\wäöüß])/gi, "45 Minuten")
@@ -224,7 +227,9 @@ export function tatsachen(satz: string, stunde = new Date().getHours()): { rest:
     if (g === "verneint" && /^(dann )?(doch|lieber) nicht\b/.test(t.trim())) for (let j = 0; j < i; j++) urteile[j] = "verneint";
     // "Reis und Salat hat meine Schwester gegessen": der erste Teil hat kein eigenes Verb.
     if (g && g !== "verneint" && i > 0 && urteile[i - 1] === null && /\bund\b/.test(trenner)
-      && !/\b(hab|habe|hatte|esse|trinke|trag\w*)\b/.test(falten(teile[i - 1]!.text)) && !vorbei(falten(teile[i - 1]!.text))
+      // "Hab mir zwei Brezeln und einen Cappuccino geholt": das Verb steht hinten und gilt für beides.
+      // Ohne das kam nur die Brezel an, und der Cappuccino fehlte ohne ein Wort.
+      && (g === "offen" || !/\b(hab|habe|hatte|esse|trinke|trag\w*)\b/.test(falten(teile[i - 1]!.text))) && !vorbei(falten(teile[i - 1]!.text))
       && parseMealOffline(teile[i]!.text).entries.length > 0 && parseMealOffline(teile[i - 1]!.text).entries.length > 0) urteile[i - 1] = g;
     urteile.push(g);
   }
