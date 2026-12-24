@@ -33,7 +33,7 @@ export interface Stufe {
 }
 
 /**
- * Jedes neue Konto startet mit sieben Tagen Testphase. Danach gibt es daevo
+ * Jedes neue Konto startet mit drei Tagen Testphase. Danach gibt es daevo
  * nur mit Abo. "frei" heisst: gesperrt. Die App sperrt sich selbst ganz, sobald sie
  * diese Stufe sieht, und der Server antwortet keinem Modellaufruf.
  *
@@ -72,7 +72,7 @@ export const STUFEN: Record<string, Stufe> = {
 };
 
 /** Wie lange die Testphase läuft, der Tag der Anlage zählt mit. */
-export const TESTTAGE = 7;
+export const TESTTAGE = 3;
 
 export function tagPlus(tag: string, tage: number): string {
   const d = new Date(`${tag}T12:00:00Z`);

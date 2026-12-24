@@ -3,8 +3,8 @@
  * einen Stripe Payment Link.
  *
  * Die Testphase ist Teil des Abos: Apple nennt es Einführungsangebot, Stripe
- * trial. Wer startet, schliesst das Abo ab, zahlt ab Tag 8 und kann bis
- * Tag 7 kostenlos kündigen. Eingerichtet wird beides beim Anbieter, siehe
+ * trial. Wer startet, schliesst das Abo ab, zahlt ab Tag 4 und kann bis
+ * Tag 3 kostenlos kündigen. Eingerichtet wird beides beim Anbieter, siehe
  * docs/ABO-EINRICHTEN.md. Die App zeigt nur, was der Anbieter meldet.
  *
  * Kein `document`, kein `window`: das Modul läuft auch in den Tests.
@@ -65,19 +65,26 @@ export async function abosAbgleichen({ aufruf = nativAufruf, holen = fetch } = {
 }
 
 /**
+ * So viele Tage ist daevo kostenlos. Dieselbe Zahl steht als `TESTTAGE` im
+ * Worker (`konto.ts`), ein Test vergleicht beide. Apple und Stripe kennen sie
+ * nicht: dort trägt der Betreiber die Dauer selbst ein.
+ */
+export const TESTTAGE = 3;
+
+/**
  * Der Anlass für das Fenster nach dem Fragebogen, wenn die Testphase erst
  * mit dem Abo beginnt. Nur einmal, nur ohne Abo, und nur, wenn der Server
- * so eingestellt ist: sonst hat jedes neue Konto schon seine sieben Tage.
+ * so eingestellt ist: sonst hat jedes neue Konto schon seine Testtage.
  */
 export function startAnlass(stand, gezeigt = {}) {
   if (!stand || stand.fehler || !stand.testphaseMitAbo) return null;
   if (stand.stufe !== "frei" || stand.quelle || gezeigt.start) return null;
   return {
     art: "start",
-    marke: "7 Tage kostenlos",
+    marke: `${TESTTAGE} Tage kostenlos`,
     titel: "Starte deine Testphase",
-    text: "Du schließt das Abo jetzt ab und zahlst erst ab Tag 8. Kündigst du bis Tag 7, kostet es nichts.",
-    knopf: "7 Tage gratis testen",
+    text: `Du schließt das Abo jetzt ab und zahlst erst ab Tag ${TESTTAGE + 1}. Kündigst du bis Tag ${TESTTAGE}, kostet es nichts.`,
+    knopf: `${TESTTAGE} Tage gratis testen`,
     merken: { start: true },
     testphase: true,
   };

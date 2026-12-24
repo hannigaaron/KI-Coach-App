@@ -112,7 +112,7 @@ TestFlight Käufe laufen über die Sandbox, es wird nichts abgebucht.
    `docs/ABO-EINRICHTEN.md`, Abschnitt 2. Zum Testen reicht, dass sie
    existieren und "Bereit zum Einreichen" zeigen.
 2. Zum ersten Test lässt du `TESTPHASE` im Worker **aus**. Jeder Tester
-   bekommt dann sieben Tage KI ohne Abo. Wer länger testen soll, setzt du
+   bekommt dann drei Tage KI ohne Abo. Wer länger testen soll, setzt du
    auf Pro, wie in `docs/LAUNCH.md`, Teil 1, Punkt 6. Erst wenn die Abos in
    App Store Connect stehen, `TESTPHASE = "abo"` einschalten.
 

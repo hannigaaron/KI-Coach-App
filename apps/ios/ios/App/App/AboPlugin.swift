@@ -4,9 +4,9 @@ import Capacitor
 
 /// Abos über den App Store, StoreKit 2.
 ///
-/// Die Testphase ist das Einführungsangebot des Abos, "1 Woche kostenlos",
+/// Die Testphase ist das Einführungsangebot des Abos, "3 Tage kostenlos",
 /// eingerichtet in App Store Connect. Wer kauft, schliesst das Abo ab und
-/// zahlt ab Tag 8, gekündigt wird in den Einstellungen der Apple ID.
+/// zahlt ab Tag 4, gekündigt wird in den Einstellungen der Apple ID.
 ///
 /// Die App prüft nichts selbst. Jede Transaktion geht als signierte JWS an
 /// den Server, und der prüft die Signatur gegen Apple, siehe
