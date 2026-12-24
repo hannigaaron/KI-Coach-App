@@ -193,6 +193,18 @@ export function kalenderAuftragAus(satz: string, heute = new Date()): KalenderAu
       };
     }
   }
+  // "Trag morgen um 15 Uhr einen Termin mit Lisa ein". Nur mit dem Wort Termin
+  // und einer echten Uhrzeit, aus demselben Grund wie beim Training darunter.
+  const neu = /\b(?:trag\w*|eintragen|notier\w*|leg\w*)\b/.test(text) && !/\?/.test(text) && !/\b(loesch\w*|statt|verschieb\w*)\b/.test(text)
+    ? /(?<![\wäöüß])([\wäöüß]*termin(?: (?:mit|bei|beim|zum|zur) .+?)?)(?=\s+(?:ein|an|am|um|gegen|von|für|fuer|heute|morgen|übermorgen|uebermorgen|in (?:den|meinen)|auf|(?:mon|diens|donners|frei|sams|sonn)tag|mittwoch|\d)(?![\wäöüß])|\s*[.!,]*$)/i.exec(satz) : null;
+  if (neu) {
+    const uhrzeit = uhrzeitAus(text);
+    if (!uhrzeit) return null;
+    const tag = tagAusSatz(text, heute);
+    const min = /(\d+)\s*(?:min|minuten)\b/.exec(text);
+    const titel = neu[1]!.charAt(0).toUpperCase() + neu[1]!.slice(1);
+    return { aktion: "eintragen", titel, uhrzeit, ...(tag ? { tag } : {}), minuten: min ? Number(min[1]) : 60 };
+  }
   if (!TRAININGSWORT.test(text)) return null;
   const tag = tagAusSatz(text, heute);
   // "Lösch das Training am Dienstag aus dem Kalender". Nur mit Kalender oder

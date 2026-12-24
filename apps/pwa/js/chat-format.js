@@ -117,9 +117,35 @@ export function optionenAus(text) {
   return { text: sauber, optionen: [{ label: "Ja", text: "Ja" }, { label: "Nein", text: "Nein" }] };
 }
 
-/** Text einer Antwort als HTML, mit Aufzählungen als Tabelle. */
+// Eine Quelle mitten im Satz liest niemand mit, sie stört nur. Der Nutzer will
+// sie, wenn überhaupt, ganz klein am Ende. Das Modell soll sie dort hinschreiben,
+// und wo es "(Craven et al., 2022)" doch in den Satz setzt, rückt die App sie um.
+// Erkannt wird nur, was sicher ein Beleg ist: "und andere" oder "et al." mit
+// Jahr. "(Dezember 2026)" und "Anna und Ben 2024" bleiben stehen.
+const BELEG = "\\p{Lu}[\\p{L}-]+(?:,? et al\\.?|,? (?:und|&) (?:andere|anderen|Kollegen))?,? ?(?:19|20)\\d{2}";
+const SICHER = "\\p{Lu}[\\p{L}-]+,? (?:et al\\.?|(?:und|&) (?:andere|anderen|Kollegen)),? ?(?:19|20)\\d{2}";
+const IN_KLAMMERN = new RegExp(`\\s*\\((?=[^()]*${SICHER})(${BELEG}(?:\\s*[;,]\\s*${BELEG})*)\\)`, "gu");
+const NACH_KOMMA = new RegExp(`,\\s+(${SICHER})(?=[.!?]?(?:\\s|$))`, "gu");
+const QUELLZEILE = /^\s*(?:\*\*)?Quellen?(?:\*\*)?:(?:\*\*)?\s*(.+?)\s*$/;
+
+/** Trennt den Text von seinen Quellen: `{ text, quellen }`. */
+export function quellenTrennen(text) {
+  const quellen = [];
+  const merken = (q) => { for (const teil of q.split(/\s*;\s*/)) if (teil && !quellen.includes(teil)) quellen.push(teil); };
+  const zeilen = [];
+  for (const z of String(text ?? "").split("\n")) {
+    const m = QUELLZEILE.exec(z);
+    if (m) { merken(m[1]); continue; }
+    zeilen.push(z.replace(IN_KLAMMERN, (_, q) => { merken(q.replace(/(\d{4}),\s*/g, "$1; ")); return ""; })
+      .replace(NACH_KOMMA, (_, q) => { merken(q); return ""; }));
+  }
+  return { text: zeilen.join("\n").trimEnd(), quellen };
+}
+
+/** Text einer Antwort als HTML, mit Aufzählungen als Tabelle, Quellen klein am Ende. */
 export function chatHtml(text) {
-  const zeilen = ohneMarke(text).split("\n");
+  const { text: ohneQuellen, quellen } = quellenTrennen(ohneMarke(text));
+  const zeilen = ohneQuellen.split("\n");
   const teile = [];
   let absatz = [];
   const absatzFertig = () => {
@@ -148,14 +174,54 @@ export function chatHtml(text) {
     i++;
   }
   absatzFertig();
+  if (quellen.length) teile.push(`<p class="cq">${quellen.length === 1 ? "Quelle" : "Quellen"}: ${esc(quellen.join("; "))}</p>`);
   return teile.join("");
 }
 
 /** Für die Sprachausgabe: Tabellenzeilen als Sätze, ohne Striche. */
 export function chatSprechbar(text) {
-  return ohneMarke(text).split("\n")
+  return quellenTrennen(ohneMarke(text)).text.split("\n")
     .filter((z) => !TRENNER.test(z))
     .map((z) => z.replace(/\*\*/g, ""))
     .map((z) => (TABELLE.test(z) ? z.trim().replace(/^\||\|$/g, "").split("|").map((c) => c.trim()).filter(Boolean).join(", ") + "." : z))
     .join("\n");
+}
+
+/**
+ * Die Karte für eine eingetragene Mahlzeit: Posten, Summe, was noch offen ist.
+ *
+ * Der Satz "Eingetragen: 200 g Hähnchenbrust (240 kcal), 250 g Reis (325 kcal)"
+ * ist richtig und trotzdem kaum zu prüfen: der falsche Posten steht mitten in
+ * der Zeile. Untereinander sieht man ihn sofort. Die Zahlen kommen aus dem
+ * gespeicherten Eintrag, nie aus dem Text der Antwort.
+ */
+export function essenskarteHtml(karte) {
+  if (!karte?.posten?.length) return "";
+  return `<div class="ek"><b class="ek-titel">Eingetragen${karte.wann ? ` ${esc(karte.wann)}` : ""}.</b>` +
+    `<ul>${karte.posten.map((p) => `<li>${esc([p.menge, p.name].filter(Boolean).join(" "))}, <span>${esc(p.kcal)} kcal</span></li>`).join("")}</ul>` +
+    `<div class="ek-summe"><b>${esc(karte.kcal)} kcal und ${esc(karte.protein)} g Protein</b>${karte.rest ? `<span>${esc(karte.rest)}</span>` : ""}</div></div>`;
+}
+
+/** Der Text ohne die Sätze, die schon in der Karte stehen. Alles andere bleibt, auch jede Rückfrage. */
+export function textOhneKarte(text, karte) {
+  let t = String(text ?? "")
+    .replace(/Eingetragen: [\s\S]*?Diese Mahlzeit zusammen -?\d+ kcal und \d+ g Protein\./g, "")
+    .replace(/Für (?:heute|gestern|vorgestern), \d{2}:\d{2} Uhr(?: \([^)]*\))?\./g, "");
+  if (karte?.rest) t = t.replace(karte.rest, "");
+  return t.replace(/[ \t]{2,}/g, " ").replace(/^[ \t]+/gm, "").replace(/\n{3,}/g, "\n\n").trim();
+}
+
+/**
+ * Unter der Antwort steht der sortierte Tag als Karte. Dieselben Aufgaben noch
+ * einmal als Liste darüber sind doppelt, also fällt die Liste des Regelwegs weg.
+ * Was das Modell selbst schreibt, bleibt.
+ */
+export function ohneTagesliste(text) {
+  return String(text ?? "").split("\n")
+    .filter((z, i, alle) => {
+      if (/^(Dein Tag, wichtigstes zuerst:|Heute noch, in dieser Reihenfolge:|Das kann bis morgen warten:|Kann (bis morgen )?warten: )/.test(z)) return false;
+      if (!/^- /.test(z)) return true;
+      let k = i; while (k > 0 && /^- /.test(alle[k])) k--;
+      return !/^(Dein Tag, wichtigstes zuerst:|Heute noch, in dieser Reihenfolge:|Das kann bis morgen warten:)/.test(alle[k]);
+    }).join("\n").trim();
 }

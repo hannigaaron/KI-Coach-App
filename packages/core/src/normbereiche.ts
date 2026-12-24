@@ -80,5 +80,5 @@ export function ruhepulsEinordnung(bpm: number): Einordnung | null {
 }
 
 export function einordnungText(name: string, e: Einordnung | null): string {
-  return e ? `${name}: ${e.urteil}. Richtwert: ${e.bereich} (${e.quelle}), keine Diagnose.` : "";
+  return e ? `${name}: ${e.urteil}. Richtwert: ${e.bereich}, keine Diagnose. Quelle: ${e.quelle}.` : "";
 }

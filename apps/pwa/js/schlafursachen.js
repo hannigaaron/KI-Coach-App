@@ -69,6 +69,7 @@ export function ursachenText(r, schlafenszeit = "23:00") {
   if (r.vorschlaege.length) {
     const v = r.vorschlaege.slice(0, 2).map((s) => `- ${s.name} ${s.dosis} um ${vorschlagZeit(s, schlafenszeit)}, ${s.wann}. ${s.belege}`);
     teile.push(`Wenn du etwas nehmen willst, als Orientierung und nicht als Muss:\n${v.join("\n")}\nUnter Supplements kannst du eins mit einem Tipp übernehmen. Bei Medikamenten oder einer Erkrankung klär es vorher ab.`);
+    teile.push(`Quellen: ${r.vorschlaege.slice(0, 2).map((s) => s.quelle).join("; ")}`);
   }
   return teile.join("\n\n");
 }

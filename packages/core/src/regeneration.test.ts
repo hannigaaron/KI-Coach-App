@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { regeneration, regenFarbton, regenSatz, FAELLIG_AB_STUNDEN } from "./regeneration.js";
+import { regeneration, ERHOLUNG_STUNDEN, regenFarbton, regenSatz, FAELLIG_AB_STUNDEN } from "./regeneration.js";
 
 const H = 3600000;
 const JETZT = Date.parse("2026-11-24T18:00:00Z");
@@ -53,4 +53,27 @@ test("Farbe läuft von Rot über Gelb nach Grün", () => {
   assert.equal(regenFarbton(0), 0);
   assert.equal(regenFarbton(60), 45);
   assert.equal(regenFarbton(100), 140);
+});
+
+test("Muskelkater läuft über drei Tage von Rot nach Grün", () => {
+  const am = (kater: number) => partie(regeneration([], JETZT, { kater: { brust: kater } }), "brust");
+  assert.ok(regenFarbton(am(0).prozent!) < 15, "heute rot");
+  assert.ok(regenFarbton(am(1).prozent!) > 20 && regenFarbton(am(1).prozent!) < 40, "gestern orange");
+  assert.ok(regenFarbton(am(2).prozent!) > 60 && regenFarbton(am(2).prozent!) < 100, "vorgestern gelbgrün");
+  assert.equal(am(3).prozent, 100);
+  assert.equal(am(3).stand, "erholt");
+  assert.equal(regenSatz(am(3)), "Wieder belastbar.");
+  assert.match(regenSatz(am(1)), /seit gestern/);
+});
+
+test("nach drei Tagen ist jede Partie grün, egal wie viele Sätze es waren", () => {
+  const saetze = Object.fromEntries(Object.keys(ERHOLUNG_STUNDEN).map((id) => [id, 20]));
+  for (const p of regeneration([{ zeit: JETZT - 72 * H, saetze }], JETZT)) assert.equal(p.prozent, 100, p.id);
+  const beine = partie(regeneration([{ zeit: JETZT - 80 * H, saetze }], JETZT, { tempo: "langsam" }), "quadrizeps");
+  assert.ok(beine.prozent! < 100, "langsames Tempo darf länger dauern");
+});
+
+test("ein neues Training nach dem Muskelkater zählt mit", () => {
+  const t = [{ zeit: JETZT - 2 * H, saetze: { brust: 8 } }];
+  assert.ok(partie(regeneration(t, JETZT, { kater: { brust: 2 } }), "brust").prozent! < 30);
 });

@@ -241,7 +241,7 @@ test("empfohlen wird der Bereich, der gemessen am Ziel am weitesten zurückliegt
   const e = balanceEmpfehlung({ balance: b });
   assert.equal(e.bereich, "me_time");
   assert.ok(e.befund.includes("Me Time"));
-  assert.ok(e.schritt.includes("Blockier dir"));
+  assert.ok(e.schritt.includes("Minuten ein für"));
 });
 
 test("bei null Minuten steht nicht dreimal null im Satz", () => {
@@ -270,7 +270,7 @@ test("mit einem freien Block wird ein Termin vorgeschlagen, nicht ein Vorsatz", 
   const e = balanceEmpfehlung({ balance: b, vorschlag: { tag: "Donnerstag", von: "19:30", minuten: 90 } });
   assert.ok(e.schritt.includes("Donnerstag"));
   assert.ok(e.schritt.includes("19:30"));
-  assert.ok(e.schritt.includes("nicht als Vorsatz"));
+  assert.ok(!e.schritt.includes("Vorsatz"), "kein Lehrsatz hinter dem Vorschlag");
 });
 
 test("wer alle Ziele trifft, bekommt keine erfundene Baustelle", () => {

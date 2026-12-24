@@ -118,12 +118,12 @@ export function zyklusAnsicht({ wurzel, toast = () => {}, beiAenderung = () => {
       <div class="zy-chips">${SYMPTOME.map((s) => chip(SYMPTOM_NAME[s], sym.includes(s), `data-zy-symptom="${s}"`)).join("")}${chip("Nichts davon", d.symptome?.[heute] && !sym.length, 'data-zy-symptom="keine"')}</div>
       <div class="zy-karte"><b>daevo für heute</b>
         <p>${esc(e.training)}</p>${e.essen ? `<p>${esc(e.essen)}</p>` : ""}${e.hinweis ? `<p class="zy-warn">${esc(e.hinweis)}</p>` : ""}
-        <small>${esc(e.quelle)}</small></div>
+        <small>Quelle: ${esc(e.quelle)}</small></div>
       <h2 class="section-title">Deine letzten Zyklen</h2>
       <div class="zy-zeile"><span>Länge</span><span>${stand.laengen.length ? `${stand.laengen.join(", ")} Tage` : "noch kein ganzer Zyklus"}</span></div>
       <div class="zy-zeile"><span>Periode</span><span>im Schnitt ${stand.periodenDauer} Tage</span></div>
       <div class="zy-zeile"><span>Hormonelle Verhütung</span><span>${chip("Nein", !stand.hormonell, 'data-zy-verh-wechsel="keine"')}${chip("Ja", stand.hormonell, 'data-zy-verh-wechsel="hormonell"')}</span></div>
-      <p class="fineprint">Eine Vorhersage aus deinen Einträgen, keine Messung. Den Eisprung bestimmt nur ein Test. Nicht zur Verhütung geeignet. Nach Phase zu trainieren ist wissenschaftlich nicht belegt (McNulty 2020, Colenso-Semple 2023), deshalb richtet sich daevo nach deinen Beschwerden.</p>
+      <p class="fineprint">Eine Vorhersage aus deinen Einträgen, keine Messung. Den Eisprung bestimmt nur ein Test. Nicht zur Verhütung geeignet. Nach Phase zu trainieren ist wissenschaftlich nicht belegt, deshalb richtet sich daevo nach deinen Beschwerden.<span class="quelle">Quellen: McNulty 2020; Colenso-Semple 2023</span></p>
       <button type="button" class="ghost breit zy-aus" data-zy-aktion="aus">Zyklus ausschalten</button>`;
   }
 

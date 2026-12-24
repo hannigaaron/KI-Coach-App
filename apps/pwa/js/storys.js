@@ -134,7 +134,7 @@ export function morgenFolien(r, { datum = "", gruss = "Guten Morgen", mitBriefin
   }
   folien.push({
     art: "schluss", zeichen: "sonne", ton: STORY_TON.marke, titel: "Los geht’s",
-    satz: mitBriefing ? "Jetzt dein Tag in einer Minute." : "Das ist keine Messung, sondern deine Einschätzung, zusammengefasst.",
+    satz: mitBriefing ? "Jetzt dein Tag in einer Minute." : "So startest du in den Tag.",
     knoepfe: mitBriefing
       ? [{ id: "fertig", text: "Fertig", zweit: true }, { id: "briefing", text: "Tagesbriefing" }]
       : [{ id: "nochmal", text: "Nochmal", zweit: true }, { id: "fertig", text: "Fertig" }],

@@ -13,6 +13,7 @@
  *
  * Kein `document`, kein `window`: das Modul läuft auch in den Tests.
  */
+import { katerFrageDran } from "./regeneration-daten.js";
 import { ABEND_VORLAUF_MIN, CHECKIN_BOEGEN, abendplan, stundenText, LUECKE_UHRZEIT, nachfrageUhrzeit, erinnerungAmTag, erinnerungUhrzeit, impulseFuerTag, impulsNoetig, erledigteImpulse, waterTargetMl, morgenUhrzeit, rueckblickArt, nachfrageNoetig, schlafenszeitAusKalender, tagesrandFuer, wochentagVon, supplementsNachZeit, supplementsBereinigen, gruppeText, ERFASSEN_UHRZEIT, ZIEL_UHRZEIT, ZIEL_TAGE_OHNE, ZIEL_ABSTAND_TAGE, erfassenAmWochentag, erfassenAnstoss, zielAnstoss, warumAusNotizen } from "@daevo/core";
 
 /**
@@ -40,7 +41,7 @@ export const MAX_GEPLANT = 60;
 // Erinnerungen und die Nachfrage nach einem schwachen Morgen gehen immer vor,
 // dann die zwei, die etwas über diesen Nutzer wissen (Lücke, Abend), dann
 // Check-ins und Rückblicke, zuletzt die Impulse, die für alle gleich sind.
-const RANG = { eigene: 9, nachfrage: 9, luecke: 6, ziel: 4, erfassen: 3, runterfahren: 5, morgen: 5, wochencheck: 4, rueckblick: 4, vorausblick: 4, ueberschneidung: 8,
+const RANG = { eigene: 9, nachfrage: 9, luecke: 6, ziel: 4, erfassen: 3, runterfahren: 5, morgen: 5, wochencheck: 4, rueckblick: 4, vorausblick: 4, ueberschneidung: 8, muskelkater: 6,
   protein: 3, trinken: 3, shake: 2, energie: 2, stress: 2, pause: 2 };
 const rang = (m) => RANG[m.art] ?? 1;
 /** Mehr als so viele Mitteilungen am Tag liest niemand, ausser den eigenen Erinnerungen. */
@@ -94,6 +95,8 @@ export const MITTEILUNG_ZIEL = {
   energie: { ansicht: "assistant", aktion: "frage" },
   stress: { ansicht: "assistant", aktion: "frage" },
   pause: { ansicht: "assistant", aktion: "frage" },
+  // Die Karte zum Antippen, siehe katerFrageZeigen in app.js.
+  muskelkater: { ansicht: "bereitschaft", aktion: "muskelkater" },
   training: { ansicht: "assistant" },
   schlaf: { ansicht: "schlaf" },
   // Supplements: ein Tipp öffnet die Übersicht mit dem, was jetzt dran ist.
@@ -209,6 +212,16 @@ export function mitteilungsPlan({ store, jetzt, luecke = null, ziel = null, vora
         const impulsZeit = uhrzeitAus(verschoben);
         plan.push({ id: `impuls-${impuls.art}-${tag}`, tag: impulsTag, uhrzeit: impulsZeit, titel: impuls.titel, text: impuls.text, art: impuls.art, ...(KATEGORIE_IMPULS[impuls.art] ? { kategorie: KATEGORIE_IMPULS[impuls.art] } : impuls.frage ? { kategorie: "frage" } : {}) });
       }
+    }
+    // Am Tag nach einem Krafttraining: wo zieht es? Die Antwort ist ein Tipp auf
+    // die Muskelkarte. Nur für heute und morgen, denn weiter weiss niemand,
+    // ob trainiert wurde.
+    if (!aus.muskelkater && i < 2 && katerFrageDran(store, tag)) {
+      const auf = profil ? minuten(tagesrandFuer(profil, tag).wakeTime) : 420;
+      plan.push({
+        id: `muskelkater-${tag}`, tag, uhrzeit: uhrzeitAus(Math.min(1380, auf + 180)),
+        titel: "Wo hast du Muskelkater?", text: "Gestern war Krafttraining. Tipp die Muskeln an, dann weiß daevo, was wieder belastbar ist.", art: "muskelkater",
+      });
     }
     if (!aus.morgen && profil) {
       // Eine halbe Stunde nach der Aufstehzeit dieses Tages. Ist der

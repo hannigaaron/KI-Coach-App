@@ -22,8 +22,8 @@ test("Schlafbasis: zu wenige Nächte geben keine Basis", () => {
 
 test("Vergleichssätze: darüber, darunter, gleich", () => {
   const basis = { schnitt: 420, tage: 25 };
-  assert.match(dauerVergleich(450, basis, kurz), /7:00 h.*0:30 h darüber/);
-  assert.match(dauerVergleich(380, basis, kurz), /0:40 h darunter/);
-  assert.match(dauerVergleich(422, basis, kurz), /genau dort/);
-  assert.match(indexVergleich(80, { schnitt: 70, tage: 20 }), /70.*10 Punkte darüber/);
+  assert.match(dauerVergleich(450, basis, kurz), /0:30 h länger als dein Schnitt/);
+  assert.match(dauerVergleich(380, basis, kurz), /0:40 h kürzer/);
+  assert.match(dauerVergleich(422, basis, kurz), /So lang wie/);
+  assert.match(indexVergleich(80, { schnitt: 70, tage: 20 }), /10 Punkte über/);
 });

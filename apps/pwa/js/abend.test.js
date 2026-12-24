@@ -59,5 +59,23 @@ test("die Woche nimmt Apple Health vor der Zeit im Bett und nennt den Tipp", () 
   assert.equal(app.spaeterMin, 45);
   assert.equal(w.geplantSchnitt, 450);
   assert.ok(w.abweichung < 0);
-  assert.match(schlafWocheHtml(w), /letzte 7 Nächte/);
+  const html = schlafWocheHtml(w);
+  assert.match(html, /Letzte Nacht/);
+  assert.match(html, />Heute</);
+  // Zwei gemessene Nächte ergeben keinen Schnitt.
+  assert.doesNotMatch(html, /Im Schnitt/);
+});
+
+test("Fehlt die letzte Nacht, steht das da und nicht die vorletzte", () => {
+  frisch();
+  const plus = (tag, n) => new Date(Date.parse(`${tag}T00:00:00Z`) + n * 86400000).toISOString().slice(0, 10);
+  const vor = plus(HEUTE, -1);
+  store.setDay(vor, { ...store.getDay(vor), gesundheit: { schlafMinuten: 371 } });
+  let html = schlafWocheHtml(schlafWocheFuer(store, HEUTE));
+  assert.match(html, /Noch nicht da/);
+  assert.doesNotMatch(html, /6 h 11/);
+  // Kommt sie nur mit Phasen, zählt deren Summe.
+  store.setDay(HEUTE, { ...store.getDay(HEUTE), gesundheit: { nacht: { tiefMin: 70, remMin: 90, kernMin: 260 } } });
+  html = schlafWocheHtml(schlafWocheFuer(store, HEUTE));
+  assert.match(html, /<b>7 h<\/b><span>geschlafen/);
 });

@@ -4423,11 +4423,7 @@ export const UEBUNGEN = [
    "Landmine Overhead Press",
    "Schrägdrücken Landmine"
   ],
-  "video": {
-   "quelle": "suche",
-   "id": "Landmine Press einarmig",
-   "kanal": "Suche auf YouTube"
-  }
+  video: { id: "d5NJZjrqUPg", titel: "Sporttutorial #39 - Einarmige Schulterpresse an der Landmine", kanal: "FC Rot-Weiß Erfurt", dauer: "0:44" }
  },
  {
   "id": "ausfallschritt-rueckwaerts",
@@ -4459,11 +4455,7 @@ export const UEBUNGEN = [
    "Ausfallschritt nach hinten",
    "Lunge rückwärts"
   ],
-  "video": {
-   "quelle": "suche",
-   "id": "Ausfallschritt rückwärts (Kurzhantel)",
-   "kanal": "Suche auf YouTube"
-  }
+  video: { id: "lOfkttojXko", titel: "Reverse Lunges mit Kurzhanteln", kanal: "Nico Airone", dauer: "0:58" }
  },
  {
   "id": "pendlay-row",
@@ -4495,11 +4487,7 @@ export const UEBUNGEN = [
    "Rudern vom Boden",
    "Explosives Langhantelrudern"
   ],
-  "video": {
-   "quelle": "suche",
-   "id": "Pendlay Row",
-   "kanal": "Suche auf YouTube"
-  }
+  video: { id: "cqi2cwmTNNE", titel: "Bent Over Row vs Pendlay Row vs Yates Row | Richtige Technik Langhantelrudern", kanal: "Johannes Kwella", dauer: "15:13" }
  },
  {
   "id": "push-press",
@@ -4531,11 +4519,7 @@ export const UEBUNGEN = [
    "Schwungdrücken",
    "Overhead Push Press"
   ],
-  "video": {
-   "quelle": "suche",
-   "id": "Push Press",
-   "kanal": "Suche auf YouTube"
-  }
+  video: { id: "rSKy6TYVhws", titel: "Push Press | richtige Ausführung mit der Langhantel", kanal: "Johannes Kwella", dauer: "10:42" }
  },
  {
   "id": "copenhagen-plank",
@@ -4566,11 +4550,7 @@ export const UEBUNGEN = [
    "Adduktoren Plank",
    "Copenhagen Seitstütz"
   ],
-  "video": {
-   "quelle": "suche",
-   "id": "Copenhagen Plank",
-   "kanal": "Suche auf YouTube"
-  }
+  video: { id: "QzgvaLiIpDg", titel: "Adduktoren Training (Copenhagen Adduction) | Richtige Ausführung & Technik", kanal: "POWER ATHLETICS GYM", dauer: "1:35" }
  },
  {
   "id": "hip-thrust-einbeinig",
@@ -4600,11 +4580,7 @@ export const UEBUNGEN = [
    "Einbeiniges Hüftheben",
    "Einbeinige Glute Bridge Bank"
   ],
-  "video": {
-   "quelle": "suche",
-   "id": "Hip Thrust einbeinig",
-   "kanal": "Suche auf YouTube"
-  }
+  video: { id: "EaOkzGbvnnI", titel: "Single Leg Hip Thrust | Richtige Technik (Tutorial)", kanal: "Johannes Kwella", dauer: "6:24" }
  },
  {
   "id": "band-pull-apart",
@@ -4636,11 +4612,7 @@ export const UEBUNGEN = [
    "Face Pull Band",
    "Rear Delt Band"
   ],
-  "video": {
-   "quelle": "suche",
-   "id": "Band Pull-Apart",
-   "kanal": "Suche auf YouTube"
-  }
+  video: { id: "3HecP4NFMB8", titel: "Band pull apart | Richtige Technik & Ausführung", kanal: "POWER ATHLETICS GYM", dauer: "0:44" }
  },
  {
   "id": "pullover-kurzhantel",
@@ -4672,11 +4644,7 @@ export const UEBUNGEN = [
    "Kurzhantel Pull Over",
    "Überzug"
   ],
-  "video": {
-   "quelle": "suche",
-   "id": "Pullover (Kurzhantel)",
-   "kanal": "Suche auf YouTube"
-  }
+  video: { id: "FT_WwZpppwo", titel: "Kurzhantel Überzüge: Ausführung für Brust und Rücken", kanal: "Crimefood", dauer: "1:21" }
  },
  {
   "id": "aussenrotation-liegend",
@@ -4706,11 +4674,7 @@ export const UEBUNGEN = [
    "Rotatorenmanschette liegend",
    "Schulter Prehab"
   ],
-  "video": {
-   "quelle": "suche",
-   "id": "Außenrotation seitlich liegend (Kurzhantel)",
-   "kanal": "Suche auf YouTube"
-  }
+  video: { id: "8vnU5pk5Ur0", titel: "Aussenrotation Kurzhantel im Liegen", kanal: "Daniel Knebel", dauer: "1:14" }
  },
  {
   "id": "y-raise-schraegbank",
@@ -4742,11 +4706,7 @@ export const UEBUNGEN = [
    "Y-Heben",
    "Unterer Trapez"
   ],
-  "video": {
-   "quelle": "suche",
-   "id": "Y-Raise auf der Schrägbank (Kurzhantel)",
-   "kanal": "Suche auf YouTube"
-  }
+  video: { id: "eO4q3pOAtIk", titel: "Unterer Trapez 2 0", kanal: "andreas helm", dauer: "0:51" }
  },
  {
   "id": "medizinball-rotationswurf",
@@ -4779,11 +4739,7 @@ export const UEBUNGEN = [
    "Rumpfwurf an der Wand",
    "Rotation Med Ball Throw"
   ],
-  "video": {
-   "quelle": "suche",
-   "id": "Medizinball Rotationswurf",
-   "kanal": "Suche auf YouTube"
-  }
+  video: { id: "a9PQrueJeY4", titel: "Wurfkraft - WF02 - Beidarmiger Medizinballwurf aus der Rumpfrotation - seitlich", kanal: "performUP - SG BBM Bietigheim Nachwuchs", dauer: "0:22" }
  },
  {
   "id": "drop-jump",
@@ -4815,11 +4771,7 @@ export const UEBUNGEN = [
    "Drop Jump Box",
    "Reaktivsprung"
   ],
-  "video": {
-   "quelle": "suche",
-   "id": "Drop Jump (Tiefsprung)",
-   "kanal": "Suche auf YouTube"
-  }
+  video: { id: "E2hPRRcQ_FQ", titel: "Plyometrisches Training, Teil 3 - Drop jump", kanal: "Functional Training Magazin", dauer: "1:49" }
  },
  {
   "id": "standweitsprung",
@@ -4851,11 +4803,7 @@ export const UEBUNGEN = [
    "Weitsprung aus dem Stand",
    "Standing Long Jump"
   ],
-  "video": {
-   "quelle": "suche",
-   "id": "Standweitsprung",
-   "kanal": "Suche auf YouTube"
-  }
+  video: { id: "QxYxiJq4Hmg", titel: "Deine perfekte Vorbereitung: Tipps & Tricks für die Zulassungsprüfung | Standweitsprung", kanal: "USI Wien", dauer: "0:38" }
  },
  {
   "id": "seitlicher-ausfallschritt",
@@ -4887,11 +4835,7 @@ export const UEBUNGEN = [
    "Seitausfallschritt",
    "Seitliche Hocke"
   ],
-  "video": {
-   "quelle": "suche",
-   "id": "Seitlicher Ausfallschritt (Cossack Squat)",
-   "kanal": "Suche auf YouTube"
-  }
+  video: { id: "iOutvI0hCWU", titel: "Side Lunges | Richtige Ausführung der seitlichen Ausfallschritte", kanal: "Matthias von HNL Physiotherapie", dauer: "1:55" }
  },
  {
   "id": "wadenheben-einbeinig",
@@ -4921,11 +4865,7 @@ export const UEBUNGEN = [
    "Single Calf Raise",
    "Wadenheben einbeinig Stufe"
   ],
-  "video": {
-   "quelle": "suche",
-   "id": "Wadenheben einbeinig (Kurzhantel)",
-   "kanal": "Suche auf YouTube"
-  }
+  video: { id: "lfyTq8ir2us", titel: "Einbeiniges Wadenheben", kanal: "Lumedis Frankfurt", dauer: "1:30" }
  },
  {
   "id": "tibialis-raise",
@@ -4955,11 +4895,7 @@ export const UEBUNGEN = [
    "Fußheber",
    "Tib Raise"
   ],
-  "video": {
-   "quelle": "suche",
-   "id": "Tibialis Raise",
-   "kanal": "Suche auf YouTube"
-  }
+  video: { id: "gW0fVWA0Uko", titel: "Starke Übung für die Schienbeine: die Tibialis Raises", kanal: "Matthias von HNL Physiotherapie", dauer: "1:26" }
  },
  {
   "id": "kabel-woodchop",
@@ -4991,11 +4927,7 @@ export const UEBUNGEN = [
    "Kabel Rotation hoch zu tief",
    "Wood Chop"
   ],
-  "video": {
-   "quelle": "suche",
-   "id": "Woodchop am Kabel",
-   "kanal": "Suche auf YouTube"
-  }
+  video: { id: "i6zOqP7tAYQ", titel: "Wood Chopper - Anleitung durch Personal Trainer #woodchopper", kanal: "Elite Body", dauer: "1:40" }
  },
  {
   "id": "suitcase-carry",
@@ -5028,11 +4960,7 @@ export const UEBUNGEN = [
    "Unilateral Farmers Walk",
    "Einarm Farmer Walk"
   ],
-  "video": {
-   "quelle": "suche",
-   "id": "Suitcase Carry",
-   "kanal": "Suche auf YouTube"
-  }
+  video: { id: "W2PSdhNvjK0", titel: "Suitcase Carry - Beste Core Übung? | Tutorial", kanal: "Johannes Kwella", dauer: "4:47" }
  },
  {
   "id": "invertiertes-rudern",
@@ -5066,11 +4994,7 @@ export const UEBUNGEN = [
    "Rudern liegend unter der Stange",
    "Ringrudern"
   ],
-  "video": {
-   "quelle": "suche",
-   "id": "Invertiertes Rudern",
-   "kanal": "Suche auf YouTube"
-  }
+  video: { id: "HYXK9HD38pQ", titel: "MEHR Klimmzüge schaffen | Australian Pullups - Richtig ausführen", kanal: "Björn K.", dauer: "4:34" }
  },
  {
   "id": "reverse-curl-sz",
@@ -5101,11 +5025,7 @@ export const UEBUNGEN = [
    "Umgekehrter Curl",
    "Brachioradialis Curl"
   ],
-  "video": {
-   "quelle": "suche",
-   "id": "Reverse Curl (SZ-Stange)",
-   "kanal": "Suche auf YouTube"
-  }
+  video: { id: "ic232P5vT-8", titel: "Reverse Curls für dicke Schlauchboot-Arme", kanal: "Muskelmacher", dauer: "2:28" }
  },
  {
   "id": "handgelenkcurl",
@@ -5133,11 +5053,7 @@ export const UEBUNGEN = [
    "Unterarm Curls",
    "Unterarm Training"
   ],
-  "video": {
-   "quelle": "suche",
-   "id": "Handgelenkcurl (Kurzhantel)",
-   "kanal": "Suche auf YouTube"
-  }
+  video: { id: "wRZtxmQLKTk", titel: "Unterarm Curls | Unterarme trainieren - Übungen bei Instabilitäten und Schmerzen im Ellenbogen", kanal: "medi SE & Co. KG", dauer: "1:55" }
  },
  {
   "id": "kabel-hueftbeugen",
@@ -5168,11 +5084,7 @@ export const UEBUNGEN = [
    "Hüftbeuger Kabel",
    "Standing Knee Raise Cable"
   ],
-  "video": {
-   "quelle": "suche",
-   "id": "Hüftbeugen stehend am Kabel",
-   "kanal": "Suche auf YouTube"
-  }
+  video: { id: "tUTjuBLmFqc", titel: "Knieheben am Seilzug, abgestützt", kanal: "Die Gesundmacher", dauer: "0:43" }
  },
  {
   "id": "kabel-pull-through",
@@ -5204,11 +5116,7 @@ export const UEBUNGEN = [
    "Pull Through Seil",
    "Hip Hinge Kabel"
   ],
-  "video": {
-   "quelle": "suche",
-   "id": "Pull-through am Kabel",
-   "kanal": "Suche auf YouTube"
-  }
+  video: { id: "h-MnzIXjRPg", titel: "Cable Pull Through", kanal: "Katharina FitGlam", dauer: "1:01" }
  },
  {
   "id": "hollow-body-hold",
@@ -5239,11 +5147,7 @@ export const UEBUNGEN = [
    "Hollow Position",
    "Banane"
   ],
-  "video": {
-   "quelle": "suche",
-   "id": "Hollow Body Hold",
-   "kanal": "Suche auf YouTube"
-  }
+  video: { id: "0rmsQlnCM60", titel: "Hollow Body Hold - isometrische Rumpf-, Core- und Ganzkörperübung", kanal: "Dominik Barkow", dauer: "4:32" }
  },
  {
   "id": "bird-dog",
@@ -5275,11 +5179,7 @@ export const UEBUNGEN = [
    "Arm Bein Heben",
    "Quadruped Arm Leg Raise"
   ],
-  "video": {
-   "quelle": "suche",
-   "id": "Bird Dog",
-   "kanal": "Suche auf YouTube"
-  }
+  video: { id: "qh48UejslYQ", titel: "Birddog — tolle Übung für Deinen Rücken", kanal: "Matthias von HNL Physiotherapie", dauer: "1:46" }
  },
  {
   "id": "skater-jump",
@@ -5312,11 +5212,7 @@ export const UEBUNGEN = [
    "Schlittschuhsprung",
    "Skaters"
   ],
-  "video": {
-   "quelle": "suche",
-   "id": "Skater Jump (seitlicher Sprung)",
-   "kanal": "Suche auf YouTube"
-  }
+  video: { id: "oRy3ytV4NwY", titel: "Lateral Skater Jumps – Reaktivkraft & Richtungswechsel trainieren", kanal: "My Private Gym", dauer: "0:58" }
  },
  {
   "id": "beinbeugen-gleiter",
@@ -5348,11 +5244,7 @@ export const UEBUNGEN = [
    "Gleiter Beinbeuger",
    "Handtuch Beinbeuger"
   ],
-  "video": {
-   "quelle": "suche",
-   "id": "Beinbeugen mit Gleitern",
-   "kanal": "Suche auf YouTube"
-  }
+  video: { id: "iIWMg5E4jJg", titel: "Fitness Update - Beinbeuger Training Übung - Sliding Curls Homeworkout", kanal: "Peter Burianek", dauer: "3:54" }
  },
  {
   "id": "schlitten-schieben",
@@ -5385,11 +5277,7 @@ export const UEBUNGEN = [
    "Schlittenschieben",
    "Prowler"
   ],
-  "video": {
-   "quelle": "suche",
-   "id": "Schlitten schieben",
-   "kanal": "Suche auf YouTube"
-  }
+  video: { id: "gnk3OzSeMeU", titel: "Hyrox Disziplin #2 - SLED PUSH", kanal: "LukeFitHyrox", dauer: "13:16" }
  },
  {
   "id": "kniebeugesprung",
@@ -5421,10 +5309,6 @@ export const UEBUNGEN = [
    "Squat Jump",
    "Kniebeuge mit Sprung"
   ],
-  "video": {
-   "quelle": "suche",
-   "id": "Kniebeugesprung",
-   "kanal": "Suche auf YouTube"
-  }
+  video: { id: "wrshXD7e0iw", titel: "How to: Jump Squats richtig ausführen", kanal: "Akademie für Sport und Gesundheit", dauer: "1:39" }
  }
 ];

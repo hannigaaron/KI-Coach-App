@@ -233,13 +233,13 @@ public class GesundheitPlugin: CAPPlugin, CAPBridgedPlugin {
                     ]
                     var jeQuelle: [String: [String: Double]] = [:]
                     for p in alle where phasenWerte[p.value] != nil && phasenWerte[p.value] != "w" {
-                        let tag = GesundheitPlugin.tagText(p.endDate)
+                        let tag = GesundheitPlugin.nachtTag(p.endDate)
                         jeQuelle[tag, default: [:]][p.sourceRevision.source.bundleIdentifier, default: 0] += p.endDate.timeIntervalSince(p.startDate) / 60
                     }
                     for (tag, quellen) in jeQuelle where tag >= GesundheitPlugin.tagText(anfang) {
                         guard let quelle = quellen.max(by: { $0.value < $1.value })?.key else { continue }
                         let teile = alle
-                            .filter { GesundheitPlugin.tagText($0.endDate) == tag && $0.sourceRevision.source.bundleIdentifier == quelle && phasenWerte[$0.value] != nil }
+                            .filter { GesundheitPlugin.nachtTag($0.endDate) == tag && $0.sourceRevision.source.bundleIdentifier == quelle && phasenWerte[$0.value] != nil }
                             .sorted { $0.startDate < $1.startDate }
                         guard let beginn = teile.first?.startDate, let ende = teile.map({ $0.endDate }).max() else { continue }
                         var summe: [String: Double] = ["d": 0, "r": 0, "c": 0, "w": 0]
@@ -268,7 +268,7 @@ public class GesundheitPlugin: CAPPlugin, CAPBridgedPlugin {
                 }
                 var jeTag: [String: Double] = [:]
                 for (von, bis) in zusammen {
-                    jeTag[GesundheitPlugin.tagText(bis), default: 0] += bis.timeIntervalSince(von) / 60
+                    jeTag[GesundheitPlugin.nachtTag(bis), default: 0] += bis.timeIntervalSince(von) / 60
                 }
                 for (tag, minuten) in jeTag where tag >= GesundheitPlugin.tagText(anfang) {
                     setzen(tag, "schlafMinuten", minuten.rounded())
@@ -432,6 +432,13 @@ public class GesundheitPlugin: CAPPlugin, CAPBridgedPlugin {
             gruppe.notify(queue: .global()) { fertig(liste) }
         }
         store.execute(korrelationen)
+    }
+
+    /// Der Tag, zu dem ein Stück Schlaf gehört. Was nach 18 Uhr endet, ist der
+    /// Anfang der Nacht und zählt zum nächsten Morgen. Sonst fehlte der
+    /// letzten Nacht alles, was vor Mitternacht lag.
+    static func nachtTag(_ ende: Date) -> String {
+        tagText(ende.addingTimeInterval(6 * 3600))
     }
 
     /// Alle Zustände, die Schlaf sind. Ab iOS 16 schreibt die Uhr Phasen,

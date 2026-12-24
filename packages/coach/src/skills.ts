@@ -302,8 +302,8 @@ function offlineSuggestion(fridge: string[], remaining: RemainingBudget): MealSu
     steps: feasible
       ? [
           `Du hast noch ${remaining.kcal} kcal und ${remaining.proteinG} g Protein offen.`,
-          `Nimm eine Proteinqülle aus deinem Vorrat: ${fridge.join(", ")}.`,
-          "Ergänze eine Kohlenhydratqülle und Gemüse.",
+          `Nimm eine Proteinquelle aus deinem Vorrat: ${fridge.join(", ")}.`,
+          "Ergänze eine Kohlenhydratquelle und Gemüse.",
         ]
       : [],
     prepMinutes: 0,

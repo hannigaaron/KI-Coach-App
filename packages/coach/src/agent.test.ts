@@ -796,7 +796,7 @@ test("eine Aufgabe mit Frist bekommt Titel, Datum und Dauer", () => {
 
 test("eine Frage nach Nährwerten antwortet aus der Tabelle oder sagt, dass es nicht drinsteht", () => {
   assert.match(naehrwertFrage("Wie viele Kalorien hat ein Ei?") ?? "", /kcal/);
-  assert.match(naehrwertFrage("Wie viele Kalorien hat ein Big Mac?") ?? "", /^Big Mac steht nicht/);
+  assert.match(naehrwertFrage("Wie viele Kalorien hat ein Big Mac?") ?? "", /^Big Mac kenne ich noch nicht/);
   assert.equal(naehrwertFrage("Wie viel Kreatin sollte ich nehmen?"), null);
 });
 
@@ -1531,4 +1531,50 @@ test("Links: ohne Modell kommt ein ehrlicher Satz statt geratenem Inhalt", async
   const reply = await new Agent(new NoProvider()).respond({ nachricht: "Was steht auf https://beispiel.de/a?", verlauf: LEER, kontext: KONTEXT, aktionen: stubActions(log) });
   assert.match(reply.text, /nur mit KI/);
   assert.deepEqual(log, []);
+});
+
+test("Sätze aus der Gegenprobe werden ohne KI richtig verstanden", async () => {
+  const faelle: Array<[string, RegExp]> = [
+    ["Eigentlich wollte ich trainieren, bin aber auf dem Sofa geblieben", /^Kommt vor\./],
+    ["Ich will heute noch trainieren", /^Guter Plan\./],
+    ["Mein Kunde hat heute 100 kg Bankdrücken geschafft", /Für dich trage ich nichts ein/],
+    ["Ich hab 100 kg Bankdrücken geschafft", /^Stark\. Gewichte/],
+    ["Ich bin total platt heute", /^Dann mach heute langsamer/],
+    ["Ich schlafe seit Wochen schlecht und weiß nicht warum", /gleichen Zeit aufstehen/],
+    ["Ich vermisse sie und kann mich nicht konzentrieren", /^Das tut weh/],
+    ["mein Training ist um 18 Uhr", /^Alles klar, 18 Uhr/],
+    ["bin ab morgen im Urlaub", /^Schönen Urlaub/],
+    ["warum?", /^Was genau meinst du/],
+    ["war spazieren", /^Gut, das zählt/],
+  ];
+  for (const [satz, soll] of faelle) assert.match((await runOffline(satz, stubActions([]))).text, soll, satz);
+  assert.doesNotMatch((await runOffline("Ich vermisse Schokolade", stubActions([]))).text, /^Das tut weh/);
+});
+
+test("Halbe, Stücke und Tafeln werden richtig gezählt", async () => {
+  const { parseMealOffline } = await import("./parse-offline.js");
+  const g = (satz: string) => parseMealOffline(satz).entries.map((e) => e.quantity).join("|");
+  assert.equal(g("eine halbe Pizza"), "200 g");
+  assert.equal(g("eine Pizza"), "400 g");
+  assert.equal(g("2 Stücke Pizza"), "100 g");
+  assert.equal(g("eine Pizza gegessen, war aber nur die Hälfte"), "200 g");
+  assert.equal(g("eine halbe Tafel Schokolade"), "50 g");
+  assert.equal(g("eine Schüssel Müsli mit Milch"), "60 g|200 ml");
+  assert.equal(g("ein Rührei aus 3 Eiern"), "174 g");
+  assert.equal(g("ein Wrap mit Hähnchen"), "250 g");
+  assert.equal(g("eine halbe Avocado"), "75 g");
+  assert.equal(g("eine Pizza Salami halb"), "200 g");
+  assert.equal(g("eine kleine Banane"), "96 g");
+  assert.equal(g("zwei große Äpfel"), "432 g");
+  assert.equal(g("eine Handvoll Gummibärchen"), "30 g");
+  assert.equal(g("ein halbes Brötchen"), g("ein halbe Brötchen"));
+});
+
+test("Zweite Gegenprobe: Pläne, Wecker, leere Vorräte", async () => {
+  const text = async (s: string) => (await runOffline(s, stubActions([]))).text;
+  assert.match(await text("Mach mir einen Trainingsplan"), /Trainingsplan zusammen/);
+  assert.match(await text("Wecker um 6"), /Uhr App/);
+  assert.match(await text("Hab keine Milch mehr"), /Einkaufsliste/);
+  assert.match(await text("Ich hab keinen Bock mehr auf Training"), /zehn Minuten/);
+  assert.match(await text("nochmal das gleiche wie gestern"), /Welche Mahlzeit/);
 });

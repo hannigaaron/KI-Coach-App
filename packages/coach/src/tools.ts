@@ -16,7 +16,8 @@ export const AGENT_TOOLS: ToolDefinition[] = [
       "Nehmen, wenn der Nutzer sagt, dass er etwas gegessen oder getrunken hat, das Kalorien liefert, " +
       "dass er es gerade isst (ich esse zum Mittag ..., gibt gerade ...), oder wenn er ausdrücklich sagt, trag ein. " +
       "Ein ausdrückliches trag ein gilt immer, sofort, ohne Rückfrage. " +
-      "Nicht nehmen für Pläne für später oder Fragen wie was soll ich essen. " +
+      "Nicht nehmen für Pläne für später oder Fragen wie was soll ich essen, nicht für Gedankenspiele (wenn ich eine Pizza esse) " +
+      "und nicht für das Essen anderer (meine Schwester hat Pizza gegessen). " +
       "Nur das eintragen, was der Nutzer in DIESER Nachricht neu nennt. " +
       "Nennt er ein gespeichertes Rezept beim Namen (etwa Overnight Oats Classic), den Namen unverändert in die " +
       "Beschreibung schreiben. Keine Zutaten ergänzen, keine Mengen schätzen, nicht nach Zutaten fragen: die App " +
@@ -66,6 +67,7 @@ export const AGENT_TOOLS: ToolDefinition[] = [
           description: "Die Menge so, wie der Nutzer sie sagt, mit Einheit: \"1 Teelöffel\", \"150 g\", \"2 Stück\". "
             + "Immer mitgeben, wenn der Nutzer eine andere Einheit nennt als am Posten steht. Die App rechnet dann selbst um.",
         },
+        tag: { type: "string", description: "Nur wenn er einen früheren Tag nennt: gestern, vorgestern oder JJJJ-MM-TT." },
       },
       required: ["neueMenge"],
     },
@@ -76,7 +78,8 @@ export const AGENT_TOOLS: ToolDefinition[] = [
       "Nimmt den letzten Eintrag zurück. Nehmen, wenn der Nutzer sagt, dass etwas falsch drinsteht, " +
       "dass er etwas doch nicht gegessen hat, oder dass etwas gelöscht werden soll. " +
       "Ohne Angabe wird die zuletzt eingetragene Mahlzeit entfernt. " +
-      "Nicht nehmen, um etwas zu korrigieren, das nur in der Menge falsch ist: dafür trägt der Nutzer neu ein.",
+      "Nicht nehmen, wenn nur die Menge falsch ist, dafür gibt es mahlzeit_korrigieren. " +
+      "War nur der Tag falsch, hier zurücknehmen und mit dem richtigen Tag neu eintragen.",
     input_schema: {
       type: "object",
       properties: {
@@ -98,10 +101,14 @@ export const AGENT_TOOLS: ToolDefinition[] = [
   },
   {
     name: "wasser_eintragen",
-    description: "Trägt getrunkenes Wasser in Millilitern ein. Ein Glas sind 250 ml, eine Flasche 500 ml.",
+    description: "Trägt getrunkenes Wasser in Millilitern ein. Ein Glas sind 250 ml, eine Flasche 500 ml. " +
+      "Nur was er schon getrunken hat, nicht was er noch trinken will.",
     input_schema: {
       type: "object",
-      properties: { ml: { type: "number", description: "Menge in Millilitern, 1 bis 5000." } },
+      properties: {
+        ml: { type: "number", description: "Menge in Millilitern, 1 bis 5000." },
+        tag: { type: "string", description: "Nur wenn er einen früheren Tag nennt: gestern, vorgestern oder JJJJ-MM-TT." },
+      },
       required: ["ml"],
     },
   },
@@ -745,12 +752,14 @@ export const AGENT_TOOLS: ToolDefinition[] = [
   {
     name: "gewicht_eintragen",
     description:
-      "Trägt eine Wiegung ein. Nehmen, sobald der Nutzer ein Gewicht nennt, auch nebenbei. " +
+      "Trägt eine Wiegung ein. Nehmen, sobald der Nutzer sein eigenes, gemessenes Gewicht nennt, auch nebenbei. " +
+      "Nicht nehmen für ein Wunschgewicht und nicht für das Gewicht eines anderen. " +
       "Ohne regelmässige Wiegungen kann der Verlauf nichts messen und jede Zielkorrektur bleibt geraten.",
     input_schema: {
       type: "object",
       properties: {
         kg: { type: "number", description: "Gewicht in Kilogramm, 30 bis 300." },
+        tag: { type: "string", description: "Nur wenn er einen früheren Tag nennt: gestern, vorgestern oder JJJJ-MM-TT." },
       },
       required: ["kg"],
     },
@@ -759,7 +768,8 @@ export const AGENT_TOOLS: ToolDefinition[] = [
     name: "training_eintragen",
     description:
       "Hält eine absolvierte Trainingseinheit fest. Nehmen, wenn der Nutzer von einem Training erzählt, " +
-      "das schon stattgefunden hat. Nicht nehmen für geplante Einheiten im Kalender.",
+      "das schon stattgefunden hat. Nennt er keine Dauer, fragst du danach, statt eine zu schätzen. " +
+      "Nicht nehmen für geplante Einheiten, für ein Training, das ausgefallen ist, und nicht für das Training eines anderen.",
     input_schema: {
       type: "object",
       properties: {
@@ -770,6 +780,7 @@ export const AGENT_TOOLS: ToolDefinition[] = [
         },
         minuten: { type: "number", description: "Dauer in Minuten, 5 bis 480." },
         notiz: { type: "string", description: "Was gemacht wurde, wie es lief, kurz gefasst." },
+        tag: { type: "string", description: "Nur wenn er einen früheren Tag nennt: gestern, vorgestern oder JJJJ-MM-TT." },
       },
       required: ["art", "minuten"],
     },
@@ -1153,7 +1164,7 @@ export const AGENT_TOOLS: ToolDefinition[] = [
     description:
       "Menstruationszyklus der Nutzerin: abrufen, Beginn oder Ende der Periode eintragen, Beschwerden des Tages " +
       "eintragen. Zyklustag, Phase, Vorhersage und die Trainingsempfehlung rechnet die App, nenn sie nur von hier. " +
-      "Nach Phase zu trainieren ist nicht belegt (McNulty 2020, Colenso-Semple 2023): passe das Training an die " +
+      "Nach Phase zu trainieren ist nicht belegt: passe das Training an die " +
       "Beschwerden an, nicht an die Phase. Die Vorhersage ist keine Messung und nicht zur Verhütung geeignet.",
     input_schema: {
       type: "object",

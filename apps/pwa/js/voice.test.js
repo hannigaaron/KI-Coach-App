@@ -36,3 +36,14 @@ test("eine Uhrzeit mit Uhr dahinter wird nicht doppelt gesprochen", async () => 
   assert.equal(stripForSpeech("um 14:30 Uhr"), "um 14 Uhr 30");
   assert.equal(stripForSpeech("um 18:00"), "um 18 Uhr");
 });
+
+test("Vorlesen: Dauer, Bereiche und Einheiten klingen wie gesprochen", async () => {
+  const { stripForSpeech: v } = await import("./voice.js");
+  assert.equal(v("Tiefschlaf 1:24 h"), "Tiefschlaf 1 Stunde 24 Minuten");
+  assert.equal(v("um 07:05 Uhr"), "um 7 Uhr 5");
+  assert.equal(v("18:00-19:30"), "18 Uhr bis 19 Uhr 30");
+  assert.equal(v("3 x 6-10 Wiederholungen"), "3 mal 6 bis 10 Wiederholungen");
+  assert.equal(v("2600kcal, 2 g/kg Protein, 1h Pause"), "2600 Kilokalorien, 2 Gramm je Kilo Protein, 1 Stunde Pause");
+  assert.equal(v("2 EL Öl, 52 bpm, 300 mg"), "2 Esslöffel Öl, 52 Schläge pro Minute, 300 Milligramm");
+  assert.equal(v("bis 2026-12-22"), "bis 2026-12-22");
+});

@@ -83,6 +83,15 @@ const START_WACHHUND_MS = 1800;
 const IST_IOS = /iPad|iPhone|iPod/.test(globalThis.navigator?.userAgent || "")
   || (globalThis.navigator?.platform === "MacIntel" && (globalThis.navigator?.maxTouchPoints || 0) > 1);
 
+/** Jede offene Aufnahme. Höchstens eine, siehe `start`. */
+const laufende = new Set();
+/** Hört gerade irgendein Feld zu? Dann liest daevo nichts vor, sonst hört es sich selbst. */
+export const mikrofonOffen = () => laufende.size > 0;
+/** Hält jede Aufnahme an, ausser `ausser`. Der Text bleibt im Feld. */
+export function aufnahmenAnhalten(ausser) {
+  for (const l of [...laufende]) if (l !== ausser) l.beenden();
+}
+
 /** So oft fragt die Web App in der iPhone App den Stand der Erkennung ab. */
 const ABFRAGE_MS = 70;
 
@@ -134,6 +143,13 @@ export class Listener {
     this.stilleMs = stilleMs ?? STILLE_MS;
     /** Kein Ende durch Stille, nur durch `stop()` oder `beenden()`. */
     this.bisStopp = Boolean(bisStopp);
+    /** Weckwort: hört auch nach langer Stille weiter, die Frist setzt die App. */
+    this.dauerhaft = false;
+    this.stilleRunden = 0;
+    /** Zählt Starts. Ein Start, der auf die Erlaubnis wartet, merkt so, dass er überholt ist. */
+    this.lauf = 0;
+    /** Das Ende der nativen Aufnahme. Ein neuer Start wartet darauf, sonst räumt das alte Ende ihn ab. */
+    this.stoppt = null;
   }
 
   get supported() {
@@ -152,17 +168,35 @@ export class Listener {
 
   async start() {
     if (!this.supported || this.active) return false;
+    // Es gibt ein Mikrofon. Wer hier anfängt, hält jede andere Aufnahme an,
+    // deren Text steht schon in ihrem Feld.
+    for (const anderer of [...laufende]) if (anderer !== this) anderer.beenden();
+    const lauf = ++this.lauf;
+    laufende.add(this);
+    clearTimeout(this.pauseTimer);
+    clearTimeout(this.maxTimer);
+    this.netzfehler = 0;
     this.active = true;
     this.gesammelt = "";
     this.letzterInterim = "";
     this.neustarts = 0;
     this.fehlstarts = 0;
-    this.onState("listening");
-    await this.startMeter();
+    // Nativ dauert der Start, beim ersten Mal lädt iOS das Sprachpaket. Was in
+    // dieser Zeit gesagt wird, ist weg, deshalb sagt die Anzeige es.
+    const nativ = istNativ() && !this.nativAus;
+    this.onState("listening", nativ ? "startet" : undefined);
+    if (this.stoppt) await this.stoppt;
+    if (this.active && lauf === this.lauf) await this.startMeter();
+    if (!this.active || lauf !== this.lauf) {
+      // Während der Frage nach der Erlaubnis abgebrochen: das Mikrofon, das
+      // danach noch aufging, wieder schliessen.
+      if (!this.active) this.stopMeter();
+      return false;
+    }
 
     this.maxTimer = setTimeout(() => this.fertig("zeit"), this.ohneStille ? Math.max(this.maxMs, MAX_DIKTAT_MS) : this.maxMs);
     this.planePause(this.stilleMs);
-    if (istNativ() && !this.nativAus) this.starteNativ();
+    if (nativ) this.starteNativ();
     else this.starteErkennung();
     return true;
   }
@@ -192,6 +226,7 @@ export class Listener {
     }
     if (!this.active) { nativAufruf("Diktat", "stoppen").catch(() => {}); return; }
     this.nativLaeuft = true;
+    this.onState("listening");
     // Ab hier liefert das Plugin den echten Pegel, die erzeugte Welle stört nur.
     cancelAnimationFrame(this.raf);
     let zuletzt = "";
@@ -221,7 +256,11 @@ export class Listener {
     clearInterval(this.abfrage);
     if (!this.nativLaeuft) return null;
     this.nativLaeuft = false;
-    try { return String((await nativAufruf("Diktat", "stoppen"))?.text ?? ""); } catch { return null; }
+    const ende = nativAufruf("Diktat", "stoppen").then((r) => String(r?.text ?? ""), () => null);
+    this.stoppt = ende;
+    const text = await ende;
+    if (this.stoppt === ende) this.stoppt = null;
+    return text;
   }
 
   /**
@@ -240,15 +279,28 @@ export class Listener {
 
     const gestartet = Date.now();
     let hatEtwasGehoert = false;
+    let letztesFinal = "";
 
     recognition.onresult = (event) => {
       let interim = "";
       for (let i = event.resultIndex; i < event.results.length; i++) {
         const result = event.results[i];
-        if (result.isFinal) this.gesammelt = `${this.gesammelt} ${result[0].transcript}`.trim();
+        if (result.isFinal) {
+          const neu = result[0].transcript.trim();
+          // Android schickt dasselbe Stück mehrmals fertig, jedes Mal etwas
+          // länger: "ich", "ich hatte", "ich hatte zwei Eier". Das längere
+          // ersetzt das kürzere, sonst steht alles dreimal da.
+          if (letztesFinal && neu.toLowerCase().startsWith(letztesFinal.toLowerCase()) && this.gesammelt.endsWith(letztesFinal)) {
+            this.gesammelt = this.gesammelt.slice(0, -letztesFinal.length);
+          }
+          this.gesammelt = `${this.gesammelt} ${neu}`.trim();
+          letztesFinal = neu;
+        }
         else interim += result[0].transcript;
       }
       hatEtwasGehoert = true;
+      this.netzfehler = 0;
+      this.stilleRunden = 0;
       this.letzterInterim = interim;
       this.onPartial(this.text(interim));
       // Jedes gehörte Wort schiebt das Ende nach hinten. Wer weiterredet,
@@ -272,6 +324,13 @@ export class Listener {
         this.abbrechen();
         return;
       }
+      // Ohne Netz oder ohne Mikrofon kommt derselbe Fehler nach jedem
+      // Neustart wieder, und "Ich höre zu" stand für immer da.
+      if ((fehler === "network" || fehler === "audio-capture") && ++this.netzfehler >= 4) {
+        this.onState("error", fehler === "network" ? "Ohne Netz geht das Diktieren hier nicht." : "Ich bekomme keinen Ton vom Mikrofon.");
+        this.fertig("fehler");
+        return;
+      }
       if (fehler !== "no-speech" && fehler !== "aborted" && fehler !== "network" && fehler !== "audio-capture") {
         this.onState("error", fehler);
       }
@@ -280,6 +339,10 @@ export class Listener {
     recognition.onend = () => {
       if (!this.active) return;
       // Die Erkennung hat sich selbst beendet, der Nutzer nicht. Also weiter.
+      // Was noch vorläufig war, gehört dazu: der Neustart fängt leer an, und
+      // aus "200 Gramm Magerquark und eine Banane" blieb nur die Banane.
+      this.gesammelt = `${this.gesammelt} ${this.letzterInterim}`.trim();
+      this.letzterInterim = "";
       this.neustarts++;
 
       // Bricht sie sofort wieder ab, ohne je etwas gehört zu haben, liegt das
@@ -374,9 +437,11 @@ export class Listener {
    * Beendet die Aufnahme und schickt ab, was verstanden wurde.
    * Ohne Text wird nichts geschickt, im Freihandmodus wird neu gehört.
    */
-  async fertig() {
+  async fertig(grund = "nutzer") {
     if (!this.active) return;
     this.active = false;
+    this.lauf++;
+    laufende.delete(this);
     clearTimeout(this.pauseTimer);
     clearTimeout(this.maxTimer);
     this.loeseErkennung();
@@ -390,13 +455,18 @@ export class Listener {
     const text = this.text(this.letzterInterim || "");
     this.gesammelt = "";
     this.letzterInterim = "";
-    if (text) this.onFinal(text);
-    else if (this.handsFree) setTimeout(() => this.start(), 400);
+    if (text) { this.stilleRunden = 0; this.onFinal(text, grund); return; }
+    // Freihand hört nach Stille von vorn zu, aber nicht für immer: nach drei
+    // leeren Runden ist niemand mehr da, und das Mikrofon geht aus.
+    if (this.handsFree && (this.dauerhaft || ++this.stilleRunden < 3)) setTimeout(() => { if (this.handsFree) this.start(); }, 400);
+    else this.stilleRunden = 0;
   }
 
   /** Bricht ab und wirft weg. Nur bei verweigertem Mikrofon. */
   abbrechen() {
     this.active = false;
+    this.lauf++;
+    laufende.delete(this);
     this.handsFree = false;
     this.stoppeNativ();
     clearTimeout(this.pauseTimer);
@@ -734,13 +804,20 @@ export function gewaehlteStimme(name) {
  * gehetzt, und gehetzt klingt maschinell. 0,96 ist knapp unter Normaltempo,
  * hörbar ruhiger, ohne schleppend zu wirken.
  */
+let sprechLauf = 0;
 export async function speak(text, { onStart, onEnd, enabled = true, stimme, tempo } = {}) {
   if (!enabled || !text) {
     onEnd?.();
     return;
   }
+  // Wer unterbricht, will nicht, dass danach das Ende der alten Ausgabe läuft:
+  // es öffnete oder schloss das Mikrofon, das er gerade angetippt hatte.
+  const lauf = ++sprechLauf;
+  const fertig = onEnd;
+  onEnd = () => { if (lauf === sprechLauf) fertig?.(); };
   // Der erste Satz kann kommen, bevor die Liste aus der App da ist.
   if (istNativ()) await nativGeladen;
+  if (lauf !== sprechLauf) return;
   if (nativAusgabe()) {
     const gewaehlt = gewaehlteStimme(stimme);
     onStart?.();
@@ -774,6 +851,7 @@ export async function speak(text, { onStart, onEnd, enabled = true, stimme, temp
 }
 
 export function stopSpeaking() {
+  sprechLauf++;
   if (nativAusgabe()) nativAufruf("Sprache", "stoppen").catch(() => {});
   if (voiceSupport.ausgabe) globalThis.speechSynthesis.cancel();
 }
@@ -796,18 +874,40 @@ export function stripForSpeech(text) {
     // Zeilen ohne Satzzeichen am Ende bekommen einen Punkt, sonst hetzt die
     // Engine ohne Luft in die nächste Zeile.
     .replace(/([^.!?:,])\n/g, "$1.\n")
-    .replace(/\bkcal\b/gi, "Kilokalorien")
+    // Auszeichnung, Bilder und Adressen liest niemand vor.
+    .replace(/^#{1,6}\s*/gm, "")
+    .replace(/https?:\/\/(?:www\.)?([^\s/]+)\S*/g, "$1")
+    .replace(/[\p{Extended_Pictographic}\uFE0F]/gu, "")
+    .replace(/\s*→\s*/g, ", ")
+    // Dauer vor Uhrzeit: "1:24 h" sind 1 Stunde 24, nicht 1 Uhr 24.
+    .replace(/\b(\d{1,2}):(\d{2})\s*(?:h|Std\.?|Stunden)(?![\p{L}])/gu, (_, h, m) => `${Number(h)} ${Number(h) === 1 ? "Stunde" : "Stunden"}${Number(m) ? ` ${Number(m)} ${Number(m) === 1 ? "Minute" : "Minuten"}` : ""}`)
+    // Bereiche: "6-10" und "18:00-19:30". Ein Datum wie 2026-12-22 bleibt.
+    .replace(/(?<![\d-])(\d{1,2}:\d{2}|\d{1,4}(?:,\d+)?)\s*[-–]\s*(\d{1,2}:\d{2}|\d{1,4}(?:,\d+)?)(?![\d-])/g, "$1 bis $2")
+    .replace(/(\d)\s*[x×]\s*(?=\d)/g, "$1 mal ")
+    .replace(/(\d)\s*[x×](?![\p{L}\d])/gu, "$1 mal")
+    .replace(/\bg\s*\/\s*kg\b/g, "Gramm je Kilo").replace(/(\d)g\s*\/\s*kg\b/g, "$1 Gramm je Kilo")
+    .replace(/(?<![\p{L}])kcal\s*\/\s*(?:Tag|d)\b/giu, "Kilokalorien am Tag")
+    .replace(/(?<![\p{L}])kcal(?![\p{L}])/giu, " Kilokalorien")
     .replace(/(\d)\s*g\b/g, "$1 Gramm")
+    .replace(/(\d)\s*mg\b/g, "$1 Milligramm")
     .replace(/(\d)\s*ml\b/g, "$1 Milliliter")
+    .replace(/(\d)\s*l\b/g, "$1 Liter")
+    .replace(/(\d)\s*EL\b/g, "$1 Esslöffel")
+    .replace(/(\d)\s*TL\b/g, "$1 Teelöffel")
     .replace(/(\d)\s*kg\b/g, "$1 Kilo")
     .replace(/(\d)\s*km\b/g, "$1 Kilometer")
-    .replace(/(\d)\s*min\b/gi, "$1 Minuten")
+    .replace(/(\d)\s*ms\b/g, "$1 Millisekunden")
+    .replace(/(\d)\s*bpm\b/g, "$1 Schläge pro Minute")
+    .replace(/(\d)\s*°\s*C\b/g, "$1 Grad")
+    .replace(/(\d)\s*min\b\.?(?=\s|[,.;:!?)]|$)/gi, "$1 Minuten")
     .replace(/(\d)\s*h\b/g, "$1 Stunden")
-    // Uhrzeiten: "14:30" wird sonst als Doppelpunkt gelesen.
+    .replace(/(?<![\d.,])1 (Minute|Stunde)n\b/g, "1 $1")
+    // Uhrzeiten: "14:30" wird sonst als Doppelpunkt gelesen, "07" als Null Sieben.
     // Steht "Uhr" schon dahinter, fällt es weg, sonst heisst es "14 Uhr 30 Uhr".
     .replace(/\b(\d{1,2}):(\d{2})\s*Uhr\b/g, "$1:$2")
-    .replace(/\b(\d{1,2}):(00)\b/g, "$1 Uhr")
-    .replace(/\b(\d{1,2}):(\d{2})\b/g, "$1 Uhr $2")
+    .replace(/\b(\d{1,2}):(\d{2})\b/g, (_, h, m) => `${Number(h)} Uhr${Number(m) ? ` ${Number(m)}` : ""}`)
+    .replace(/\bmind\./gi, "mindestens").replace(/\bmax\./gi, "höchstens").replace(/\binkl\./gi, "inklusive")
+    .replace(/\bevtl\./gi, "eventuell").replace(/\bd\.\s?h\./gi, "das heißt")
     .replace(/\bz\.\s?B\./gi, "zum Beispiel")
     .replace(/\bca\./gi, "circa")
     .replace(/\busw\./gi, "und so weiter")

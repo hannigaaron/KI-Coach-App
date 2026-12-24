@@ -52,7 +52,7 @@ test("eine schlechte Erfassungsquote steht ganz oben", () => {
   const w = widersprueche(basis({ tage: gemischt }));
   const erfassung = w.find((x) => x.thema === "Erfassung");
   assert.ok(erfassung);
-  assert.ok(erfassung!.wirklichkeit.includes("Prozent"));
+  assert.ok(erfassung!.wirklichkeit.includes("Tagen ist etwas erfasst"));
 });
 
 test("ausgefallenes Training wird an der Zahl im Profil gemessen", () => {

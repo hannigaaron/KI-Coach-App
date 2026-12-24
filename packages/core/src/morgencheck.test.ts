@@ -62,7 +62,7 @@ test("Schlecht eingeschlafen nennt die Koffeingrenze aus der Schlafenszeit", () 
 
 test("Der Text sagt, dass nichts gemessen wurde, und hat keine Gedankenstriche", () => {
   const t = morgenText(morgenAuswerten({ antworten: alle(3), training: kraft, schlafenszeit: "23:00" }));
-  assert.ok(t.includes("keine Messung"));
+  assert.ok(!t.includes("keine Messung"));
   assert.ok(!/[–—]/.test(t));
 });
 

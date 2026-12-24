@@ -76,7 +76,7 @@ export function frageStarten({ store, heute, energieCheck, gespeichert = () => {
       rumpf = `<p class="fr-ergebnis">In deinen Zahlen finde ich keine Ursache. Häufig ist es dann Stress oder zu wenig Pause.</p>`;
     }
     const muster = a.muster ? `<div class="fr-muster"><b>Muster der letzten Wochen</b><span>${esc(a.muster.satz)}</span></div>` : "";
-    inhalt.innerHTML = `${kopf}${rumpf}${muster}<p class="fr-klein">Die Grenzen sind Regeln der App und keine Messung.</p><div class="fr-knoepfe">${a.niedrig ? `<button type="button" class="ghost" id="frageChat">Mit daevo besprechen</button>` : ""}<button type="button" class="tr-weiter" id="frageFertig">Fertig</button></div>`;
+    inhalt.innerHTML = `${kopf}${rumpf}${muster}<div class="fr-knoepfe">${a.niedrig ? `<button type="button" class="ghost" id="frageChat">Mit daevo besprechen</button>` : ""}<button type="button" class="tr-weiter" id="frageFertig">Fertig</button></div>`;
     document.getElementById("frageFertig").addEventListener("click", schliessen);
     document.getElementById("frageChat")?.addEventListener("click", () => {
       schliessen();

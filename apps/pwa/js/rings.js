@@ -31,8 +31,8 @@
  * das Aussehen im Profil umschalten, und ein einmal gelesener Wert bliebe
  * danach der alte.
  */
-export function bereichFarbe(bereich) {
-  const wert = getComputedStyle(document.documentElement)
+export function bereichFarbe(bereich, ort = document.documentElement) {
+  const wert = getComputedStyle(ort)
     .getPropertyValue(`--bereich-${bereich}`).trim();
   // Der Rückfall greift, wenn jemand einen Bereich zeichnet, den es im
   // Stylesheet nicht gibt. Eine leere Farbe macht den Ring unsichtbar, und
@@ -396,7 +396,8 @@ export function netzDiagramm({ bereiche, groesse = 300, beschriftet = true }) {
   }));
 
   bereiche.forEach((b, i) => {
-    const farbe = bereichFarbe(b.bereich);
+    // Das Netz steht auf dunklem Grund, .buehne, und braucht dessen Farben.
+    const farbe = bereichFarbe(b.bereich, document.querySelector(".netz-buehne") ?? undefined);
     const [px, py] = punkt(i, b.anteil);
     svg.appendChild(el("circle", {
       cx: px.toFixed(1), cy: py.toFixed(1), r: beschriftet ? 4 : 3,

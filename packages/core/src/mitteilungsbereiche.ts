@@ -24,11 +24,12 @@ export const BEREICH_ARTEN: Record<string, string[]> = {
 };
 
 /**
- * Arten, die nie von der Auswahl abhängen. `erfassen` und `ziel` sind der Grund,
+ * Arten, die nie von der Auswahl abhängen. `muskelkater` folgt nur auf ein
+ * eingetragenes Krafttraining und hat einen eigenen Schalter. `erfassen` und `ziel` sind der Grund,
  * warum daevo sich überhaupt von selbst meldet: drei Abende und ein Anstoß je
  * Woche höchstens, und mit "Impulse aus" kommen sie nicht.
  */
-export const IMMER_ERLAUBT = new Set(["eigene", "nachfrage", "kalender", "antwort", "ueberschneidung", "supplements", "erfassen", "ziel"]);
+export const IMMER_ERLAUBT = new Set(["eigene", "nachfrage", "kalender", "antwort", "ueberschneidung", "supplements", "erfassen", "ziel", "muskelkater"]);
 
 /** Nur bekannte Bereiche, ohne Doppelte, höchstens fünf. */
 export function bereicheBereinigen(ids: unknown): string[] {

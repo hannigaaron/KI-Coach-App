@@ -23,6 +23,12 @@ Makros als "mindestens, aus 5 von 7 Posten": Posten ohne Werte zählen nicht
 mit, und das steht daneben. Richtwerte 30 g Ballaststoffe (DGE) und höchstens
 6 g Salz (WHO, DGE). Aus der Suche im Mahlzeit Editor kommen sie mit, `tabellenPosten`. Posten aus Open Food Facts tragen sie jetzt mit (`naehrwerteFuer` rechnet sie auf die Menge, nur wenn das Etikett sie nennt). Auch das Modell liefert sie für Text und Foto, als freiwillige Felder: `validateEntries` lässt Unmögliches weg (Zucker über den Kohlenhydraten, Salz über 30 g) und setzt nie eine 0 für Fehlendes, und die Tabelle schlägt die Schätzung über `mikroFuer`. Das sind Schätzungen, die Anzeige sagt "mindestens".
 
+Mengen, die lange falsch waren: "eine halbe Pizza" zählte als ganze, weil die
+erste Zahl gewann. "2 Stücke Pizza" waren zwei ganze, ein Stück ist jetzt ein
+Achtel. Eine Schüssel Müsli war 400 g trocken, jetzt 60 g mit 200 ml Milch.
+"Rührei aus 3 Eiern" ergab vier Eier. "War aber nur die Hälfte" halbiert den
+einen genannten Posten. Schüssel, Tüte und Stück sind Annahmen, keine Messung.
+
 ## Die Eingabe
 
 Eine Pille mit drei Dingen: links das Plus, in der Mitte das Feld, rechts genau
@@ -1764,6 +1770,27 @@ Messung, die Stunden sind Regeln der App, und das steht in der Ansicht.
 `trainingsplan_abrufen` gibt den Stand für heute an den Coach. Trainings ohne
 Übungen, etwa Volleyball aus Health, kennt die Rechnung nicht.
 
+### Muskelkater auf der Karte
+
+Wunsch des Nutzers: am Tag nach einem eingetragenen Krafttraining fragt daevo
+"Wo hast du Muskelkater?". Der Tipp auf die Mitteilung (`muskelkater`, drei
+Stunden nach dem Aufstehen, nur iPhone App) öffnet die Karte, jeder Muskel
+lässt sich antippen und bleibt markiert, `settings.muskelkater` mit dem Datum
+je Partie. Heute rot, morgen orange, übermorgen gelbgrün, ab dem dritten Tag
+grün, `KATER_PROZENT` im Kern. Ein zweiter Tipp nimmt ihn weg. Der angetippte
+Kater geht der Rechnung vor, nur ein neues Training danach zählt mit.
+
+Auch ohne Muskelkater ist nach 72 Stunden jede Partie grün,
+`ERHOLT_NACH_STUNDEN`, ausser wer sein Tempo selbst auf langsam stellt. Vorher
+standen Beine nach vielen Sätzen über vier Tage auf müde. Beides sind Regeln
+der App und keine Messung.
+
+Die Frage steht auch ohne Mitteilung über der Karte und bleibt bis "Fertig"
+stehen: verschwände sie beim ersten Tipp, rutschte die Karte hoch und der
+zweite Tipp träfe daneben. Neben schmalen Muskeln zählt ein Umkreis von 12
+Pixeln. Die Mitteilung hat einen Schalter im Profil, `mitteilungenAus.muskelkater`,
+und kommt unabhängig von den gewählten Bereichen. Auf dem Gerät ungeprüft.
+
 ## Schmerz in der Übungsnotiz
 
 `schmerzHinweis` in `training.js`. Steht in der letzten Notiz einer Übung
@@ -2384,6 +2411,14 @@ keinen Vergleich, nur den Plan.
 Ungeprüft: der Tipp auf die Mitteilung am Gerät. Im Browser geprüft sind
 Blatt und Woche in beiden Modi.
 
+Dezember 2026: der Nutzer fragte, warum die vorletzte Nacht dasteht. Die letzte
+war noch nicht in Apple Health, und der Schnitt aus einer einzigen Nacht sah aus
+wie die letzte. Jetzt steht zuerst die letzte Nacht da oder "Noch nicht da", die
+Balken heissen nach dem Tag des Aufwachens, der letzte "Heute", einen Schnitt gibt
+es ab drei Nächten. Der Check-in liest Health vorher neu, und eine Nacht, die
+später kommt, erscheint im offenen Blatt. In `GesundheitPlugin.swift` zählt Schlaf,
+der nach 18 Uhr endet, zum nächsten Morgen (`nachtTag`, nicht kompiliert).
+
 ### Schlafbedarf für heute Nacht
 
 `schlafbedarf` in `schlafplan.ts`, angezeigt in `schlafWocheHtml` unter dem
@@ -2698,13 +2733,22 @@ den Startbildschirm. Der Weg aus Siri läuft über das Postfach.
 
 ## Essen sprechen: Fertig hält an, Erfassen trägt ein
 
-Beim Diktieren auf der Essen Seite und im Blatt "Ändern" des Briefings hält
-"Fertig" die Aufnahme an und lässt den Text im Feld, der Cursor steht am
-Ende, `zumKorrigieren` in `app.js`. Eingetragen wird erst mit Erfassen oder
-Übernehmen, wie beim Viereck im Chat. Eine Fassung davor trug sofort ein,
-und im Betrieb stand "Lufka" statt Yufka da: die Suche fand nichts, und der
-Fehler war eingetragen, bevor man ihn sehen konnte. `diktatKorrektur`
-macht aus Lufka und Jufka jetzt Yufka.
+Ein eigenes Blatt, `sprechBlatt`, für Sprechen und für "Lieber tippen". Das
+Mikrofon geht **nie von selbst** an, auch nicht beim Öffnen: der Nutzer tippt
+auf Diktieren. Danach heisst der Knopf Fertig, der Text steht live im Feld.
+Nach Fertig gibt es "Weiter diktieren" und "Absenden", und der Text lässt sich
+ändern. Ein Tipp in den Text hält ebenfalls an, solange zugehört wird ist das
+Feld gesperrt, sonst überschreibt das nächste Wort die Korrektur. Erkennt
+daevo keine Mahlzeit, bleibt das Blatt mit dem Text offen. Eine Fassung davor
+trug sofort ein, und im Betrieb stand "Lufka" statt Yufka da.
+`diktatKorrektur` macht aus Lufka und Jufka jetzt Yufka.
+
+`diktatInFeld` in `app.js` trägt die Regeln für jedes Feld mit Diktat, auch im
+Blatt "Ändern" des Briefings und bei Kopf leeren (`diktatKnopf`). Geht die App
+in den Hintergrund, hört das Mikrofon auf und der Text bleibt.
+
+Zwischen 0 und 3 Uhr zählt für "ist das heute" beim Essen `essensTag()`, nicht
+`todayIso()`: sonst öffnete Essen erfassen nachts nur die Suche.
 
 ## Was offen bleibt, wird nachgeschlagen
 
@@ -2745,8 +2789,8 @@ fehlende Menge ist die übliche Portion.
 Sekunden hat im Betrieb mitten im Gedanken abgebrochen, zuletzt nach zwei
 Sekunden, als die native Erkennung nach fünf leeren Abschnitten aufgab.
 Jetzt endet eine Aufnahme nur, wenn der Nutzer sie beendet: Senden schickt
-ab, das Viereck hält an und legt den Text zum Korrigieren ins Feld, ein
-Tipp auf den Kreis schickt ebenfalls ab. Obergrenze 15 Minuten, damit ein
+ab, das Viereck oder ein Tipp auf den Kreis hält an und legt den Text zum
+Korrigieren ins Feld. Obergrenze 15 Minuten, damit ein
 vergessenes Mikrofon nicht den Akku leert.
 
 Endet die Erkennung von selbst, startet sie neu, ohne Zählgrenze. In langer
@@ -2773,6 +2817,31 @@ jeder Aufnahme dasteht, wird zur Tapete und liest niemand mehr.
 Wer sich verbessert, meint die letzte Fassung: "30 Gramm, ah nee, 40 Gramm Magerquark" ist 40 Gramm Magerquark. Die Marke (nee, nein, ah nee, ich meine, warte, doch) zählt nur mit einer Menge davor und einer Zahl dahinter, sonst wäre "ich habe doch Eier gegessen" eine Korrektur. Nennt die Verbesserung nur die Menge, bleibt das Lebensmittel, nennt sie eines, gilt das neue.
 
 Tempo: das Plugin wird alle 70 statt 120 Millisekunden abgefragt, die Erkennung läuft auf dem Gerät, wenn iOS es kann, und `SpeechTranscriber` meldet mit `.fastResults` früher, auf Kosten der Genauigkeit. Ungeprüft auf dem Gerät: `.fastResults` ist nicht kompiliert, hier gibt es kein Swift. Der Text steht beim Diktieren schon live im Feld, `onPartial`.
+
+### Regeln, die eine Prüfung mit nachgebauter Erkennung gebracht hat
+
+- **Ein Mikrofon.** `laufende` in `voice.js` kennt jede offene Aufnahme, ein
+  neuer Start hält die anderen an. Seitenwechsel und Hintergrund halten alles
+  an, der Text bleibt im Feld. Vorher lief es bis zu 15 Minuten unsichtbar.
+- **Kein Text geht verloren.** Endet die Erkennung mitten im Satz, wird das
+  Vorläufige übernommen. Ein Fehler oder die Obergrenze legt den Text ins Feld
+  und schickt ihn nicht ab. Steht schon etwas im Feld, hängt das Diktat an
+  (`chatVorher`). Das Mikrofon bleibt deshalb neben Senden stehen.
+- **Ein Tipp auf den Kreis hält an**, er schickt nicht mehr ab. Der Nutzer will
+  den Text sehen und ändern, bevor er rausgeht. Nur Freihand schickt ab.
+- **Weckwort aus bricht ab.** Vorher ging das zuletzt Mitgehörte als Nachricht
+  an den Coach.
+- **Vorlesen und Zuhören nie zugleich.** `mikrofonOffen()` sperrt das
+  Vorlesen, `sprechLauf` verhindert, dass das Ende einer unterbrochenen Ausgabe
+  das Mikrofon umschaltet.
+- **Selbstkorrektur** ersetzt nur ganze Wörter (aus "Schweinefilet" wurde
+  "Schw250 Grammefilet"), "doch" allein ist keine Korrektur, und nennt die
+  Verbesserung ein Lebensmittel von weiter vorn, gilt sie dort.
+- Freihand geht nach drei leeren Runden aus, das Weckwort nach zehn Minuten.
+
+Offen, nur auf dem Gerät prüfbar: Anruf und Siri während der Aufnahme, das
+Mikrofon von AirPods, und die Fachwörter ab iOS 26, die `DiktatPlugin.swift`
+dort noch nicht nutzt.
 
 ## Das Mikrofon, das nur einmal ging
 
@@ -3507,6 +3576,35 @@ reicht deshalb nicht.
 Der Text läuft durch `foldUmlauts`, wie überall sonst im Regelpfad. `pattern`
 faltet seine Wörter, also muss die andere Seite mitgefaltet sein, sonst trifft
 "möchte" nie.
+
+## Passiert oder nicht, und worauf sich ein Satz bezieht
+
+`packages/coach/src/verstehen.ts`, Tests in `apps/pwa/js/verstehen.test.js` durch
+die ganze Kette mit `ask`. Über 500 gesprochene Sätze durch den Regelweg haben
+gezeigt: er erkannte Wörter, aber nicht, ob etwas passiert ist. "Morgen 45 min
+laufen", "hab heute nicht 60 Minuten trainiert" und "meine Schwester hat Pizza
+gegessen" standen alle im Tag.
+
+- `glaetten` richtet, was die Spracherkennung schreibt: die Anrede Davo weg,
+  "zweihundert" wird 200, "halb acht" 7:30 Uhr, "anderthalb" 1,5.
+- `tatsachen` urteilt je Satzteil: andere, verneint, hypothetisch, vorhaben,
+  gewohnheit, offen (gekauft, gekocht, bestellt). Nur der Rest wird eingetragen.
+- Der Wächter `bewacht` in `agent.ts` sitzt vor den fünf Aktionen, die in den Tag
+  schreiben, und nicht in den Zweigen. Ein neuer Zweig, der einträgt, ist damit
+  von selbst geschützt. Eine neue Aktion, die einträgt, gehört in `EINTRAGEND`.
+  Der Wächter gibt auch den Tag mit, `tagZurueckAus` im Kern: Training, Wasser
+  und Gewicht kannten vorher nur heute, auch im Werkzeug des Modells.
+- `anliegen` teilt einen Satz, wenn Verschiedenes drinsteht. Dafür läuft jeder
+  Teil einmal ohne Wirkung durch den Regelweg, `probe`.
+- `folgeAus` versteht kurze Sätze zur letzten Antwort: "lösch das wieder", "das
+  war gestern", "es waren 3", "und morgen?". Bezogen wird nur auf die Antwort
+  direkt davor. Danach wird gefragt und nichts gelöscht.
+- `regelweg` ist der alte Weg mit seinen Zweigen, `runOffline` der Eingang davor.
+
+Ein Vermerk wie "Mahlzeit korrigiert" steht nur noch da, wenn die Aktion etwas
+bewirkt hat, im Regelweg und beim Modell (`mitVermerk`). Training ohne genannte
+Dauer trägt das Modell nicht mehr mit einer erfundenen Stunde ein. Essen, das
+weiter zurückliegt als vorgestern, wird abgelehnt, statt still auf heute zu landen.
 
 ## Wenn das Netz während einer Antwort abreisst
 
@@ -5901,6 +5999,14 @@ steht und bei Trainings ohne Übungen wie Volleyball.
 
 Ungeprüft: der Swift Teil ist nur auf Syntax geprüft, nicht auf einem Gerät.
 
+Die Frage nach dem geplanten Training hängt an der Art (Dezember 2026, nach
+"daevo muss schlauer werden"): nach 98 Minuten Ausdauer fragte daevo, ob das
+Krafttraining vorgezogen war, weil Termine aus dem Kalender keine Art trugen.
+`artAusTitel` liest sie jetzt. Gleiche Art: "War das schon diese Einheit, oder
+kommt sie noch?" Andere Art nur, wenn die erste ab 45 Minuten lang war und die
+zweite in höchstens drei Stunden beginnt: "Fühlst du dich fit dafür, oder machst
+du es kürzer?" Sonst keine Frage. `antwortSatz` kennt die Uhrzeit.
+
 ## Zugriffe beim ersten Start
 
 `apps/pwa/js/berechtigungen.js`, das Blatt `#rechteBlatt`. In der iPhone
@@ -6834,10 +6940,26 @@ App, und der Nutzer schickt die Frage nochmal.
 
 ## Der Chat
 
-Die Antwort steht ohne Sprechblase auf dem Grund, in 16,5 Pixeln mit 1,62
-Zeilenhöhe. Eine Blase um zehn Zeilen Coaching macht daraus eine Chatnachricht,
-und eine Chatnachricht liest man quer. Die eigene Nachricht behält eine Blase,
-damit beim Scrollen sichtbar bleibt, wo man selbst gesprochen hat.
+Auch die Antwort steht in einer Sprechblase, Dezember 2026, auf Wunsch des Nutzers
+nach dem Vorbild der Werbebilder (`--blase-er-*`, je Modus). Bis dahin stand sie
+ohne Blase auf dem Grund. Die eigene Nachricht sieht aus wie vorher, das hat er
+ausdrücklich so gewollt: nicht an die Werbebilder angleichen.
+Ein kurzer Satz bekommt eine kleine Blase, Tabellen, Karten und Knöpfe die ganze
+Breite.
+
+Eine eingetragene Mahlzeit steht als Karte da: Posten untereinander, Linie, Summe,
+was noch offen ist. `ask` legt sie als `essen` an die Nachricht, `essenskarte` in
+`assistant.js` liest sie aus dem gespeicherten Eintrag, nie aus dem Text, damit sie
+auch nach einer Korrektur in derselben Antwort stimmt. `essenskarteHtml` und
+`textOhneKarte` stehen in `chat-format.js`: Sätze, die schon in der Karte stehen,
+fallen aus dem Text, jede Rückfrage bleibt. `text` bleibt vollständig, für Uhr,
+Vorlesen und Verlauf. Ältere Nachrichten haben keine Karte.
+
+Quellen stehen nie im Satz und nie in Klammern dahinter, Regel des Nutzers, Dezember
+2026: wenn sie sein müssen, ganz klein als letzte Zeile. Texte aus dem Kern enden mit
+"Quelle: ...", die Persona verlangt dasselbe, und `quellenTrennen` in `chat-format.js`
+rückt "(Craven et al., 2022)" um, falls das Modell es doch in den Satz schreibt.
+Vorgelesen werden Quellen nicht. In Erklärtexten der App steht dafür `.quelle` am Ende.
 
 Der Assistent steht auf einem Verlauf: oben der dunkle Grundton, unten das
 Logoblau, stark abgedunkelt. Der Verlauf endet in der eigenen Farbe, nicht in
@@ -7117,6 +7239,84 @@ Dezember 2026, auf Wunsch des Nutzers: sind zwei Nächte in Folge schlechter als
 Zwei Wege. Ist die App offen oder wird sie geöffnet, rechnet sie nach jedem Abgleich mit Health und schreibt den Hinweis in den Chat: "Ich habe deinen Schlaf analysiert", "Ich glaube, es liegt daran", "Probier mal", einmal je letzter Nacht. Ist sie zu, weckt iOS `SchlafWache.swift` über die Hintergrundlieferung für Schlaf. Dort steht jetzt `zweiSchlechte`: dieselbe Regel in Swift, auf den Schlafminuten aus Health. Trifft sie zu, kommt statt "Deine Nacht ist da" die Mitteilung "Ich habe deinen Schlaf analysiert" (Art `schlafanalyse`), nie beide. Ein Tipp öffnet den Chat, `impulsOeffnen` rechnet die Ursache und schreibt sie hinein.
 
 Die Mitteilung trägt die Ursache nicht. Essen und Training der Abende liegen nur in der Web Ansicht, der Hintergrundlauf in Swift sieht sie nicht, und eine zweite Rechnung dort liefe nach drei Monaten anders. Deshalb kommt die Ursache beim Tipp. Weil Swift und Kern dieselbe Schwelle getrennt führen, antwortet die App auf den Tipp auch dann, wenn sie anders rechnet und nichts findet. Ungeprüft: das Swift ist nicht kompiliert, ob iOS die App in der Nacht weckt, entscheidet iOS, und ob "Schlaf" in Health die Phasen so zählt wie `schlafMinuten` in der Web Ansicht (alles außer Wach und im Bett) ist nicht verglichen.
+
+## Aufgeräumt: jede Sache steht einmal
+
+Der Nutzer will die App auf ihre Kernthemen reduzieren: Schlaf, Training,
+Gespräch, Essen mit Rezepten, Tagesplanung, Briefing morgens und abends,
+Check-ins, Fortschritt, Life Balance Board. Zwei Prüfungen, eine am Code und
+eine als neuer Nutzer, fanden dasselbe: die Funktionen stimmen, aber vieles
+steht doppelt, und Einrichtung steht im Alltag im Weg.
+
+- **Verbindungen stehen im Profil.** Kalender, Todoist, Apple Health lagen
+  unter dem Tagesraster im Kalender. Dort steht noch ein Knopf mit
+  `data-pf-direkt="verbindungen"`. `verbindungenZeichnen()` in `app.js` füllt
+  den Teil, wenn das Profil öffnet.
+- **Heute** zeigt Essen, dann Bewegung, dann Gewicht. Tagesnutzung,
+  Zeitverteilung und die nächsten Erinnerungen stehen unsichtbar im Dokument,
+  weil die Zeichenfunktionen ihre Kennungen brauchen. Zu sehen sind sie unter
+  Balance und im Profil.
+- **Balance** hat ein Netz, einen Hinweis, einen Schritt und die Stunden gegen
+  das Ziel. Wochenziele und der Ring liegen zugeklappt darunter. Steht oben
+  der Hinweis aus vier Wochen, nennt die Karte darunter nur den Schritt: zwei
+  Prozentzahlen über zwei Zeiträume lasen sich als Widerspruch.
+- **Schlaf** ist ein eigener Menüpunkt unter Fortschritt, so wollte es der
+  Nutzer. Die Seite mit Schlafindex, vier Bögen und Phasen bleibt, wie sie ist.
+  Nur wenn keine Phasen da sind, steht die Dauer gross oben, mit dem Abstand
+  zum eigenen Schnitt. Die Demo bringt Nächte mit Phasen mit.
+- **Leere Blöcke erscheinen nicht.** "Was auffällt", "Trainierst du immer
+  dann?" und "Zusammenhänge" gibt es nur, wenn etwas drinsteht.
+- **Keine Sätze darüber, wie die App rechnet**, ausser hinter dem Info Zeichen.
+
+## Himmel, Band und Ring
+
+Regel des Nutzers: die Werbung zeigt nur, was in der App genauso aussieht. Der
+Look der Filme steht deshalb in `apps/pwa/js/himmel.js` und wird von der App
+benutzt. `himmelHtml` zeichnet den Sonnenaufgang im Tagesbriefing und den
+Nachthimmel im Abendbriefing und in der Abendroutine.
+
+`bandBloecke` macht aus dem Tagesablauf Blöcke: Schlaf, Arbeit, Termine, Essen,
+Training, Zeit für dich. Dieselben Blöcke zeigen `bandHtml` auf Dein Tag und
+`ringHtml` in der Übersicht des Kalenders, dem ersten Reiter. Freie Zeit zählt
+ab 45 Minuten am Stück. In der Mitte des Rings steht, was läuft, in einer Lücke
+was gleich kommt, nach einem Tipp der gewählte Block. `settings.kalRing` sorgt
+dafür, dass die Übersicht einmal als Erstes aufgeht, danach gilt die eigene Wahl.
+
+Band und Ring stehen in Hell und Dunkel auf derselben dunklen Bühne, `.buehne`.
+Auf Weiss wirkten die Farben hart, der Nutzer hat das ausdrücklich abgelehnt.
+
+Zweite Runde, 24. Dezember: der Nutzer fand die Bilder aus den Filmen schöner als
+die App. Grund: sein iPhone zeigt daevo hell, die Filme sind dunkel. Schlafindex,
+Bereitschaft, Balance Netz und Muskelkarte stehen deshalb auch auf der `.buehne`,
+die innen immer die Farben des dunklen Modus setzt, `.gluht` lässt sie leuchten.
+Karten sind in Hell weiss (`--kachel`) statt grau. Briefing und Check-in Kacheln
+tragen Sonnenaufgang, Mittag und Nacht. Vor dem ersten Plan steht ein Foto.
+
+Rezepte: oben eine Zeile "Noch 700 kcal offen.", dann das Foto, darauf Name,
+Minuten, kcal und Protein. Wischen heisst dasselbe wie das Kreuz.
+
+## Der Umbau auf Kernthemen
+
+Dezember 2026, vom Nutzer freigegeben. Das Menü hatte rund 20 Punkte, jetzt sind
+es vierzehn samt Assistent und Profil. **Bleiben müssen laut Nutzer: das Familienbuch in daevo, die
+Einkaufsliste als eigener Punkt und die Einführung mit 16 Schritten**, weil sie
+professionell und individuell wirkt.
+
+- Weg: das Weckwort "Hey daevo" (Freihand im Profil bleibt), "Größte
+  Herausforderung" samt Erinnerung um 14:30, der freie Check-in "Wie geht's dir
+  gerade?" (Morgen, Mittag, Abendroutine und Wochenbogen bleiben), die Seite
+  Mindeststandards.
+- Mindeststandards leben im Gespräch: `standards_abrufen`, `standard_setzen`,
+  `standard_bestaetigen`. Der Knopf im Briefing öffnet den Chat mit "Ändere
+  meinen Standard: ". Die Daten liegen unverändert im Speicher.
+- Ein Menüpunkt für zwei Seiten, oben mit Reitern (`.seiten-reiter`, `data-go`):
+  Schlaf und Erholung (`schlaf`, `bereitschaft`), Bericht und Auswertung
+  (`bericht`, `empfehlungen`). Die Kachel Training öffnet direkt den Plan.
+- To-dos: "Nur der nächste Schritt" auf Dein Tag. Supplements: im Profil unter
+  Benachrichtigungen bei den Erinnerungen. Zyklus steht unter Alltag.
+
+Ältere Abschnitte hier beschreiben das Weckwort und die Seite Mindeststandards
+noch, sie gelten nicht mehr.
 
 ## Die Website daevo.de
 

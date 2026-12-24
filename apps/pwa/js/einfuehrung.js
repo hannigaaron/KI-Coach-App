@@ -16,7 +16,7 @@
 export const EINFUEHRUNG_SCHRITTE = [
   { ansicht: "assistant", ziel: "orb", text: "Das ist daevo. Tipp auf den Kreis und sprich, ich höre zu.", textOben: true },
   { ansicht: "assistant", ziel: "btnMic", text: "Hier diktierst du. Was du sagst, geht als Nachricht an daevo.", rund: true },
-  { ansicht: "assistant", ziel: "btnAnhang", text: "Mit dem Plus fotografierst du Essen oder Etiketten, leerst deinen Kopf oder sprichst freihändig.", rund: true },
+  { ansicht: "assistant", ziel: "btnAnhang", text: "Mit dem Plus fotografierst du Essen oder Etiketten, schickst PDFs oder leerst deinen Kopf.", rund: true },
   { ansicht: "assistant", ziel: "btnGespraeche", text: "Hier liegen deine Gespräche, nach Themen sortiert und durchsuchbar.", rund: true },
   { ansicht: "assistant", ziel: "btnMenu", text: "Das Menü hat vier Bereiche: Ernährung, Training, Alltag und Fortschritt. Die wichtigsten Seiten zeige ich dir jetzt.", rund: true },
   { ansicht: "heute", ziel: "ringKcal", text: "Heute: dein Tagesziel und wie viel davon noch offen ist." },
@@ -28,7 +28,7 @@ export const EINFUEHRUNG_SCHRITTE = [
   { ansicht: "tag", ziel: "aufgabenHeute", text: "Dein Tag: Aufgaben in einer sinnvollen Reihenfolge, passend zu deinem Kalender." },
   { ansicht: "balance", ziel: "balanceNetz", text: "Das Balance Board zeigt dir, womit du deine Zeit tatsächlich verbringst, im Vergleich zu dem, was du dir vorgenommen hast." },
   { ansicht: "bericht", ziel: "berichtWerte", text: "Der Bericht fasst deine Wochen in Zahlen zusammen, zum Ansehen und Weitergeben." },
-  { ansicht: "profil", ziel: "pTarget", text: "Im Profil änderst du Ziele, Gewicht und Einstellungen. Die Einführung findest du dort auch wieder." },
+  { ansicht: "profil", ziel: "pfKacheln", text: "Im Profil änderst du Ziele, Gewicht und Einstellungen. Die Einführung findest du dort auch wieder." },
   { ansicht: "assistant", ziel: "chatInput", text: "Das war es. Sag oder schreib daevo einfach, was du gegessen hast." },
 ];
 
@@ -63,7 +63,12 @@ export function einfuehrungStarten({ zeigeAnsicht, schritte = EINFUEHRUNG_SCHRIT
   let ansicht = null;
   let beschaeftigt = false;
 
+  // Beendet mitten im Seitenwechsel: der wartende Schritt lief sonst weiter und
+  // öffnete danach noch eine Seite, die niemand wollte.
+  let zu = false;
   const ende = () => {
+    if (zu) return;
+    zu = true;
     ebene.remove();
     window.removeEventListener("resize", neuMessen);
     zeigeAnsicht("assistant");
@@ -120,11 +125,13 @@ export function einfuehrungStarten({ zeigeAnsicht, schritte = EINFUEHRUNG_SCHRIT
           // Der Wechsel zwischen Ansichten ist animiert. Gemessen wird erst,
           // wenn die neue Ansicht steht, sonst sitzt der Kreis daneben.
           await warte(320);
+          if (zu) return;
         }
         const el = zielElement(document.getElementById(s.ziel));
         if (!el) { ausgelassen++; continue; }
         el.scrollIntoView({ block: "center", behavior: "instant" });
         await warte(60);
+        if (zu) return;
         const r = el.getBoundingClientRect();
         if (r.width < 4 || r.height < 4) { ausgelassen++; continue; }
         setzen(el, s);

@@ -8,7 +8,7 @@ import {
 import { ZUTATEN, vorratTrifft, zyklusStand, essenszeitAus, foldUmlauts, schlafwert, schlafZiel, wochenrueckblick, wochenbeginn, wochenschnitt, wochenschnittText, tagKurz, tagStand, rueckblickArt, periodeBeenden, periodeBeginnen, suchWoerter, symptomUmschalten, trefferWerten, zyklusText, SYMPTOME, uebungErlaubt, vorausblick, vorausblickText, vorausblickUhrzeit, tagesessen, tagesessenText, trainingAusProfil, tagesbriefing, freienPlatzFinden, platzText, tagLang, tagWort, tagAufloesen, istNacht, tagVerschieben, tagAusText, aufgabeStufe, vernachlaessigteBereiche, bereichDerAufgabe, familienNamenAus, anheben, einzeltrainingBauen, abdeckungsLuecken, FOKUS_NAME, alternativen, planNachrechnen, positionFuer, regeneration, regenText, koerperlage, koerperlageText,
 } from "@daevo/core";
 import { REGIONEN } from "./muskelkarte.js";
-import { regenTrainings, regenGefuehlHeute } from "./regeneration-daten.js";
+import { regenTrainings, regenAngaben } from "./regeneration-daten.js";
 import { trainingsTageAusQuellen } from "./luecke.js";
 import { UEBUNGEN } from "./uebungen-daten.js";
 import { GERAETE, uebungenFiltern } from "./uebungen.js";
@@ -178,7 +178,7 @@ function provider({ ohneZaehlung = false } = {}) {
 /** Die Regeneration je Muskel jetzt, als Text für den Coach. */
 export function regenAktuell() {
   const st = store.getSettings();
-  return regenText(regeneration(regenTrainings(store), Date.now(), { tempo: st.regenTempo || "normal", gefuehl: regenGefuehlHeute(st, todayIso()) }), REGIONEN);
+  return regenText(regeneration(regenTrainings(store), Date.now(), regenAngaben(st, todayIso())), REGIONEN);
 }
 
 export function offOptionen() {
@@ -1254,7 +1254,6 @@ export function tagesErinnerungen(day = todayIso()) {
       morningCheckinDone: n.data.checkins.some((c) => c.kind === "morning"),
       eveningReviewDone: n.data.checkins.some((c) => c.kind === "evening"),
       middayCheckinDone: n.data.checkins.some((c) => c.kind === "midday"),
-      middayChallengeDone: n.data.checkins.some((c) => c.kind === "herausforderung"),
       offeneAufgaben: store.getAufgaben().filter((a) => !a.erledigt).length,
       offeneEinkaeufe: (liste?.items || []).filter((i) => i.stand === "offen").length,
       standardHinweis: offen ? { id: offen.standard.id, frage: standardFrage(offen) } : null,
@@ -1399,7 +1398,7 @@ export function kalenderEntfernen(name) {
 export function kalenderStandText() {
   const st = kalenderStand();
   if (st.anzahl === 0) {
-    return "Es ist kein Kalender verbunden. Im Menü unter Alltag, Kalender lädst du eine ICS Datei hoch "
+    return "Es ist kein Kalender verbunden. Im Profil unter Verbindungen lädst du eine ICS Datei hoch "
       + "oder trägst die Adresse deines Google Kalenders ein. Ohne Kalender schätze ich deine "
       + "freie Zeit aus deinen Schlafenszeiten, statt sie zu messen.";
   }
@@ -1428,7 +1427,7 @@ export function kalenderStandText() {
   // ist eine Kopie, kein Abo. Was du seitdem eingetragen hast, fehlt hier.
   if (tageHer !== null && tageHer >= 2) {
     teile.push(`Das heißt: alles, was du in den letzten ${tageHer} Tagen im Kalender geändert hast, `
-      + "kenne ich nicht. Der Import ist eine Kopie und kein Abo. Lad ihn im Menü unter Alltag, Kalender neu.");
+      + "kenne ich nicht. Der Import ist eine Kopie und kein Abo. Lad ihn im Profil unter Verbindungen neu.");
   } else {
     teile.push("Der Import ist eine Kopie und kein Abo. Nach jeder Änderung in deinem Kalender "
       + "musst du ihn hier einmal neu laden, sonst rechne ich mit dem alten Stand.");
@@ -1525,7 +1524,7 @@ export function tagesablaufUebersicht(tagIso = todayIso()) {
  */
 export function kalenderEinTag(tagIso) {
   if ((store.getKalender().termine || []).length === 0) {
-    return "Kein Kalender verbunden. Im Menü unter Alltag, Kalender lässt sich einer hinzufügen.";
+    return "Kein Kalender verbunden. Im Profil unter Verbindungen lässt sich einer hinzufügen.";
   }
   const a = ablaufFuer(tagIso);
   const kopf = `${tagLang(tagIso)} (${tagWort(tagIso, todayIso())}):`;
@@ -1570,7 +1569,7 @@ export function trainingZeitText(tagIso) {
 /** Die nächsten Tage in je einer Zeile. */
 export function kalenderUebersicht(tage = 7) {
   if ((store.getKalender().termine || []).length === 0) {
-    return "Kein Kalender verbunden. Im Menü unter Alltag, Kalender lässt sich einer hinzufügen.";
+    return "Kein Kalender verbunden. Im Profil unter Verbindungen lässt sich einer hinzufügen.";
   }
   const heute = todayIso();
   const ablaeufe = [];
@@ -1656,7 +1655,7 @@ export function aufgabenPlan(jetzt = Date.now()) {
   });
   if (!budget.hatKalender) {
     plan.begruendung.push(
-      "Kein Kalender verbunden. Gerechnet ist mit der Zeit bis zu deiner Schlafenszeit, nicht mit echten Terminen.",
+      "Kein Kalender verbunden, deshalb ohne deine Termine.",
     );
   }
   const angenommen = [...plan.heute, ...plan.morgen].filter((a) => a.dauerAngenommen).length;
@@ -1795,15 +1794,14 @@ export function trainingsanpassungText(angaben = {}, jetzt = Date.now()) {
     geplant,
     angaben: { schlechtGeschlafen: angaben.schlechtGeschlafen === true, gestresst: angaben.gestresst === true },
   });
-  const text = anpassungText(an, geplant);
-  return geplant ? text : `${text}\nIn deinem Profil steht für heute keine Einheit. Die Anweisungen gelten, falls du trotzdem trainierst.`;
+  return anpassungText(an, geplant, geplant ? undefined : "In deinem Profil steht für heute keine Einheit. Die Anweisungen gelten, falls du trotzdem trainierst.");
 }
 
 export function wochenplanTextFuer(jetzt = Date.now()) {
   const text = wochenplanText(wochenplanFuer(jetzt));
   return (store.getKalender().termine || []).length
     ? text
-    : `${text}\nKein Kalender verbunden. Gerechnet ist mit deinen Wachzeiten, nicht mit echten Terminen.`;
+    : `${text}\nKein Kalender verbunden, deshalb ohne deine Termine.`;
 }
 
 export function aufgabenPlanText() {
@@ -2293,30 +2291,6 @@ export async function kopfSortieren(text) {
 export function kopfLetzter(jetzt = Date.now()) {
   const k = store.getSettings().kopfLetzt;
   return k?.ergebnis && jetzt - Number(k.am) < 86_400_000 ? k.ergebnis : null;
-}
-
-/**
- * Die grösste Herausforderung des Tages festhalten.
- *
- * Getrennt vom Check-in gespeichert, damit die Frage am Nachmittag nicht noch
- * einmal kommt, und zusätzlich im Gedächtnis, weil sich über Wochen daran
- * zeigt, woran es immer wieder hängt.
- */
-export function herausforderungSpeichern(text) {
-  const sauber = String(text || "").trim();
-  if (sauber.length < 3) return false;
-  const day = todayIso();
-  store.addCheckin(day, {
-    kind: "herausforderung",
-    at: nowTime(),
-    note: sauber,
-    energy: null, sleepQuality: null, mood: null,
-  });
-  brain.add({
-    text: `Herausforderung am ${day}: ${sauber}`,
-    art: "ereignis", wichtigkeit: 3, schlagworte: ["herausforderung"], quelle: "nutzer",
-  });
-  return true;
 }
 
 /**
@@ -3591,9 +3565,35 @@ export function einkaufTreffer(items, name) {
   return items.filter((i) => { const w = wort(i.name); return q.every((x) => w.includes(x)); });
 }
 
+// Was zuletzt eingetragen wurde, für "lösch das wieder" und "das war gestern".
+// Nur im Arbeitsspeicher: nach einem Neustart beginnt ein leeres Gespräch, und
+// dort bezieht sich kein Satz mehr auf einen Eintrag von vorher.
+let zuletztGegessen = null;
+let zuletztTrainiert = null;
+let zuletztGetrunken = null;
+
+/** Die zuletzt eingetragene Mahlzeit, sonst die letzte von heute. */
+function letzteEingetragene() {
+  const z = zuletztGegessen;
+  if (z && store.getDay(z.tag).meals.some((m) => m.id === z.id)) return z;
+  const tag = essensTag();
+  const m = store.getDay(tag).meals.at(-1);
+  return m ? { tag, id: m.id } : null;
+}
+
+const gross = (wort) => String(wort || "").replace(/^./, (c) => c.toUpperCase());
+
 export function buildActions({ onChange, anhaenge = [], anbieter = provider() } = {}) {
   const changed = () => onChange?.();
   const coach = new Coach(anbieter);
+  // Der Tag eines Eintrags: ohne Angabe heute, sonst ein vergangener. Null
+  // heisst Zukunft oder unlesbar, und dann wird nichts eingetragen.
+  const eintragsTag = (tag) => {
+    if (!tag) return todayIso();
+    const t = tagAufloesen(tag, todayIso(), false);
+    return t && t <= todayIso() ? t : null;
+  };
+  const NICHT_KUENFTIG = `${NICHT_GESPEICHERT} Eintragen kann ich nur, was schon passiert ist.`;
   const bilder = anhaenge.filter((a) => a.mediaType && a.data && !a.fehler);
 
   return {
@@ -3605,10 +3605,14 @@ export function buildActions({ onChange, anhaenge = [], anbieter = provider() } 
       const gelesen = essenszeitAus(beschreibung);
       const heute = essensTag();
       const tagIso = typeof tag === "string" && /^\d{4}-\d{2}-\d{2}$/.test(tag) ? tag
-        : gelesen?.tageZurueck ? isoMinus(heute, gelesen.tageZurueck) : undefined;
+        : gelesen?.tageZurueck ? isoMinus(gelesen.relativ ? todayIso() : heute, gelesen.tageZurueck) : undefined;
       const zeitAngabe = typeof uhrzeit === "string" && uhrzeit ? uhrzeit : gelesen?.uhrzeit ?? undefined;
       // Ein früherer Tag ohne Uhrzeit bekommt Mittag. Die Uhrzeit von jetzt
       // stünde dort wie eine Angabe und ist keine.
+      // Ein Tag ausserhalb des Fensters fiel still auf heute zurück. Dann stand
+      // die Pizza von letzter Woche im heutigen Tag.
+      if (tagIso && tagIso > heute) return NICHT_KUENFTIG;
+      if (tagIso && tageZurueck(tagIso, heute) > 2) return `${NICHT_GESPEICHERT} Essen trage ich höchstens bis vorgestern nach.`;
       const zeit = nachtragZeit(tagIso, zeitAngabe ?? (tagIso && tagIso !== heute ? "12:00" : undefined));
       const day = zeit.day;
       const nachtrag = day !== heute || zeit.at !== nowTime();
@@ -3642,7 +3646,11 @@ export function buildActions({ onChange, anhaenge = [], anbieter = provider() } 
       const bestehend = (store.getDay(day).meals || []).flatMap((m) =>
         (m.entries || []).map((eintrag) => ({ eintrag, at: m.at || jetzt })),
       );
-      const { behalten, verworfen } = ohneDoppelte(bestehend, parsed.entries, jetzt);
+      // Wer "nochmal" oder "zweimal" sagt, meint es so. Bei "noch 200 g" nur mit
+      // einem einzigen Posten, sonst schickt das Modell wieder die ganze Liste.
+      const absicht = /\b(nochmal|noch mal|noch einmal|zweimal|zum zweiten mal)\b/i.test(beschreibung)
+        || (parsed.entries.length === 1 && /^\s*(und |ich hab(e)? |hab(e)? )?noch (ein|\d)/i.test(beschreibung));
+      const { behalten, verworfen } = absicht ? { behalten: parsed.entries, verworfen: [] } : ohneDoppelte(bestehend, parsed.entries, jetzt);
       const schonDa = doppeltText(verworfen);
 
       if (behalten.length === 0) {
@@ -3652,8 +3660,10 @@ export function buildActions({ onChange, anhaenge = [], anbieter = provider() } 
         return [schonDa, `Stand unverändert: ${restText(n0.rest)}`].filter(Boolean).join(" ");
       }
 
+      const mahlzeitId = newId();
+      zuletztGegessen = { tag: day, id: mahlzeitId };
       store.addMeal(day, {
-        id: newId(),
+        id: mahlzeitId,
         text: beschreibung,
         at: jetzt,
         source: parsed.source,
@@ -3862,7 +3872,7 @@ export function buildActions({ onChange, anhaenge = [], anbieter = provider() } 
         if (!gueltig.length) return `${NICHT_GESPEICHERT} Welche Beschwerden? Etwa Krämpfe, Müdigkeit oder Kopfschmerz.`;
         for (const x of gueltig) if (!(d.symptome?.[datum] || []).includes(x)) d = symptomUmschalten(d, datum, x);
       } else if (!d.an) {
-        return "Die Zyklus Funktion ist aus. Sie steht im Menü unter Training, Zyklus, oder sag mir den ersten Tag deiner letzten Periode.";
+        return "Die Zyklus Funktion ist aus. Sie steht im Menü unter Alltag, Zyklus, oder sag mir den ersten Tag deiner letzten Periode.";
       }
       if (aktion !== "abrufen") {
         store.setSettings({ ...store.getSettings(), zyklus: { ...d, an: true } });
@@ -3975,8 +3985,11 @@ export function buildActions({ onChange, anhaenge = [], anbieter = provider() } 
      * Richtung. Was weg ist, steht in der Antwort mit seinen Zahlen, damit es
      * sich in einem Satz wieder eintragen lässt.
      */
-    async eintragZuruecknehmen({ art, suche, tag } = {}) {
-      const day = tagAufloesen(tag, todayIso(), istNacht()) || todayIso();
+    async eintragZuruecknehmen({ art, suche, tag, letzter = false, ml } = {}) {
+      // "Lösch das wieder" meint genau das zuletzt Eingetragene, auch wenn es
+      // für gestern war oder früher am Tag liegt.
+      const gemeint = letzter && art === "mahlzeit" ? letzteEingetragene() : null;
+      const day = gemeint?.tag || (letzter && art === "training" ? zuletztTrainiert?.tag : null) || tagAufloesen(tag, todayIso(), istNacht()) || todayIso();
       // "Für heute", "Für gestern" oder "Am Montag, 23. November".
       const fuer = (() => { const w = tagWort(day, todayIso()); return /^(heute|gestern|vorgestern)$/.test(w) ? `Für ${w}` : `Am ${w}`; })();
       const gesucht = String(suche || "").toLowerCase().trim();
@@ -3987,6 +4000,12 @@ export function buildActions({ onChange, anhaenge = [], anbieter = provider() } 
         // Einzelne Schlucke werden nicht gespeichert, nur die Summe. Ein
         // Rückgängig ohne Einzelposten kann deshalb nur auf null setzen, und
         // das gehört gesagt statt geraten.
+        if (ml > 0) {
+          data.waterMl = Math.max(0, data.waterMl - ml);
+          store.setDay(day, data);
+          changed();
+          return `Wasser zurückgenommen: ${ml} ml. Heute ${data.waterMl} ml.`;
+        }
         data.waterMl = 0;
         store.setDay(day, data);
         changed();
@@ -3997,9 +4016,9 @@ export function buildActions({ onChange, anhaenge = [], anbieter = provider() } 
       if (art === "training") {
         const data = store.getDay(day);
         const trainings = data.trainings || [];
-        const weg = trainings[trainings.length - 1];
+        const weg = trainings.find((x) => letzter && x.id === zuletztTrainiert?.id) || trainings[trainings.length - 1];
         if (!weg) return `${fuer} steht kein Training drin.`;
-        data.trainings = trainings.slice(0, -1);
+        data.trainings = trainings.filter((x) => x !== weg);
         store.setDay(day, data);
         changed();
         return `Zurückgenommen${day === todayIso() ? "" : ` für ${tagWort(day, todayIso())}`}: ${weg.name || TYP_LABEL[weg.type] || weg.type}, ${weg.minutes} Minuten.`;
@@ -4024,7 +4043,9 @@ export function buildActions({ onChange, anhaenge = [], anbieter = provider() } 
       // "Lösch das Frühstück": die jüngste Mahlzeit dieser Tageszeit, über
       // dieselbe Uhrzeitregel wie überall sonst.
       const tageszeit = { fruehstueck: "fruehstueck", "frühstück": "fruehstueck", mittagessen: "mittagessen", abendessen: "abendessen", snack: "snack" }[gesucht];
-      const treffer = tageszeit
+      const treffer = gemeint
+        ? meals.find((m) => m.id === gemeint.id)
+        : tageszeit
         ? [...meals].reverse().find((m) => artZurUhrzeit(m.at) === tageszeit)
         : gesucht
           ? [...meals].reverse().find((m) => (m.entries || []).some((e) => trifftPosten(e.name, gesucht)))
@@ -4061,18 +4082,24 @@ export function buildActions({ onChange, anhaenge = [], anbieter = provider() } 
      * und das tun sie. Die Zahlen kommen damit aus dem Rechenkern und nicht
      * aus dem Modell, genau wie beim Erfassen.
      */
-    async mahlzeitKorrigieren({ posten, neueMenge, mengeText } = {}) {
-      const day = todayIso();
+    async mahlzeitKorrigieren({ posten, neueMenge, mengeText, tag, id, stueck: alsStueck = false } = {}) {
+      const day = tag ? eintragsTag(tag) : essensTag();
+      if (!day) return NICHT_KUENFTIG;
       const gesucht = String(posten || "").toLowerCase().trim();
       const data = store.getDay(day);
       const meals = data.meals || [];
 
+      // "Das Hähnchen waren nur 150 g" meint die Hähnchenbrust in der Liste. Der
+      // Name aus der Tabelle verbindet beide.
+      const gemeint = new Set(gesucht ? parseMealOffline(gesucht).entries.map((e) => e.name) : []);
+
       // Von hinten, weil der jüngste Eintrag fast immer der gemeinte ist.
       let treffer = null;
       for (let i = meals.length - 1; i >= 0 && !treffer; i--) {
+        if (id && meals[i].id !== id) continue;
         const eintraege = meals[i].entries || [];
         for (let j = eintraege.length - 1; j >= 0 && !treffer; j--) {
-          if (!gesucht || trifftPosten(eintraege[j].name, gesucht)) {
+          if (!gesucht || trifftPosten(eintraege[j].name, gesucht) || gemeint.has(eintraege[j].name)) {
             treffer = { meal: meals[i], index: j, eintrag: eintraege[j] };
           }
         }
@@ -4096,8 +4123,16 @@ export function buildActions({ onChange, anhaenge = [], anbieter = provider() } 
       // Nennt der Nutzer eine andere Einheit als am Posten steht, rechnet die
       // App über Gramm um. Im Live-Test stand Honig als "15 g" da, der Nutzer
       // sagte "ein Teelöffel", das Modell schickte 1, und daraus wurde 1 g.
-      const neuG = mengeText ? extractGrams(mengeText) : null;
       const altG = extractGrams(alt.quantity);
+      let neuG = mengeText ? extractGrams(mengeText) : null;
+      // "Es waren 3 Eier" bei einem Posten in Gramm: drei Stück, nicht drei
+      // Gramm. Das Gewicht je Stück kennt die Tabelle.
+      if (!neuG?.explizit && zahl <= 20 && altG?.explizit && (alsStueck || /\d\s*(stück|ei|eier|scheiben?|portion(en)?)\b/i.test(mengeText || ""))) {
+        const stueck = parseMealOffline(`${zahl} ${alt.name}`).entries[0];
+        const g = stueck ? extractGrams(stueck.quantity) : null;
+        if (g) neuG = { ...g, explizit: true };
+        mengeText = g ? stueck.quantity : mengeText;
+      }
       const neu = neuG?.explizit && altG?.explizit && altG.grams > 0
         ? mitFaktor(alt, neuG.grams / altG.grams, mengeText)
         : mengeSetzen(alt, zahl);
@@ -4113,12 +4148,112 @@ export function buildActions({ onChange, anhaenge = [], anbieter = provider() } 
         + `${Math.round(alt.kcal)} kcal werden ${Math.round(neu.kcal)}. ${restText(n.rest)}`;
     },
 
-    async wasserEintragen(ml) {
-      const day = todayIso();
+    async wasserEintragen(ml, { tag } = {}) {
+      const day = eintragsTag(tag);
+      if (!day) return NICHT_KUENFTIG;
       store.addWater(day, ml);
+      zuletztGetrunken = day;
       changed();
       const n = dayNumbers(day);
-      return `${ml} ml eingetragen. Heute ${n.totals.waterMl} von ${n.targets.waterMl} ml.`;
+      return `${ml} ml eingetragen${day === todayIso() ? "" : ` für ${tagWort(day, todayIso())}`}. ${gross(tagWort(day, todayIso()))} ${n.totals.waterMl} von ${n.targets.waterMl} ml.`;
+    },
+
+    /**
+     * Ändert, was gerade eingetragen wurde: der Tag, die Uhrzeit, die Dauer,
+     * die Menge oder das Lebensmittel. Für "das war gestern" und "es waren 3".
+     */
+    async letztenEintragAendern({ art, tag, uhrzeit, minuten, ml, altMl, menge, mengeText, statt, durch } = {}) {
+      const ziel = tag ? eintragsTag(tag) : undefined;
+      if (ziel === null) return NICHT_KUENFTIG;
+      const FEHLT = `${NICHT_GESPEICHERT} Den Eintrag finde ich nicht mehr.`;
+
+      if (art === "wasser") {
+        const von = zuletztGetrunken || todayIso();
+        const data = store.getDay(von);
+        if (!altMl || data.waterMl < altMl) return FEHLT;
+        const neu = ml ?? altMl;
+        const auf = ziel || von;
+        data.waterMl -= altMl;
+        store.setDay(von, data);
+        store.addWater(auf, neu);
+        zuletztGetrunken = auf;
+        changed();
+        return `Korrigiert: ${neu} ml Wasser für ${tagWort(auf, todayIso())}, zusammen ${store.getDay(auf).waterMl} ml.`;
+      }
+
+      if (art === "training") {
+        const von = zuletztTrainiert?.tag || todayIso();
+        const data = store.getDay(von);
+        const t = (data.trainings || []).find((x) => x.id === zuletztTrainiert?.id) || (data.trainings || []).at(-1);
+        if (!t) return FEHLT;
+        const auf = ziel || von;
+        if (minuten >= 5 && minuten <= 480) t.minutes = minuten;
+        data.trainings = data.trainings.filter((x) => x !== t);
+        store.setDay(von, data);
+        store.addTraining(auf, t);
+        zuletztTrainiert = { tag: auf, id: t.id, um: Date.now() };
+        changed();
+        return `Korrigiert: ${TYP_LABEL[t.type] || t.type}, ${t.minutes} Minuten, ${tagWort(auf, todayIso())}.`;
+      }
+
+      if (art === "gewicht") {
+        const kg = store.getDay(todayIso()).weightKg;
+        if (!ziel || !kg) return FEHLT;
+        const data = store.getDay(todayIso());
+        data.weightKg = null;
+        store.setDay(todayIso(), data);
+        store.setWeight(ziel, kg);
+        changed();
+        return `Korrigiert: ${String(kg).replace(".", ",")} kg, ${tagWort(ziel, todayIso())}.`;
+      }
+
+      const gemeint = letzteEingetragene();
+      const m = gemeint && store.getDay(gemeint.tag).meals.find((x) => x.id === gemeint.id);
+      if (!m) return FEHLT;
+      if (menge) return this.mahlzeitKorrigieren({ neueMenge: menge, mengeText, tag: gemeint.tag, id: m.id, stueck: !mengeText });
+      if (statt && durch === "") {
+        const name = parseMealOffline(`100 g ${statt}`).entries[0]?.name;
+        const weg = m.entries.find((e) => e.name === name || trifftPosten(e.name, statt));
+        if (!weg || m.entries.length < 2) return `${NICHT_GESPEICHERT} ${gross(statt)} steht nicht als eigener Posten in der letzten Mahlzeit.`;
+        store.updateMeal(gemeint.tag, m.id, { entries: m.entries.filter((e) => e !== weg), korrigiert: true });
+        changed();
+        return `Korrigiert: ${weg.name} ist raus, minus ${Math.round(weg.kcal)} kcal.`;
+      }
+      if (durch) {
+        const alt = m.entries.find((e) => trifftPosten(e.name, statt)) || (m.entries.length === 1 ? m.entries[0] : null);
+        const g = alt ? extractGrams(alt.quantity) : null;
+        // Nennt er eine Menge dazu, gilt sie. Sonst bleibt die alte.
+        const neu = parseMealOffline(/\d/.test(durch) || !g ? durch : `${Math.round(g.grams)} g ${durch}`).entries[0];
+        if (!alt || !neu) return `${NICHT_GESPEICHERT} ${neu ? `${gross(statt)} steht nicht in der letzten Mahlzeit.` : `${gross(durch)} kenne ich nicht. Sag mir Kalorien und Protein je 100 Gramm.`}`;
+        store.updateMeal(gemeint.tag, m.id, { entries: m.entries.map((e) => (e === alt ? neu : e)), korrigiert: true });
+        changed();
+        return `Getauscht: ${neu.quantity} ${neu.name} statt ${alt.name}, ${Math.round(alt.kcal)} kcal werden ${Math.round(neu.kcal)}.`;
+      }
+      const heute = essensTag();
+      const auf = ziel || gemeint.tag;
+      if (tageZurueck(auf, heute) > 2) return `${NICHT_GESPEICHERT} Essen verschiebe ich höchstens bis vorgestern.`;
+      const zeit = nachtragZeit(auf, uhrzeit || m.at);
+      store.removeMeal(gemeint.tag, m.id);
+      store.addMeal(zeit.day, { ...m, at: zeit.at });
+      const daten = store.getDay(zeit.day);
+      daten.meals.sort((a, b) => String(a.at).localeCompare(String(b.at)));
+      store.setDay(zeit.day, daten);
+      zuletztGegessen = { tag: zeit.day, id: m.id };
+      changed();
+      const kcal = Math.round(m.entries.reduce((x, e) => x + e.kcal, 0));
+      return `Verschoben: ${m.entries.map((e) => `${e.quantity} ${e.name}`).join(", ")}, ${kcal} kcal, jetzt ${tagWort(zeit.day, todayIso())} um ${zeit.at} Uhr.`;
+    },
+
+    /** Legt eine offene Aufgabe auf einen anderen Tag. Aufgaben aus Todoist bleiben dort, siehe `aufgabeVerschieben`. */
+    async aufgabeVerschieben({ text, tag } = {}) {
+      const a = aufgabeFinden(text || "");
+      if (!a) return "Die Aufgabe finde ich nicht. Sag mir den Wortlaut.";
+      const ziel = tagAufloesen(tag, todayIso(), istNacht());
+      if (!ziel || ziel < todayIso()) return `${NICHT_GESPEICHERT} Auf welchen Tag soll sie?`;
+      const neu = aufgabeVerschieben(a.id, ziel);
+      if (!neu) return `${NICHT_GESPEICHERT} „${a.text}“ steht in Todoist. Verschieb sie dort.`;
+      changed();
+      return `Verschoben: ${neu.text}, jetzt ${tagWort(ziel, todayIso())}.`;
     },
 
     async tagesstandAbrufen() {
@@ -4389,8 +4524,8 @@ export function buildActions({ onChange, anhaenge = [], anbieter = provider() } 
       };
       store.addZeit(eintrag);
       changed();
-      const stunden = eintrag.minuten >= 60
-        ? `${Math.round((eintrag.minuten / 60) * 10) / 10} Stunden`
+      const stunden = eintrag.minuten === 60 ? "1 Stunde" : eintrag.minuten > 60
+        ? `${String(Math.round((eintrag.minuten / 60) * 10) / 10).replace(".", ",")} Stunden`
         : `${eintrag.minuten} Minuten`;
       // Ohne Beschreibung endet der Satz nach dem Bereich. Der Regelweg
       // bucht ohne `was`, und "gebucht: ." ist kein Satz.
@@ -4720,6 +4855,7 @@ export function buildActions({ onChange, anhaenge = [], anbieter = provider() } 
         const teile = t.map((x) => `${x.name || TYP_LABEL[x.type] || x.type}${x.minutes ? ` ${x.minutes} min` : ""}`);
         zeilen.push(`${tagKurz(tag)}: ${teile.join(", ")}`);
       }
+      if (!zahl && n === 1) return "Heute steht kein Training drin.";
       if (!zahl) return `In den letzten ${n} Tagen steht kein Training drin. Was nicht eingetragen ist, kennt daevo nicht.`;
       return `${zahl} ${zahl === 1 ? "Training" : "Trainings"} in den letzten ${n} Tagen, zusammen ${summe} Minuten:\n${zeilen.join("\n")}`;
     },
@@ -4911,7 +5047,7 @@ export function buildActions({ onChange, anhaenge = [], anbieter = provider() } 
       const gleich = (a, b) => foldUmlauts(String(a).toLowerCase()) === foldUmlauts(String(b).toLowerCase());
       const speichern = (neu) => { store.setSettings({ ...store.getSettings(), supplements: neu }); changed(); };
       if (aktion === "anzeigen") {
-        if (!liste.length) return "Du hast noch keine Supplements eingetragen. Sag mir, was du nimmst, wie viel und wann, oder trag es unter Menü, Alltag, Supplements ein.";
+        if (!liste.length) return "Du hast noch keine Supplements eingetragen. Sag mir, was du nimmst, wie viel und wann, oder trag es im Profil unter Benachrichtigungen, Supplements ein.";
         return `Deine Supplements:\n${supplementsNachZeit(liste).map((g) => `- ${g.zeit}: ${g.eintraege.map((e) => `${supplementText(e)}${e.erinnern ? "" : " (ohne Erinnerung)"}`).join(", ")}`).join("\n")}`;
       }
       if (!name) return `${NICHT_GESPEICHERT} Welches Supplement?`;
@@ -5096,9 +5232,18 @@ export function buildActions({ onChange, anhaenge = [], anbieter = provider() } 
       return verlaufText(Math.max(7, Math.min(120, tage || 28)));
     },
 
-    async gewichtEintragen(kg) {
-      const day = todayIso();
+    async gewichtEintragen(kg, { tag } = {}) {
+      const day = eintragsTag(tag);
+      if (!day) return NICHT_KUENFTIG;
       store.setWeight(day, kg);
+      const wort = String(kg).replace(".", ",");
+      // Eine Wiegung von früher ändert das Profil nur, wenn danach keine kam.
+      if (day !== todayIso()) {
+        const neuere = store.allDays().some((d) => d > day && store.getDay(d).weightKg);
+        if (!neuere) store.setProfile({ ...store.getProfile(), weightKg: Math.round(kg * 10) / 10 });
+        changed();
+        return `${wort} kg eingetragen, ${tagWort(day, todayIso())}.`;
+      }
       // Das Profilgewicht muss mit. Grundumsatz, Protein, Fett und Wasserziel
       // rechnen alle gegen `profile.weightKg`, siehe packages/core/src/energy.ts.
       // Ohne diese Zeile wiegt sich jemand ein halbes Jahr lang und bekommt
@@ -5119,11 +5264,21 @@ export function buildActions({ onChange, anhaenge = [], anbieter = provider() } 
         `über ${trend.spanneTage} Tage.`;
     },
 
-    async trainingEintragen({ art, minuten, notiz }) {
-      const day = todayIso();
-      store.addTraining(day, { id: newId(), type: art, minutes: minuten, at: nowTime(), note: notiz || "" });
+    async trainingEintragen({ art, minuten, notiz, tag, nochmal = false }) {
+      const day = eintragsTag(tag);
+      if (!day) return NICHT_KUENFTIG;
+      // Derselbe Riegel wie beim Essen: dieselbe Einheit kurz hintereinander
+      // ist fast immer dieselbe, zweimal gesagt.
+      const gleich = !nochmal && zuletztTrainiert?.tag === day && Date.now() - zuletztTrainiert.um < 2 * 3600000
+        && (store.getDay(day).trainings || []).find((x) => x.id === zuletztTrainiert.id && x.type === art && x.minutes === minuten);
+      if (gleich) return `${NICHT_GESPEICHERT} ${TYP_LABEL[art] || art}, ${minuten} Minuten steht schon drin. War das ein zweites Training?`;
+      const id = newId();
+      const spaeter = day !== todayIso();
+      store.addTraining(day, { id, type: art, minutes: minuten, at: spaeter ? "12:00" : nowTime(), note: notiz || "" });
+      zuletztTrainiert = { tag: day, id, um: Date.now() };
       changed();
       const heute = store.getDay(day).trainings.length;
+      if (spaeter) return `${TYP_LABEL[art] || art}, ${minuten} Minuten eingetragen, ${tagWort(day, todayIso())}.`;
       return `${TYP_LABEL[art] || art}, ${minuten} Minuten eingetragen. Heute ${heute} ${heute === 1 ? "Einheit" : "Einheiten"}.`;
     },
 
@@ -5344,12 +5499,17 @@ export async function ask(nachricht, { onChange, anhaenge = [], onStrom } = {}) 
   // Nach einem belastenden Gespräch kommen 24 Stunden lang nur Mitteilungen,
   // die nie stören: eigene Erinnerungen, Kalender, Abend, Morgen. Kein
   // Eiweiss Impuls und keine Trainingsfrage kurz nach einem Gespräch über Scham.
-  if (modus === "psyche") store.setSettings({ ...store.getSettings(), belastetBis: Date.now() + 24 * 3600 * 1000 });
+  // "Meine Schwester hat Pizza gegessen" ist kein belastendes Gespräch, nur weil
+  // das Wort Schwester darin steht.
+  const ohneFamilie = nachricht.replace(/\b(familie|schwester|bruder|mutter|vater|eltern)\b/gi, "");
+  const nurFamilie = denktiefe(ohneFamilie).modus !== "psyche" && parseMealOffline(nachricht).entries.length > 0;
+  if (modus === "psyche" && !nurFamilie) store.setSettings({ ...store.getSettings(), belastetBis: Date.now() + 24 * 3600 * 1000 });
 
   // Ohne Konto antwortet der eigene Server nicht. Scheiterte das Anlegen beim
   // Start, etwa ohne Netz, wird es hier nachgeholt.
   if (KONFIG.chatUrl) await kontoSicherstellen();
 
+  const vorherDa = new Set(mahlzeitenZuletzt().map((x) => x.m.id));
   const reply = await agent.respond({
     nachricht,
     verlauf: store.getChat().slice(knapp ? -6 : -16).map((m) => ({ role: m.role, content: m.text })),
@@ -5397,9 +5557,38 @@ export async function ask(nachricht, { onChange, anhaenge = [], onStrom } = {}) 
     bilder: anhaenge.filter((a) => a.vorschau).map((a) => a.vorschau).slice(0, 4),
     dateien: anhaenge.filter((a) => !a.vorschau && !a.fehler).map((a) => a.name).slice(0, 4),
   });
-  chat.push({ role: "assistant", text: reply.text, at: new Date().toISOString(), ausgeführt: reply.ausgeführt });
+  // Was in dieser Antwort eingetragen wurde, steht als Karte da. Gelesen wird
+  // aus dem Speicher und nicht aus dem Text: hat der Coach den Eintrag in
+  // derselben Antwort noch korrigiert, stimmt die Karte trotzdem.
+  const neu = (reply.ausgeführt || []).some((a) => /Mahlzeit|Foto/.test(a)) ? mahlzeitenZuletzt().filter((x) => !vorherDa.has(x.m.id)) : [];
+  chat.push({
+    role: "assistant", text: reply.text, at: new Date().toISOString(), ausgeführt: reply.ausgeführt,
+    ...(neu.length ? { essen: neu.map(({ m, tag }, i) => essenskarte(m, tag, i === neu.length - 1)) } : {}),
+  });
   store.setChat(chat);
   return { ...reply, modus };
+}
+
+/** Alle Mahlzeiten von heute und den zwei Tagen davor, weiter zurück trägt der Chat nichts nach. */
+function mahlzeitenZuletzt() {
+  const heute = essensTag();
+  return [2, 1, 0].flatMap((z) => { const tag = z ? isoMinus(heute, z) : heute; return (store.getDay(tag).meals || []).map((m) => ({ m, tag })); });
+}
+
+/** Die Zahlen für die Karte unter einer Antwort, `essenskarteHtml` in chat-format.js. */
+export function essenskarte(m, tag, mitRest = true) {
+  const heute = essensTag();
+  const minuten = (z) => { const [h, min] = String(z || "0:0").split(":").map(Number); return h * 60 + min; };
+  const wort = tag === heute ? "heute" : tag === isoMinus(heute, 1) ? "gestern" : "vorgestern";
+  const spaeter = tag !== heute || Math.abs(minuten(m.at) - minuten(nowTime())) > 20;
+  const n = dayNumbers(tag);
+  const summe = (f) => Math.round((m.entries || []).reduce((s, e) => s + (e[f] || 0), 0));
+  return {
+    posten: (m.entries || []).map((e) => ({ menge: String(e.quantity ?? ""), name: e.name, kcal: Math.round(e.kcal) })),
+    kcal: summe("kcal"), protein: summe("proteinG"),
+    ...(spaeter && m.at ? { wann: `für ${wort}, ${m.at} Uhr` } : {}),
+    ...(mitRest && tag === heute ? { rest: restText(n.rest) } : {}),
+  };
 }
 
 /**
@@ -5477,12 +5666,11 @@ export function recommendations() {
       text:
         status.quote < 0.3
           ? `${status.standard.text.replace(/[.\s]+$/, "")}. Das läuft seit Wochen nicht. Setz ihn niedriger, statt ihn weiter zu reissen.`
-          : `${status.standard.text.replace(/[.\s]+$/, "")}. Heute noch offen. Untergrenze, nicht Bestleistung.`,
+          : `${status.standard.text.replace(/[.\s]+$/, "")}. Heute noch offen.`,
       grund: status.satz,
       zeichen: "schild", ton: "var(--warn)",
       aktionen: [
         { text: "Standard anpassen", frage: `${status.standard.text.replace(/[.\s]+$/, "")}. Wie soll der Standard künftig lauten, damit er hält?`, platzhalter: "z. B. an 5 von 7 Tagen" },
-        { text: "Alle Standards", ansicht: "standards" },
       ],
     });
     break;
@@ -5493,8 +5681,7 @@ export function recommendations() {
   if (offeneposten.length > 0) {
     out.push({
       titel: "Einkauf steht noch aus",
-      text: `${offeneposten.length} Posten sind offen, zuerst ${offeneposten.slice(0, 2).map((i) => i.name).join(" und ")}. ` +
-        "Sag mir, was du davon noch zu Hause hast, dann streiche ich es.",
+      text: `${offeneposten.length} Posten sind offen.`,
       grund: `Liste vom ${datumKurz((liste.erstelltAm || "").slice(0, 10))} für ${liste.tage} Tage.`,
       zeichen: "tasche", ton: "var(--bereich-karriere)",
       aktionen: [{ text: "Einkaufsliste öffnen", ansicht: "einkauf" }, { text: "Hab ich zu Hause", frage: "Was davon hast du noch zu Hause?", platzhalter: "z. B. Eier und Reis" }],

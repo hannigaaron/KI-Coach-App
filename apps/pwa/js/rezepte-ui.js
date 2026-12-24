@@ -278,9 +278,9 @@ export function rezepteAnsicht({ wurzel, toast, beiEintrag, planFrei = () => tru
     // "291 kcal übrig, im Rahmen" über einem Rezept, das mit dem vollen
     // Tagesziel von morgen gerechnet war.
     el("rzRest").innerHTML = r.morgen
-      ? `<b>Für morgen</b> <span class="rz-status gut">mit vollem Tagesziel</span>`
-      : `<b>${Math.max(0, rest)}</b> kcal übrig
-      <span class="rz-status ${rest >= 0 ? "gut" : "drueber"}">${rest >= 0 ? "Im Rahmen" : `${Math.abs(rest)} kcal drüber`}</span>`;
+      ? "Für <b>morgen</b>, mit vollem Tagesziel."
+      : rest >= 0 ? `Noch <b>${zahl(rest)} kcal</b> offen.` : `<b>${zahl(-rest)} kcal</b> über dem Ziel.`;
+    el("rzRest").classList.toggle("drueber", !r.morgen && rest < 0);
 
     // Angeboten werden die Mahlzeiten, die heute noch kommen, plus Snack. Ein
     // Frühstück um 20 Uhr ist trotzdem wählbar, wenn man es antippt: es steht
@@ -326,8 +326,8 @@ export function rezepteAnsicht({ wurzel, toast, beiEintrag, planFrei = () => tru
       </div>`}
       <span class="rz-passung">${e.passung} % passend</span>
       <div class="rz-titel">
-        <span>${escapeHtml(ART_NAME[e.rezept.art])}</span>
         <h2>${escapeHtml(e.rezept.name)}</h2>
+        <span>${e.rezept.minuten} Minuten · ${zahl(e.summe.kcal)} kcal · ${Math.round(e.summe.proteinG)} g Protein</span>
       </div>`;
     el("rzZeit").innerHTML = `<b>${e.rezept.minuten}</b> Min.`;
 
@@ -399,6 +399,34 @@ export function rezepteAnsicht({ wurzel, toast, beiEintrag, planFrei = () => tru
       + "Die Nährwerte sind Richtwerte aus Nährwerttabellen, für Markenprodukte weichen sie ab. "
       + "Die Passung ist eine Regel der App: Kalorien und Protein zählen je 35 Prozent, Fett und Kohlenhydrate je 15.";
   }
+
+  /**
+   * Wischen wie im Film: die Karte folgt dem Finger, weit genug heisst "zeig
+   * mir ein anderes". Senkrechtes Scrollen bleibt, `touch-action: pan-y`.
+   */
+  const karte = el("rzKarte");
+  let zug = null;
+  const ablegen = (ev) => {
+    if (!zug) return;
+    const dx = ev.type === "pointerup" ? ev.clientX - zug.x : 0;
+    zug = null;
+    karte.style.transition = "transform .28s cubic-bezier(.2,.8,.2,1), opacity .28s";
+    if (Math.abs(dx) < 90) { karte.style.transform = ""; return; }
+    karte.style.transform = `translateX(${Math.sign(dx) * 130}%) rotate(${Math.sign(dx) * 16}deg)`;
+    karte.style.opacity = "0";
+    setTimeout(() => { karte.style.transition = "none"; karte.style.transform = ""; karte.style.opacity = ""; el("rzWeiter").click(); }, 230);
+  };
+  karte.addEventListener("pointerdown", (ev) => { if (zustand.aktuell && !ev.target.closest("button")) zug = { x: ev.clientX }; });
+  karte.addEventListener("pointermove", (ev) => {
+    if (!zug) return;
+    const dx = ev.clientX - zug.x;
+    if (Math.abs(dx) < 8) return;
+    karte.setPointerCapture?.(ev.pointerId);
+    karte.style.transition = "none";
+    karte.style.transform = `translateX(${dx}px) rotate(${dx * 0.045}deg)`;
+  });
+  karte.addEventListener("pointerup", ablegen);
+  karte.addEventListener("pointercancel", ablegen);
 
   // Der Haushalt: Änderungen speichern sofort, der Plan rechnet neu.
   const kcalEigen = () => (zustand.plan ?? essensplanRechnen()).tage[0].ziel.kcal;

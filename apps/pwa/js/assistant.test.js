@@ -40,7 +40,7 @@ class SpeicherAttrappe {
 globalThis.localStorage = new SpeicherAttrappe();
 
 const { store, todayIso } = await import("./storage.js");
-const { buildActions, uebungZuName, einheitAusDiktat, heuteGetauscht, heuteVerschoben, aufgabenAufraeumen, kalenderNotizAufraeumen, erinnerungenAufgeraeumt, dayNumbers, kalenderStandText, koerperText, plausibelHinweis, trifftPosten, nachtragZeit, energieCheck } = await import("./assistant.js");
+const { ask, buildActions, uebungZuName, einheitAusDiktat, heuteGetauscht, heuteVerschoben, aufgabenAufraeumen, kalenderNotizAufraeumen, erinnerungenAufgeraeumt, dayNumbers, kalenderStandText, koerperText, plausibelHinweis, trifftPosten, nachtragZeit, energieCheck } = await import("./assistant.js");
 
 const PROFIL = {
   name: "Aaron", sex: "male", ageYears: 23, heightCm: 184, weightKg: 87,
@@ -73,6 +73,22 @@ test("eine erfasste Mahlzeit landet mit Menge und Kalorien im Tag", async () => 
   assert.match(antwort, /Eingetragen/);
   assert.deepEqual(postenVon(tag), ["200 g Magerquark"]);
   assert.ok(kcalVon(tag) > 0, "die Mahlzeit muss Kalorien tragen");
+});
+
+test("eine im Chat eingetragene Mahlzeit trägt ihre Karte, eine Frage nicht", async () => {
+  const tag = frischerTag();
+  store.setGespraeche([{ id: "g1", titel: "", nachrichten: [], zuletzt: new Date().toISOString() }]);
+  store.setAktivesGespraech("g1");
+  await buildActions({}).mahlzeitErfassen("100 g Haferflocken");
+  await ask("Ich hatte 200 g Magerquark");
+  const antwort = store.getChat().at(-1);
+  assert.equal(antwort.essen?.length, 1, "nur die neue Mahlzeit, nicht die von vorher");
+  const m = store.getDay(tag).meals.at(-1);
+  assert.equal(antwort.essen[0].posten[0].name, "Magerquark");
+  assert.equal(antwort.essen[0].kcal, Math.round(m.entries.reduce((x, e) => x + e.kcal, 0)));
+  assert.match(antwort.essen[0].rest, /Offen sind noch/);
+  await ask("Wie viel Protein fehlt mir noch?");
+  assert.equal(store.getChat().at(-1).essen, undefined);
 });
 
 test("gestern Abend landet gestern um 19 Uhr und nicht jetzt", async () => {
@@ -423,7 +439,7 @@ test("Bereitschaft braucht den Morgen Check-in", async () => {
   store.addCheckin(tag, { kind: "morning", at: "07:30", note: "", energy: 8, sleepQuality: 7, mood: 7 });
   const text = await aktionen.bereitschaftAbrufen();
   assert.match(text, /Bereitschaft \d+ von 100/);
-  assert.match(text, /keine Messung/);
+  assert.doesNotMatch(text, /keine Messung/);
 });
 
 test("Der Bericht rechnet über die wirklich gespeicherten Tage", async () => {

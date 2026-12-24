@@ -148,10 +148,8 @@ export function bereitschaftText(b: Bereitschaft | null): string {
   const kopf = `Bereitschaft ${b.wert} von 100, ${urteilsWort(b.urteil)}.`;
   const zeilen = b.teile.map((t) => `${t.name} ${t.wert} von 100, aus ${t.quelle}.`);
   const rat = empfehlung(b);
-  const grenze = "Das ist keine Messung. Es ist zusammengefasst, was du selbst angegeben hast, "
-    + "plus deine eigene Trainingslast.";
 
-  return [kopf, "", ...zeilen, "", rat, grenze].join("\n");
+  return [kopf, "", ...zeilen, "", rat].join("\n");
 }
 
 function empfehlung(b: Bereitschaft): string {

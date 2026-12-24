@@ -195,7 +195,7 @@ für den Nutzer einsehbar und löschbar.
 
 ```bash
 npm install
-npm test           # 1755 Tests
+npm test           # 1937 Tests
 npm run serve:pwa  # Web App auf http://localhost:8080
 npm run dev        # API auf http://localhost:8787
 npm run build:pwa  # statische Ausgabe nach dist-pages
@@ -288,6 +288,7 @@ Abschnitte dort:
 - Eine Mahlzeit nachträglich ändern
 - Der Wochenrückblick
 - Ein Vorhaben ist kein Eintrag
+- Passiert oder nicht, und worauf sich ein Satz bezieht
 - Wenn das Netz während einer Antwort abreisst
 - Was der Coach zurückfragt, wenn nichts aufging
 - Sechs Posten gesagt, zwei eingetragen

@@ -543,7 +543,7 @@ export function wochenText(ablaeufe: Tagesablauf[]): string {
   const mitTerminen = ablaeufe.filter((a) => a.termine.length + a.ganztags.length > 0);
   if (mitTerminen.length === 0) {
     return "In den nächsten Tagen steht nichts im Kalender. Entweder ist die Woche wirklich frei, "
-      + "oder der Kalender ist nicht mehr aktuell. Im Menue unter Kalender lädst du ihn neu.";
+      + "oder der Kalender ist nicht mehr aktuell. Im Profil unter Verbindungen lädst du ihn neu.";
   }
 
   // Der Satz vorneweg ist der eigentliche Wert. Sieben Zeilen mit Datum und

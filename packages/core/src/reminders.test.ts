@@ -30,13 +30,12 @@ test("nie mehr als acht Erinnerungen pro Tag", () => {
   assert.ok(r.length <= 8, `zu viele: ${r.length}`);
 });
 
-test("der Mittagsblock steht um 14:00, 14:30 und 15:00", () => {
+test("der Mittagsblock steht um 14:00 und 15:00", () => {
   const r = buildDailyReminders({
     profile, weekday: 1,
     state: { ...emptyState, offeneAufgaben: 3 },
   });
   assert.equal(r.find((x) => x.kind === "midday_meal")?.at, "14:00");
-  assert.equal(r.find((x) => x.kind === "midday_challenge")?.at, "14:30");
   assert.equal(r.find((x) => x.kind === "midday_priorities")?.at, "15:00");
 });
 
@@ -48,10 +47,9 @@ test("ohne offene Aufgaben gibt es keine Prioritätenfrage", () => {
 test("ein beantworteter Mittags Check-in erinnert nicht noch einmal", () => {
   const r = buildDailyReminders({
     profile, weekday: 1,
-    state: { ...emptyState, middayCheckinDone: true, middayChallengeDone: true },
+    state: { ...emptyState, middayCheckinDone: true },
   });
   assert.equal(r.some((x) => x.kind === "midday_meal"), false);
-  assert.equal(r.some((x) => x.kind === "midday_challenge"), false);
 });
 
 test("Erinnerungen sind zeitlich sortiert", () => {

@@ -59,3 +59,22 @@ test("Selbstkorrektur greift nicht ohne Menge davor oder Zahl danach", () => {
   assert.equal(selbstkorrektur("Nein, 3 Eier"), "Nein, 3 Eier");
   assert.equal(selbstkorrektur("Ich habe 30 g Skyr gegessen, nee ich war satt"), "Ich habe 30 g Skyr gegessen, nee ich war satt");
 });
+
+test("Selbstkorrektur schneidet nie mitten in ein Wort", () => {
+  assert.equal(selbstkorrektur("200 Gramm Schweinefilet, nein 250 Gramm"), "250 Gramm Schweinefilet");
+  assert.equal(selbstkorrektur("Kein Brot, nein, 2 Knäckebrote"), "Kein Brot, nein, 2 Knäckebrote");
+  assert.equal(selbstkorrektur("Ein Glas Wein, ah nee, zwei Gläser"), "zwei Gläser");
+});
+
+test("doch und und nein sind keine Korrektur", () => {
+  for (const t of ["Ich hatte 200 g Reis und dann doch 2 Kugeln Eis", "8 Stunden geschlafen und bin doch 3 mal aufgewacht", "Ich hatte ein Brot und nein 2 Eier"]) assert.equal(selbstkorrektur(t), t);
+});
+
+test("die Verbesserung trifft das genannte Lebensmittel", () => {
+  assert.equal(selbstkorrektur("100 g Reis, 200 g Hähnchen, ah nee, 150 g Reis"), "150 g Reis, 200 g Hähnchen");
+});
+
+test("Alltagssätze bleiben, wie sie sind", () => {
+  for (const t of ["Seit eben habe ich Bauchschmerzen", "Im Auto sind fünf Sitze", "zwei Sitze im Kino", "2 Skier gekauft", "am 3. Januar 2 Stunden Training", "Dr. Müller sagt 2 Wochen Pause", "Ich hatte heute ein Gespräch mit meinem Chef. Es war ziemlich schwer für mich."]) assert.equal(diktatKorrektur(t), t);
+  assert.equal(diktatKorrektur("Ein Apfel. Ein Kaffee."), "Ein Apfel, Ein Kaffee");
+});

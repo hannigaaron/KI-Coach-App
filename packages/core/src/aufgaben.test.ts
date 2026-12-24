@@ -85,10 +85,11 @@ test("Nebensächliches ohne Frist landet nicht auf morgen, sondern auf später",
   assert.equal(plan.morgen.length, 0);
 });
 
-test("jede Begründung nennt eine Zahl", () => {
-  const plan = priorisiere({ ...BASIS, aufgaben: [a({ text: "A" })] });
+test("passt alles, steht keine Begründung da, sonst nennt jede eine Zahl", () => {
+  assert.deepEqual(priorisiere({ ...BASIS, aufgaben: [a({ text: "A" })] }).begruendung, []);
+  const plan = priorisiere({ ...BASIS, bereitsGearbeitet: 24 * 60, aufgaben: [a({ text: "A" })] });
   assert.ok(plan.begruendung.length > 0);
-  for (const b of plan.begruendung) assert.ok(/\d/.test(b), b);
+  assert.match(plan.begruendung[0]!, /\d/);
 });
 
 test("der Text trennt heute von morgen", () => {

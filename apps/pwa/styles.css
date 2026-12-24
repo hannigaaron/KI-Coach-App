@@ -101,6 +101,8 @@
   /* Trennlinien innerhalb einer Fläche. Schwächer als ein Rahmen, weil sie
      gliedern und nicht abgrenzen. */
   --linie: rgba(255, 255, 255, 0.07);
+  /* Die Blase der Antwort im Chat. */
+  --blase-er-oben: #1a222d; --blase-er-unten: #141a23; --blase-er-rand: rgba(255, 255, 255, 0.07);
   --text: #e8edf5;
   --muted: #8d97a8;
   --accent: var(--brand);
@@ -360,24 +362,6 @@ body { padding-top: env(safe-area-inset-top); }
 .ek-knoepfe { flex-shrink: 0; }
 .ek-knoepfe button { padding: 6px 10px; font-size: 12.5px; font-weight: 500; white-space: nowrap; }
 
-/* Mindeststandards */
-.std-quote {
-  display: flex; align-items: center; gap: 8px; margin-top: 6px;
-}
-/* Eine Karte je Standard: Streifen links in der Farbe des Stands, die Leiste
-   über die ganze Breite, damit alle gleich lang sind und die Prozent an
-   derselben Stelle stehen. */
-#standardList li.std-eintrag { --stand: var(--makro-protein); flex-wrap: wrap; box-shadow: inset 3px 0 0 var(--stand), var(--haarlinie), var(--glanz), var(--tief-karte); }
-#standardList li.std-eintrag.schwach { --stand: var(--warn); }
-#standardList li.std-eintrag.rot { --stand: var(--bad); }
-.std-eintrag .li-main { flex: 1 1 0; }
-.std-eintrag .std-quote { flex: 1 0 100%; margin-top: 2px; }
-#standardList .std-eintrag .aufgabe-knopf { color: var(--muted); min-width: 44px; min-height: 44px; }
-.std-bar { flex: 1; height: 6px; border-radius: 3px; background: var(--border); overflow: hidden; }
-.std-bar i { display: block; height: 100%; background: var(--accent); }
-.std-bar i.schwach { background: var(--warn); }
-.std-bar i.rot { background: var(--bad); }
-.std-zahl { font-size: 12px; color: var(--muted); width: 3.4em; text-align: right; font-variant-numeric: tabular-nums; }
 
 /* Onboarding */
 /* Spalte, nicht Zeile. Der Einstieg über eine Sicherung steht unter dem
@@ -1042,6 +1026,7 @@ body:has([data-view="assistant"]:not([hidden])) .toast {
 :root[data-theme="light"] {
     --bg: #f5f7fb; --panel: #ffffff; --panel-2: #edf1f7; --erhoben: #ffffff;
     --border: #dce3ed; --linie: rgba(20, 26, 36, 0.08);
+    --blase-er-oben: #ffffff; --blase-er-unten: #ffffff; --blase-er-rand: rgba(16, 24, 40, 0.08);
     --text: #141a24; --muted: #5b6675;
     --makro-protein: #1e7f5c; --makro-fett: #cf3161;
     --makro-kohlenhydrate: #7e58d8; --makro-wasser: #227a91;
@@ -1069,6 +1054,7 @@ body:has([data-view="assistant"]:not([hidden])) .toast {
   :root:not([data-theme="dark"]) {
     --bg: #f5f7fb; --panel: #ffffff; --panel-2: #edf1f7; --erhoben: #ffffff;
     --border: #dce3ed; --linie: rgba(20, 26, 36, 0.08);
+    --blase-er-oben: #ffffff; --blase-er-unten: #ffffff; --blase-er-rand: rgba(16, 24, 40, 0.08);
     --text: #141a24; --muted: #5b6675;
     --makro-protein: #1e7f5c; --makro-fett: #cf3161;
     --makro-kohlenhydrate: #7e58d8; --makro-wasser: #227a91;
@@ -1257,10 +1243,10 @@ img.only-light { display: none; }
 /*
  * Der Verlauf.
  *
- * Die Antwort steht ohne Blase da, als Text auf dem Grund. Eine Sprechblase um
- * zehn Zeilen Coaching macht daraus eine Chatnachricht, und eine Chatnachricht
- * liest man quer. Die eigene Nachricht behält eine Blase, damit man beim
- * Scrollen sofort sieht, wo man selbst gesprochen hat.
+ * Die Antwort steht auf Wunsch des Nutzers in einer ruhigen Fläche, nach dem
+ * Vorbild der Werbebilder. Die eigene Nachricht behält ihre Blase, wie sie
+ * war, auch das ist sein Wunsch. Die Antwort darf die ganze Breite nehmen,
+ * sonst bricht eine Trainingstabelle auf dem iPhone um.
  */
 .transcript {
   flex: 1 1 auto; min-height: 0; overflow-y: auto;
@@ -1268,6 +1254,8 @@ img.only-light { display: none; }
   display: flex; flex-direction: column; gap: 12px;
   -webkit-overflow-scrolling: touch;
 }
+/* Blasen haben Kanten: ohne Auslauf wären sie unter dem Kreis hart abgeschnitten. */
+#assistant.has-chat .transcript { padding-top: 16px; -webkit-mask-image: linear-gradient(transparent, #000 16px); mask-image: linear-gradient(transparent, #000 16px); }
 #assistant:not(.has-chat) .transcript { flex: 0 0 auto; max-height: 34vh; }
 .msg { overflow-wrap: anywhere; }
 .msg.user { white-space: pre-wrap; }
@@ -1289,6 +1277,24 @@ img.only-light { display: none; }
   font-size: 16.5px; line-height: 1.62;
   white-space: pre-wrap; overflow-wrap: anywhere;
 }
+.msg.assistant > .msg-text {
+  align-self: flex-start; max-width: 100%; box-sizing: border-box;
+  padding: 14px 17px; border-radius: 6px 22px 22px 22px;
+  font-size: 16px; line-height: 1.55;
+  background: linear-gradient(180deg, var(--blase-er-oben), var(--blase-er-unten));
+  box-shadow: inset 0 0 0 1px var(--blase-er-rand);
+}
+/* Tabellen, Karten und Knöpfe brauchen die Breite, ein kurzer Satz nicht. */
+.msg.assistant > .msg-text:has(.ct, .cl, .so, .tk, .msg-aktionen) { align-self: stretch; }
+
+/* Eingetragene Mahlzeit, `essenskarteHtml` in chat-format.js */
+.ek { white-space: normal; font-size: 16px; line-height: 1.5; font-variant-numeric: tabular-nums; }
+.ek-titel { color: var(--accent-text); font-weight: 700; }
+.ek ul { list-style: none; margin: 2px 0 0; padding: 0; }
+.ek li span { white-space: nowrap; }
+.ek-summe { margin-top: 11px; padding-top: 11px; border-top: 1px solid color-mix(in srgb, var(--accent-text) 28%, transparent); }
+.ek-summe b { display: block; font-weight: 700; }
+.ek + .ek, .ek + .cp { margin-top: 14px; }
 
 /*
  * Die Marke über der Antwort.
@@ -1318,6 +1324,9 @@ img.only-light { display: none; }
  */
 .msg-text .cp { margin: 0 0 var(--s-3); }
 .msg-text .cp:last-child { margin-bottom: 0; }
+/* Quellen: ganz unten, ganz klein. Im Satz stehen sie nie. */
+.msg-text .cq { margin: var(--s-3) 0 0; font-size: 11px; line-height: 1.4; color: var(--muted); }
+.quelle { display: block; margin-top: 6px; font-size: 11px; line-height: 1.4; color: var(--muted); }
 .msg-text .ct, .msg-text .cl { margin: var(--s-1) 0 var(--s-4); }
 .msg-text .ct {
   width: 100%; border-collapse: collapse; white-space: normal;
@@ -1333,7 +1342,14 @@ img.only-light { display: none; }
 }
 .msg-text .ct tbody tr:last-child > * { border-bottom: 0; }
 .msg-text .ct-paare th { font-weight: 600; width: 38%; padding-right: var(--s-3); }
-.msg-text .ct-name { font-weight: 600; }
+.msg-text .ct-name { font-weight: 600; hyphens: auto; -webkit-hyphens: auto; }
+/* iPhone SE und kleiner: "Bankdrücken" brach mitten im Wort. */
+@media (max-width: 360px) {
+  .msg.assistant > .msg-text { padding: 13px 13px; }
+  .msg-text .ct th, .msg-text .ct td { padding-right: 5px; }
+  .msg-text .ct { font-size: 14px; }
+  .msg-text .ct td.ct-zahl { width: 2.6em; }
+}
 .msg-text .ct td.ct-zahl { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; width: 3.4em; }
 .msg-text .ct-training thead th:not(:first-child) { text-align: right; }
 .msg-text .ct-zusatz { display: block; font-weight: 400; color: var(--muted); font-size: var(--t-xs); margin-top: 2px; }
@@ -1917,23 +1933,6 @@ button:disabled { opacity: 0.45; transform: none; }
 .setup-sicherung textarea {
   width: 100%;
   margin-bottom: var(--s-3);
-}
-
-/* Der Weckwortknopf neben dem Mikrofon. Beschriftet statt bebildert: ein
-   Symbol für "hört auf ein Wort" gibt es nicht, und ein erfundenes muss man
-   erklären. Im eingeschalteten Zustand trägt er die Markenfarbe, damit auf
-   einen Blick klar ist, dass das Mikrofon läuft. */
-.icon-btn.weckwort {
-  width: auto;
-  padding: 0 var(--s-3);
-  font-size: var(--t-xs);
-  font-weight: 600;
-  letter-spacing: 0.02em;
-  color: var(--muted);
-}
-.icon-btn.weckwort[aria-pressed="true"] {
-  color: var(--bg);
-  background: var(--accent);
 }
 
 /* ---------- Der Mahlzeit Editor ---------- */
@@ -2765,7 +2764,7 @@ h1,
 
 .co-send { display: none; background: var(--stark); color: var(--auf-stark); }
 .composer-bar:has(#chatInput:not(:placeholder-shown)) .co-send { display: grid; }
-.composer-bar:has(#chatInput:not(:placeholder-shown)) .co-mic:not([aria-pressed="true"]) { display: none; }
+/* Das Mikrofon bleibt neben Senden stehen: wer etwas korrigiert hat, diktiert weiter. */
 
 /* Diktieren wie bei Claude: solange das Mikrofon offen ist, zeigt die Pille
    Balken statt Feld, ein Viereck zum Anhalten und Bearbeiten und Senden. Das
@@ -2831,8 +2830,6 @@ h1,
   content: ""; position: absolute; top: 3px; left: 3px; width: 18px; height: 18px; border-radius: 50%;
   background: #fff; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.35); transition: transform 0.2s cubic-bezier(0.2, 0.8, 0.2, 1);
 }
-#assistant:has(#btnWeckwort[aria-pressed="true"]) .schalter { background: var(--stark); }
-#assistant:has(#btnWeckwort[aria-pressed="true"]) .schalter::after { transform: translateX(16px); }
 
 /* Läuft eine Betriebsart, steht ihr Beenden Knopf über der Eingabe. Sonst gibt
    es die Zeile nicht: ein dauerhaft sichtbares "Hey daevo" sah aus wie ein
@@ -3208,6 +3205,7 @@ h1,
   --haarlinie: inset 0 0 0 1px rgba(255, 255, 255, 0.07);
   --glanz: inset 0 1px 0 rgba(255, 255, 255, 0.07);
   --karte: #121822;
+  --kachel: var(--flaeche);
   --tief-karte: 0 1px 0 rgba(255, 255, 255, 0.03), 0 18px 40px -24px rgba(0, 0, 0, 0.8);
   --r-karte: 22px;
   --knopf-hoehe: 50px;
@@ -3218,6 +3216,7 @@ h1,
   --haarlinie: inset 0 0 0 1px rgba(16, 24, 40, 0.07);
   --glanz: inset 0 0 0 0 transparent;
   --karte: #ffffff;
+  --kachel: #ffffff;
   --tief-karte: 0 1px 2px rgba(16, 24, 40, 0.04), 0 12px 32px -18px rgba(16, 24, 40, 0.18);
 }
 @media (prefers-color-scheme: light) {
@@ -3227,6 +3226,7 @@ h1,
     --haarlinie: inset 0 0 0 1px rgba(16, 24, 40, 0.07);
     --glanz: inset 0 0 0 0 transparent;
     --karte: #ffffff;
+  --kachel: #ffffff;
     --tief-karte: 0 1px 2px rgba(16, 24, 40, 0.04), 0 12px 32px -18px rgba(16, 24, 40, 0.18);
   }
 }
@@ -3294,7 +3294,7 @@ input:not([type="range"]):not([type="checkbox"]):not([type="radio"]):focus, sele
 
 /* Karten. Eine Fläche mit Tiefe statt einem Rahmen. */
 .card, .list > li, .ring-card, .opt, .menu-kachel, .menu-assistent, .menu-liste, .gs-eintrag,
-.std-karte, .composer {
+.composer {
   border: 0 !important; background: var(--karte); border-radius: var(--r-karte);
   box-shadow: var(--haarlinie), var(--glanz), var(--tief-karte);
 }
@@ -4119,10 +4119,10 @@ button small, button .erfassen-sub, button .me-werte, button .me-werte *,
    Serife, zwei Schriften für dieselbe Sorte Element. Daten bleiben Satoshi:
    Zeilen mit Namen und Werten, Raster, Wasserknöpfe, Symbole. Reiter und
    Pillen eine Stufe größer, sonst wirkt die schmale Serife dort blass. */
-button:not(.bib-knopf):not(.icon-btn):not(.bib-herz):not(.bib-plus):not(.balken-zeile):not(.tr-masse):not(.kr-zelle):not(.kr-kopf-tag):not(.pl-verlauf-knopf):not(.tr-ersatz):not(.pl-tag):not(.pl-wt):not(.su-zeile):not(.fb button) {
+button:not(.bib-knopf):not(.icon-btn):not(.bib-herz):not(.bib-plus):not(.balken-zeile):not(.tr-masse):not(.kr-zelle):not(.kr-kopf-tag):not(.pl-verlauf-knopf):not(.tr-ersatz):not(.pl-tag):not(.pl-wt):not(.su-zeile):not(.schlaf-tag):not(.fb button) {
   font-family: var(--schrift-akzent); font-weight: 400;
 }
-button.seg-btn, button[role="tab"], button.pill, .me-reiter button, button.regen-chip {
+button.seg-btn, button[role="tab"]:not(.schlaf-tag), button.pill, .me-reiter button, button.regen-chip {
   font-family: var(--schrift-akzent); font-weight: 400; font-size: 18px; letter-spacing: 0;
 }
 .bib-detail-knopf, .me-aktionen button, .pl-mini { font-size: 17px; letter-spacing: 0; }
@@ -5218,7 +5218,7 @@ button.kz-tag { flex: 1 0 44px; display: flex; flex-direction: column; align-ite
 .kz-leer { margin: var(--s-4) 0 0; color: var(--muted); font-size: 14px; }
 .kz-leiste { position: relative; list-style: none; margin: var(--s-4) 0 0; padding: 0; }
 .kz-leiste::before { content: ""; position: absolute; left: 61px; top: 8px; bottom: 8px; width: 2px; border-radius: 2px; background: var(--border); }
-.kz-punkt { position: relative; display: grid; grid-template-columns: 46px 14px 1fr; align-items: center; column-gap: 8px; margin-bottom: 10px; }
+.kz-punkt { position: relative; display: grid; grid-template-columns: 46px 14px minmax(0, 1fr); align-items: center; column-gap: 8px; margin-bottom: 10px; }
 .kz-punkt time { font-size: 14px; color: var(--muted); font-variant-numeric: tabular-nums; }
 .kz-dot { width: 10px; height: 10px; margin-left: 2px; border-radius: 50%; background: var(--brand); box-shadow: 0 0 0 3px var(--bg); }
 .kz-essen .kz-dot { background: var(--makro-fett); }
@@ -6009,3 +6009,220 @@ button.kr-agenda-auf { min-height: 44px; padding: 0 var(--s-2); border: 0; backg
 .ep-gross b { font-family: var(--schrift-display); font-size: var(--t-4xl, 40px); line-height: 1; font-weight: 600; font-variant-numeric: tabular-nums; }
 .ep-gross span { color: var(--muted); }
 .ep-werte .ep-zeile b { font-weight: 650; }
+
+/* ---------- Zugeklapptes, das man selten braucht ---------- */
+.klapp { border-top: 1px solid var(--linie); }
+.klapp:last-of-type { border-bottom: 1px solid var(--linie); }
+.klapp > summary { list-style: none; cursor: pointer; display: flex; justify-content: space-between; align-items: center; min-height: 52px; font-size: var(--t-md); font-weight: 600; }
+.klapp > summary::-webkit-details-marker { display: none; }
+.klapp > summary::after { content: ""; width: 8px; height: 8px; margin-right: 6px; border-right: 2px solid var(--muted); border-bottom: 2px solid var(--muted); transform: rotate(45deg); transition: transform 0.2s var(--kurve); }
+.klapp[open] > summary::after { transform: rotate(-135deg); }
+.klapp[open] { padding-bottom: var(--s-4); }
+
+/* Vier Kacheln, eine Schrift: die antippbaren Karten sind Knöpfe und bekamen
+   dadurch die Serife, Schritte daneben nicht. */
+.bw-karte .bw-name, .bw-karte small, .bw-wert i { font-family: var(--schrift-text); }
+.bw-karte .bw-wert b { font-family: var(--schrift-akzent); font-weight: 400; font-size: 30px; letter-spacing: 0; }
+
+/* Die Tage über dem Schlafindex sind Zahlen, keine Überschriften. */
+button.schlaf-tag { font-family: var(--schrift-text); letter-spacing: 0; }
+
+/* ---------- Essen sprechen oder tippen ---------- */
+.sp-feld { position: relative; border-radius: 20px; background: var(--flaeche, var(--panel-2)); box-shadow: var(--haarlinie); transition: box-shadow 0.2s var(--kurve); }
+.sp-feld.hoert { box-shadow: 0 0 0 2px var(--brand); }
+.sp-feld textarea { display: block; width: 100%; min-height: 148px; max-height: 38vh; padding: 16px 16px 40px; border: 0; background: none; box-shadow: none; resize: none; font-size: 18px; line-height: 1.45; }
+.sp-feld textarea:focus { outline: none; box-shadow: none; }
+.sp-welle { position: absolute; left: 16px; right: 16px; bottom: 10px; height: 24px; display: flex; align-items: center; justify-content: space-between; opacity: 0; transition: opacity 0.2s var(--kurve); pointer-events: none; }
+.sp-feld.hoert .sp-welle { opacity: 1; }
+.sp-welle i { width: 3px; height: 3px; border-radius: 99px; background: var(--brand-text, var(--brand)); }
+.sp-stand { min-height: 1.4em; margin: var(--s-3) 0; font-size: var(--t-sm); line-height: 1.4; color: var(--muted); }
+.sp-stand.fehler { color: var(--warn); }
+.sp-knoepfe { display: flex; gap: var(--s-3); }
+.sp-knoepfe button { flex: 1 1 0; min-width: 0; min-height: 54px; white-space: nowrap; }
+.sp-knoepfe [hidden] { display: none; }
+.sp-feld { margin-top: 3px; }
+
+/* Muskelkater auf der Karte antippen */
+.regen-karte [data-partien] { cursor: pointer; transition: fill 0.25s var(--kurve); }
+.regen-karte { -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
+.regen-tipp { margin: 0 0 var(--s-3); text-align: center; font-size: var(--t-xs); color: var(--muted); }
+.kater-frage { display: flex; align-items: center; justify-content: space-between; gap: var(--s-3); margin: var(--s-3) 0 0; padding: var(--s-3) var(--s-3) var(--s-3) var(--s-4); border-radius: 18px; background: var(--flaeche); box-shadow: var(--haarlinie); }
+.kater-frage[hidden] { display: none; }
+.kater-frage button { flex: none; min-height: 44px; }
+
+/* Schlaf: eine Zeile unter der Dauer, dann Luft. */
+.sl-ziel { margin: var(--s-4) 0 var(--s-6, 32px); line-height: 1.7; }
+.sl-chips { gap: 10px; }
+.sl-verlauf { margin-top: var(--s-6, 32px); }
+.sl-zeilen { gap: var(--s-5); }
+
+/* ---------- Himmel: Sonnenaufgang am Morgen, Nacht am Abend, himmel.js ----------
+   Dieselben Farben wie in den Filmen. `--lauf` geht von der ersten Karte (0)
+   bis zur letzten (1), damit zieht die Sonne weiter und der Mond steigt. */
+.himmel { position: absolute; inset: 0; z-index: 0; overflow: hidden; pointer-events: none; }
+.himmel i { position: absolute; display: block; }
+.hi-sonne {
+  left: 50%; bottom: -34%; width: max(190%, 900px); aspect-ratio: 1.5; margin-left: calc(max(190%, 900px) / -2);
+  background: radial-gradient(closest-side, rgba(255,220,160,.98), rgba(247,166,104,.78) 17%, rgba(206,96,100,.52) 38%, rgba(104,62,122,.36) 60%, rgba(34,62,100,.24) 80%, transparent);
+  transform: translateY(calc(var(--lauf, 0) * -16%)) scale(calc(1 + var(--lauf, 0) * .18)); opacity: calc(1 - var(--lauf, 0) * .5);
+  transition: transform 1.1s var(--kurve, ease), opacity 1.1s var(--kurve, ease); animation: hi-auf 3.4s cubic-bezier(.16,.7,.2,1) both;
+}
+@keyframes hi-auf { from { translate: 0 58%; filter: saturate(1.3) brightness(.35); } to { translate: 0 0; filter: none; } }
+.hi-luft { inset: 0; background: linear-gradient(180deg, #0b1220 0%, rgba(17,28,48,.55) 45%, transparent 75%); }
+.himmel.nacht { background: linear-gradient(180deg, #080b18 0%, #0e1230 46%, #171640 78%, #22183f 100%); }
+.hi-daemmer { left: -30%; right: -30%; bottom: -22%; height: 62%; background: radial-gradient(closest-side, rgba(222,122,120,.6), rgba(130,74,142,.44) 42%, transparent); opacity: calc(1 - var(--lauf, 0) * 1.05); transition: opacity 1.1s ease; }
+.hi-sterne { inset: 0; }
+.hi-sterne b { position: absolute; border-radius: 50%; background: #e9eeff; opacity: var(--o); animation: hi-funkeln 5.5s ease-in-out var(--w) infinite alternate; }
+@keyframes hi-funkeln { from { opacity: var(--o); } to { opacity: calc(var(--o) * .25); } }
+.hi-mond { right: 12%; top: 11%; width: 92px; height: 92px; transform: translateY(calc((1 - var(--lauf, 0)) * 26px)) rotate(-8deg); transition: transform 1.1s var(--kurve, ease); animation: hi-mond 2.4s cubic-bezier(.16,.7,.2,1) both; }
+.hi-mond svg { width: 100%; height: 100%; fill: #f4ecd8; filter: drop-shadow(0 0 26px rgba(214,206,255,.75)); }
+@keyframes hi-mond { from { opacity: 0; translate: 0 60px; } to { opacity: 1; translate: 0 0; } }
+@media (prefers-reduced-motion: reduce) { .hi-sonne, .hi-mond, .hi-sterne b { animation: none; } .hi-sonne, .hi-mond, .hi-daemmer { transition: none; } }
+
+.bs.mit-himmel .bs-leisten, .bs.mit-himmel .bs-hilfe { position: relative; z-index: 1; }
+.bs.mit-himmel .bs-buehne { z-index: 1; }
+.bs.mit-himmel .bs-hilfe { color: rgba(255,255,255,.82); text-shadow: 0 0 10px rgba(60,20,10,.8), 0 1px 3px rgba(0,0,0,.6); }
+.bs.mit-himmel .bs-folie::before { opacity: 0; }
+.bs.mit-himmel .bs-datum, .bs.mit-himmel .bs-satz, .bs.mit-himmel .bs-unter { color: rgba(255,255,255,.86); }
+/* Der Punkt der Zeitleiste stanzte sich mit einem Ring in Schwarz aus, das passt vor dem Himmel nicht. */
+.bs.mit-himmel .bs-punkt { box-shadow: none; }
+.bs.mit-himmel .bs-anpassen { background: rgba(10,14,24,.42); }
+.bs-uhr { margin: 0 0 22px; font-size: 104px; line-height: .9; font-weight: 300; letter-spacing: -.05em; color: #fff4e2; font-variant-numeric: tabular-nums; }
+.bs[data-himmel="morgen"] .bs-f-start .bs-etikett { color: #ffd9a6; }
+
+/* Der Kopf der Abendroutine ist derselbe Nachthimmel, in beiden Modi dunkel. */
+.ab-kopf.ab-himmel { position: relative; overflow: hidden; isolation: isolate; margin: var(--s-2) 0 var(--s-5); padding: 116px var(--s-4) 30px; border-radius: 28px; color: #fff; justify-items: start; text-align: left; }
+.ab-himmel > :not(.himmel) { position: relative; z-index: 1; }
+.ab-himmel .hi-mond { top: 26px; right: 26px; width: 84px; height: 84px; transform: rotate(-8deg); }
+.ab-vor { font-size: var(--t-sm); font-weight: 600; color: #cdc6ff; }
+.ab-himmel .ab-stunden { margin-top: 6px; font-size: 54px; font-weight: 300; letter-spacing: -.045em; }
+.ab-himmel .ab-unter { color: rgba(255,255,255,.8); }
+/* Die Schritte hängen an einer Linie, damit man sie als Ablauf liest. */
+.ab-liste { position: relative; }
+
+/* ---------- Der Tag als Band ---------- */
+.tagesband { display: block; width: 100%; margin: var(--s-4) 0 var(--s-5); padding: 0; border: 0; background: none; box-shadow: none; color: inherit; text-align: left; font-family: var(--schrift-text) !important; font-size: var(--t-xs) !important; }
+.tagesband[hidden] { display: none; }
+.tb-spur { position: relative; height: 64px; border-radius: 16px; background: var(--flaeche); box-shadow: var(--haarlinie); overflow: hidden; }
+.tb-spur i { position: absolute; top: 5px; bottom: 5px; min-width: 5px; border-radius: 9px; background: var(--ton); box-shadow: inset 0 0 0 1px rgba(255,255,255,.12); animation: tb-fall .7s cubic-bezier(.2,1.2,.3,1) calc(var(--i) * 45ms) both; }
+@keyframes tb-fall { from { opacity: 0; transform: translateY(-46px); } to { opacity: 1; transform: none; } }
+.tb-spur i.tb-schlaf, .tb-spur i.tb-arbeit, .tb-spur i.tb-termin { animation-name: tb-breit; transform-origin: 0 50%; }
+@keyframes tb-breit { from { opacity: 0; transform: scaleX(0); } to { opacity: 1; transform: none; } }
+.tb-schlaf { --ton: #7d86e0; } .tb-arbeit { --ton: #3f8db5; } .tb-termin { --ton: #cf9c5a; } .tb-frei { --ton: rgba(226,238,246,.2); } .tb-essen { --ton: #f093b2; } .tb-training { --ton: #35d07f; } .tb-ich { --ton: #c79cf0; }
+.tb-spur em { position: absolute; top: 0; bottom: 0; width: 2px; margin-left: -1px; border-radius: 2px; background: var(--text); box-shadow: 0 0 0 2px color-mix(in srgb, var(--bg) 70%, transparent); }
+.tb-stunden { display: flex; justify-content: space-between; margin: 6px 2px 0; color: var(--muted); font-variant-numeric: tabular-nums; }
+.tb-legende { display: flex; flex-wrap: wrap; gap: 6px 14px; margin: var(--s-2) 2px 0; color: var(--muted); }
+.tb-legende span { display: inline-flex; align-items: center; gap: 6px; } .tb-legende span::before { content: ""; width: 9px; height: 9px; border-radius: 3px; background: var(--ton); }
+@media (prefers-reduced-motion: reduce) { .tb-spur i { animation: none; } }
+.ab-liste .ab-haken { box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--text) 34%, transparent); }
+.ab-liste .ab-schritt.an .ab-haken { box-shadow: none; }
+
+/* Band wie im Film: Namen in den breiten Blöcken, was daevo plant, leuchtet. */
+.tb-spur { height: 78px; }
+.tb-spur i { display: grid; place-items: center; font-style: normal; font-size: 13px; font-weight: 500; color: #fff; overflow: hidden; white-space: nowrap; }
+.tb-spur i.tb-essen, .tb-spur i.tb-training, .tb-spur i.tb-ich { box-shadow: 0 0 18px -1px var(--ton); z-index: 1; }
+.tb-legende { justify-content: center; font-size: 13px; }
+
+/* ---------- Der Tag als Ring, oben in der Übersicht des Kalenders ---------- */
+#kalRing { margin: var(--s-3) 0 var(--s-4); }
+.tagesring { position: relative; max-width: 360px; margin: 0 auto; }
+.tagesring::before { content: ""; position: absolute; inset: 16%; border-radius: 50%; background: radial-gradient(closest-side, color-mix(in srgb, var(--brand-deep) 46%, transparent), transparent); }
+.tagesring svg { position: relative; display: block; width: 100%; height: auto; overflow: visible; }
+.tr-spur { fill: none; stroke: color-mix(in srgb, var(--text) 6%, transparent); stroke-width: 34; }
+.tr-strich { stroke: color-mix(in srgb, var(--text) 26%, transparent); stroke-width: 1.6; stroke-linecap: round; } .tr-strich.gross { stroke: color-mix(in srgb, var(--text) 60%, transparent); stroke-width: 2.2; }
+.tr-zahl { fill: var(--muted); font-size: 13px; text-anchor: middle; font-family: var(--schrift-text); }
+.tr-stueck { fill: var(--ton); cursor: pointer; outline: none; transform-origin: 180px 180px; transition: transform .35s cubic-bezier(.2,1.3,.3,1), opacity .25s; animation: tr-auf .6s cubic-bezier(.2,1.1,.3,1) calc(var(--i) * 55ms) both; }
+@keyframes tr-auf { from { opacity: 0; scale: .82; } to { opacity: 1; scale: 1; } }
+#kalRing.ruhig .tr-stueck { animation: none; }
+.tr-stueck.tb-schlaf, .tr-stueck.tb-arbeit, .tr-stueck.tb-termin { opacity: .85; } .tr-stueck.tb-frei { opacity: .45; }
+.tr-stueck.tb-essen, .tr-stueck.tb-training, .tr-stueck.tb-ich { filter: drop-shadow(0 0 7px var(--ton)); }
+.tr-stueck.an { opacity: 1; transform: scale(1.055); filter: drop-shadow(0 0 12px var(--ton)); }
+.tr-stueck:focus-visible { stroke: var(--text); stroke-width: 2; }
+.tr-zeiger { stroke: var(--text); stroke-width: 3; stroke-linecap: round; pointer-events: none; }
+.tr-mitte { position: absolute; left: 50%; top: 50%; width: 47%; transform: translate(-50%, -50%); display: grid; gap: 5px; text-align: center; pointer-events: none; }
+.tr-mitte small { font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.tr-mitte b { font-size: 21px; font-weight: 600; line-height: 1.15; letter-spacing: -.02em; color: color-mix(in srgb, var(--ton) 62%, var(--text)); display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.tr-mitte.tb-frei b { color: var(--text); }
+.tr-mitte span { font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.tr-legende { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 22px; margin: var(--s-5) auto 0; max-width: 340px; font-size: 14px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.tr-legende span { display: flex; align-items: center; gap: 8px; } .tr-legende span::before { content: ""; width: 10px; height: 10px; border-radius: 4px; background: var(--ton); flex: none; }
+.tr-legende b { font-weight: 500; color: var(--text); margin-right: auto; }
+@media (prefers-reduced-motion: reduce) { .tr-stueck { animation: none; transition: none; } }
+
+/* ---------- Rezepte wie im Film: eine Zeile, dann das Bild ---------- */
+.rz-rest { display: block; margin: var(--s-3) 0 var(--s-4); padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; text-align: center; font-size: 27px; font-weight: 300; line-height: 1.2; letter-spacing: -.03em; color: var(--text); }
+.rz-rest b { font: inherit; font-weight: 600; } .rz-rest.drueber b { color: var(--bad); }
+#rzKarte { touch-action: pan-y; aspect-ratio: 1 / 1; border-radius: 30px; box-shadow: 0 30px 70px -34px rgba(0,0,0,.8), 0 0 90px -20px color-mix(in srgb, #a3512e 55%, transparent); -webkit-user-select: none; user-select: none; }
+#rzKarte:has(.rz-leer) { aspect-ratio: auto; box-shadow: none; }
+#rzKarte .rz-foto { -webkit-user-drag: none; pointer-events: none; }
+#rzKarte .rz-titel { padding: 90px 22px 54px; background: linear-gradient(to top, rgba(6,9,14,.94) 24%, rgba(6,9,14,.55) 62%, transparent); }
+#rzKarte .rz-titel h2 { margin: 0; font-family: var(--schrift-text); font-size: 25px; letter-spacing: -.03em; }
+#rzKarte .rz-titel span { display: block; margin-top: 8px; font-size: 15px; font-weight: 300; opacity: .92; font-variant-numeric: tabular-nums; }
+
+/*
+ * Ring und Band stehen in Hell und Dunkel auf derselben dunklen Bühne wie im
+ * Film. Dieselben Farben auf Weiss wirkten hart und leuchteten nicht, und die
+ * Werbung zeigte etwas anderes als die App. Die Marken innen sind fest gesetzt.
+ */
+.buehne { --text: #eaf5fa; --muted: #9fb2be; color: var(--text); border-radius: 26px; background: radial-gradient(90% 75% at 50% 42%, #14364a 0%, #0c1a26 52%, #080c13 100%); box-shadow: inset 0 0 0 1px rgba(255,255,255,.07); }
+#kalRing.buehne { padding: var(--s-4) var(--s-4) var(--s-5); }
+.tagesband.buehne { padding: var(--s-3) var(--s-3) var(--s-4); color: var(--text); }
+.tagesband.buehne .tb-spur { background: rgba(255,255,255,.05); box-shadow: none; }
+.tagesband.buehne .tb-spur em { background: #fff; box-shadow: 0 0 10px rgba(255,255,255,.6); }
+
+/* Zeitleiste: Punkt und Beschriftung in der Farbe des Rings, Tippflächen von 44 px. */
+.kz-punkt .kz-dot[class*="tb-"] { background: var(--ton); }
+.kz-punkt .kz-art[class*="tb-"] { color: color-mix(in srgb, var(--ton) 52%, var(--text)); white-space: nowrap; }
+button.kz-haken, .kz-text button.essen-tauschen { position: relative; }
+button.kz-haken::after { content: ""; position: absolute; inset: -12px; }
+.kz-text button.essen-tauschen::after { content: ""; position: absolute; inset: -11px -9px; }
+.tr-legende span { white-space: nowrap; }
+@media (max-width: 359px) { .kz-art { display: none; } .tr-legende { gap: 10px 14px; font-size: 13px; } }
+
+/* Ergebnis am Morgen: Luft um den Knopf, die letzte Nacht hebt sich ab. */
+.mg-show { margin: var(--s-5) 0 0; }
+.sw-fehlt { margin: var(--s-2) 0 0; color: var(--muted); line-height: 1.45; } .sw-fehlt b { color: var(--text); font-weight: 600; }
+.sw-nacht.heute small { color: var(--text); font-weight: 600; }
+
+/* Zwei Seiten unter einem Menüpunkt: Schlaf und Bereitschaft, Bericht und Auswertung. */
+.seiten-reiter { margin-bottom: var(--s-4); }
+
+/*
+ * Angleichung an die Filme (Dezember 2026). Der Nutzer fand die Bilder aus den
+ * Filmen schöner als die App. Der Grund: dort leuchten die Ringe auf dunklem
+ * Grund, in der hellen App lagen sie flach auf Weiss, und Karten waren grau.
+ *
+ * Innerhalb von .buehne gelten in beiden Modi die Farben des dunklen Modus.
+ */
+.buehne {
+  --bg: #0c1a26; --brand-text: #96d8f0; --accent: #96d8f0; --accent-text: #96d8f0; --border: rgba(255,255,255,.12); --linie: rgba(255,255,255,.1);
+  --flaeche: rgba(255,255,255,.07); --kachel: var(--flaeche); --haarlinie: inset 0 0 0 1px rgba(255,255,255,.08); --spur: rgba(255,255,255,.1);
+  --bereich-karriere: #42bad3; --bereich-fitness: #2ec379; --bereich-wellbeing: #9ca9e8; --bereich-me_time: #c29ce8; --bereich-beziehung: #e591c9;
+  --makro-protein: #2ec28c; --makro-fett: #e694ad; --makro-kohlenhydrate: #b6a0e9;
+  --schlaf-wach: #f2a7be; --schlaf-rem: #c7b6f5; --schlaf-kern: #8ed2f0; --schlaf-tief: #74dcb0;
+}
+.gluht svg [stroke]:not([stroke="none"]), .gluht svg polygon { filter: drop-shadow(0 0 5px color-mix(in srgb, currentColor 0%, rgba(120,205,240,.42))); }
+.wertung.buehne { margin: var(--s-2) 0 var(--s-4); padding: var(--s-5) var(--s-4); }
+.netz-buehne.buehne { margin: var(--s-3) 0 var(--s-4); padding: var(--s-4) var(--s-3) var(--s-4); }
+.regen-karte.buehne { max-width: none; padding: var(--s-5) var(--s-5) var(--s-4); } .regen-karte.buehne svg { max-width: 340px; margin: 0 auto; }
+.schlaf-held.buehne { margin: var(--s-4) 0 var(--s-5); padding: var(--s-5) var(--s-4) var(--s-4); }
+
+/* Karten sind in Hell weiss mit feiner Linie statt grau. */
+.ci-kachel, .bs-start-knopf, .ci-woche, .pf-kachel, .pf-liste, .befund, .pl-plankopf, .kz-karte, .kater-frage, .tag-neu { background: var(--kachel); }
+.kz-essen .kz-karte { background: color-mix(in srgb, var(--makro-fett) 9%, var(--karte)); }
+
+/* Morgen, Mittag und Abend als Himmel, in beiden Modi. Der Text steht auf der dunklen Seite. */
+[data-view="tag"] .bs-start-knopf, #btnMorgenCheckin, #btnAbendroutine, #btnMittagCheckin { --muted: rgba(255,255,255,.82); --text: #fff; --accent-text: #fff; color: #fff; box-shadow: inset 0 0 0 1px rgba(255,255,255,.1); }
+#btnBriefingMorgen, #btnMorgenCheckin { background: radial-gradient(130% 150% at 92% 128%, #ffd08c 0%, #ea8a5c 26%, #8c4a78 54%, #26365f 88%) !important; }
+#btnMittagCheckin { background: radial-gradient(120% 190% at 96% 120%, #a9e6fb 0%, #3f9fc6 34%, #17618a 72%, #124a6c 100%) !important; }
+#btnBriefingAbend, #btnAbendroutine {
+  background: radial-gradient(1.2px 1.2px at 72% 24%, #fff, transparent), radial-gradient(1px 1px at 86% 44%, #fff, transparent), radial-gradient(1.2px 1.2px at 60% 14%, #dfe6ff, transparent), radial-gradient(1px 1px at 93% 18%, #fff, transparent),
+    radial-gradient(130% 150% at 90% 132%, #8a5689 0%, #49326f 34%, #1a1c42 72%, #101430 100%) !important;
+}
+
+/* Vor dem ersten Plan steht ein Foto und keine leere Karte. */
+.pl-foto { display: block; width: calc(100% + 2 * var(--s-5)); height: 210px; margin: calc(-1 * var(--s-5)) calc(-1 * var(--s-5)) var(--s-4); object-fit: cover; object-position: 50% 34%; border-radius: 22px 22px 0 0; }
+#btnSuggest { margin-top: var(--s-3); }
+.fb-tabs button.on { color: var(--fb-akzent); }
+@media (prefers-color-scheme: light) { :root:not([data-theme="dark"]) .fb-tabs button.on { color: #1e7fa8; } }
+:root[data-theme="light"] .fb-tabs button.on { color: #1e7fa8; }

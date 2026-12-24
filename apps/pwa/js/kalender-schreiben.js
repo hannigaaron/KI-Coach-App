@@ -128,7 +128,7 @@ export function kannSchreiben() {
   return istNativ() && store.getSettings().appleKalender === true;
 }
 
-const NUR_IPHONE = "Eintragen kann ich nur in der iPhone App mit verbundenem Kalender, Menü, Alltag, Kalender.";
+const NUR_IPHONE = "Eintragen kann ich nur in der iPhone App mit verbundenem Kalender. Verbinden kannst du ihn im Profil unter Verbindungen.";
 const RUECKNAHME = "Sag „mach die Kalenderänderung rückgängig“, dann kommt es zurück.";
 
 async function neuLesen() {
@@ -283,9 +283,11 @@ export async function kalenderTermin(auftrag = {}, { jetzt = Date.now() } = {}) 
     // nur dem neuen Termin ausweichen, nicht ausfallen.
     const ab = alt && auftrag.konflikt ? Math.max(jetzt, tagBeginn(tagIso(alt.von)))
       : alt ? Math.max(jetzt, tagBeginn(tagIso(alt.von)) + 86400000)
+      // Steht das Training nicht im Kalender, gilt trotzdem der gewünschte Tag.
+      : aktion === "verschieben" && auftrag.zielTag ? Math.max(jetzt, tagBeginn(auftrag.zielTag))
       : aktion === "verschieben" && auftrag.tag ? Math.max(jetzt, tagBeginn(auftrag.tag) + 86400000)
       : Math.max(jetzt, auftrag.tag ? tagBeginn(auftrag.tag) : jetzt);
-    const uhrzeit = auftrag.uhrzeit || (alt ? uhr(alt.von) : vorbild?.startsAt ?? vorbild?.uhrzeit);
+    const uhrzeit = auftrag.uhrzeit || (!alt && auftrag.zielUhrzeit) || (alt ? uhr(alt.von) : vorbild?.startsAt ?? vorbild?.uhrzeit);
     platz = freienPlatzFinden({ termine, profile, wunsch: { minuten, ab, uhrzeit, ...(alt ? { ohneUid: alt.uid } : {}) } });
     if (!platz) return `${NICHT_GESPEICHERT} In den nächsten sieben Tagen finde ich keinen freien Platz für ${minuten} Minuten.`;
   }
