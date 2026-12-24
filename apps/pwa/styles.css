@@ -5668,7 +5668,10 @@ button.kr-zelle { display: grid; grid-template-rows: auto 1fr; justify-items: ce
 }
 
 /* Familienbuch in daevo: die Tabs sitzen ganz unten am Bildschirm, über die ganze Breite. Das Padding der Ansicht schob sie sonst eine Handbreit nach oben. */
-.view[data-view="familienbuch"] > .scroll { padding-bottom: 0; }
+.view[data-view="familienbuch"] > .scroll { padding-bottom: 0; display: flex; flex-direction: column; }
+/* Auch bei wenig Inhalt bis unten: bei leeren Favoriten stand die Leiste sonst mitten auf der Seite. */
+#fbWurzel { flex: 1 0 auto; width: 100%; min-width: 0; }
+body:has([data-view="familienbuch"]:not([hidden])) .toast { bottom: calc(env(safe-area-inset-bottom) + 78px); }
 [data-view="familienbuch"] .fb-tabs { margin: 0 -16px; padding-bottom: env(safe-area-inset-bottom); }
 [data-view="familienbuch"] .fb-seite { padding-bottom: 24px; }
 

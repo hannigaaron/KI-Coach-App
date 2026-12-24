@@ -165,7 +165,9 @@ export function familienbuchStarten({ wurzel, lesen, schreiben, bild = () => nul
       <div class="fb-raster" id="fbRaster">${listeHtml(liste, true)}</div>${ctaHtml()}`;
   }
 
-  const ctaHtml = () => `<div class="fb-cta"><button type="button" class="fb-knopf voll" data-fb-start>${stand.gestartet ? "Woche neu planen" : "Woche planen"}</button></div>`;
+  // Nur vor dem ersten Plan. Danach lag der Knopf dauerhaft über den Rezepten,
+  // obwohl man selten neu plant: "Woche neu planen" steht dann im Reiter Woche.
+  const ctaHtml = () => stand.gestartet ? "" : `<div class="fb-cta"><button type="button" class="fb-knopf voll" data-fb-start>Woche planen</button></div>`;
 
   function faqHtml() {
     const fragen = [
@@ -260,7 +262,8 @@ export function familienbuchStarten({ wurzel, lesen, schreiben, bild = () => nul
         ${wochenSumme()}
         <p class="fb-wunschzeile">${wunsch.length ? esc(wunsch.join(", ")) : "Keine Wünsche gesetzt"} <button type="button" class="fb-link" data-fb-start>Ändern</button></p>
         <section class="fb-block"><h2>Wer isst mit?</h2>${tischHtml()}<p class="fb-hinweis">Ein Kind zählt als 0,6 Portionen. Das ist ein Richtwert.</p></section></details>
-      <button type="button" class="fb-knopf voll" data-fb-tab="einkauf" ${gesetzt ? "" : "disabled"}>Zur Einkaufsliste</button>`;
+      <button type="button" class="fb-knopf voll" data-fb-tab="einkauf" ${gesetzt ? "" : "disabled"}>Zur Einkaufsliste</button>
+      <button type="button" class="fb-knopf leise fb-neu" data-fb-start>${stand.gestartet ? "Woche neu planen" : "Woche planen"}</button>`;
   }
 
   /**

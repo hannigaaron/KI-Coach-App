@@ -1367,6 +1367,10 @@ Bildschirms im Kochmodus (Safari kann es erst ab iOS 16.4). Im Browser geprüft:
 Suche, Detail, Personenzahl, Woche füllen, Einkauf abhaken, Favoriten,
 Kochmodus, Neuladen, beide Farbmodi bei 390 Pixeln, kein seitlicher Überlauf.
 
+"Woche planen" schwebt nur vor dem ersten Plan über den Rezepten. Danach steht
+"Woche neu planen" im Reiter Woche. Die Tabs sitzen in daevo ganz unten, vom
+Nutzer am 13. und noch einmal am 24. Dezember 2026 verlangt.
+
 ## Breiten und Store Bilder
 
 `node tools/store/ansichten.mjs breiten` öffnet jede der 16 Ansichten der
@@ -5804,6 +5808,12 @@ iPhone neu, Uhr alt.
 Rest der Datei. Vorher schrieb es die Hilfsfunktionen von Hand nach, und
 `istNativ` wäre in der Fassung für Nutzer gefehlt. Deren Import bricht dann
 das ganze Modul, und die App bleibt schwarz.
+
+Welche Fassung läuft, steht ganz unten im Profil (`js/stand.js`, beim Bauen
+geschrieben: Nummer aus `sw.js`, Commit, Bauzeit). Vorher stand dort das heutige
+Datum, und eine elf Tage alte App fiel niemandem auf. `npm run ios` bricht ab,
+wenn der Mac hinter `origin/main` liegt oder ein Konflikt offen ist. Meldet der
+Nutzer einen Fehler, der hier nicht auftritt: zuerst nach dieser Zeile fragen.
 
 ## Die Apple Watch
 
