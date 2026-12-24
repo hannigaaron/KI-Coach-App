@@ -3205,6 +3205,7 @@ h1,
   --haarlinie: inset 0 0 0 1px rgba(255, 255, 255, 0.07);
   --glanz: inset 0 1px 0 rgba(255, 255, 255, 0.07);
   --karte: #121822;
+  --kachel: var(--flaeche);
   --tief-karte: 0 1px 0 rgba(255, 255, 255, 0.03), 0 18px 40px -24px rgba(0, 0, 0, 0.8);
   --r-karte: 22px;
   --knopf-hoehe: 50px;
@@ -3215,6 +3216,7 @@ h1,
   --haarlinie: inset 0 0 0 1px rgba(16, 24, 40, 0.07);
   --glanz: inset 0 0 0 0 transparent;
   --karte: #ffffff;
+  --kachel: #ffffff;
   --tief-karte: 0 1px 2px rgba(16, 24, 40, 0.04), 0 12px 32px -18px rgba(16, 24, 40, 0.18);
 }
 @media (prefers-color-scheme: light) {
@@ -3224,6 +3226,7 @@ h1,
     --haarlinie: inset 0 0 0 1px rgba(16, 24, 40, 0.07);
     --glanz: inset 0 0 0 0 transparent;
     --karte: #ffffff;
+  --kachel: #ffffff;
     --tief-karte: 0 1px 2px rgba(16, 24, 40, 0.04), 0 12px 32px -18px rgba(16, 24, 40, 0.18);
   }
 }
@@ -6183,3 +6186,43 @@ button.kz-haken::after { content: ""; position: absolute; inset: -12px; }
 
 /* Zwei Seiten unter einem Menüpunkt: Schlaf und Bereitschaft, Bericht und Auswertung. */
 .seiten-reiter { margin-bottom: var(--s-4); }
+
+/*
+ * Angleichung an die Filme (Dezember 2026). Der Nutzer fand die Bilder aus den
+ * Filmen schöner als die App. Der Grund: dort leuchten die Ringe auf dunklem
+ * Grund, in der hellen App lagen sie flach auf Weiss, und Karten waren grau.
+ *
+ * Innerhalb von .buehne gelten in beiden Modi die Farben des dunklen Modus.
+ */
+.buehne {
+  --bg: #0c1a26; --brand-text: #96d8f0; --accent: #96d8f0; --accent-text: #96d8f0; --border: rgba(255,255,255,.12); --linie: rgba(255,255,255,.1);
+  --flaeche: rgba(255,255,255,.07); --kachel: var(--flaeche); --haarlinie: inset 0 0 0 1px rgba(255,255,255,.08); --spur: rgba(255,255,255,.1);
+  --bereich-karriere: #42bad3; --bereich-fitness: #2ec379; --bereich-wellbeing: #9ca9e8; --bereich-me_time: #c29ce8; --bereich-beziehung: #e591c9;
+  --makro-protein: #2ec28c; --makro-fett: #e694ad; --makro-kohlenhydrate: #b6a0e9;
+  --schlaf-wach: #f2a7be; --schlaf-rem: #c7b6f5; --schlaf-kern: #8ed2f0; --schlaf-tief: #74dcb0;
+}
+.gluht svg [stroke]:not([stroke="none"]), .gluht svg polygon { filter: drop-shadow(0 0 5px color-mix(in srgb, currentColor 0%, rgba(120,205,240,.42))); }
+.wertung.buehne { margin: var(--s-2) 0 var(--s-4); padding: var(--s-5) var(--s-4); }
+.netz-buehne.buehne { margin: var(--s-3) 0 var(--s-4); padding: var(--s-4) var(--s-3) var(--s-4); }
+.regen-karte.buehne { max-width: none; padding: var(--s-5) var(--s-5) var(--s-4); } .regen-karte.buehne svg { max-width: 340px; margin: 0 auto; }
+.schlaf-held.buehne { margin: var(--s-4) 0 var(--s-5); padding: var(--s-5) var(--s-4) var(--s-4); }
+
+/* Karten sind in Hell weiss mit feiner Linie statt grau. */
+.ci-kachel, .bs-start-knopf, .ci-woche, .pf-kachel, .pf-liste, .befund, .pl-plankopf, .kz-karte, .kater-frage, .tag-neu { background: var(--kachel); }
+.kz-essen .kz-karte { background: color-mix(in srgb, var(--makro-fett) 9%, var(--karte)); }
+
+/* Morgen, Mittag und Abend als Himmel, in beiden Modi. Der Text steht auf der dunklen Seite. */
+[data-view="tag"] .bs-start-knopf, #btnMorgenCheckin, #btnAbendroutine, #btnMittagCheckin { --muted: rgba(255,255,255,.82); --text: #fff; --accent-text: #fff; color: #fff; box-shadow: inset 0 0 0 1px rgba(255,255,255,.1); }
+#btnBriefingMorgen, #btnMorgenCheckin { background: radial-gradient(130% 150% at 92% 128%, #ffd08c 0%, #ea8a5c 26%, #8c4a78 54%, #26365f 88%) !important; }
+#btnMittagCheckin { background: radial-gradient(120% 190% at 96% 120%, #a9e6fb 0%, #3f9fc6 34%, #17618a 72%, #124a6c 100%) !important; }
+#btnBriefingAbend, #btnAbendroutine {
+  background: radial-gradient(1.2px 1.2px at 72% 24%, #fff, transparent), radial-gradient(1px 1px at 86% 44%, #fff, transparent), radial-gradient(1.2px 1.2px at 60% 14%, #dfe6ff, transparent), radial-gradient(1px 1px at 93% 18%, #fff, transparent),
+    radial-gradient(130% 150% at 90% 132%, #8a5689 0%, #49326f 34%, #1a1c42 72%, #101430 100%) !important;
+}
+
+/* Vor dem ersten Plan steht ein Foto und keine leere Karte. */
+.pl-foto { display: block; width: calc(100% + 2 * var(--s-5)); height: 210px; margin: calc(-1 * var(--s-5)) calc(-1 * var(--s-5)) var(--s-4); object-fit: cover; object-position: 50% 34%; border-radius: 22px 22px 0 0; }
+#btnSuggest { margin-top: var(--s-3); }
+.fb-tabs button.on { color: var(--fb-akzent); }
+@media (prefers-color-scheme: light) { :root:not([data-theme="dark"]) .fb-tabs button.on { color: #1e7fa8; } }
+:root[data-theme="light"] .fb-tabs button.on { color: #1e7fa8; }

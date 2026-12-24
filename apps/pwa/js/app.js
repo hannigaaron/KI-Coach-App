@@ -83,7 +83,7 @@ import { symbol } from "./symbole.js";
 import { NATIV_PUSH, gesundheitHolen, postfachHolen, pushAbmelden, pushAbo, pushAnmelden, pushLage, pushProbe } from "./push.js";
 import { essensTag, kodierungReparieren, newId, nowTime, store, todayIso } from "./storage.js";
 import { aktiverPlan, bestellteEinheit, einheitAmTag, hatWochentage, planEinheitFuer } from "./vorhaben.js";
-import { REGIONEN, KARTE_DUNKEL, KARTE_HELL, regenerationSvg, muskelkarteSvg } from "./muskelkarte.js";
+import { REGIONEN, KARTE_DUNKEL, regenerationSvg, muskelkarteSvg } from "./muskelkarte.js";
 import { katerFrageDran, katerTage, katerUmschalten, regenAngaben, regenTrainings, regenGefuehlHeute } from "./regeneration-daten.js";
 import { healthEinfangen, healthkitAbgleichen } from "./healthkit.js";
 import { wasserAusAktion } from "./schnellaktion.js";
@@ -1745,7 +1745,7 @@ function renderSchlaf() {
   }
 
   const held = document.createElement("div");
-  held.className = "wertung";
+  held.className = "wertung schlaf-held buehne gluht";
   held.innerHTML = schlafIndexHtml(schlafIndex(w), SCHLAF_FARBE_CSS);
   inhalt.appendChild(held);
 
@@ -1827,7 +1827,7 @@ function renderRegeneration() {
   if (katerFrageDran(store, todayIso())) katerOffen = true;
   $("katerFrage").hidden = !katerOffen;
   $("katerKeiner").textContent = Object.values(katerTage(s, todayIso())).some((n) => n < 3) ? "Fertig" : "Nirgends";
-  $("regenKarte").innerHTML = regenerationSvg(werte, regenFarbton, { farben: hellerModus() ? KARTE_HELL : KARTE_DUNKEL });
+  $("regenKarte").innerHTML = regenerationSvg(werte, regenFarbton, { farben: KARTE_DUNKEL });
   const bekannt = partien.filter((p) => p.stand !== "keine");
   $("regenSub").textContent = bekannt.length
     ? `${bekannt.filter((p) => p.stand === "erholt" || p.stand === "faellig").length} von ${bekannt.length} trainierten Partien sind wieder frisch.`
@@ -1932,6 +1932,7 @@ function renderBereitschaft() {
 
   ring.appendChild(wertungsRing({
     wert: b.wert,
+    farbe: "#96d8f0",
     etikett: "BEREITSCHAFT",
     urteil: b.urteil === "bereit" ? "Gas geben" : b.urteil === "solide" ? "trägt" : "runterfahren",
     groesse: 230,

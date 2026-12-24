@@ -510,6 +510,7 @@ export function planKopfHtml(plan, { woche, naechste, kurz = false }) {
 /** Ohne gespeicherten Plan: was der Plan ist und ein Knopf, der ihn anlegt. */
 export function planEinstiegHtml({ profilText = "" } = {}) {
   return `<div class="pl-plankopf pl-einstieg">
+    <img class="pl-foto" src="img/uebungen/kreuzheben.jpg" alt="" width="960" height="720">
     <p class="pl-ueber">Dein Trainingsplan</p>
     <h3>Ein Plan, der zu deinem Alltag passt</h3>
     <p>Ein paar Angaben, dann steht dein Plan für zwölf Wochen.</p>

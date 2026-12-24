@@ -7283,6 +7283,13 @@ dafür, dass die Übersicht einmal als Erstes aufgeht, danach gilt die eigene Wa
 Band und Ring stehen in Hell und Dunkel auf derselben dunklen Bühne, `.buehne`.
 Auf Weiss wirkten die Farben hart, der Nutzer hat das ausdrücklich abgelehnt.
 
+Zweite Runde, 24. Dezember: der Nutzer fand die Bilder aus den Filmen schöner als
+die App. Grund: sein iPhone zeigt daevo hell, die Filme sind dunkel. Schlafindex,
+Bereitschaft, Balance Netz und Muskelkarte stehen deshalb auch auf der `.buehne`,
+die innen immer die Farben des dunklen Modus setzt, `.gluht` lässt sie leuchten.
+Karten sind in Hell weiss (`--kachel`) statt grau. Briefing und Check-in Kacheln
+tragen Sonnenaufgang, Mittag und Nacht. Vor dem ersten Plan steht ein Foto.
+
 Rezepte: oben eine Zeile "Noch 700 kcal offen.", dann das Foto, darauf Name,
 Minuten, kcal und Protein. Wischen heisst dasselbe wie das Kreuz.
 
