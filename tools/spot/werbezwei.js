@@ -1,5 +1,5 @@
 /* daevo, Anzeige 2: "Keine Zeit?" Der volle Tag ist ein Beispiel. */
-const K = (t) => ["Kalender", t[1], t[0], "#fff", `<span style="color:#d8475c;font-size:19px">6</span>`];
+const K = (t) => ["Kalender", t[1], t[0], "#fff", `<span style="color:#d8475c;font-size:19px">5</span>`];
 format({
   verlauf: "#1b6f96,#2f9cc6 45%,#5fc4e6", grund: "radial-gradient(90% 60% at 50% 38%,#fbfdfe,#e9f0f4)", wasch: ["#a7efd0", "#a9e3fa", "#f7c4d6"], glut: "rgba(40,150,120,.5)", punkt2: "#1e7fa8", schirm: "linear-gradient(180deg,#101b2c,#23406b 55%,#d58a6a)",
   einstieg: ["Keine Zeit", "~für Training?"], einstiegPx: 146,
