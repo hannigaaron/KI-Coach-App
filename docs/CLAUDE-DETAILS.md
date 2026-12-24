@@ -1157,8 +1157,7 @@ Termine weg und meldet `frei` (Swift nicht kompiliert).
 
 Offen, bewusst: ein Konflikt, der erst nach 20 Uhr oder für heute entsteht,
 kommt nur als Bild und im Morgenbriefing, nicht als Mitteilung (dafür bräuchte
-es Fernpush); mehrere Absichten in einem Satz mit Aufgaben ("Aufgabe und
-Essen") läuft weiter über die KI; die Serife in den Alternativen unter
+es Fernpush); die Serife in den Alternativen unter
 "Anderes Gericht" und der Umbruch von "kcal" bei 320 Pixeln; `window.print`
 auf dem iPhone und der ganze Swift Teil sind ungeprüft.
 
@@ -3623,6 +3622,14 @@ Ein Vermerk wie "Mahlzeit korrigiert" steht nur noch da, wenn die Aktion etwas
 bewirkt hat, im Regelweg und beim Modell (`mitVermerk`). Training ohne genannte
 Dauer trägt das Modell nicht mehr mit einer erfundenen Stunde ein. Essen, das
 weiter zurückliegt als vorgestern, wird abgelehnt, statt still auf heute zu landen.
+
+Essen und eine Aufgabe in einem Satz gehen ohne KI, `aufgabeNebenbei` in
+`agent.ts`: "Skyr gegessen und muss noch die Steuer machen" trägt beides ein.
+Vorher gewann das Essen, und die Aufgabe verschwand ohne ein Wort. Erkannt wird
+nur, was sicher eine Aufgabe ist: "muss" oder "will" mit einem Verb aus
+`AUFGABE_VERB`, oder die knappe Form "Zahnarzt anrufen". Sport, Essen, fremde
+Personen und Verneintes bleiben draussen. Folgt auf einen Eintrag eine Frage,
+kommt der Eintrag zuerst und dann die Antwort.
 
 ## Wenn das Netz während einer Antwort abreisst
 

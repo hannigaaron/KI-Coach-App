@@ -205,6 +205,24 @@ test("jedes Anliegen in einem Satz kommt an", async () => {
   assert.equal(store.getDay(HEUTE).meals.length, 1);
 });
 
+test("Essen und eine Aufgabe in einem Satz: beides kommt an", async () => {
+  const offen = () => store.getAufgaben().map((a) => a.text).filter((x) => !["Steuer machen", "Zahnarzt anrufen"].includes(x));
+  for (const [satz, aufgabe] of [
+    ["Ich hab 200 g Skyr gegessen und muss noch die Reels schneiden", "Die Reels schneiden"],
+    ["Oma anrufen und 200 g Skyr gegessen", "Oma anrufen"],
+    ["200 g Skyr gegessen und muss danach noch einkaufen", "Einkaufen"],
+    ["Erinner mich morgen an den Einkauf und ich hatte 200 g Skyr", "Einkauf"],
+  ]) {
+    await sag(satz);
+    assert.deepEqual([essen(), offen()], [["200 g Skyr"], [aufgabe]], satz);
+  }
+  // Wer etwas tut, was keine eigene Aufgabe ist, bekommt keine.
+  for (const satz of ["200 g Skyr gegessen und mein Bruder muss noch die Steuer machen", "200 g Skyr gegessen und danach will ich noch laufen", "200 g Skyr gegessen, soll ich noch was essen?"]) {
+    await sag(satz);
+    assert.deepEqual([essen(), offen()], [["200 g Skyr"], []], satz);
+  }
+});
+
 /* ---------- Der Bezug auf den Satz davor ---------- */
 
 test("lösch das wieder nimmt genau das Letzte zurück", async () => {

@@ -2552,7 +2552,10 @@ $("empfehlungenInhalt").addEventListener("click", (ev) => {
 });
 
 function renderRecommendations() {
-  const recos = recommendations();
+  // Weicht der Schnitt ab, steht das unten bei Anspruch gegen Wirklichkeit.
+  // Dieselbe Aussage stand sonst zweimal auf einer Seite, mit zwei Zahlen.
+  const kcalUnten = widerspruchListe().some((w) => w.thema === "Kalorien");
+  const recos = recommendations().filter((r) => !(kcalUnten && /^Du liegst (über|unter) deinem Ziel/.test(r.titel)));
   const widerspruch = widerspruchListe().map((w) => {
     const z = WIDERSPRUCH_ZIEL[w.thema] || { zeichen: "idee", ton: "var(--brand)" };
     return {

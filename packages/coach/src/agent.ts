@@ -1980,6 +1980,33 @@ async function probe(satz: string, actions: AgentActions): Promise<string | null
   return namen[0] ?? null;
 }
 
+const AUFGABE_VERB = "anrufen|zurueckrufen|schreiben|kaufen|einkaufen|besorgen|abholen|bezahlen|putzen|buchen|schicken|abschicken|wegbringen|holen|waschen|aufraeumen|erledigen|abgeben|ueberweisen|kuendigen|reparieren|vorbereiten|machen|planen|schneiden|bestellen|ausfuellen|beantworten|absagen|giessen|tanken|saugen|packen";
+
+/**
+ * Eine Aufgabe neben einem Eintrag: "Skyr gegessen und muss noch die Steuer
+ * machen". Allein stünde "muss noch die Steuer machen" nirgends, und im
+ * ganzen Satz gewann das Essen: die Aufgabe verschwand ohne ein Wort. Nur
+ * Teile, die sicher eine Aufgabe sind, alles andere bleibt, wie es war.
+ */
+function aufgabeNebenbei(teil: string): string | null {
+  const roh = teil.trim().replace(/[.!]+$/, "");
+  const satz = roh.replace(/^(?:(?:danach|dann|außerdem|noch|und)\s+)+/i, "");
+  const text = foldUmlauts(satz.toLowerCase());
+  if (/^(neue )?(aufgabe|to ?do)\b/.test(text)) return null;
+  if (/\?/.test(teil) || /\d\s*(g|ml|kcal|kg)\b/.test(text)) return null;
+  if (/\b(essen|trinken|trainieren|schlafen|abnehmen|laufen|joggen|sport|training|gym|nicht|kein\w*|haette|wuerde|gestern|wenn|er|sie|wir)\b/.test(text)) return null;
+  const an = /^(?:ach und |und )?erinner\w*\s+mich\s+(?:bitte\s+)?(?:(heute|morgen|übermorgen)\s+)?an\s+(?:den |die |das |meinen? |mein )?(.+)$/i.exec(satz);
+  // Mit Uhrzeit ist es eine Erinnerung, die legt der Regelweg selbst an.
+  if (an && !/\d/.test(an[2]!)) return `Aufgabe: ${an[2]!}${an[1] ? ` bis ${an[1]}` : ""}`;
+  const muss = /^(?:(?:danach|dann|außerdem|nachher|später|gleich|heute|jetzt)\s+)?(?:ich\s+)?(?:muss|will|möchte|sollte)\s+(?:ich\s+)?(?:(?:danach|dann|nachher|später|heute|auch|unbedingt|noch)\s+)*(.+)$/i.exec(satz);
+  const inhalt = muss ? muss[1]! : satz;
+  if (!new RegExp(`\\b(${AUFGABE_VERB})$`).test(foldUmlauts(inhalt.toLowerCase()))) return null;
+  // Ohne "muss" nur die knappe Form "Zahnarzt anrufen", kein ganzer Satz.
+  if (!muss && (satz.split(/\s+/).length > 4 || /\bmachen$/.test(text) || /^(ich|du|soll|kann|lass|bitte|zum|zu|was|wie|wo|wann|wer|pause|musik)\b/.test(text)
+    || (satz === roh && inhalt.split(/\s+/).length < 2))) return null;
+  return `Aufgabe: ${inhalt}`;
+}
+
 /**
  * Mehrere Anliegen in einem Satz: "3 Eier gegessen, 60 Minuten trainiert und
  * 500 ml Wasser". Vorher kam nur das erste an, und die Antwort klang nach
@@ -1994,10 +2021,15 @@ async function anliegen(satz: string, actions: AgentActions): Promise<string[] |
   type Stueck = { art: string; zeit: string | null; text: string };
   const stuecke: Stueck[] = [];
   let vorweg = "";
+  // Die Frage hinter dem Eintrag: "200 g Reis gegessen, soll ich noch was
+  // essen?" Als Ganzes gewann die Frage, und der Reis stand nirgends.
+  const letzter = teile[teile.length - 1]!.text.trim();
+  const frage = /\?\s*$/.test(letzter) && letzter.split(/\s+/).length >= 3 && /^(soll|sollte|kann|darf|muss|reicht|passt|was|wie|wann|welche\w*)\b/i.test(letzter) ? letzter : null;
   for (let i = 0; i < teile.length; i++) {
-    const text = teile[i]!.text.trim();
-    let art = await probe(text, actions);
-    if (urteile[i] && (art === null || EINTRAGEND.has(art) || (art === "tagesstandAbrufen" && urteile[i] === "verneint"))) continue;
+    const nebenbei = aufgabeNebenbei(teile[i]!.text);
+    const text = nebenbei ?? teile[i]!.text.trim();
+    let art = nebenbei ? "aufgabeAnlegen" : await probe(text, actions);
+    if (!nebenbei && urteile[i] && (art === null || EINTRAGEND.has(art) || (art === "tagesstandAbrufen" && urteile[i] === "verneint"))) continue;
     if (art && !NEBEN.has(art)) return null;
     const zeit = art === "mahlzeitErfassen" ? essenszeitAus(text)?.uhrzeit ?? null : null;
     // Vorlesen nur auf eine Frage: "bald Feierabend" löste das Briefing für morgen aus.
@@ -2009,14 +2041,15 @@ async function anliegen(satz: string, actions: AgentActions): Promise<string[] |
       continue;
     }
     const ziel = art === "mahlzeitErfassen" && zeit ? (letztes?.art === art && (letztes.zeit === zeit || !letztes.zeit) ? letztes : undefined)
-      : art === "mahlzeitErfassen" ? [...stuecke].reverse().find((s) => s.art === art) : letztes?.art === art ? letztes : undefined;
+      : art === "mahlzeitErfassen" ? [...stuecke].reverse().find((s) => s.art === art) : letztes?.art === art && art !== "aufgabeAnlegen" ? letztes : undefined;
     if (ziel) { ziel.text += bindung + text; ziel.zeit ??= zeit; } else {
       stuecke.push({ art, zeit, text: vorweg ? `${vorweg} und ${text}` : text });
       vorweg = "";
     }
   }
   if (vorweg && stuecke.length) stuecke[stuecke.length - 1]!.text += ` und ${vorweg}`;
-  if (stuecke.length < 2 || !stuecke.some((s) => EINTRAGEND.has(s.art))) return null;
+  if (frage && stuecke.length === 1 && EINTRAGEND.has(stuecke[0]!.art) && !stuecke[0]!.text.includes("?")) return [stuecke[0]!.text, frage];
+  if (stuecke.length < 2 || !stuecke.some((s) => EINTRAGEND.has(s.art) || s.art === "aufgabeAnlegen")) return null;
   // "Gestern 3 Eier gegessen und 60 Minuten trainiert": der Tag gilt für beides.
   const tagWort = /\b(gestern|vorgestern|heute)\b/i.exec(stuecke[0]!.text)?.[1];
   return stuecke.map((s, i) => (i > 0 && tagWort && EINTRAGEND.has(s.art) && tagZurueckAus(s.text) === null ? `${tagWort} ${s.text}` : s.text));
@@ -2103,6 +2136,9 @@ export async function runOffline(
   }
   try {
     const r = await regelweg(satz, bewacht(actions, satz, grund), false, { nachModellfehler });
+    // "Zahnarzt anrufen" allein, knapp hingeschrieben: eine Aufgabe, kein Rätsel.
+    const aufgabe = r.unverstanden && !einzeln && !/erinner/i.test(satz) ? aufgabeNebenbei(satz) : null;
+    if (aufgabe) return regelweg(aufgabe, actions, false, { nachModellfehler });
     if (!grund || !r.unverstanden) return r;
   } catch (fehler) {
     if (!(fehler instanceof NichtEintragen)) throw fehler;
