@@ -1254,7 +1254,6 @@ export function tagesErinnerungen(day = todayIso()) {
       morningCheckinDone: n.data.checkins.some((c) => c.kind === "morning"),
       eveningReviewDone: n.data.checkins.some((c) => c.kind === "evening"),
       middayCheckinDone: n.data.checkins.some((c) => c.kind === "midday"),
-      middayChallengeDone: n.data.checkins.some((c) => c.kind === "herausforderung"),
       offeneAufgaben: store.getAufgaben().filter((a) => !a.erledigt).length,
       offeneEinkaeufe: (liste?.items || []).filter((i) => i.stand === "offen").length,
       standardHinweis: offen ? { id: offen.standard.id, frage: standardFrage(offen) } : null,
@@ -2292,30 +2291,6 @@ export async function kopfSortieren(text) {
 export function kopfLetzter(jetzt = Date.now()) {
   const k = store.getSettings().kopfLetzt;
   return k?.ergebnis && jetzt - Number(k.am) < 86_400_000 ? k.ergebnis : null;
-}
-
-/**
- * Die grösste Herausforderung des Tages festhalten.
- *
- * Getrennt vom Check-in gespeichert, damit die Frage am Nachmittag nicht noch
- * einmal kommt, und zusätzlich im Gedächtnis, weil sich über Wochen daran
- * zeigt, woran es immer wieder hängt.
- */
-export function herausforderungSpeichern(text) {
-  const sauber = String(text || "").trim();
-  if (sauber.length < 3) return false;
-  const day = todayIso();
-  store.addCheckin(day, {
-    kind: "herausforderung",
-    at: nowTime(),
-    note: sauber,
-    energy: null, sleepQuality: null, mood: null,
-  });
-  brain.add({
-    text: `Herausforderung am ${day}: ${sauber}`,
-    art: "ereignis", wichtigkeit: 3, schlagworte: ["herausforderung"], quelle: "nutzer",
-  });
-  return true;
 }
 
 /**
@@ -3897,7 +3872,7 @@ export function buildActions({ onChange, anhaenge = [], anbieter = provider() } 
         if (!gueltig.length) return `${NICHT_GESPEICHERT} Welche Beschwerden? Etwa Krämpfe, Müdigkeit oder Kopfschmerz.`;
         for (const x of gueltig) if (!(d.symptome?.[datum] || []).includes(x)) d = symptomUmschalten(d, datum, x);
       } else if (!d.an) {
-        return "Die Zyklus Funktion ist aus. Sie steht im Menü unter Training, Zyklus, oder sag mir den ersten Tag deiner letzten Periode.";
+        return "Die Zyklus Funktion ist aus. Sie steht im Menü unter Alltag, Zyklus, oder sag mir den ersten Tag deiner letzten Periode.";
       }
       if (aktion !== "abrufen") {
         store.setSettings({ ...store.getSettings(), zyklus: { ...d, an: true } });
@@ -5072,7 +5047,7 @@ export function buildActions({ onChange, anhaenge = [], anbieter = provider() } 
       const gleich = (a, b) => foldUmlauts(String(a).toLowerCase()) === foldUmlauts(String(b).toLowerCase());
       const speichern = (neu) => { store.setSettings({ ...store.getSettings(), supplements: neu }); changed(); };
       if (aktion === "anzeigen") {
-        if (!liste.length) return "Du hast noch keine Supplements eingetragen. Sag mir, was du nimmst, wie viel und wann, oder trag es unter Menü, Alltag, Supplements ein.";
+        if (!liste.length) return "Du hast noch keine Supplements eingetragen. Sag mir, was du nimmst, wie viel und wann, oder trag es im Profil unter Benachrichtigungen, Supplements ein.";
         return `Deine Supplements:\n${supplementsNachZeit(liste).map((g) => `- ${g.zeit}: ${g.eintraege.map((e) => `${supplementText(e)}${e.erinnern ? "" : " (ohne Erinnerung)"}`).join(", ")}`).join("\n")}`;
       }
       if (!name) return `${NICHT_GESPEICHERT} Welches Supplement?`;
@@ -5696,7 +5671,6 @@ export function recommendations() {
       zeichen: "schild", ton: "var(--warn)",
       aktionen: [
         { text: "Standard anpassen", frage: `${status.standard.text.replace(/[.\s]+$/, "")}. Wie soll der Standard künftig lauten, damit er hält?`, platzhalter: "z. B. an 5 von 7 Tagen" },
-        { text: "Alle Standards", ansicht: "standards" },
       ],
     });
     break;

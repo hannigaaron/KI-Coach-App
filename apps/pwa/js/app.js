@@ -5,7 +5,7 @@ import {
   BEREICHE, BEREICH_NAME, CHECKIN_BOEGEN, CHECKIN_MITTE, STANDARD_ZIELE, WOCHENTAGE,
   MAHLZEITEN, bogenAmTag, bogenFuer, eintragAus100g, energyBreakdown, hatAngebot, mengeLesen,
   ORDNER, eigeneEinheitAnlegen, eigeneEinheitEntfernen, einheitGrammSetzen, einheitenFuer, packungGramm, mengeInEinheitLesen, mengeInEinheitSetzen, mengeSetzen, nachOrdnern, naehrwerteFuer, offeneMahlzeiten, portionsVorschlag, skalierbar,
-  impulseFuerTag, naechsterPunkt, planFuer, saubereUrl, uhrzeit, undListe, weckwortGehoert, weightTrend,
+  impulseFuerTag, naechsterPunkt, planFuer, saubereUrl, uhrzeit, undListe, weightTrend,
   belastung,
   belastungKurz,
   regeneration, regenFarbton, regenSatz, schlafwert, schlafZiel, PHASEN_SPANNE, schlafIndex, koerperlage, essensUhrzeiten, tagesrandFuer,
@@ -44,7 +44,7 @@ import { healthDateiLesen, healthSchreiben, kurzbefehlSchreiben, schreibBericht 
 import {
   ablaufFuer, ask, aufgabeAnlegenEingestuft, aufgabeLoeschen, aufgabeUmstufen, aufgabeVerschieben, aufgabenPlan,
   balanceFuer, balanceRat, briefing,
-  buildActions, begruessung, dayNumbers, einkaufslisteText, ensureStandards, kalenderNotizAufraeumen, aufgabenAufraeumen, herausforderungSpeichern,
+  buildActions, begruessung, dayNumbers, einkaufslisteText, ensureStandards, kalenderNotizAufraeumen, aufgabenAufraeumen,
   aktuelleLage, frischesGespraech, gegesseneArten, gespraechBegonnen, gespraecheMitInhalt, gespraechLoeschen, gespraechNachziehen,
   gespraechOeffnen, gespraecheSuchen,
   aufgabenPlanText, eigeneUebungAnleitung, eigeneUebungQuelle, energieCheck, kopfSortieren, kopfLetzter, musterBefunde, mittagscheck, mittagscheckText, musterUebersicht,
@@ -322,7 +322,6 @@ $("anhangMenue").addEventListener("click", (event) => {
   // Die beiden Betriebsarten haben ihre eigenen Knöpfe, die erst beim Laufen
   // sichtbar werden. Das Menü stößt sie nur an.
   if (button.dataset.anhang === "dump") $("btnDump").click();
-  if (button.dataset.anhang === "weckwort") $("btnWeckwort").click();
 });
 for (const id of ["dateiWahl", "kameraWahl"]) {
   $(id).addEventListener("change", async (event) => {
@@ -664,7 +663,6 @@ let dumpListener = null;
 
 /** Nach einer Antwort weiter zuhören, aber nur, solange das Gespräch zu sehen ist. */
 function freihandWeiter() {
-  if (weckwortLaeuft) { weckwortWeiterhoeren(); return; }
   if (options.handsFree && !document.hidden && !$("assistant").hidden && !mikrofonOffen()) startListening();
 }
 
@@ -674,7 +672,6 @@ function vorlesenAus() {
   if (busy || listener?.active) return;
   orb.setState("idle");
   setStatus("bereit");
-  if (weckwortLaeuft) weckwortWeiterhoeren();
 }
 
 async function dumpFertig(text) {
@@ -765,168 +762,7 @@ $("btnDump").addEventListener("click", () => {
   toast("Red alles raus. Ich sortiere danach.");
 });
 
-/* ---------- Weckwort ---------- */
-
-/**
- * "Hey daevo" im Dauerbetrieb.
- *
- * Das Mikrofon läuft, und erst das Weckwort macht aus einem Satz im Raum eine
- * Frage an die App. Gedacht für die Momente, in denen das Handy daneben liegt
- * und die Hände beschäftigt sind: Kochen, Auto, zwischen zwei Sätzen im
- * Training.
- *
- * Auf dem iPhone geht das nur, solange die App offen und der Bildschirm an
- * ist. iOS lässt keine fremde App im Hintergrund das Mikrofon abhören, und
- * daran ändert auch eine gekaufte Weckworterkennung nichts.
- */
-let weckwortLaeuft = false;
-let weckwortTimer = 0;
-/** Wurde das Weckwort gehört und die Frage fehlt noch. */
-let warteAufFrage = false;
-
-/**
- * Nach dieser Zeit ohne Ansprache geht das Mikrofon aus.
- *
- * Dauerhaft zuzuhören zieht Akku. Ein Modus, der den Akku leert, wird einmal
- * ausprobiert und danach nie wieder eingeschaltet.
- */
-const WECKWORT_AUS_NACH_MS = 10 * 60 * 1000;
-
-/**
- * Warum das Zuhören hier gerade nicht geht, in einem Satz.
- *
- * Vorher stand da ein Satz für jeden Fall. Wenn der Knopf nichts tut, ist
- * das die falsche Antwort: der Nutzer probiert es fünfmal und hält die App
- * für kaputt. Geprüft wird deshalb einzeln, und genannt wird, was fehlt.
- */
-function weckwortHindernis() {
-  if (!listener?.supported) {
-    if (istNativ()) {
-      return "Die iPhone App hat noch keine Spracherkennung. Bis sie kommt, tippst du oder nutzt die Diktiertaste der Tastatur.";
-    }
-    const standalone = globalThis.matchMedia?.("(display-mode: standalone)")?.matches
-      || globalThis.navigator?.standalone;
-    if (standalone) {
-      return "Dieses iPhone gibt der installierten App keine Spracherkennung. "
-        + "Nutz den Siri Kurzbefehl im Profil, oder öffne daevo in Safari.";
-    }
-    return "Dieser Browser kann keine Spracherkennung. In Safari und Chrome geht sie, in Firefox nicht.";
-  }
-  if (!globalThis.isSecureContext) {
-    return "Ohne https gibt der Browser kein Mikrofon frei.";
-  }
-  if (!navigator.mediaDevices?.getUserMedia) {
-    return "Dieser Browser gibt kein Mikrofon frei.";
-  }
-  return "";
-}
-
-function weckwortStarten() {
-  const hindernis = weckwortHindernis();
-  if (hindernis) {
-    toast(hindernis, 6000);
-    return;
-  }
-  weckwortLaeuft = true;
-  warteAufFrage = false;
-  listener.handsFree = true;
-  listener.dauerhaft = true;
-  chatVorher = "";
-  stopSpeaking();
-  listener.start();
-  weckwortFristSetzen();
-  $("btnWeckwort")?.setAttribute("aria-pressed", "true");
-  setStatus("wartet auf Hey daevo");
-  toast("Sag Hey daevo, dann deine Frage.");
-}
-
-function weckwortStoppen(grund = "") {
-  weckwortLaeuft = false;
-  warteAufFrage = false;
-  clearTimeout(weckwortTimer);
-  listener.handsFree = false;
-  listener.dauerhaft = false;
-  // Abbrechen und nicht anhalten: was im Raum mitgehört wurde, ging sonst beim
-  // Ausschalten als Nachricht an den Coach.
-  if (listener.active) { listener.abbrechen(); $("chatInput").value = ""; }
-  $("btnWeckwort")?.setAttribute("aria-pressed", "false");
-  setStatus("bereit");
-  if (grund) toast(grund);
-}
-
-/**
- * Nach einem verworfenen Satz wieder zuhören.
- *
- * Der Listener startet von selbst nur neu, wenn nichts verstanden wurde. Ein
- * Satz, der nicht an die App gerichtet war, ist für ihn aber ein Ergebnis,
- * und danach stünde das Mikrofon still. Genau so ist der Weckwortmodus beim
- * ersten Versuch nach einem Nebensatz verstummt.
- *
- * Die kleine Verzögerung ist nötig, weil die Erkennung im selben Moment noch
- * abgeräumt wird und einen sofortigen Start ablehnt.
- */
-function weckwortWeiterhoeren() {
-  if (!weckwortLaeuft) return;
-  setTimeout(() => {
-    if (weckwortLaeuft && !listener.active) listener.start();
-  }, 400);
-}
-
-function weckwortFristSetzen() {
-  clearTimeout(weckwortTimer);
-  weckwortTimer = setTimeout(
-    () => weckwortStoppen("Zehn Minuten nichts gehört, Mikrofon aus. Spart Akku."),
-    WECKWORT_AUS_NACH_MS,
-  );
-}
-
-/**
- * Ein Stück erkannter Text im Weckwortmodus.
- *
- * Drei Fälle: das Weckwort mit Frage geht sofort raus, das Weckwort ohne
- * Frage lässt die App auf den nächsten Satz warten, und alles andere wird
- * verworfen. Ohne den mittleren Fall bricht jeder ab, der nach der Anrede
- * kurz überlegt.
- */
-function weckwortPruefen(text) {
-  weckwortFristSetzen();
-
-  if (warteAufFrage) {
-    warteAufFrage = false;
-    const frage = text.trim();
-    if (frage) { $("chatInput").value = ""; send(frage); return; }
-    setStatus("wartet auf Hey daevo");
-    weckwortWeiterhoeren();
-    return;
-  }
-
-  const ruf = weckwortGehoert(text);
-  if (!ruf.erkannt) {
-    // Nicht an die App gerichtet. Das Feld leeren, sonst steht das
-    // Mitgehörte im Eingabefeld und wandert in die nächste Nachricht.
-    $("chatInput").value = "";
-    weckwortWeiterhoeren();
-    return;
-  }
-
-  if (ruf.frage) {
-    $("chatInput").value = "";
-    send(ruf.frage);
-    return;
-  }
-
-  // Nur der Name. Der nächste Satz ist die Frage.
-  warteAufFrage = true;
-  $("chatInput").value = "";
-  setStatus("ja, ich höre");
-  orb.setState("listening");
-  weckwortWeiterhoeren();
-}
-
 function startListening() {
-  // Wer aufs Mikrofon tippt, will direkt reden und nicht erst eine Anrede
-  // sagen. Beides gleichzeitig wäre ein Mikrofon mit zwei Bedeutungen.
-  if (weckwortLaeuft) weckwortStoppen();
   if (!listener?.supported) {
     toast("Dieser Browser kann keine Spracherkennung. Nutze Safari oder Chrome.");
     return;
@@ -951,7 +787,7 @@ const mitVorher = (text) => (chatVorher ? `${chatVorher} ${text}`.trim() : text)
 
 /** Hält das Diktat im Gespräch an. Der Text bleibt zum Korrigieren im Feld. */
 async function chatDiktatAnhalten({ fokus = false } = {}) {
-  if (!listener?.active || weckwortLaeuft) return;
+  if (!listener?.active) return;
   const text = mitVorher(await listener.beenden());
   const feld = $("chatInput");
   feld.value = text;
@@ -964,7 +800,7 @@ function setupAssistant() {
   orb = new Orb($("orb"));
   listener = new Listener({
     // Diktieren endet nur auf Senden, Stopp oder einen Tipp auf den Kreis,
-    // nie durch eine Sprechpause. Freihand und Weckwort schalten das über
+    // nie durch eine Sprechpause. Freihand schaltet das über
     // `handsFree` selbst wieder auf das Ende durch Stille.
     bisStopp: true,
     onPartial: (teil) => {
@@ -976,9 +812,6 @@ function setupAssistant() {
     },
     onFinal: (teil, grund) => {
       const text = mitVorher(teil);
-      // Im Weckwortmodus ist nicht alles Gesagte an daevo gerichtet. Erst das
-      // Weckwort macht aus einem Satz im Raum eine Frage an die App.
-      if (weckwortLaeuft) { weckwortPruefen(text); return; }
       // Ein Fehler oder die Obergrenze ist kein Senden. Der halbe Satz bleibt stehen.
       if ((grund === "fehler" || grund === "zeit") && !listener.handsFree) { $("chatInput").value = text; return; }
       send(text);
@@ -986,45 +819,30 @@ function setupAssistant() {
     onLevel: (level) => { orb.setLevel(level); welle.pegel = level; },
     onState: (state, detail) => {
       $("btnMic").setAttribute("aria-pressed", state === "listening" ? "true" : "false");
-      diktatAnzeige(state === "listening" && listener.ohneStille && !weckwortLaeuft);
+      diktatAnzeige(state === "listening" && listener.ohneStille);
       if (state === "listening") {
         // Spürbar, dass das Mikrofon offen ist, auch wer nicht hinsieht.
-        // Nicht im Weckwortmodus und nicht beim Neustart im Freihandbetrieb:
+        // Nicht beim Neustart im Freihandbetrieb:
         // dort startet das Mikrofon nach jedem Satz neu, und ein Summen nach
         // jedem Satz im Raum wäre Lärm.
-        if (!weckwortLaeuft && !listener.handsFree) spueren("leicht");
+        if (!listener.handsFree) spueren("leicht");
         orb.setState("listening");
-        // Im Weckwortmodus heisst zuhören etwas anderes als beim Diktieren:
-        // dort wartet die App auf die Anrede, hier auf den Satz. Ohne den
-        // Unterschied stünde "tipp auf Fertig" da, während niemand tippen soll.
-        if (weckwortLaeuft) {
-          setStatus(warteAufFrage ? "ja, ich höre" : "wartet auf Hey daevo");
-          $("orbHint").textContent = warteAufFrage
-            ? "Sag jetzt, was du willst."
-            : "Sag Hey daevo, dann deine Frage.";
-        } else {
-          setStatus(detail === "startet" ? "Mikrofon startet" : "hört zu");
-          // Die Erklärung nur beim allerersten Diktat. Danach weiss man es,
-          // und ein Satz, der jedes Mal dasteht, wird zur Tapete.
-          $("orbHint").textContent = diktatErstesMal()
-            ? "Sprich in Ruhe, Pausen sind in Ordnung. Senden schickt ab, das Viereck hält an zum Bearbeiten."
-            : "";
-        }
+        setStatus(detail === "startet" ? "Mikrofon startet" : "hört zu");
+        // Die Erklärung nur beim allerersten Diktat. Danach weiss man es,
+        // und ein Satz, der jedes Mal dasteht, wird zur Tapete.
+        $("orbHint").textContent = diktatErstesMal()
+          ? "Sprich in Ruhe, Pausen sind in Ordnung. Senden schickt ab, das Viereck hält an zum Bearbeiten."
+          : "";
         $("btnMic").classList.add("hoert");
       }
       else if (state === "error") {
         toast(`Mikrofon: ${detail}`, 5000);
-        // Im Weckwortmodus muss der Knopf zurückspringen. Ein gedrückter
-        // Knopf über einem toten Mikrofon ist eine Lüge, und der Nutzer
-        // redet weiter gegen eine App, die nicht zuhört.
-        if (weckwortLaeuft) weckwortStoppen("");
         orb.setState("idle"); setStatus("bereit");
         $("btnMic").classList.remove("hoert");
         begruessungZeigen();
       }
       else {
         $("btnMic").classList.remove("hoert");
-        if (weckwortLaeuft) return;
         begruessungZeigen();
         if (!busy) { orb.setState("idle"); setStatus("bereit"); }
       }
@@ -1188,7 +1006,6 @@ function showView(name) {
   if (name === "schlaf") renderSchlaf();
   if (name === "zyklus") zyklus.zeichnen();
   if (name === "bericht") { berichtZeitraumFuellen(); renderBericht(); }
-  if (name === "standards") { renderStandards(); zeigeAngebot("standardsAngebot"); }
   if (name === "gespraeche") renderGespraeche();
   if (name === "wochencheck") wcStart();
   if (name === "empfehlungen") { renderRecommendations(); zeigeAngebot("empfehlungenAngebot"); }
@@ -1242,7 +1059,6 @@ function refreshAll() {
     document.querySelector(".bs-wahl")?.classList.toggle("abends", new Date().getHours() >= 17);
   }
   if (name === "balance") renderBalance();
-  if (name === "standards") { renderStandards(); zeigeAngebot("standardsAngebot"); }
 }
 
 /**
@@ -1320,7 +1136,7 @@ function renderTagWertung() {
 
   // Jede Kennzahl führt dorthin, wo man sie ändern kann. Eine Zahl ohne Weg
   // zur Handlung ist nur eine Zahl.
-  const ZIEL = { Balance: "balance", Aufgaben: "tag", Standards: "standards", Ernährung: "essen" };
+  const ZIEL = { Balance: "balance", Aufgaben: "tag", Ernährung: "essen" };
 
   const metriken = $("tagMetriken");
   metriken.innerHTML = "";
@@ -2701,36 +2517,6 @@ function renderEinkauf() {
   }).join("");
 }
 
-/* ---------- Mindeststandards ---------- */
-
-function renderStandards() {
-  const status = standardsUebersicht();
-  const el = $("standardList");
-  if (status.length === 0) {
-    el.innerHTML = `<li><div class="li-main"><div class="li-sub">Noch keine Standards. Setz dir unten einen.</div></div></li>`;
-    return;
-  }
-  el.innerHTML = status.map((s) => {
-    const prozent = Math.round(s.quote * 100);
-    const klasse = prozent >= 80 ? "" : prozent >= 40 ? "schwach" : "rot";
-    const messbar = ["protein", "wasser", "schritte", "erfassen"].includes(s.standard.kind);
-    return `<li class="std-eintrag ${klasse || "gut"}">
-      <div class="li-main">
-        <div class="li-title">${escapeHtml(s.standard.text)}</div>
-        <div class="li-sub">${escapeHtml(s.zahlen)}</div>
-      </div>
-      <div class="li-side ek-knoepfe">
-        ${messbar ? "" : `<button class="ghost" data-std-ok="${s.standard.id}">${s.aktuell ? "Gehalten" : "Heute ok"}</button>`}
-        <button class="aufgabe-knopf" data-std-del="${s.standard.id}" title="Entfernen" aria-label="Standard entfernen"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg></button>
-      </div>
-      <div class="std-quote">
-        <div class="std-bar"><i class="${klasse}" style="width:${prozent}%"></i></div>
-        <span class="std-zahl">${prozent} %</span>
-      </div>
-    </li>`;
-  }).join("");
-}
-
 // Wohin ein Befund aus der Auswertung führt, nach seinem Thema.
 const WIDERSPRUCH_ZIEL = {
   Protein: { zeichen: "flamme", ton: "var(--makro-protein)", ansicht: "heute", text: "Heute ansehen" },
@@ -4067,7 +3853,7 @@ var widgetBeimStart = widgetAbholen();
 $("composer").addEventListener("submit", (event) => {
   event.preventDefault();
   // Senden beim Diktieren: anhalten und abschicken, was verstanden wurde.
-  if (listener?.active && listener.ohneStille && !weckwortLaeuft) {
+  if (listener?.active && listener.ohneStille) {
     spueren("leicht");
     listener.stop();
     return;
@@ -4146,16 +3932,11 @@ $("btnDiktatStopp").addEventListener("click", () => {
 });
 // Wer zu tippen anfängt, hört nicht mehr zu.
 $("chatInput").addEventListener("focus", () => { if (orb?.state === "speaking") vorlesenAus(); });
-// Im Hintergrund hört daevo nicht zu, auch nicht auf das Weckwort.
+// Im Hintergrund hört daevo nicht zu.
 document.addEventListener("visibilitychange", () => {
   if (!document.hidden) return;
-  if (weckwortLaeuft) weckwortStoppen();
-  else chatDiktatAnhalten();
+  chatDiktatAnhalten();
   aufnahmenAnhalten(listener);
-});
-$("btnWeckwort").addEventListener("click", () => {
-  if (weckwortLaeuft) weckwortStoppen("Weckwort aus");
-  else weckwortStarten();
 });
 $("orb").addEventListener("click", startListening);
 
@@ -4949,7 +4730,6 @@ function diktatInFeld(feldId, { trenner = " ", onStand = () => {}, onPegel = () 
     start() {
       if (steuerung.hoert) return;
       if (!listener?.supported) { onStand("fehler", "Dieser Browser kann nicht diktieren. Tipp es ein."); return; }
-      if (weckwortLaeuft) weckwortStoppen();
       vorlesenAus();
       gewollt = false;
       const vorher = feld.value.trim();
@@ -5196,45 +4976,6 @@ document.addEventListener("click", (event) => {
 });
 stufenZeichnen();
 
-$("btnCheckin").addEventListener("click", async () => {
-  const aktionen = buildActions({ onChange: refreshAll });
-  await aktionen.checkinSpeichern({
-    energie: Number($("energy").value) || undefined,
-    schlaf: Number($("sleepQ").value) || undefined,
-    stimmung: Number($("mood").value) || undefined,
-    notiz: $("checkNote").value.trim() || "Check-in ohne Notiz",
-  });
-  $("checkNote").value = "";
-  renderCheckins();
-  // Der eben gespeicherte ist der letzte des Tages. Seine Uhrzeit ist der
-  // Schlüssel, unter dem die Antwort von daevo danach im Tagebuch steht.
-  const tag = todayIso();
-  const at = (store.getDay(tag).checkins || []).filter((c) => c.kind !== "herausforderung").pop()?.at;
-  const knopf = $("btnCheckin");
-  const feld = $("ciAuswertung");
-  knopf.disabled = true;
-  knopf.textContent = "daevo liest";
-  feld.hidden = false;
-  feld.className = "feedback";
-  feld.textContent = "Gespeichert. Ich schaue mir das an.";
-  try {
-    const r = await aktionen.tagesCheckinKarte({ tag, at });
-    if (r) {
-      feld.className = "ck-feld";
-      feld.innerHTML = karteHtml(r.karte);
-      store.checkinTagAntwortSetzen(tag, at, r.text, r.karte);
-    } else {
-      feld.textContent = "Gespeichert. Eine Antwort von daevo gibt es mit KI, dein Eintrag steht im Tagebuch.";
-    }
-  } catch (error) {
-    feld.textContent = `Gespeichert. Die Antwort hat nicht geklappt: ${error.message}`;
-  } finally {
-    knopf.disabled = false;
-    knopf.textContent = "Check-in speichern";
-    renderCheckins();
-  }
-});
-
 $("gewichtZeitraum").addEventListener("click", (event) => {
   const knopf = event.target.closest("[data-tage]");
   if (!knopf) return;
@@ -5467,10 +5208,6 @@ function renderTag() {
     ? "Heute schon beantwortet. Du kannst es überschreiben, wenn sich etwas geändert hat."
     : "Nach dem Mittagessen. Drei Zahlen, danach sage ich dir, ob es am Essen lag.";
 
-  const herausGemacht = heute.data.checkins.find((c) => c.kind === "herausforderung");
-  $("herausHinweis").textContent = herausGemacht
-    ? `Heute schon beantwortet: ${herausGemacht.note}`
-    : "Die Antwort geht an den Coach, der darauf eingeht.";
 }
 
 /**
@@ -5918,14 +5655,16 @@ function tauschOeffnen(knopf, tag) {
 /**
  * "Anpassen" auf einer Karte. Essen und Fokus ändern sich direkt im
  * Briefing, die Präsentation hält so lange an. Der Rest gehört auf seine
- * Seite: Termine in den Kalender, Aufgaben auf Dein Tag, Standards zu den
- * Standards. Dorthin schliesst die Präsentation.
+ * Seite: Termine in den Kalender, Aufgaben auf Dein Tag, Standards ins
+ * Gespräch. Dorthin schliesst die Präsentation.
  */
 function briefingAnpassen(art, zeile, steuerung) {
   if (art === "todoist") { todoistOeffnen(); return; }
   if (art === "essen" && zeile) { steuerung.anhalten(true); bsaOeffnen(zeile); return; }
   if (art === "fokus") { steuerung.anhalten(true); bsfOeffnen(); return; }
-  const ziel = { tag: "kalender", achtung: "kalender", tun: "tag", untergrenze: "standards", rueckblick: "heute" }[art];
+  // Standards ändert man im Gespräch, eine eigene Seite gibt es nicht mehr.
+  if (art === "untergrenze") { showView("assistant"); $("chatInput").value = "Ändere meinen Standard: "; $("chatInput").focus(); return "schliessen"; }
+  const ziel = { tag: "kalender", achtung: "kalender", tun: "tag", rueckblick: "heute" }[art];
   if (!ziel) return;
   if (ziel === "heute") heuteTag = todayIso();
   showView(ziel);
@@ -6165,16 +5904,6 @@ $("btnMittagAlternative").addEventListener("click", async () => {
   } finally {
     button.disabled = false;
   }
-});
-
-$("btnHeraus").addEventListener("click", async () => {
-  const text = $("herausText").value.trim();
-  if (text.length < 3) { toast("Schreib einen Satz."); return; }
-  $("herausText").value = "";
-  herausforderungSpeichern(text);
-  renderTag();
-  showView("assistant");
-  await send(`Meine größte Herausforderung heute: ${text}. Was würdest du dagegen machen?`);
 });
 
 /* ---------- Kalender ---------- */
@@ -6753,40 +6482,6 @@ $("einkaufList").addEventListener("click", async (event) => {
     }
   }
   renderEinkauf();
-});
-
-$("btnStdAdd").addEventListener("click", () => {
-  const text = $("stdText").value.trim();
-  if (text.length < 8) { toast("Schreib den Standard als ganzen Satz."); return; }
-  const standards = ensureStandards();
-  standards.push({
-    id: `std_${newId().slice(0, 8)}`,
-    kind: "frei",
-    text,
-    kadenz: $("stdKadenz").value,
-    ziel: Math.max(1, Number($("stdZiel").value) || 1),
-    aktiv: true,
-    seit: todayIso(),
-  });
-  store.setStandards(standards.slice(0, 8));
-  $("stdText").value = "";
-  renderStandards();
-  toast("Standard steht");
-});
-
-$("standardList").addEventListener("click", (event) => {
-  const ok = event.target.closest("[data-std-ok]");
-  if (ok) {
-    store.setStandardConfirmed(day, ok.dataset.stdOk, true);
-    renderStandards();
-    toast("Eingetragen");
-    return;
-  }
-  const del = event.target.closest("[data-std-del]");
-  if (del) {
-    store.setStandards(store.getStandards().filter((s) => s.id !== del.dataset.stdDel));
-    renderStandards();
-  }
 });
 
 $("memSearch").addEventListener("input", renderMemories);

@@ -3109,7 +3109,8 @@ async function regelweg(
   }
 
   if (pattern("mindeststandard", "standard", "untergrenze", "dranbleiben", "durchgezogen", "vorgenommen").test(text)) {
-    return { text: await actions.standardsAbrufen(), ausgeführt, source: "offline" };
+    // Die Kennungen sind für das Modell, nicht zum Lesen.
+    return { text: (await actions.standardsAbrufen()).replace(/^(\s*-\s*)\[[^\]]+\]\s*/gm, "$1"), ausgeführt, source: "offline" };
   }
 
   // Die Frage nach dem Rest des Tages ist eine andere als die nach einer

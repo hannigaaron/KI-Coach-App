@@ -7277,3 +7277,26 @@ Auf Weiss wirkten die Farben hart, der Nutzer hat das ausdrücklich abgelehnt.
 
 Rezepte: oben eine Zeile "Noch 700 kcal offen.", dann das Foto, darauf Name,
 Minuten, kcal und Protein. Wischen heisst dasselbe wie das Kreuz.
+
+## Der Umbau auf Kernthemen
+
+Dezember 2026, vom Nutzer freigegeben. Das Menü hatte rund 20 Punkte, jetzt sind
+es vierzehn samt Assistent und Profil. **Bleiben müssen laut Nutzer: das Familienbuch in daevo, die
+Einkaufsliste als eigener Punkt und die Einführung mit 16 Schritten**, weil sie
+professionell und individuell wirkt.
+
+- Weg: das Weckwort "Hey daevo" (Freihand im Profil bleibt), "Größte
+  Herausforderung" samt Erinnerung um 14:30, der freie Check-in "Wie geht's dir
+  gerade?" (Morgen, Mittag, Abendroutine und Wochenbogen bleiben), die Seite
+  Mindeststandards.
+- Mindeststandards leben im Gespräch: `standards_abrufen`, `standard_setzen`,
+  `standard_bestaetigen`. Der Knopf im Briefing öffnet den Chat mit "Ändere
+  meinen Standard: ". Die Daten liegen unverändert im Speicher.
+- Ein Menüpunkt für zwei Seiten, oben mit Reitern (`.seiten-reiter`, `data-go`):
+  Schlaf und Erholung (`schlaf`, `bereitschaft`), Bericht und Auswertung
+  (`bericht`, `empfehlungen`). Die Kachel Training öffnet direkt den Plan.
+- To-dos: "Nur der nächste Schritt" auf Dein Tag. Supplements: im Profil unter
+  Benachrichtigungen bei den Erinnerungen. Zyklus steht unter Alltag.
+
+Ältere Abschnitte hier beschreiben das Weckwort und die Seite Mindeststandards
+noch, sie gelten nicht mehr.

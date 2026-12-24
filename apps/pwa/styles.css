@@ -362,24 +362,6 @@ body { padding-top: env(safe-area-inset-top); }
 .ek-knoepfe { flex-shrink: 0; }
 .ek-knoepfe button { padding: 6px 10px; font-size: 12.5px; font-weight: 500; white-space: nowrap; }
 
-/* Mindeststandards */
-.std-quote {
-  display: flex; align-items: center; gap: 8px; margin-top: 6px;
-}
-/* Eine Karte je Standard: Streifen links in der Farbe des Stands, die Leiste
-   über die ganze Breite, damit alle gleich lang sind und die Prozent an
-   derselben Stelle stehen. */
-#standardList li.std-eintrag { --stand: var(--makro-protein); flex-wrap: wrap; box-shadow: inset 3px 0 0 var(--stand), var(--haarlinie), var(--glanz), var(--tief-karte); }
-#standardList li.std-eintrag.schwach { --stand: var(--warn); }
-#standardList li.std-eintrag.rot { --stand: var(--bad); }
-.std-eintrag .li-main { flex: 1 1 0; }
-.std-eintrag .std-quote { flex: 1 0 100%; margin-top: 2px; }
-#standardList .std-eintrag .aufgabe-knopf { color: var(--muted); min-width: 44px; min-height: 44px; }
-.std-bar { flex: 1; height: 6px; border-radius: 3px; background: var(--border); overflow: hidden; }
-.std-bar i { display: block; height: 100%; background: var(--accent); }
-.std-bar i.schwach { background: var(--warn); }
-.std-bar i.rot { background: var(--bad); }
-.std-zahl { font-size: 12px; color: var(--muted); width: 3.4em; text-align: right; font-variant-numeric: tabular-nums; }
 
 /* Onboarding */
 /* Spalte, nicht Zeile. Der Einstieg über eine Sicherung steht unter dem
@@ -1953,23 +1935,6 @@ button:disabled { opacity: 0.45; transform: none; }
   margin-bottom: var(--s-3);
 }
 
-/* Der Weckwortknopf neben dem Mikrofon. Beschriftet statt bebildert: ein
-   Symbol für "hört auf ein Wort" gibt es nicht, und ein erfundenes muss man
-   erklären. Im eingeschalteten Zustand trägt er die Markenfarbe, damit auf
-   einen Blick klar ist, dass das Mikrofon läuft. */
-.icon-btn.weckwort {
-  width: auto;
-  padding: 0 var(--s-3);
-  font-size: var(--t-xs);
-  font-weight: 600;
-  letter-spacing: 0.02em;
-  color: var(--muted);
-}
-.icon-btn.weckwort[aria-pressed="true"] {
-  color: var(--bg);
-  background: var(--accent);
-}
-
 /* ---------- Der Mahlzeit Editor ---------- */
 
 /*
@@ -2865,8 +2830,6 @@ h1,
   content: ""; position: absolute; top: 3px; left: 3px; width: 18px; height: 18px; border-radius: 50%;
   background: #fff; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.35); transition: transform 0.2s cubic-bezier(0.2, 0.8, 0.2, 1);
 }
-#assistant:has(#btnWeckwort[aria-pressed="true"]) .schalter { background: var(--stark); }
-#assistant:has(#btnWeckwort[aria-pressed="true"]) .schalter::after { transform: translateX(16px); }
 
 /* Läuft eine Betriebsart, steht ihr Beenden Knopf über der Eingabe. Sonst gibt
    es die Zeile nicht: ein dauerhaft sichtbares "Hey daevo" sah aus wie ein
@@ -3328,7 +3291,7 @@ input:not([type="range"]):not([type="checkbox"]):not([type="radio"]):focus, sele
 
 /* Karten. Eine Fläche mit Tiefe statt einem Rahmen. */
 .card, .list > li, .ring-card, .opt, .menu-kachel, .menu-assistent, .menu-liste, .gs-eintrag,
-.std-karte, .composer {
+.composer {
   border: 0 !important; background: var(--karte); border-radius: var(--r-karte);
   box-shadow: var(--haarlinie), var(--glanz), var(--tief-karte);
 }
@@ -6217,3 +6180,6 @@ button.kz-haken::after { content: ""; position: absolute; inset: -12px; }
 .mg-show { margin: var(--s-5) 0 0; }
 .sw-fehlt { margin: var(--s-2) 0 0; color: var(--muted); line-height: 1.45; } .sw-fehlt b { color: var(--text); font-weight: 600; }
 .sw-nacht.heute small { color: var(--text); font-weight: 600; }
+
+/* Zwei Seiten unter einem Menüpunkt: Schlaf und Bereitschaft, Bericht und Auswertung. */
+.seiten-reiter { margin-bottom: var(--s-4); }
