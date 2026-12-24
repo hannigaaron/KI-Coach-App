@@ -200,6 +200,11 @@ export function erinnerungAus(satz: string, jetzt: { tag: string; uhrzeit: strin
   // und "später" haben keine Uhrzeit, dort fragt der Coach nach.
   const einmalig = /\b(heute|morgen|uebermorgen|heute abend|in (\d+|einer|eine|einem|zwei|drei|vier|fuenf|einer halben) (minuten|min|stunden?|stunde))\b/.test(text)
     && !/\bjeden morgen\b/.test(text);
+  // Ohne Tag gilt täglich, das ist für Tabletten richtig. Wäsche, Müll und ein
+  // Anruf sind einmalige Dinge, und "täglich Wäsche aufhängen" meint niemand.
+  const handgriff = /\b(waesche|muell|ofen|herd|paket|post|anruf\w*|anzurufen|zurueckzurufen|abzuholen|aufzuhaengen|abzuhaengen|ueberweis\w*|zu ueberweisen|geburtstag)\b/.test(text)
+    && !/\b(jede[nrs]?|taeglich|werktags|wochenende|(montag|dienstag|mittwoch|donnerstag|freitag|samstag|sonntag)s?)\b/.test(text);
+  if (handgriff) { const heute = einmaligAus(roh, text, jetzt); if (heute) return heute; }
   if (einmalig) return einmaligAus(roh, text, jetzt);
   if (/\b(gleich|spaeter)\b/.test(text)) return null;
 

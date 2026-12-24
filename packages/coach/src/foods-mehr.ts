@@ -122,6 +122,10 @@ export const MEHR_FOODS: FoodRef[] = [
   { key: "limonade", label: "Limonade", aliases: ["limo", "limonade", "fanta", "sprite", "spezi", "brause", "7up"], per100: { kcal: 42, proteinG: 0, fatG: 0, carbsG: 10.5 }, pieceG: 330, fluessig: true },
   { key: "eistee", label: "Eistee", aliases: ["eistee", "ice tea", "icetea", "lipton"], per100: { kcal: 30, proteinG: 0, fatG: 0, carbsG: 7.5 }, pieceG: 330, fluessig: true },
   { key: "energydrink", label: "Energydrink", aliases: ["energydrink", "energy drink", "red bull", "redbull"], per100: { kcal: 45, proteinG: 0.2, fatG: 0, carbsG: 11 }, pieceG: 250, fluessig: true },
+  { key: "weihnachtsplaetzchen", label: "Weihnachtsplätzchen", aliases: ["weihnachtsplätzchen", "vanillekipferl", "zimtstern", "zimtsterne", "spritzgebäck", "weihnachtskekse"], per100: { kcal: 480, proteinG: 7, fatG: 26, carbsG: 54 }, pieceG: 12 },
+  { key: "lebkuchen", label: "Lebkuchen", aliases: ["lebkuchen", "elisenlebkuchen"], per100: { kcal: 400, proteinG: 6, fatG: 11, carbsG: 68 }, pieceG: 40 },
+  { key: "stollen", label: "Christstollen", aliases: ["stollen", "christstollen", "butterstollen"], per100: { kcal: 400, proteinG: 6, fatG: 18, carbsG: 53 }, pieceG: 60 },
+  { key: "bolognesesosse", label: "Bolognesesoße", aliases: ["bolognesesoße", "bolognesesauce", "bolognese soße", "bolognese sauce", "hackfleischsoße"], per100: { kcal: 110, proteinG: 7, fatG: 7, carbsG: 5 }, pieceG: 180 },
   { key: "smoothie", label: "Smoothie", aliases: ["smoothie"], per100: { kcal: 60, proteinG: 0.8, fatG: 0.3, carbsG: 13 }, pieceG: 250, fluessig: true },
 ];
 
@@ -163,6 +167,16 @@ export const PORTIONEN: Record<string, number> = {
   cornflakes: 40, frischkaese: 20, feta: 50, parmesan: 10, sahne: 50, speck: 20, rindersteak: 200,
   schweinefilet: 150, garnelen: 150, weintrauben: 100, blattsalat: 80, champignons: 100,
   zucchini: 200, spinat: 150, mais: 100,
+};
+
+/**
+ * Ein einzelnes Stück, wenn gezählt wird: "5 Kartoffeln", "10 Mandeln". Vorher
+ * galt je Stück eine ganze Portion, fünf Kartoffeln waren 1250 g. Mandel,
+ * Traube und Champignon nach USDA FoodData Central, der Rest sind Annahmen der App.
+ */
+export const STUECK_G: Record<string, number> = {
+  kartoffeln: 90, salzkartoffeln: 90, mandeln: 1.2, walnuesse: 5, cashews: 1.6, weintrauben: 5, champignons: 18,
+  erdbeeren: 14, garnelen: 12, gummibaerchen: 2.3, chips: 2, gnocchi: 8,
 };
 
 /** Posten, die Flüssigkeit sind, auch wenn die Zeile es nicht sagt. */

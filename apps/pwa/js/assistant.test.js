@@ -1303,3 +1303,16 @@ test("Essen bis drei Uhr nachts gehört zum Vortag", () => {
   const frueh = new Date(2026, 11, 20, 3, 0, 0);
   assert.deepEqual(nachtragZeit(undefined, undefined, frueh), { day: "2026-12-20", at: "03:00" });
 });
+
+test("Unverträglichkeit und Muskelkater, im Gespräch gesagt, wirken in der App", async () => {
+  const { ernaehrungMitNotizen } = await import("./assistant.js");
+  const { katerAusSatz } = await import("./regeneration-daten.js");
+  for (const text of ["Ich bin laktoseintolerant", "Ich bin allergisch gegen Paprika und Nüsse", "Bin Vegetarier", "Meine Schwester ist vegan"]) await buildActions().merken({ text, art: "fakt", wichtigkeit: 5, schlagworte: ["ernährung"] });
+  const e = ernaehrungMitNotizen({ ernaehrung: { form: "omnivor", unvertraeglichkeiten: ["Histamin"] } });
+  assert.deepEqual(e.unvertraeglichkeiten, ["Histamin", "Laktose"]);
+  assert.ok(e.allergien.includes("Schalenfrüchte"));
+  assert.ok(e.meiden.includes("Paprika"));
+  assert.equal(e.form, "vegetarisch");
+  assert.deepEqual(katerAusSatz("Hab voll Muskelkater in den Beinen"), ["quadrizeps", "beinbeuger"]);
+  assert.deepEqual(katerAusSatz("Der Muskelkater in den Beinen ist weg"), []);
+});

@@ -8,7 +8,7 @@ import {
 import { ZUTATEN, vorratTrifft, zyklusStand, essenszeitAus, foldUmlauts, schlafwert, schlafZiel, wochenrueckblick, wochenbeginn, wochenschnitt, wochenschnittText, tagKurz, tagStand, rueckblickArt, periodeBeenden, periodeBeginnen, suchWoerter, symptomUmschalten, trefferWerten, zyklusText, SYMPTOME, uebungErlaubt, vorausblick, vorausblickText, vorausblickUhrzeit, tagesessen, tagesessenText, trainingAusProfil, tagesbriefing, freienPlatzFinden, platzText, tagLang, tagWort, tagAufloesen, istNacht, tagVerschieben, tagAusText, aufgabeStufe, vernachlaessigteBereiche, bereichDerAufgabe, familienNamenAus, anheben, einzeltrainingBauen, abdeckungsLuecken, FOKUS_NAME, alternativen, planNachrechnen, positionFuer, regeneration, regenText, koerperlage, koerperlageText,
 } from "@daevo/core";
 import { REGIONEN } from "./muskelkarte.js";
-import { regenTrainings, regenAngaben } from "./regeneration-daten.js";
+import { katerAusSatz, katerTage, katerUmschalten, regenTrainings, regenAngaben } from "./regeneration-daten.js";
 import { trainingsTageAusQuellen } from "./luecke.js";
 import { UEBUNGEN } from "./uebungen-daten.js";
 import { GERAETE, uebungenFiltern } from "./uebungen.js";
@@ -1289,8 +1289,16 @@ export function meidenAusNotizen(notizen = brain.all()) {
 /** Die Ernährungsangaben für Rezepte und Plan, mit allem, was gemieden wird. */
 export function ernaehrungMitNotizen(profil = store.getProfile() || {}) {
   const e = profil.ernaehrung || {};
-  const meiden = [...new Set([...(e.meiden || []), ...meidenAusNotizen()])];
-  return { ...e, meiden };
+  const allergisch = brain.all().flatMap((n) => (/allergisch (?:gegen|auf) ([A-Za-zÄÖÜäöüß-]{3,}(?:(?:,| und| oder) [A-Za-zÄÖÜäöüß-]{3,})*)/i.exec(String(n.text || ""))?.[1] ?? "").split(/,| und | oder /).map((w) => w.trim()).filter(Boolean));
+  const meiden = [...new Set([...(e.meiden || []), ...meidenAusNotizen(), ...allergisch])];
+  // "Ich bin laktoseintolerant", im Gespräch gesagt, gilt wie der Haken im Fragebogen.
+  const gesagt = brain.all().map((n) => foldUmlauts(String(n.text || "").toLowerCase())).filter((t) => /^(ich )?(bin|hab|habe|lebe|ernaehre|esse)\b|vertraegt|allergi|intoleran|unvertraeglich/.test(t)).join(" . ");
+  const dazu = (liste, alt) => [...new Set([...(alt || []), ...liste.filter(([, re]) => re.test(gesagt)).map(([n]) => n)])];
+  const unvertraeglichkeiten = dazu([["Laktose", /laktose\w*(intoleran|unvertraeglich)|laktose (nicht|kein)|(kein\w*|nicht) laktose/], ["Fruktose", /fru[kc]tose\w*(intoleran|unvertraeglich|malabsorption)/], ["Histamin", /histamin\w*(intoleran|unvertraeglich)/], ["Sorbit", /sorbit\w*(intoleran|unvertraeglich)/]], e.unvertraeglichkeiten);
+  const allergie = (w) => new RegExp(`(${w})\\w*allergi|allergi\\w* (gegen|auf) (\\w+ (und|oder) |\\w+, )*(${w})`);
+  const allergien = dazu([["Gluten", /zoeliakie|gluten\w*(intoleran|unvertraeglich|allergi)/], ["Erdnüsse", allergie("erdnuss|erdnuesse|nuss|nuesse")], ["Schalenfrüchte", allergie("nuss|nuesse|haselnuss|walnuss|mandel")], ["Eier", allergie("ei|eier|huehnerei")], ["Fisch", allergie("fisch")], ["Soja", allergie("soja")], ["Milch", allergie("milch|kuhmilch")], ["Sellerie", allergie("sellerie")], ["Krebstiere", allergie("krebs|garnelen|meeresfruechte|schalentier")], ["Sesam", allergie("sesam")]], e.allergien);
+  const form = /\b(bin|lebe|ernaehre mich|esse) (\w+ )?vegan/.test(gesagt) ? "vegan" : !e.form || e.form === "omnivor" ? (/\b(bin|lebe|ernaehre mich|esse) (\w+ )?vegetari/.test(gesagt) ? "vegetarisch" : e.form) : e.form;
+  return { ...e, meiden, ...(unvertraeglichkeiten.length ? { unvertraeglichkeiten } : {}), ...(allergien.length ? { allergien } : {}), ...(form ? { form } : {}) };
 }
 
 function unvertraeglichkeiten() {
@@ -4264,8 +4272,9 @@ export function buildActions({ onChange, anhaenge = [], anbieter = provider() } 
       // Erst die eigenen Rezepte: deren Zahlen kommen aus dem Rechenkern und
       // halten Allergien und Ausschlüsse aus dem Fragebogen sicher ein. Der
       // freie Vorschlag aus dem Vorrat kommt nur, wenn kein Rezept passt.
-      const rezepte = rezeptVorschlaege();
-      if (rezepte.empfehlungen.length) return rezeptVorschlagText();
+      const art = wunsch === "abendessen" ? { art: MAHLZEITEN.find((m) => /abend/i.test(m.name))?.art } : {};
+      const rezepte = rezeptVorschlaege(art);
+      if (rezepte.empfehlungen.length) return rezeptVorschlagText(art);
       const n = dayNumbers();
       const suggestion = await coach.suggestMeal({
         fridge: store.getFridge(),
@@ -4345,6 +4354,10 @@ export function buildActions({ onChange, anhaenge = [], anbieter = provider() } 
 
     async checkinSpeichern({ energie, schlaf, stimmung, notiz, herausforderung }) {
       const day = todayIso();
+      // "Voll Muskelkater in den Beinen" färbt auch die Karte unter Erholung.
+      const partien = katerAusSatz(notiz);
+      const offen = partien.filter((id) => katerTage(store.getSettings(), day)[id] === undefined);
+      if (offen.length) store.setSettings(katerUmschalten(store.getSettings(), offen, day));
       const hour = new Date().getHours();
       store.addCheckin(day, {
         kind: hour < 12 ? "morning" : hour >= 19 ? "evening" : "adhoc",
@@ -5665,8 +5678,8 @@ export function recommendations() {
       titel: status.quote < 0.3 ? "Dieser Standard trägt nicht" : "Ein Standard wackelt",
       text:
         status.quote < 0.3
-          ? `${status.standard.text.replace(/[.\s]+$/, "")}. Das läuft seit Wochen nicht. Setz ihn niedriger, statt ihn weiter zu reissen.`
-          : `${status.standard.text.replace(/[.\s]+$/, "")}. Heute noch offen.`,
+          ? "Das läuft seit Wochen nicht. Setz ihn niedriger, statt ihn weiter zu reißen."
+          : "Heute noch offen.",
       grund: status.satz,
       zeichen: "schild", ton: "var(--warn)",
       aktionen: [

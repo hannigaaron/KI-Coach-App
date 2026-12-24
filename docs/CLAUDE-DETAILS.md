@@ -29,6 +29,20 @@ Achtel. Eine Schüssel Müsli war 400 g trocken, jetzt 60 g mit 200 ml Milch.
 "Rührei aus 3 Eiern" ergab vier Eier. "War aber nur die Hälfte" halbiert den
 einen genannten Posten. Schüssel, Tüte und Stück sind Annahmen, keine Messung.
 
+Sprachtest vom 24. Dezember 2026, 75 neue Sätze ohne KI. Was dabei falsch war und
+jetzt gilt:
+
+- `STUECK_G` in `foods-mehr.ts`: gezählte Dinge wiegen je Stück, nicht je Portion.
+  Fünf Kartoffeln waren 1250 g, zehn Mandeln 300 g. Ohne Zahl bleibt die Portion.
+- Steht das Verb am Ende ("zwei Brezeln und nen Cappuccino geholt"), gilt es für
+  beide Posten. Vorher fehlte der zweite ohne Hinweis.
+- "Eier sind alle" geht auf die Einkaufsliste und nicht in den Tag.
+- "Ich bin laktoseintolerant", "allergisch gegen", "bin Vegetarier" landen im
+  Gedächtnis, und `ernaehrungMitNotizen` wendet sie auf Rezepte und Plan an wie die
+  Haken im Fragebogen. "Muskelkater in den Beinen" färbt die Muskelkarte.
+- Erinnerungen ohne Tag bleiben täglich, ausser bei einem Handgriff wie Wäsche,
+  Müll oder Anruf. Die sind einmalig.
+
 ## Die Eingabe
 
 Eine Pille mit drei Dingen: links das Plus, in der Mitte das Feld, rechts genau
@@ -6040,7 +6054,7 @@ nennt danach eine Meldung mit dem Weg in die Einstellungen.
 landete fast jede Mitteilung als Nachricht im Chat auf der Startseite, auch
 der Wochenrückblick und das Trinken. Jetzt: Trinken auf Heute beim Wasser,
 Eiweiss und Nachlegen auf Heute mit offenem Erfassen, der Rückblick im
-Bericht, wo er oben als `#berichtRueckblick` steht, der Blick auf morgen im
+Bericht, wo er als Präsentation über den Knopf `#btnRueckblickShow` aufgeht, der Blick auf morgen im
 Kalender auf dem Reiter Morgen, der Wochenbogen im Bogen, Runterfahren bei
 den Mindeststandards, das Ende einer Satzpause im Training. Fragen, die man
 mit einer Zahl beantwortet, Energie, Stress und die fünf Minuten, bleiben im
@@ -7374,3 +7388,12 @@ node tools/spot/bilder.cjs                     # fünfzehn Bilder für Instagram
 Im Hochformat bleibt der Text unter den oberen elf Prozent und die Adresse über dem
 unteren Fünftel, weil Instagram und TikTok dort ihre Knöpfe zeigen. Nur `satz` schreibt
 in `landing/video`, die grossen Fassungen liegen in `tools/spot/aus` und nicht im Repo.
+
+`trailer` ist der Trailer zum 1. Januar 2027: nur Nahaufnahmen, kein Wort davon, dass
+es eine App ist. `ruhig.js` ist das Format für die Coaching Filme: 76 Schläge, eine
+Sache je Szene, weiche Blenden, weil `format.js` dem Auftraggeber dafür zu hektisch
+war. Musik für beide in `stuecke4.mjs`.
+
+`vorstart.sh` und `CTA="Jetzt folgen" node bilder.cjs` machen Fassungen für die Zeit
+vor dem Start im App Store, nach `aus/vorstart`: gleicher Film, anderer Knopf. Mit
+"3 Tage kostenlos testen" darf nichts raus, solange es die Testphase nicht gibt.

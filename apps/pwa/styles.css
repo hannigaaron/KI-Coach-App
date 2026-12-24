@@ -4604,10 +4604,6 @@ button { overflow-wrap: normal; word-break: normal; hyphens: none; -webkit-hyphe
 
 /* Wochenrückblick oben im Bericht, aufklappbar. Offen, wenn er aus der
    Mitteilung kommt. */
-.bericht-rueckblick { margin: var(--s-3) 0 var(--s-4); padding: var(--s-4); border-radius: 22px; background: var(--flaeche); box-shadow: var(--haarlinie); }
-.bericht-rueckblick summary { cursor: pointer; font-weight: 650; list-style: none; }
-.bericht-rueckblick summary::-webkit-details-marker { display: none; }
-.bericht-rueckblick[open] summary { margin-bottom: var(--s-3); }
 
 /* Die bisherigen Wochenbögen als Tagebuch. Zu sind sie eine Zeile mit Tag
    und Bogen, offen jede Frage mit Antwort und darunter daevo. Ohne Rahmen um
@@ -6226,3 +6222,9 @@ button.kz-haken::after { content: ""; position: absolute; inset: -12px; }
 .fb-tabs button.on { color: var(--fb-akzent); }
 @media (prefers-color-scheme: light) { :root:not([data-theme="dark"]) .fb-tabs button.on { color: #1e7fa8; } }
 :root[data-theme="light"] .fb-tabs button.on { color: #1e7fa8; }
+
+/* Kleine Schrift, große Tippfläche: mindestens 40 px, ohne dass sich etwas verschiebt. */
+.info-klapp > summary, .tag-meta, .befund-knopf { position: relative; }
+.info-klapp > summary::after { content: ""; position: absolute; inset: -12px -8px; }
+.tag-meta::after { content: ""; position: absolute; inset: -4px -8px -14px; }
+.befund-knopf::after { content: ""; position: absolute; inset: -5px -2px; }
