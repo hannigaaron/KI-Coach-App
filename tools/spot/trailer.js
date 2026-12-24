@@ -34,9 +34,9 @@ const SAETZE = [
   satz(["1. *Januar.*"], { ab: T(.6), bis: T(3), px: 128, ...m }),
   satz(["Jedes Jahr", "derselbe *Plan.*"], { ab: T(3.7), bis: T(6.6), px: 122, schritt: .13, ...m }),
   satz(["Dieses Mal", "ist etwas", "_*anders.*_"], { ab: T(12.2), bis: T(15.25), px: 148, schritt: .17, ...m }),
-  satz(["Es hört", "*zu.*"], { ab: T(18) - .06, bis: T(18.9), px: 210, schritt: .04, ...m }),
-  satz(["Es denkt", "*mit.*"], { ab: T(22) - .06, bis: T(22.9), px: 210, schritt: .04, ...m }),
-  satz(["Und es ist", "_*fast_ _da.*_"], { ab: T(28.6), bis: T(31), px: 150, schritt: .2, ...m }),
+  satz(["Er *plant.*", "Er *coacht.*"], { ab: T(18) - .06, bis: T(18.95), px: 176, schritt: .04, ...m }),
+  satz(["Er denkt", "*mit.*"], { ab: T(22) - .06, bis: T(22.9), px: 210, schritt: .04, ...m }),
+  satz(["Und er ist", "_*fast_ _da.*_"], { ab: T(28.6), bis: T(31), px: 150, schritt: .2, ...m }),
 ];
 // Die Jahre laufen immer schneller durch, 2027 bleibt stehen
 const JAHRE = [[7, "2022"], [8, "2023"], [8.75, "2024"], [9.3, "2025"], [9.7, "2026"], [10, "2027"]];
