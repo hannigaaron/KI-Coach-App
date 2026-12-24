@@ -87,7 +87,7 @@ import { REGIONEN, KARTE_DUNKEL, KARTE_HELL, regenerationSvg, muskelkarteSvg } f
 import { katerFrageDran, katerTage, katerUmschalten, regenAngaben, regenTrainings, regenGefuehlHeute } from "./regeneration-daten.js";
 import { healthEinfangen, healthkitAbgleichen } from "./healthkit.js";
 import { wasserAusAktion } from "./schnellaktion.js";
-import { antwortAufFrage, trainingErkannt } from "./training-erkannt.js";
+import { antwortAufFrage, antwortSatz, trainingErkannt } from "./training-erkannt.js";
 import { abosAbgleichen, kaufenNativ, startAnlass } from "./kauf.js";
 import { anmeldeWege, anmeldenApple, anmeldenGoogleNativ, anmeldungSenden, anmeldungText } from "./anmeldung.js";
 import { aboEntfernen, aboHinzufuegen, APPLE_QUELLE, appleKalenderTrennen, appleKalenderVerbinden, kalenderAbgleichen, kalenderAbos } from "./kalender-sync.js";
@@ -498,7 +498,7 @@ async function send(text, { vonUhr = false } = {}) {
   }
   offeneFrage = null;
 
-  // Die Antwort auf "vorgezogen oder zweimal" nach einem Training von der Uhr.
+  // Die Antwort auf die Frage zum geplanten Training nach einem Training von der Uhr.
   // Eindeutige Antworten erledigt die App selbst, alles andere geht wie
   // immer an den Coach.
   const tf = trainingFrage;
@@ -507,10 +507,8 @@ async function send(text, { vonUhr = false } = {}) {
   if (gemeint) {
     $("chatInput").value = "";
     appendBubble("user", nachricht);
-    const um = `${String(Math.floor(tf.um / 60)).padStart(2, "0")}:${String(tf.um % 60).padStart(2, "0")}`;
-    let antwort;
-    if (gemeint === "vorgezogen") {
-      antwort = `Alles klar, dann war das dein Training für heute. ${tf.titel} um ${um} ist damit erledigt.`;
+    let antwort = antwortSatz(gemeint, tf, new Date().getHours() * 60 + new Date().getMinutes());
+    if (gemeint === "vorgezogen" || gemeint === "ausfall") {
       if (tf.eid) {
         const { kalenderTermin } = await import("./kalender-schreiben.js");
         const satz = await kalenderTermin({ aktion: "loeschen", eid: tf.eid, beginn: tf.von });
@@ -518,8 +516,6 @@ async function send(text, { vonUhr = false } = {}) {
       } else {
         antwort += " Dein Wochenplan bleibt, wie er ist.";
       }
-    } else {
-      antwort = `Dann bleibt ${tf.titel} um ${um} stehen. Iss etwa 90 Minuten vorher eine Mahlzeit mit Protein und Kohlenhydraten, und trink bis dahin mindestens einen halben Liter.`;
     }
     const chat = store.getChat();
     chat.push({ role: "user", text: nachricht, at: new Date().toISOString() });
@@ -8336,9 +8332,9 @@ async function trainingVonDerUhr(neue) {
   chat.push({
     role: "assistant", text: erkannt.text, at: new Date().toISOString(), uebungenFrage: erkannt.uebungenFrage || undefined,
     trainingskarte: erkannt.karte || undefined,
-    // Die Frage nach dem geplanten Training bekommt ihre Knöpfe: "Ja" nimmt es
-    // aus dem Kalender, "Nein" lässt es stehen. Gelöscht wird nur auf diesen Tipp.
-    optionen: erkannt.naechstes ? [{ label: "Ja, vorgezogen", text: "Ja, vorgezogen" }, { label: "Nein, zweimal", text: "Nein, ich trainiere zweimal" }] : undefined,
+    // Die Frage nach dem geplanten Training bekommt ihre Knöpfe. Aus dem
+    // Kalender genommen wird es nur auf "War sie schon" oder "Heute nicht".
+    optionen: erkannt.optionen,
   });
   store.setChat(chat);
   renderTranscript();

@@ -5997,6 +5997,14 @@ steht und bei Trainings ohne Übungen wie Volleyball.
 
 Ungeprüft: der Swift Teil ist nur auf Syntax geprüft, nicht auf einem Gerät.
 
+Die Frage nach dem geplanten Training hängt an der Art (Dezember 2026, nach
+"daevo muss schlauer werden"): nach 98 Minuten Ausdauer fragte daevo, ob das
+Krafttraining vorgezogen war, weil Termine aus dem Kalender keine Art trugen.
+`artAusTitel` liest sie jetzt. Gleiche Art: "War das schon diese Einheit, oder
+kommt sie noch?" Andere Art nur, wenn die erste ab 45 Minuten lang war und die
+zweite in höchstens drei Stunden beginnt: "Fühlst du dich fit dafür, oder machst
+du es kürzer?" Sonst keine Frage. `antwortSatz` kennt die Uhrzeit.
+
 ## Zugriffe beim ersten Start
 
 `apps/pwa/js/berechtigungen.js`, das Blatt `#rechteBlatt`. In der iPhone
