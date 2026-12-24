@@ -90,6 +90,10 @@ export function parseMealOffline(roh: string): { entries: FoodEntry[]; unresolve
   // Posten ohne Menge heraus.
   const chunks = text
     .replace(/d(ö|oe)ner mit (hähnchen|haehnchen|hühnchen|huehnchen|huhn|chicken|geflügel|gefluegel|pute)/gi, "Hähnchendöner")
+    // Der Belag steckt schon in den Werten des belegten Brötchens.
+    .replace(/\bbelegte[sn]? (brötchen|semmeln?) mit [a-zäöüß]+/gi, "belegtes $1")
+    // "Eine Pizza Salami halb": das halb steht hinten und gilt trotzdem.
+    .replace(/(?<![\wäöüß])(?:einen?|ne|nen|1)\s+([a-zäöüß]+(?:\s+[a-zäöüß]+)?)\s+halb(?=\s*(?:[,.!]|$|gegessen))/gi, "halbe $1")
     // "Rührei aus 3 Eiern" waren vier Eier, "Wrap mit Hähnchen" zählte das Fleisch doppelt.
     .replace(/(?:\beine?n?\s+)?\b(?:Rührei(?:er)?|Spiegeleier?|Omelette?)\s+(?:aus|mit|von)\s+(\d+|zwei|drei|vier|fünf|sechs)\s+Eiern?\b/gi, "$1 Eier")
     .replace(/\bwraps? mit (?:hähnchen|haehnchen|hühnchen|huehnchen|huhn|chicken|pute)\b/gi, "Hähnchen Wrap")
@@ -247,7 +251,7 @@ export function extractGrams(chunk: string, pieceG?: number, handvollG?: number,
   // (5 A Day: eine Portion sind 80 g, "a handful"; eine Handvoll Nüsse 30 g).
   if (match && /^(handvoll|haende)$/.test(match[3] ?? "")) {
     const anzahl = Number((match[1] ?? "").replace(",", "."));
-    if (Number.isFinite(anzahl) && anzahl > 0) return { grams: anzahl * (handvollG ?? 80), explizit: true };
+    if (Number.isFinite(anzahl) && anzahl > 0) return { grams: anzahl * (handvollG ?? (trocken ? 30 : 80)), explizit: true };
   }
   if (!match) return pieceG ? { grams: pieceG, explizit: false } : null;
   const amount = Number((match[1] ?? "").replace(",", "."));
@@ -265,9 +269,11 @@ export function extractGrams(chunk: string, pieceG?: number, handvollG?: number,
     };
   }
   if (!pieceG) return null;
+  // Klein und groß verschieben ein Stück um ein Fünftel. Annahme der App.
+  const groesse = /\b(gross|riesig)(?:e[rsnm]?)?\b/.test(text) ? 1.2 : /\bklein(?:e[rsnm]?)?\b/.test(text) ? 0.8 : 1;
   // Eine Stückzahl ohne Einheit gilt nicht als ausdrückliche Menge. "Einen
   // Shake" ist der Becher, das Pulver darin steht mit Gramm daneben.
-  return { grams: amount * pieceG, explizit: false };
+  return { grams: amount * pieceG * groesse, explizit: false };
 }
 
 function round1(value: number): number {

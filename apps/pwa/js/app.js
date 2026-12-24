@@ -5120,6 +5120,9 @@ $("spSenden").addEventListener("click", async () => {
 $("feelingRow").addEventListener("click", (event) => {
   const button = event.target.closest("[data-feel]");
   if (!button) return;
+  // Nach einem Neustart zählt die letzte Mahlzeit des Tages. Sonst hiess es
+  // "Erfasse zuerst eine Mahlzeit", obwohl darüber eine stand.
+  lastMealId ??= store.getDay(day).meals.at(-1)?.id ?? null;
   if (!lastMealId) { toast("Erfasse zuerst eine Mahlzeit."); return; }
   store.setMealFeeling(day, lastMealId, button.dataset.feel);
   for (const other of $("feelingRow").children) other.classList.remove("on");
