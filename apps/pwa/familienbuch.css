@@ -284,3 +284,4 @@ html.fb-offen, html.fb-offen body { overflow: hidden; }
 /* Auf schmalen Geräten passt "Putengeschnetzeltes" in 15 Pixel nicht in eine Karte
    der Zweierspalte. Das Wort wird nicht getrennt, also wird die Schrift kleiner. */
 @media (max-width: 380px) { .fb-karte-text b { font-size: 13px; } }
+.fb-neu { width: 100%; margin-top: 10px; }

@@ -22,6 +22,28 @@ const nutzer = !process.argv.includes("--entwickler");
 const quelle = join(wurzel, nutzer ? "dist-demo" : "dist-pages");
 const ziel = join(hier, "www");
 
+/**
+ * Ein alter Stand darf nicht still auf dem iPhone landen. Scheitert `git pull`,
+ * etwa an lokalen Änderungen im Xcode Projekt, lief der Bau trotzdem durch und
+ * spielte elf Tage lang dieselbe alte App auf. Ohne Netz wird nur gewarnt.
+ */
+const git = (befehl) => execSync(`git ${befehl}`, { cwd: wurzel, stdio: "pipe" }).toString().trim();
+try {
+  const konflikte = git("diff --name-only --diff-filter=U");
+  if (konflikte) {
+    console.error(`\nSTOPP: Diese Dateien haben einen Konflikt:\n${konflikte}\nSchick Claude diese Meldung, bevor du weitermachst.\n`);
+    process.exit(1);
+  }
+} catch { /* kein git Ordner */ }
+try {
+  git("fetch origin main");
+  const fehlt = Number(git("rev-list --count HEAD..origin/main"));
+  if (fehlt && !process.env.TROTZDEM) {
+    console.error(`\nSTOPP: Dein Mac liegt ${fehlt} Änderungen hinter dem aktuellen Stand.\nErst: git pull origin main\nKlappt das nicht, schick Claude die Meldung.\n`);
+    process.exit(1);
+  }
+} catch { console.warn("Kein Netz: ob der Stand aktuell ist, ließ sich nicht prüfen."); }
+
 // Gebaut wird über das Skript der Wurzel, damit dieselben Prüfungen laufen:
 // Syntax, Kennungen im HTML, Geheimnisse in der Konfiguration.
 execSync(`npm run ${nutzer ? "build:demo" : "build:pwa"}`, { cwd: wurzel, stdio: "inherit" });
@@ -75,3 +97,5 @@ if (kompl) {
   console.log(`Komplikation: ${kompl.geaendert} Dateien aktualisiert.`);
   if (kompl.neu.length) console.log(`Komplikation: neu, in Xcode über Add Files hinzufügen: ${kompl.neu.join(", ")}`);
 }
+const { BUILD_STAND } = await import(`file://${join(ziel, "js/stand.js")}`);
+console.log(`\nAufs iPhone kommt: ${BUILD_STAND}\nDieselbe Zeile steht in der App ganz unten im Profil.\n`);

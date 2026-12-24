@@ -184,6 +184,15 @@ if (demo) {
   console.log("Konfiguration eingebaut, Fassung für Nutzer.");
 }
 
+// Woran man die Fassung auf dem Gerät erkennt: die Nummer aus sw.js, der Commit und die Bauzeit.
+{
+  const nummer = (await readFile(join(root, "apps/pwa/sw.js"), "utf8")).match(/daevo-v(\d+)/)?.[1] ?? "?";
+  let commit = "";
+  try { commit = execFileSync("git", ["rev-parse", "--short", "HEAD"], { cwd: root, stdio: "pipe" }).toString().trim(); } catch { /* ohne git gebaut */ }
+  const zeit = new Date().toLocaleString("de-DE", { timeZone: "Europe/Berlin", dateStyle: "medium", timeStyle: "short" });
+  await writeFile(join(outDir, "js/stand.js"), `export const BUILD_STAND = ${JSON.stringify(`Version ${nummer}${commit ? ` (${commit})` : ""}, gebaut ${zeit}`)};\n`);
+}
+
 // GitHub Pages läuft sonst durch Jekyll und wirft Ordner mit Unterstrich weg.
 await writeFile(join(outDir, ".nojekyll"), "");
 

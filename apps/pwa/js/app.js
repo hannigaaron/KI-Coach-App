@@ -27,6 +27,7 @@ import {
 import { MODELL_JE_MODUS, MODELL_OPTIONEN, MODELLE, PREISE_STAND, aktuellesModell, produktPerBarcode, produkteSuchen } from "@daevo/coach";
 import { Coach, AnthropicProvider, FOODS } from "@daevo/coach";
 import { KONFIG, istDemo, istNativ } from "./konfig.js";
+import { BUILD_STAND } from "./stand.js";
 import { uebungenStarten } from "./uebungen.js";
 import { planFuer as uebungsplanFuer, plaeneStarten, gespeicherterPlan, planWoche, planBeginn } from "./plaene.js";
 import {
@@ -3347,7 +3348,9 @@ function renderProfile() {
   $("voiceNote").textContent = voiceSupport.erkennung
     ? "Spracherkennung läuft über den Browser. Auf dem iPhone nur in Safari."
     : "Dieser Browser kann keine Spracherkennung. Tippen geht trotzdem.";
-  $("versionLine").textContent = `daevo 0.5.0, Stand ${todayIso()}. Testversion, kein Medizinprodukt.`;
+  // Der Stand kommt aus dem Build. Hier stand das heutige Datum, damit sah eine
+  // elf Tage alte App im Profil aus wie von heute.
+  $("versionLine").textContent = `daevo ${BUILD_STAND}. Testversion, kein Medizinprodukt.`;
   renderKosten();
   renderSessions();
 }
