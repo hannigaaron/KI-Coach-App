@@ -863,8 +863,29 @@ function setupAssistant() {
  * echte Pegel aus `DiktatPlugin.swift`, im Browser auf iOS eine erzeugte
  * Welle, weil dort Erkennung und Pegelmesser sich das Mikrofon nicht teilen.
  */
-const welle = { pegel: 0, verlauf: [], takt: 0 };
-const WELLE_BALKEN = 34;
+function wellenBand(balkenZahl, hoehe) {
+  let box = null, verlauf = [], takt = 0;
+  const band = {
+    pegel: 0,
+    an(ziel) {
+      band.aus();
+      box = ziel;
+      box.innerHTML = "<i></i>".repeat(balkenZahl);
+      verlauf = Array(balkenZahl).fill(0);
+      // Fester Takt statt Balken je Messung: so läuft das Band auch in einer
+      // Pause weiter, und man sieht, dass noch zugehört wird.
+      takt = setInterval(() => {
+        verlauf.push(band.pegel);
+        verlauf.shift();
+        const balken = box.children;
+        for (let i = 0; i < balken.length; i++) balken[i].style.height = `${4 + Math.round(Math.min(1, verlauf[i]) ** 0.7 * (hoehe - 4))}px`;
+      }, 80);
+    },
+    aus() { clearInterval(takt); takt = 0; band.pegel = 0; if (box) box.innerHTML = ""; },
+  };
+  return band;
+}
+const welle = wellenBand(34, 34);
 function diktatAnzeige(an) {
   const form = $("composer");
   const vorschau = $("diktatText");
@@ -873,22 +894,10 @@ function diktatAnzeige(an) {
   vorschau.hidden = !an;
   if (an && !war) {
     vorschau.textContent = "";
-    const box = $("diktatWelle");
-    box.innerHTML = "<i></i>".repeat(WELLE_BALKEN);
-    welle.verlauf = Array(WELLE_BALKEN).fill(0);
-    clearInterval(welle.takt);
-    welle.takt = setInterval(() => {
-      welle.verlauf.push(welle.pegel);
-      welle.verlauf.shift();
-      const balken = box.children;
-      for (let i = 0; i < balken.length; i++) {
-        balken[i].style.height = `${4 + Math.round(welle.verlauf[i] * 30)}px`;
-      }
-    }, 80);
+    welle.an($("diktatWelle"));
   }
   if (!an && war) {
-    clearInterval(welle.takt);
-    welle.takt = 0;
+    welle.aus();
   }
 }
 
@@ -4763,9 +4772,15 @@ function diktatInFeld(feldId, { trenner = " ", onStand = () => {}, onPegel = () 
 function diktatKnopf(knopfId, feldId, hinweis, { nachFertig } = {}) {
   const knopf = $(knopfId);
   const ruhe = knopf.textContent;
+  const band = wellenBand(40, 40);
+  const box = document.createElement("div");
+  box.className = "dk-welle"; box.hidden = true; box.setAttribute("aria-hidden", "true");
+  $(feldId).after(box);
   const diktat = diktatInFeld(feldId, {
     nachFertig,
+    onPegel: (pegel) => { band.pegel = pegel; },
     onStand: (stand, detail) => {
+      if ((stand === "hoert") === box.hidden) { box.hidden = stand !== "hoert"; if (box.hidden) band.aus(); else band.an(box); }
       knopf.textContent = stand === "hoert" ? "Fertig" : ruhe;
       knopf.classList.toggle("hoert", stand === "hoert");
       if (stand === "fehler") toast(detail, 5000);
@@ -4791,12 +4806,12 @@ function zumKorrigieren(feldId) {
  * Drei Zustände, je Zustand höchstens zwei Knöpfe:
  *   leer      Diktieren
  *   hört zu   Fertig
- *   Text da   Weiter diktieren, Absenden
+ *   Text da   Weiter diktieren, Eintragen
  * Vorher ging das Mikrofon beim Öffnen von selbst an, und das Feld lag
  * mitten auf der Mahlzeiten Seite zwischen Wochenschnitt und Vorrat.
  */
 let spSendet = false;
-const SP_BALKEN = 32;
+const spBand = wellenBand(40, 56);
 const spDiktat = diktatInFeld("spText", {
   trenner: ", ",
   onStand: (stand, detail) => {
@@ -4806,17 +4821,11 @@ const spDiktat = diktatInFeld("spText", {
     if (stand === "fehler") $("spStand").textContent = detail;
     else if (stand === "hoert") $("spStand").textContent = detail === "startet" ? "Mikrofon startet" : "Ich höre zu. Tipp auf Fertig, wenn du durch bist.";
     else if (!$("spStand").classList.contains("fehler")) $("spStand").textContent = "";
-    if (stand === "ruhe") $("spWelle").innerHTML = "<i></i>".repeat(SP_BALKEN);
+    if (stand !== "hoert") spBand.aus();
+    else if (!$("spWelle").children.length) spBand.an($("spWelle"));
     sprechKnoepfe();
   },
-  onPegel: (pegel) => {
-    const box = $("spWelle");
-    if (!box.children.length) return;
-    // Der älteste Balken wandert nach hinten und wird der neueste.
-    const balken = box.firstElementChild;
-    balken.style.height = `${3 + Math.round(Math.min(1, pegel) * 21)}px`;
-    box.append(balken);
-  },
+  onPegel: (pegel) => { spBand.pegel = pegel; },
   nachFertig: () => sprechKnoepfe(),
 });
 
@@ -4827,19 +4836,19 @@ function sprechKnoepfe() {
   $("spDiktat").textContent = hoert ? "Fertig" : text ? "Weiter diktieren" : "Diktieren";
   $("spDiktat").className = text && !hoert ? "ghost" : "primary";
   $("spSenden").hidden = hoert || !text;
-  $("spSenden").textContent = spSendet ? "Rechne" : "Absenden";
+  $("spSenden").textContent = spSendet ? "Rechne" : "Eintragen";
   $("spDiktat").disabled = $("spSenden").disabled = $("spText").disabled = spSendet;
 }
 
 function sprechOeffnen() {
   $("spStand").textContent = "";
-  $("spWelle").innerHTML = "<i></i>".repeat(SP_BALKEN);
   $("sprechBlatt").hidden = false;
   document.body.classList.add("blatt-offen");
   sprechKnoepfe();
 }
 function sprechSchliessen() {
   spDiktat.aus();
+  spBand.aus();
   $("sprechBlatt").hidden = true;
   document.body.classList.remove("blatt-offen");
 }

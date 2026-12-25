@@ -269,7 +269,7 @@ Abschnitte dort:
 - Sprachausgabe
 - Das Weckwort
 - Der Weg aus einem Siri Kurzbefehl
-- Essen sprechen: Fertig hält an, Erfassen trägt ein
+- Essen sprechen: Fertig hält an, Eintragen trägt ein
 - Was offen bleibt, wird nachgeschlagen
 - Kein Posten mit 0 kcal
 - Diktieren bis zum Stopp
