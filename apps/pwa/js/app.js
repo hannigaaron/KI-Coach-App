@@ -758,6 +758,7 @@ $("btnDump").addEventListener("click", () => {
     },
   });
   $("btnDump").setAttribute("aria-pressed", "true");
+  korrekturWoerter();
   dumpListener.start();
   toast("Red alles raus. Ich sortiere danach.");
 });
@@ -777,6 +778,7 @@ function startListening() {
   listener.handsFree = options.handsFree;
   // Was schon im Feld steht, bleibt: das Diktat hängt sich an.
   chatVorher = $("chatInput").value.trim();
+  korrekturWoerter();
   listener.start();
 }
 
@@ -4706,6 +4708,13 @@ $("erfassenBlatt").addEventListener("click", (event) => {
 });
 
 /** Ob heute zum ersten Mal überhaupt diktiert wird. Merkt es sich sofort. */
+/** Vor jedem Diktat: Namen, die nur dieser Nutzer benutzt, damit die Autokorrektur sie kennt. */
+function korrekturWoerter() {
+  const eigen = eigeneLebensmittel(store.getSettings()).map((l) => l.name);
+  const termine = (store.getKalender().termine || []).slice(-400).map((t) => t.titel);
+  eigeneWoerter([...eigen, ...new Set(termine)], store.getAufgaben().map((a) => a.titel ?? a.text));
+}
+
 function diktatErstesMal() {
   const settings = store.getSettings();
   if (settings.diktatErklaert) return false;
@@ -4735,7 +4744,7 @@ function diktatInFeld(feldId, { trenner = " ", onStand = () => {}, onPegel = () 
       if (!listener?.supported) { onStand("fehler", "Dieser Browser kann nicht diktieren. Tipp es ein."); return; }
       vorlesenAus();
       gewollt = false;
-      eigeneWoerter(eigeneLebensmittel(store.getSettings()).map((l) => l.name));
+      korrekturWoerter();
       const vorher = feld.value.trim();
       const naht = !vorher || /[,.;:!?]$/.test(vorher) ? " " : trenner;
       const zeigen = (t) => {

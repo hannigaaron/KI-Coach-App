@@ -1,34 +1,26 @@
 /**
- * Autokorrektur für gesprochenes Essen.
+ * Autokorrektur für alles, was gesprochen wird.
  *
  * Die Spracherkennung schreibt, was sie hört, auch wenn es das Wort nicht
- * gibt: "Bisopf Lotuscreme", "zwei Riffchen", "Schokolade von Lind". Einzelne
- * Zeilen in `diktat.js` fangen nur, was schon einmal falsch kam. Hier wird
- * verglichen: Ein Wort, das keiner kennt, bekommt das Wort aus der
- * Lebensmitteltabelle, das fast gleich klingt.
+ * gibt: "Bisopf Lotuscreme", "Banktrücken", "Zahnarzd". Einzelne Zeilen in
+ * `diktat.js` fangen nur, was schon einmal falsch kam. Hier wird verglichen:
+ * Ein Wort, das keiner kennt, bekommt das bekannte Wort, das fast gleich
+ * klingt. Es gibt drei Bereiche: Essen, Training und Alltag.
  *
- * Drei Riegel, damit kein richtiger Satz verdorben wird:
- *   1. Nur in Sätzen über Essen, siehe `redetVomEssen`.
+ * Vier Riegel, damit kein richtiger Satz verdorben wird:
+ *   1. Essen nur in Sätzen über Essen, Training nur in Sätzen über Training.
+ *      Alltag gilt immer, dafür mit engerer Grenze.
  *   2. Nur Wörter, die daevo nicht kennt und die kein übliches deutsches Wort
- *      sind (`NACHBARN`, erzeugt von `scripts/autokorrektur-nachbarn.mjs`).
+ *      und kein üblicher Name sind (`NACHBARN`, erzeugt von
+ *      `scripts/autokorrektur-nachbarn.mjs`).
  *   3. Nur wenn genau ein Wort klar am nächsten liegt.
+ *   4. Nie nach Frau, Herr, Doktor oder Familie: dort steht ein Name.
  * Der Text steht danach im Feld, bevor etwas eingetragen wird.
  */
 import { FOODS } from "@daevo/coach";
+import { UEBUNGEN } from "./uebungen-daten.js";
+import { ALLTAG, BEIWERK, MARKEN, TRAINING } from "./autokorrektur-woerter.js";
 import { NACHBARN } from "./autokorrektur-nachbarn.js";
-
-/** Marken und Sorten, die in keiner Zeile der Tabelle stehen. Schreibweise wie auf der Packung. */
-const MARKEN = ("Lindt Lotus Biscoff Milka Nutella Haribo Barebells Oatly Alpro Ehrmann Danone Actimel Corny Snickers Bounty Twix Balisto "
-  + "Hanuta Duplo Ferrero Rocher Raffaello Toblerone Merci Lorenz Pringles Chio Doritos Leibniz Oreo Bahlsen Prinzenrolle Manner Knoppers "
-  + "Müller Landliebe Weihenstephan Zott Bauer Exquisa Philadelphia Bresso Leerdammer Babybel Rügenwalder Gustavo Wagner Ristorante Iglo Knorr Maggi Barilla "
-  + "Kölln Seitenbacher Kellogg’s Nesquik Foodspring Myprotein Bodylab Weider Rossmann Nespresso Starbucks Monster Fanta Sprite Pepsi Mezzo Spezi "
-  + "Gerolsteiner Volvic Erdinger Paulaner Krombacher Kikkoman Heinz Hellmann’s Thomy Nestlé Ovomaltine Schwartau Zentis Rama Kerrygold").split(" ");
-
-/** Einheiten, Zubereitung und Beiwerk, das beim Aufzählen fällt. */
-const BEIWERK = ("Rippchen Riegel Esslöffel Teelöffel Scheibe Scheiben Portion Portionen Handvoll Becher Packung Tafel Kugel Kugeln Gramm Milliliter "
-  + "gefroren gefrorene gefrorenen gebraten gebratene gekocht gekochte gegrillt gegrillte geräuchert geräucherte getrocknet getrocknete überbacken "
-  + "dunkle dunkler Vollmilch Zartbitter Kakao Creme Aufstrich Topping Streusel Proteinpulver Protein Whey Casein Kreatin Dressing Marinade "
-  + "vegan vegane vegetarisch laktosefrei zuckerfrei fettarm fettarme gegessen getrunken Frühstück Mittagessen Abendessen").split(" ");
 
 /**
  * Zu kurz für den Vergleich, oder die Tabelle kennt die falsche Schreibweise
@@ -71,46 +63,66 @@ export function klangAbstand(a, b, grenze = Infinity) {
   return vorher[b.length] <= grenze ? vorher[b.length] : Infinity;
 }
 
-let woerter = null;
+let schatz = null;
+/** Je Bereich: Wort klein geschrieben zu Schreibweise im Text. */
 function wortschatz() {
-  if (woerter) return woerter;
-  woerter = new Map();
-  const dazu = (w, zeigen = w) => { if (w.length >= 4 && !woerter.has(klein(w))) woerter.set(klein(w), zeigen); };
-  for (const w of [...BEIWERK, ...MARKEN]) dazu(w);
-  for (const f of FOODS) for (const t of [f.label, ...f.aliases]) for (const w of String(t).match(/[\p{L}’]+/gu) ?? []) dazu(w);
-  return woerter;
+  if (schatz) return schatz;
+  schatz = { essen: new Map(), training: new Map(), alltag: new Map() };
+  const dazu = (m, w) => { if (w.length >= 4 && !m.has(klein(w))) m.set(klein(w), w); };
+  const ausText = (m, t) => { for (const w of String(t).match(/[\p{L}’]+/gu) ?? []) dazu(m, w); };
+  for (const w of [...BEIWERK, ...MARKEN]) dazu(schatz.essen, w);
+  for (const f of FOODS) for (const t of [f.label, ...f.aliases]) ausText(schatz.essen, t);
+  for (const w of TRAINING) dazu(schatz.training, w);
+  for (const u of UEBUNGEN) for (const t of [u.name, ...(u.alias ?? [])]) ausText(schatz.training, t);
+  for (const w of ALLTAG) dazu(schatz.alltag, w);
+  return schatz;
 }
+const gemerkt = new Map();
 let eigene = new Map();
-/** Namen aus dem, was der Nutzer schon gegessen oder angelegt hat. Sie gelten wie die Tabelle. */
-export function eigeneWoerter(namen) {
+let gesehen = new Set();
+/**
+ * Wörter dieses Nutzers. `ziele` sind Namen, die er selbst festgelegt hat,
+ * eigene Lebensmittel und Kalendertitel: auf sie wird auch korrigiert.
+ * `bekannt` wird nur in Ruhe gelassen, etwa alte Aufgaben, denn dort kann ein
+ * früherer Hörfehler stehen.
+ */
+export function eigeneWoerter(ziele, bekannt = []) {
+  const teile = (l) => l.flatMap((n) => String(n ?? "").match(/\p{L}{4,}/gu) ?? []);
   eigene = new Map();
+  // Auch ein Termin kann einmal falsch diktiert worden sein. Was selbst
+  // korrigiert würde, taugt nicht als Vorbild.
+  const auf = [...new Map(teile(ziele).map((w) => [klein(w), w]))].filter(([k, w]) => kennt(k) || !naechstesWort(w, ["alltag"]));
+  eigene = new Map(auf);
+  gesehen = new Set(teile(bekannt).map(klein).filter((w) => !naechstesWort(w, ["alltag"])));
   gemerkt.clear();
-  for (const n of namen) for (const w of String(n ?? "").match(/\p{L}{4,}/gu) ?? []) eigene.set(klein(w), w);
 }
 
-const gemerkt = new Map();
 const nachbarn = new Set(NACHBARN.split(" "));
 const ENDUNG = /(?:en|er|es|em|e|n|s)$/;
 /** Steht das Wort da, auch gebeugt oder als Teil eines längeren? */
 function kennt(w) {
   const s = wortschatz();
-  if (s.has(w) || eigene.has(w) || nachbarn.has(w)) return true;
-  const stamm = w.replace(ENDUNG, "");
-  return stamm.length >= 4 && (s.has(stamm) || s.has(`${stamm}e`) || nachbarn.has(stamm));
+  const da = (x) => s.essen.has(x) || s.training.has(x) || s.alltag.has(x) || eigene.has(x) || gesehen.has(x) || nachbarn.has(x);
+  if (da(w)) return true;
+  const stamm = stammVon(w);
+  return stamm.length >= 4 && (da(stamm) || da(`${stamm}e`));
 }
 
 const grenzeFuer = (n) => (n <= 4 ? 0.3 : n === 5 ? 0.75 : n === 6 ? 1.1 : Math.min(2.2, n * 0.215));
 
 /** Dasselbe Wort in anderer Beugung: Himbeere und Himbeeren sind kein Zweifel. */
-const stammVon = (w) => w.replace(ENDUNG, "");
+/** "Kreuzhebn" ist keine Beugung, da fehlt ein Laut. */
+const stammVon = (w) => (/[^aeiouäöürln]n$/.test(w) ? w : w.replace(ENDUNG, ""));
 const verwandt = (a, b) => stammVon(a) === stammVon(b);
 
+/** Im Alltag ist die Grenze enger: dort stehen Namen und Orte, die keine Liste kennt. */
+const STRENGE = { essen: 1, training: 1, alltag: 0.72 };
+
 /** Das eine Wort, das gemeint sein muss, sonst null. */
-export function naechstesWort(wort, liste = null) {
+export function naechstesWort(wort, bereiche) {
   const w = klein(wort);
-  const grenze = grenzeFuer(w.length);
   let bestes = null, wert = Infinity, zweiter = Infinity;
-  const pruefen = (ziel, zeigen) => {
+  const pruefen = (ziel, zeigen, grenze) => {
     if (Math.abs(ziel.length - w.length) > 3) return;
     // Der Anfang wird am sichersten gehört. Stimmt er nicht einmal ungefähr, ist es ein anderes Wort.
     if (ziel[0] !== w[0] && !(nah(ziel[0], w[0]) && !VOKAL.includes(w[0]))) return;
@@ -118,8 +130,8 @@ export function naechstesWort(wort, liste = null) {
     const gleich = bestes && verwandt(ziel, klein(bestes));
     if (d < wert) { if (!gleich) zweiter = wert; wert = d; bestes = zeigen; } else if (!gleich && d < zweiter) zweiter = d;
   };
-  if (liste) for (const z of liste) pruefen(klein(z), z);
-  else { for (const [z, zeigen] of wortschatz()) pruefen(z, zeigen); for (const [z, zeigen] of eigene) pruefen(z, zeigen); }
+  for (const b of bereiche) for (const [z, zeigen] of wortschatz()[b]) pruefen(z, zeigen, grenzeFuer(w.length) * STRENGE[b]);
+  for (const [z, zeigen] of eigene) pruefen(z, zeigen, grenzeFuer(w.length) * STRENGE.alltag);
   if (!bestes || zweiter - wert < 0.2) return null;
   // Nur die Endung ist anders: das Wort war richtig gebeugt.
   return verwandt(w, klein(bestes)) ? null : bestes;
@@ -141,21 +153,40 @@ function getrennt(wort) {
 
 const MENGE = /\d\s*(?:g|gramm|kg|ml|l|liter|%)(?!\p{L})|(?<!\p{L})(?:esslöffel|teelöffel|el|tl|scheiben?|stücke?|portion(?:en)?|becher|handvoll|riegel|rippchen|tasse|glas|dose|packung)(?!\p{L})/iu;
 const ESSEN = /(?<!\p{L})(?:gegessen|getrunken|gefrühstückt|genascht|frühstück|mittagessen|abendessen|snack)(?!\p{L})/iu;
-/** Nur dann darf korrigiert werden. "Ich treffe Lind um 8" ist kein Essen. */
+const UEBEN = /\d\s*(?:x|mal|×)\s*\d|(?<!\p{L})(?:\d+|zwei|drei|vier|fünf)\s+(?:sätze|satz|sets?|wdh|wiederholungen|reps?|runden)(?!\p{L})|(?<!\p{L})(?:training|trainiert|trainieren|workout|übung(?:en)?|krafttraining|gym|rir|hanteln?|wiederholungen|muskelkater|aufwärmen)(?!\p{L})/iu;
+/** "Ich treffe Lind um 8" ist weder Essen noch Training. */
 export function redetVomEssen(text) { return MENGE.test(text) || ESSEN.test(text); }
+export function redetVomTraining(text) { return UEBEN.test(text); }
 
-export function essenKorrigieren(text, { immer = false } = {}) {
-  const t = String(text ?? "");
-  if (!immer && !redetVomEssen(t)) return t;
-  return t.replace(/\p{L}{4,}/gu, (wort) => {
+/** "Steuer Erklärung", "Bank drücken": zwei Teile, die zusammen ein bekanntes Wort sind. */
+function zusammensetzen(text, bereiche) {
+  return text.replace(/(\p{L}{3,})\s+(?=(\p{L}{3,}))/gu, (ganz, a, b) => {
+    const w = klein(a + b);
+    if (w.length < 8) return ganz;
+    const ziel = bereiche.map((x) => wortschatz()[x].get(w)).find((x) => x && /^\p{Lu}/u.test(x));
+    return ziel ? `${a}\u0002` : ganz;
+  }).replace(/(\p{L}+)\u0002(\p{L}+)/gu, (ganz, a, b) => a[0].toUpperCase() + a.slice(1) + klein(b));
+}
+
+const NAME_DAVOR = /(?:^|[^\p{L}])(?:frau|herrn?|dr|doktor|prof|professor|familie|tante|onkel)\.?\s+$/iu;
+
+/** `alle` prüft gegen jeden Bereich, ohne auf den Satz zu schauen. Nur für das Skript. */
+export function autokorrektur(text, { alle = false } = {}) {
+  let t = String(text ?? "");
+  const essen = alle || redetVomEssen(t), training = alle || redetVomTraining(t);
+  const bereiche = [...(essen ? ["essen"] : []), ...(training ? ["training"] : []), "alltag"];
+  t = zusammensetzen(t, bereiche);
+  return t.replace(/\p{L}{4,}/gu, (wort, stelle) => {
     const w = klein(wort);
-    if (FEST.has(w)) return FEST.get(w);
+    if (NAME_DAVOR.test(t.slice(Math.max(0, stelle - 14), stelle))) return wort;
+    if (essen && FEST.has(w)) return FEST.get(w);
     if (kennt(w)) return wort;
-    const zwei = getrennt(wort);
+    const zwei = essen ? getrennt(wort) : null;
     if (zwei) return zwei;
     // Beim Diktieren kommt derselbe Satz alle 200 Millisekunden noch einmal.
-    if (!gemerkt.has(w)) { if (gemerkt.size > 400) gemerkt.clear(); gemerkt.set(w, naechstesWort(wort)); }
-    const ziel = gemerkt.get(w);
+    const merk = `${bereiche.join()}|${w}`;
+    if (!gemerkt.has(merk)) { if (gemerkt.size > 400) gemerkt.clear(); gemerkt.set(merk, naechstesWort(wort, bereiche)); }
+    const ziel = gemerkt.get(merk);
     if (!ziel) return wort;
     const gross = /^\p{Lu}/u.test(ziel) || /^\p{Lu}/u.test(wort);
     return gross ? ziel[0].toUpperCase() + ziel.slice(1) : ziel;

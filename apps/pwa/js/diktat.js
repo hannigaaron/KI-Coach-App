@@ -14,7 +14,7 @@
  * die einen richtigen Satz verdirbt, ist schlimmer als keine.
  */
 import { UEBUNGEN } from "./uebungen-daten.js";
-import { essenKorrigieren } from "./autokorrektur.js";
+import { autokorrektur } from "./autokorrektur.js";
 
 const FEST = [
   "Sätze", "Satz", "Wiederholungen", "RIR", "Reps in Reserve", "Klimmzüge", "enge Klimmzüge", "breite Klimmzüge",
@@ -161,5 +161,5 @@ function istAufzaehlung(text) {
 export function diktatKorrektur(text) {
   let t = selbstkorrektur(satzzeichenGlaetten(String(text ?? "")));
   for (const [muster, ersatz] of KORREKTUREN) t = t.replace(muster, ersatz);
-  return essenKorrigieren(t);
+  return autokorrektur(t);
 }

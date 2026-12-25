@@ -29,6 +29,7 @@ const ASSETS = [
   "./js/diktat.js",
   "./js/autokorrektur.js",
   "./js/autokorrektur-nachbarn.js",
+  "./js/autokorrektur-woerter.js",
   "./js/himmel.js",
   "./js/haptik.js",
   "./js/einwilligung.js",

@@ -2993,13 +2993,19 @@ im Browser.
 Ausgabe und greift nur im Zusammenhang: "Sitze" wird nur nach einer Zahl zu
 "Sätze", "Umzüge" nur nach "breite" oder "enge" zu Klimmzügen.
 
-Beim Essen kommt `autokorrektur.js` dazu, Auftrag vom 25. Dezember 2026: "Bisopf",
-"Riffchen" und "Schokolade von Lind" darf es nicht mehr geben. Ein unbekanntes Wort
-bekommt das Wort aus Tabelle, Marken oder eigenen Lebensmitteln, das fast gleich
-klingt (`klangAbstand`: p und f, d und t, c und k sind billig). Nur in Sätzen über
-Essen, nur bei klarem Abstand zum zweitbesten, nie bei Wörtern aus
-`autokorrektur-nachbarn.js`. Diese Liste erzeugt `scripts/autokorrektur-nachbarn.mjs`
-aus einer Häufigkeitsliste. Fehlt eine Marke, gehört sie in `MARKEN`.
+Danach kommt `autokorrektur.js`, Auftrag vom 25. Dezember 2026: "Bisopf", "Riffchen"
+und "Schokolade von Lind" darf es nicht mehr geben, auch nicht bei Training, Aufgaben
+und Alltag. Ein unbekanntes Wort bekommt das bekannte Wort, das fast gleich klingt
+(`klangAbstand`: p und f, d und t, c und k sind billig). Drei Bereiche: Essen nur in
+Sätzen über Essen, Training nur in Sätzen über Training, Alltag immer, aber mit engerer
+Grenze. Getrennte Wörter wie "Steuer Erklärung" werden zusammengesetzt. Dazu kommen
+eigene Lebensmittel und Kalendertitel, `korrekturWoerter` in `app.js`.
+
+Namen sind die Gefahr. Nach Frau, Herr, Doktor und Familie wird nie korrigiert, und
+`autokorrektur-nachbarn.js` hält 2500 übliche Wörter und Namen fest, die ähnlich klingen.
+Fehlt ein Wort, gehört es in `autokorrektur-woerter.js`, danach
+`scripts/autokorrektur-nachbarn.mjs` laufen lassen. Ein echtes, aber falsches Wort
+("Umzüge" für Klimmzüge) erkennt der Vergleich nicht, das bleibt bei `KORREKTUREN`.
 
 Ungeprüft: der Swift Teil ist hier nicht kompiliert, es gibt kein Xcode. Der
 Weg über iOS 26 steht hinter `#if compiler(>=6.2)` und braucht Xcode 26. Ob
