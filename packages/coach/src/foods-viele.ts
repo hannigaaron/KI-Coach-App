@@ -94,7 +94,7 @@ erdnussbutter_crunchy|Erdnussbutter crunchy|erdnussmus,erdnusscreme,peanut butte
 nutella|Nutella|nutella,nuss nougat creme,nusscreme,schokocreme,schokoaufstrich,nudossi|540|6|31|58|15
 honig_pur|Honigbrot|marmeladenbrot,honigbrot,nutellabrot|260|6|8|40|70
 ahornsirup|Ahornsirup|ahornsirup,agavendicksaft,zuckerrübensirup,sirup,maple syrup,dicksaft|300|0|0|75|20
-brauner_zucker|Brauner Zucker|brauner zucker,rohrzucker,puderzucker,kokosblütenzucker,süßstoff,xylit,erythrit|390|0|0|99|5
+brauner_zucker|Brauner Zucker|brauner zucker,rohrzucker,puderzucker,kokosblütenzucker|390|0|0|99|5
 vollkornbroetchen|Vollkornbrötchen|vollkornbrötchen,körnerbrötchen,dinkelbrötchen,mehrkornbrötchen,roggenbrötchen|250|9|2.5|45|70
 weissbroetchen|Brötchen|weizenbrötchen,semmel,schrippe,weckle,rundstück,kaisersemmel|265|9|1.5|52|60
 brot_toast_voll|Vollkorntoast|vollkorntoast,dinkeltoast,eiweißtoast,sandwichtoast,toastbrot|240|10|3|40|25
@@ -167,7 +167,7 @@ pad_thai|Pad Thai|pad thai,gebratene nudeln,chow mein,wokgericht,wokpfanne,ramen
 sushi_pur|Sushi|sushi,maki,nigiri,lachs sushi,sushi rolle,california roll,sashimi,poke bowl|150|6|3|26|200
 burger_pur|Burger|hamburger menü,cheeseburger,fast food burger,chickenburger,veggie burger fertig|255|13|12|24|220
 nuggets_pur|Chicken Nuggets|chicken nuggets,nuggets,crispy chicken,hähnchen nuggets,chicken tenders,schnitzel paniert|250|15|15|14|120
-hotdog|Hotdog|hotdog,hot dog,bockwurst brötchen,currywurst pommes,döner teller,gyros teller,dürüm,kebab|250|11|14|20|200
+hotdog|Hotdog|hotdog,hot dog,bockwurst brötchen,döner teller,gyros teller,dürüm,kebab|250|11|14|20|200
 pizza_margherita|Pizza Margherita|pizza margherita,pizza margarita,steinofenpizza,tiefkühlpizza,pizza schinken,pizza tonno,pizza funghi|240|10|9|30|350
 flammkuchen_pur|Flammkuchen|flammkuchen,tarte flambée,quiche,quiche lorraine,pizzabrötchen,pizzaschnecke,zwiebelkuchen|260|8|14|26|250
 maultaschen_pur|Maultaschen|maultaschen,ravioli,tortelloni,piroggen,teigtaschen,empanadas,samosa,frühlingsrollen,dim sum,gyoza|190|8|7|23|200
@@ -243,7 +243,7 @@ bowl_acai|Acai Bowl|acai bowl,açaí bowl,smoothie bowl,fruchtbowl,granola bowl,
 reiskuchen|Reiskuchen|reiskuchen,puffreis,maiswaffel,popcorn kuchen,dinkelwaffel,reiswaffeln|380|8|2.5|80|10
 lebkuchen|Lebkuchen|lebkuchen,spekulatius,dominosteine,stollen,christstollen,printen,zimtsterne,vanillekipferl,plätzchen weihnachten|400|5|12|68|25
 kaiserschmarrn_pur|Süße Hauptspeise|germknödel,dampfnudeln,milchreis zimt,apfelpfannkuchen,topfenstrudel,marillenknödel,quarkkeulchen|220|6|7|33|250
-bratkartoffeln_speck|Bratkartoffeln mit Speck|bratkartoffeln speck,kartoffelpfanne,kartoffelgratin,gratin,kartoffelsalat essig,kartoffelauflauf|160|4|8|18|250|z
+bratkartoffeln_speck|Bratkartoffeln mit Speck|bratkartoffeln speck,kartoffelpfanne,kartoffelsalat essig|160|4|8|18|250|z
 falafel_wrap|Wrap|falafelwrap,hähnchenwrap,chicken wrap,veggie wrap,döner wrap,wrap gefüllt,burrito bowl|210|10|8|24|220
 kebab_teller|Dönerteller|dönerteller,kebabteller,gyrosteller,schawarmateller,grillteller,mixed grill,schnitzelteller|190|12|11|11|450|z
 reis_gemuese_huhn|Hähnchen mit Reis|hähnchen reis,hühnchen reis,reis hähnchen gemüse,chicken rice,hähnchenbrust reis brokkoli,mealprep,meal prep|140|13|2|18|400|z

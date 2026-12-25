@@ -154,9 +154,20 @@ const ART_WORTE: [RegExp, TrainingType][] = [
  * der Zweig nicht.
  */
 export function planAenderungAus(satz: string): PlanAenderung | null {
-  const text = foldUmlauts(String(satz ?? "").toLowerCase());
+  let text = foldUmlauts(String(satz ?? "").toLowerCase());
+  // "Dienstags 20 bis 22 Uhr": Beginn und Dauer. Gelesen wurde nur die 22, und
+  // im Plan stand eine Einheit von 22 bis 23 Uhr.
+  let spanne: number | undefined;
+  text = text.replace(/\b(?:von\s+|um\s+)?(\d{1,2})(?:[:.](\d{2}))?\s*(?:uhr\s*)?(?:bis|-|–)\s*(\d{1,2})(?:[:.](\d{2}))?\s*(?:uhr\b)?/, (g, a, am, b, bm) => {
+    const n = (Number(b) * 60 + Number(bm ?? 0)) - (Number(a) * 60 + Number(am ?? 0));
+    if (Number(a) > 23 || Number(b) > 24 || n < 15 || n > 300) return g;
+    spanne = n;
+    return `um ${a}:${am ?? "00"} uhr `;
+  });
   if (!/\b(training\w*|trainiere\w*|krafttraining|volleyball|fussball|gym|laufen|joggen|yoga)\b/.test(text)) return null;
-  if (!/\b(ab jetzt|ab sofort|jetzt|ab naechster woche|verschoben|verlegt|geaendert|aendert|umgestellt|neu|neuer|neue|statt|stattdessen|nicht mehr|faellt|fallen|streich\w*)\b/.test(text)) return null;
+  if (!/\b(ab jetzt|ab sofort|jetzt|ab naechster woche|verschoben|verlegt|geaendert|aendert|umgestellt|neu|neuer|neue|statt|stattdessen|nicht mehr|faellt|fallen|streich\w*)\b/.test(text)
+    // "Jeden Montag um 18 Uhr Volleyball" ist schon die ganze Ansage.
+    && !(/\bjede[nrs]? \w+tag\b|\bjede[nrs]? mittwoch\b|\b(montags|dienstags|mittwochs|donnerstags|freitags|samstags|sonntags)\b/.test(text) && /\bum \d|\d ?uhr\b/.test(text) && !/\?|\b(war|hatte|gestern|erinner\w*|frueher)\b/.test(text))) return null;
   // Eine Frage nach Anpassung für heute ist kein neuer Plan.
   if (/\b(heute|morgen)\b/.test(text) && !/\b(ab|jetzt immer|immer)\b/.test(text)) return null;
 
@@ -222,7 +233,7 @@ export function planAenderungAus(satz: string): PlanAenderung | null {
   if (letzte) for (const e of offen) e.uhrzeit = letzte;
   if (!einheiten.length) return null;
 
-  const minuten = minutenAus(text);
+  const minuten = spanne ?? minutenAus(text);
   for (const e of einheiten) {
     if (minuten) e.minuten = minuten;
     if (nurArt) e.art = nurArt;

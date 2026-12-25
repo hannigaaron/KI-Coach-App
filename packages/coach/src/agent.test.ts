@@ -809,7 +809,9 @@ test("eine Fachfrage ohne KI wird nicht mit dem Tagesstand beantwortet", async (
   const log: string[] = [];
   const r = await runOffline("Ist Kreatin sinnvoll für mich und wie viel sollte ich nehmen?", stubActions(log));
   assert.deepEqual(log, []);
-  assert.match(r.text, /brauche ich die KI/);
+  assert.match(r.text, /3 bis 5 g/);
+  assert.match((await runOffline("Was hältst du von der Carnivore Diät?", stubActions(log))).text, /brauche ich die KI/);
+  assert.deepEqual(log, []);
 });
 
 test("Steuererklärung ist keine Frage, Leere ist ein persönliches Thema", () => {

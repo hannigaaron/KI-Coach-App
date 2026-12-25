@@ -18,6 +18,7 @@ const ASSETS = [
   "./js/app.js",
   "./js/essens-vorschlag.js",
   "./js/stand.js",
+  "./js/termin-sprache.js",
   "./js/storage.js",
   "./js/assistant.js",
   "./js/brain.js",

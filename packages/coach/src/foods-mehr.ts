@@ -16,6 +16,12 @@ import type { FoodRef } from "./foods.js";
  * und fehlt sonst in der Makrorechnung.
  */
 export const MEHR_FOODS: FoodRef[] = [
+  { key: "xylit", label: "Xylit", aliases: ["xylit", "birkenzucker", "xucker"], per100: { kcal: 240, proteinG: 0, fatG: 0, carbsG: 60 }, pieceG: 5 }, // Zuckeralkohol, 2,4 kcal je g. Als 60 g Kohlenhydrate geführt, damit die Rechnung aufgeht.
+  { key: "erythrit", label: "Erythrit", aliases: ["erythrit"], per100: { kcal: 0, proteinG: 0, fatG: 0, carbsG: 0 }, pieceG: 5 },
+  { key: "suessstoff", label: "Süßstoff", aliases: ["süßstoff", "süssstoff"], per100: { kcal: 0, proteinG: 0, fatG: 0, carbsG: 0 }, pieceG: 1 },
+  { key: "caesar_salad", label: "Caesar Salad", aliases: ["caesar salad", "cäsar salat", "cesar salat"], per100: { kcal: 160, proteinG: 8, fatG: 11.5, carbsG: 6 }, pieceG: 300 },
+  { key: "kartoffelgratin", label: "Kartoffelgratin", aliases: ["kartoffelauflauf", "kartoffelgratin", "gratin"], per100: { kcal: 140, proteinG: 4, fatG: 8, carbsG: 13 }, pieceG: 300 },
+  { key: "kraeuterbutter", label: "Kräuterbutter", aliases: ["kräuterbutter", "knoblauchbutter"], per100: { kcal: 640, proteinG: 1, fatG: 70, carbsG: 1.5 }, pieceG: 10 },
   // Obst
   { key: "mango", label: "Mango", aliases: ["mango", "mangos"], per100: { kcal: 60, proteinG: 0.8, fatG: 0.4, carbsG: 13.4 }, pieceG: 200 },
   { key: "ananas", label: "Ananas", aliases: ["ananas"], per100: { kcal: 55, proteinG: 0.5, fatG: 0.1, carbsG: 12 }, pieceG: 150 },
@@ -88,7 +94,7 @@ export const MEHR_FOODS: FoodRef[] = [
   { key: "huehnersuppe", label: "Hühnersuppe", aliases: ["hühnersuppe", "hühnerbrühe", "nudelsuppe", "brühe"], per100: { kcal: 40, proteinG: 3, fatG: 1.5, carbsG: 3.5 }, pieceG: 300, fluessig: true, state: "zubereitet" },
 
   // Brot, Getreide, Frühstück
-  { key: "dinkelbrot", label: "Dinkelbrot", aliases: ["dinkelbrot", "dinkelvollkornbrot", "körnerbrot", "mehrkornbrot", "eiweißbrot", "eiweissbrot"], per100: { kcal: 225, proteinG: 8, fatG: 1.8, carbsG: 41 }, pieceG: 45 },
+  { key: "dinkelbrot", label: "Dinkelbrot", aliases: ["dinkelbrot", "dinkelvollkornbrot", "körnerbrot", "mehrkornbrot"], per100: { kcal: 225, proteinG: 8, fatG: 1.8, carbsG: 41 }, pieceG: 45 },
   { key: "baguette", label: "Baguette", aliases: ["baguette", "weißbrot", "weissbrot"], per100: { kcal: 265, proteinG: 9, fatG: 1.5, carbsG: 53 }, pieceG: 30 },
   { key: "ciabatta", label: "Ciabatta", aliases: ["ciabatta", "fladenbrot", "pita", "naan"], per100: { kcal: 270, proteinG: 9, fatG: 3, carbsG: 50 }, pieceG: 80 },
   { key: "laugenbroetchen", label: "Laugenbrötchen", aliases: ["laugenbrötchen", "laugenstange", "laugenweckle", "laugenstangen"], per100: { kcal: 295, proteinG: 9, fatG: 5, carbsG: 52 }, pieceG: 70 },
@@ -187,7 +193,10 @@ export const FLUESSIG_ZUSATZ = ["milch", "haferdrink", "sahne"];
  * 200 ml, im Kaffee ein Schuss. Das gilt nur, wenn der Posten davor eines der
  * Getreide war.
  */
+const BROT = ["vollkornbrot", "brot", "dinkelbrot", "eiweissbrot_pur", "toastbrot", "toast", "broetchen", "brot_toast_voll", "roggenbrot", "sauerteigbrot", "bagel", "knaeckebrot"];
 export const KONTEXT_PORTION: Record<string, { nach: string[]; g: number }> = {
+  // Auf dem Brot liegt eine Scheibe und keine ganze Putenbrust.
+  haehnchenbrust: { nach: BROT, g: 40 }, putenbrust: { nach: BROT, g: 40 }, lachs: { nach: BROT, g: 50 }, thunfisch: { nach: BROT, g: 60 },
   milch: { nach: ["haferflocken", "muesli", "cornflakes", "granola", "porridge", "overnight_oats"], g: 200 },
   haferdrink: { nach: ["haferflocken", "muesli", "cornflakes", "granola", "porridge", "overnight_oats"], g: 200 },
 };

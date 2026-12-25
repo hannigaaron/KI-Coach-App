@@ -1,0 +1,250 @@
+import { foldUmlauts } from "./memory.js";
+import { tagAusText, tagVerschieben } from "./tagwahl.js";
+
+/**
+ * Termine aus einem gesprochenen Satz, ohne Sprachmodell.
+ *
+ * Der Anlass: "Trag morgen um 15 Uhr Zahnarzt ein" landete im Regelweg beim
+ * Essen, mit der Frage nach den Nährwerten von "Zahnarzt". Ein Coach, der den
+ * Kalender kennt, muss den häufigsten Kalendersatz verstehen, auch ohne KI.
+ *
+ * Gelesen wird nur, was dasteht. Fehlt die Uhrzeit, fragt die App nach, statt
+ * eine zu raten. Eine Stunde von 1 bis 6 ohne "früh" ist nachmittags gemeint:
+ * niemand legt den Zahnarzt auf drei Uhr nachts. Die Antwort nennt die Zeit
+ * immer, also fällt eine falsche Lesart sofort auf.
+ */
+
+export type TerminAktion = "eintragen" | "verschieben" | "loeschen" | "tag" | "woche" | "frei" | "wann" | "zeitfehlt" | "ganztags";
+
+export interface TerminSatz {
+  aktion: TerminAktion;
+  /** Der neue Termin. */
+  titel?: string;
+  /** Woran ein bestehender erkannt wird. "letzter" ist der, um den es gerade ging. */
+  suche?: string;
+  tag?: string;
+  uhrzeit?: string;
+  minuten?: number;
+  /** Ob die Dauer im Satz stand. Sonst nennt die Antwort die Annahme. */
+  dauerGenannt?: boolean;
+  zielTag?: string;
+  zielUhrzeit?: string;
+  /** "jeden Montag": der Satz meint eine Serie. */
+  serie?: boolean;
+}
+
+const ZAHL: Record<string, number> = { eins: 1, ein: 1, eine: 1, einer: 1, einem: 1, zwei: 2, drei: 3, vier: 4, fuenf: 5, sechs: 6, sieben: 7, acht: 8, neun: 9, zehn: 10, elf: 11, zwoelf: 12 };
+const Z = "(\\d{1,2}|eins|zwei|drei|vier|fuenf|sechs|sieben|acht|neun|zehn|elf|zwoelf)";
+const zahl = (w: string): number => (/^\d/.test(w) ? Number(w) : ZAHL[w] ?? NaN);
+const hhmm = (min: number): string => `${String(Math.floor(((min + 1440) % 1440) / 60)).padStart(2, "0")}:${String(((min % 60) + 60) % 60).padStart(2, "0")}`;
+
+interface Zeit { von: number; bis?: number; rest: string }
+
+/** Uhrzeit oder Zeitraum. `rest` ist der Satz ohne diese Stelle, für den Titel. */
+export function zeitAusSatz(satz: string): Zeit | null {
+  const t = foldUmlauts(satz.toLowerCase());
+  const frueh = /\b(frueh|morgens|vormittags?|in der frueh|nachts)\b|\b(heute|morgen) (frueh|vormittag)\b/.test(t);
+  const abend = /\b(abends?|heute abend|morgen abend|nachmittags?|spaet)\b/.test(t);
+  // Dreizehn Uhr und später ist eindeutig. Darunter entscheidet der Satz.
+  const tageszeit = (min: number, eindeutig: boolean): number => {
+    const h = Math.floor(min / 60);
+    if (eindeutig || h >= 13 || h === 0) return min;
+    if (abend && h < 12) return min + 720;
+    if (!frueh && h >= 1 && h <= 6) return min + 720;
+    return min;
+  };
+  const treffer = (re: RegExp, lesen: (m: RegExpExecArray) => { von: number; bis?: number } | null): Zeit | null => {
+    const m = re.exec(t);
+    const z = m ? lesen(m) : null;
+    if (!m || !z || !Number.isFinite(z.von) || z.von >= 1440 || (z.bis !== undefined && !Number.isFinite(z.bis))) return null;
+    // Gefaltet ist "ü" zwei Zeichen, also wird im Original neu gesucht.
+    return { ...z, rest: ohneStelle(satz, t, m.index, m[0].length) };
+  };
+  const minute = (s: string | undefined): number => (s ? Number(s) : 0);
+  const u = `${Z}(?:\\s*uhr\\s*(\\d{2})(?!\\d)|[:.](\\d{2})(?:\\s*uhr)?|(?:\\s*uhr)?)`;
+  const spanne = (a: number, b: number, eindeutigA: boolean): { von: number; bis: number } => {
+    const von = tageszeit(a, eindeutigA);
+    let bis = b;
+    // "von 7 bis 9 abends", "von 11 bis 1": das Ende liegt immer nach dem Beginn.
+    while (bis <= von) bis += 720;
+    return { von, bis };
+  };
+  return treffer(new RegExp(`\\b(?:von|zwischen)\\s+${u}\\s*(?:bis|und|-|–)\\s*${u}`), (m) => spanne(zahl(m[1]!) * 60 + minute(m[2] ?? m[3]), zahl(m[4]!) * 60 + minute(m[5] ?? m[6]), false))
+    ?? treffer(new RegExp(`\\b(?:um\\s+|ab\\s+)?(\\d{1,2})(?:[:.](\\d{2}))?(?:\\s*uhr)?\\s*(?:bis|-|–)\\s*(\\d{1,2})(?:[:.](\\d{2}))?\\s*uhr\\b`), (m) => spanne(Number(m[1]) * 60 + minute(m[2]), Number(m[3]) * 60 + minute(m[4]), false))
+    ?? treffer(new RegExp(`\\b(?:(?:so|etwa|ca|circa|gegen|um|ab)\\s+)*halb\\s+${Z}\\b(?:\\s*uhr)?`), (m) => ({ von: tageszeit(zahl(m[1]!) * 60 - 30, false) }))
+    ?? treffer(new RegExp(`\\b(?:(?:so|etwa|ca|circa|gegen|um|ab)\\s+)*(?:dreiviertel|drei viertel)\\s+${Z}\\b(?:\\s*uhr)?`), (m) => ({ von: tageszeit(zahl(m[1]!) * 60 - 15, false) }))
+    ?? treffer(new RegExp(`\\b(?:(?:so|etwa|ca|circa|gegen|um|ab)\\s+)*(viertel|fuenf|zehn|zwanzig|\\d{1,2})(?:\\s+minuten)?\\s+(vor|nach)\\s+${Z}\\b(?:\\s*uhr)?`), (m) => {
+      const v = m[1] === "viertel" ? 15 : m[1] === "zwanzig" ? 20 : zahl(m[1]!);
+      return { von: tageszeit(zahl(m[3]!) * 60 + (m[2] === "vor" ? -v : v), false) };
+    })
+    ?? treffer(new RegExp(`\\b(?:(?:so|etwa|ca|circa|gegen|um|ab)\\s+)*(\\d{1,2}):(\\d{2})(?:\\s*uhr)?\\b`), (m) => ({ von: tageszeit(Number(m[1]) * 60 + Number(m[2]), false) }))
+    ?? treffer(new RegExp(`\\b(?:(?:so|etwa|ca|circa|gegen|um|ab)\\s+)*${Z}\\s*uhr(?:\\s*(\\d{2})(?!\\d))?\\b`), (m) => ({ von: tageszeit(zahl(m[1]!) * 60 + minute(m[2]), false) }))
+    ?? treffer(new RegExp(`\\b(?:so\\s+)?(?:um|gegen|ab)\\s+(?:so\\s+)?${Z}(?![\\d.,%]|\\s*(?:g|gramm|kg|ml|liter|minuten|min|stunden|mal|x)\\b)`), (m) => ({ von: tageszeit(zahl(m[1]!) * 60, false) }))
+    ?? treffer(/\b(?:um|gegen)?\s*(mittag|mittags)\b(?=\s|$)/, () => null);
+}
+
+/** Schneidet die gefundene Stelle aus dem Original, obwohl im gefalteten Text gesucht wurde. */
+function ohneStelle(satz: string, gefaltet: string, index: number, laenge: number): string {
+  const karte: number[] = [];
+  for (let i = 0; i < satz.length; i++) for (let k = foldUmlauts(satz[i]!.toLowerCase()).length; k > 0; k--) karte.push(i);
+  if (karte.length !== gefaltet.length) return satz;
+  const von = karte[index]!;
+  const bis = karte[index + laenge - 1]! + 1;
+  return `${satz.slice(0, von)} ${satz.slice(bis)}`;
+}
+
+/** Dauer in Minuten, "2 Stunden", "anderthalb Stunden", "90 Minuten". */
+function dauerAus(t: string): { minuten: number; stelle: RegExp } | null {
+  const m = /\b(?:fuer\s+|etwa\s+|rund\s+)*(\d+(?:[.,]\d+)?|eine|einer|einen|anderthalb|eineinhalb|zwei|drei|vier|fuenf|halbe|eine halbe|dreiviertel)\s*(stunden?|std|h|minuten|min)\b(?:\s+lang)?/.exec(t);
+  if (!m) return null;
+  const w = m[1]!;
+  const n = w === "anderthalb" || w === "eineinhalb" ? 1.5 : /halbe/.test(w) ? 0.5 : w === "dreiviertel" ? 0.75 : /^\d/.test(w) ? Number(w.replace(",", ".")) : ZAHL[w] ?? NaN;
+  const minuten = Math.round(/^(stunde|std|h)/.test(m[2]!) ? n * 60 : n);
+  return minuten >= 5 && minuten <= 720 ? { minuten, stelle: /(?:für\s+|etwa\s+|rund\s+)*(?:\d+(?:[.,]\d+)?|eine halbe|eine|einer|einen|anderthalb|eineinhalb|zwei|drei|vier|fünf|halbe|dreiviertel)\s*(?:stunden?|std|h|minuten|min)(?![\wäöüß])(?:\s+lang)?/i } : null;
+}
+
+const WT = "(?:montag|dienstag|mittwoch|donnerstag|freitag|samstag|sonnabend|sonntag)";
+const MON = "(?:januar|februar|märz|maerz|april|mai|juni|juli|august|september|oktober|november|dezember)";
+
+/** Der Tag im Satz. "nächste Woche Dienstag" ist der Dienstag der Kalenderwoche danach. */
+export function terminTag(satz: string, heute: string, nacht = false): string | undefined {
+  const t = foldUmlauts(satz.toLowerCase());
+  const inN = /\bin\s+(\d{1,2}|einem|einer|zwei|drei|vier|fuenf|sechs)\s+(tag(?:en)?|wochen?)\b/.exec(t);
+  if (inN) return tagVerschieben(heute, zahl(inN[1]!) * (inN[2]!.startsWith("woche") ? 7 : 1));
+  const wt = new RegExp(`\\b${WT}`).exec(t)?.[0];
+  if (wt && /\bnaechste[nr]? woche\b|\bkommende[nr]? woche\b/.test(t)) {
+    const nr = ["sonntag", "montag", "dienstag", "mittwoch", "donnerstag", "freitag", "samstag"].indexOf(wt === "sonnabend" ? "samstag" : wt);
+    const jetzt = new Date(`${heute}T00:00:00Z`).getUTCDay();
+    return tagVerschieben(heute, 7 - ((jetzt + 6) % 7) + ((nr + 6) % 7));
+  }
+  return tagAusText(satz, heute, nacht)?.tag;
+}
+
+const TAGWORTE = new RegExp(
+  `(?<![\\wäöüß])(?:(?:am|an|für|ab|nächste[nrs]?|kommende[nrs]?|diesen|dieser|den)\\s+)*(?:(?:nächste|kommende|diese)[nr]?\\s+woche\\s+)?(?:${WT}s?(?:\\s*(?:früh|morgens?|vormittag|mittag|nachmittag|abend|nacht)s?)?(?:\\s+(?:nächste|kommende)[nr]?\\s+woche)?`
+  + `|übermorgen|uebermorgen|morgen|heute|\\d{1,2}\\.\\s?\\d{1,2}\\.(?:\\s?\\d{2,4})?|\\d{1,2}\\.\\s*${MON}(?:\\s+\\d{4})?|in\\s+(?:\\d{1,2}|einem|einer|zwei|drei|vier|fünf|sechs)\\s+(?:tag(?:en)?|wochen?))(?![\\wäöüß])`, "gi");
+const TAGESZEIT = /(?<![\wäöüß])(?:(?:am|in der)\s+)?(?:früh|morgens|vormittags?|mittags?|nachmittags?|abends?|nachts)(?![\wäöüß])/gi;
+
+/** Aus "Ich hab einen Termin beim Friseur" wird "Friseur", aus "zahnarzt" "Zahnarzt". */
+function titelAus(rest: string): string {
+  let s = ` ${rest} `
+    .replace(TAGWORTE, " ").replace(TAGWORTE, " ").replace(TAGESZEIT, " ")
+    .replace(/(?<![\wäöüß])(?:in|auf)\s+(?:den|meinen|mein|dem)\s+kalender(?![\wäöüß])/gi, " ")
+    .replace(/(?<![\wäöüß])(?:trag\w*|notier\w*|schreib\w*|leg\w*|setz\w*|pack\w*|stell\w*|plan\w*|blockier\w*|reservier\w*|mach\w*|eintragen|einplanen|hinzufügen|erstell\w*|anlegen)(?![\wäöüß])/gi, " ")
+    .replace(/(?<![\wäöüß])(?:bitte|mal|mir|noch|eben|schnell|kurz|dann|danach|und|auch|so|ungefähr|circa|ca|etwa|gegen|äh|ähm|halt|jetzt|doch|dafür|außerdem)(?![\wäöüß])/gi, " ")
+    .replace(/(?<![\wäöüß])ich\s+(?:hab|habe|muss|treff\w*|geh\w*|bin|will|möchte)(?![\wäöüß])/gi, " ")
+    .replace(/(?<![\wäöüß])(?:hab|habe|haben|muss|steht|ist|hätte)\s+(?:ich|wir)?(?![\wäöüß])/gi, " ")
+    .replace(/(?<![\wäöüß])(?:um|von|bis|ab|am|an|für|ein|an|rein|zwischen)\s*(?=[,.!]|\s*$)/gi, " ")
+    .replace(/[„“"!?]/g, " ").replace(/\s+/g, " ").trim();
+  // Übrig gebliebene Wörtchen vorn und hinten, mehrmals, bis nichts mehr geht.
+  for (let i = 0; i < 6; i++) {
+    s = s.replace(/^(?:,|\.|um|von|bis|ab|am|an|für|den|die|das|der|dem|einen?|einem|einer|ein|neuen?|neuer|ich|wir|meinen?|mein|ab|zu|zum|zur|beim|bei|kalender|es)(?=\s|$)\s*/i, "")
+      .replace(/\s*(?:,|\.|um|von|bis|ab|am|an|für|ein|einen|rein|es|uhr|kalender)$/i, "").trim();
+  }
+  const t = /^termin(?:e|s)?\s+(?:beim|bei|zum|zur|mit(?:\s+(?:dem|der))?)\s+(.+)$/i.exec(s);
+  if (t) s = /^termin\w*\s+mit/i.test(s) ? `Termin mit ${t[1]}` : t[1]!;
+  s = s.replace(/^termin:?\s+(?=\S)(?!mit\b)/i, "");
+  // Diktiert kommen Namen klein: "kunde schmidt", "meeting mit david".
+  s = s.replace(/(?<![\wäöüß])((?:kund(?:e|in)|mit|bei|herr|frau|dr\.?)\s+)([a-zäöüß])(?=[a-zäöüß]{2,})(?!(?:dem|der|den|meine[mnr]?|einem|einer|zwei|drei|allen)(?![\wäöüß]))/gi, (_, v: string, b: string) => v + b.toUpperCase());
+  return s ? s.charAt(0).toUpperCase() + s.slice(1) : "";
+}
+
+const FRAGE = /\?\s*$|^\s*(?:was|wann|wie|wo|welche\w*|hab(?:e|en)?\s+(?:ich|wir)|bin\s+ich|ist|gibt|steht|kann|passt)\b/i;
+const EINTRAG = /\b(trag\w*|eintragen|eintrag|notier\w*|blockier\w*|reservier\w*|einplanen|plan\w*\b.*\bein|leg\w*\b.*\b(an|termin)|setz\w*\b.*\btermin|(neuer|neuen|einen|den) termin|in (den|meinen) kalender|pack\w*\b.*\bkalender)\b/;
+/** Ein Fokus aus dem Kraftraum: das ist eine Einheit mit Übungen und kein bloßer Termin. */
+const KRAFT = /\b(push|pull|beine|unterkoerper|oberkoerper|ganzkoerper|ruecken|brust|bizeps|trizeps|schultern?|krafttraining|training|trainieren|gym|workout|einheit|leg day)\b/;
+const VORBEI = /\b(gegessen|getrunken|hatte|war|waren|gab|gemacht|gelaufen|gespielt|trainiert|geschlafen|gewesen|gefahren|gestern|vorgestern|gerade|eben|fertig|erledigt|geschafft)\b/;
+const GANZTAGS = /\b(urlaub|geburtstag|ferien|feiertag|frei)\b/;
+
+/**
+ * Liest einen Terminsatz. `null`, wenn es keiner ist: der Rest des Regelwegs
+ * kommt dann zum Zug. `essen` sagt, ob im Satz ein Lebensmittel mit Menge
+ * steht, das weiss nur die Tabelle im Coach.
+ */
+export function terminAusSatz(satz: string, heute: string, opt: { nacht?: boolean; essen?: boolean } = {}): TerminSatz | null {
+  const roh = String(satz ?? "").trim().replace(/\s+/g, " ");
+  const t = foldUmlauts(roh.toLowerCase());
+  if (!roh || t.split(" ").length > 26) return null;
+  if (/\berinner\w*\b|\bwecker\b|\baufgabe\b|\btodo\b|\beinkaufsliste\b|\bab (jetzt|sofort)\b|\bstandard\w*\b/.test(t)) return null;
+  const tag = terminTag(roh, heute, opt.nacht);
+  const pronomen = /\b(ihn|den termin|der termin|das)\b/;
+
+  // Fragen an den Kalender.
+  if (FRAGE.test(roh)) {
+    if (opt.essen || /\b(essen|esse|trainier\w*|training|kochen|schlaf\w*|aufgaben?|to ?dos?|protein|kalorien|wasser|zu tun|erledigen|machen|muss ich)\b/.test(t)) return null;
+    if (/\bwann\b.*\b(termin|treffen|bin ich|hab ich|habe ich|ist)\b/.test(t) && !/\b(zeit|frei|luft|platz)\b/.test(t)) {
+      const suche = titelAus(roh.replace(/^\s*wann\s+(?:ist|hab(?:e)?\s+ich|bin\s+ich|war)?/i, "").replace(/\b(?:mein|meine|der|die|das|nächste[rsn]?|termin)\b/gi, " "));
+      return suche && !tag && suche.split(" ").length <= 4 ? { aktion: "wann", suche } : null;
+    }
+    if (/\b(frei|zeit|luft|platz)\b/.test(t) && /\b(hab|habe|bin|ist|wann|passt)\b/.test(t)) {
+      const z = zeitAusSatz(roh);
+      return { aktion: "frei", tag: tag ?? heute, ...(z ? { uhrzeit: hhmm(z.von), minuten: z.bis ? z.bis - z.von : 60 } : {}) };
+    }
+    if (/\b(diese|naechste|kommende)[nr]? woche\b/.test(t)) return { aktion: "woche", tag: /\b(naechste|kommende)/.test(t) ? "naechste" : "diese" };
+    if (tag && /\b(termin\w*|vor|kalender|geplant)\b/.test(t)) return { aktion: "tag", tag };
+    return null;
+  }
+
+  // Absagen und löschen, nur mit einem Wort dafür.
+  const ab = /\b(sag\w*\b.*\bab|absag\w*|abgesagt|faellt (?:\w+ )?(?:aus|flach|weg)|faellt aus|ausgefallen|loesch\w*|streich\w*|entfern\w*|storn\w*|cancel\w*)\b/;
+  if (ab.test(t) && !opt.essen && !/\b(eintrag|mahlzeit|wasser|aufgabe|liste|reis|fruehstueck|mittagessen|abendessen)\b/.test(t)) {
+    if (KRAFT.test(t) && !/\b(termin|kalender)\b/.test(t)) return null;
+    const name = titelAus(roh.replace(/(?<![\wäöüß])(?:sag\w*|absag\w*|abgesagt|fällt|faellt|aus|flach|weg|ausgefallen|lösch\w*|loesch\w*|streich\w*|entfern\w*|stornier\w*|cancel\w*|wurde|ist|ab|raus)(?![\wäöüß])/gi, " "))
+      .replace(/^termin mit\s+/i, "").replace(/^(?:der |den )?termin$/i, "").trim();
+    return { aktion: "loeschen", suche: name || "letzter", ...(tag ? { tag } : {}) };
+  }
+
+  // Verschieben mit Ziel. Das Training verschiebt `kalenderAuftragAus`, das kennt den Plan.
+  const schieb = /^(.*?)\b(?:auf|zu|nach)\s+(.+)$/.exec(t);
+  if (/\b(verschieb\w*|verleg\w*|schieb\w*|versch\w*)\b/.test(t)) {
+    if (KRAFT.test(t) && !/\btermin\b/.test(t)) return null;
+    const i = roh.toLowerCase().search(/(?<![\wäöüß])auf(?![\wäöüß])/);
+    if (!schieb || i < 0) return null;
+    const vorn = roh.slice(0, i), hinten = roh.slice(i + 3);
+    const zielTag = terminTag(hinten, heute, opt.nacht);
+    const z = zeitAusSatz(hinten) ?? zeitAusSatz(`um ${hinten.trim()}`);
+    if (!zielTag && !z) return null;
+    const vonTag = terminTag(vorn, heute, opt.nacht);
+    const name = titelAus(vorn.replace(/(?<![\wäöüß])(?:verschieb\w*|verleg\w*|schieb\w*)(?![\wäöüß])/gi, " ").replace(/(?<![\wäöüß])(?:ihn|es)(?![\wäöüß])/gi, " "))
+      .replace(/^termin mit\s+/i, "").replace(/^(?:den |der )?termin$/i, "").trim();
+    return {
+      aktion: "verschieben", suche: name || "letzter", ...(vonTag ? { tag: vonTag } : {}),
+      ...(zielTag ? { zielTag } : {}), ...(z ? { zielUhrzeit: hhmm(z.von), ...(z.bis ? { minuten: z.bis - z.von } : {}) } : {}),
+    };
+  }
+
+  // Ein neuer Termin.
+  if (opt.essen || VORBEI.test(t) || /\bnicht\b|\bkein\w*\b/.test(t)) return null;
+  const klar = EINTRAG.test(t);
+  if (KRAFT.test(t) && !/\b(termin|kalender)\b/.test(t)) return null;
+  const serie = /\bjede[nrs]?\b|\b(montags|dienstags|mittwochs|donnerstags|freitags|samstags|sonntags|woechentlich|taeglich)\b/.test(t);
+  const z = zeitAusSatz(roh);
+  const dauer = dauerAus(t);
+  // "Bis morgen 15 Uhr das Angebot": eine Frist ist eine Aufgabe und kein Termin.
+  if (z && z.bis === undefined && /\bbis\b/.test(t)) return null;
+  // "Jeden Montag um 18 Uhr Volleyball" gehört in den Trainingsplan, nicht als einzelner Termin in den Kalender.
+  if (/\bjede[nrs]?\b|\b\w+tags\b/.test(t) && /\b(volleyball|fussball|basketball|handball|tennis|badminton|boxen|yoga|schwimmen|laufen|joggen|klettern)\b/.test(t)) return null;
+  if (!z) {
+    if (!klar && !(tag && /\b(termin|treffen|date|meeting|call|geburtstag|urlaub)\b/.test(t))) return null;
+    if (GANZTAGS.test(t) && !/\btermin\b/.test(t)) return { aktion: "ganztags", titel: titelAus(roh.replace(/(?<![\wäöüß])(?:vom|von)\s.*?\bbis\b.*$/i, " ")), ...(tag ? { tag } : {}) };
+    // "Trag 60 Minuten Volleyball ein" ist ein Training von heute, kein Termin.
+    if (!tag && !/\b(termin|kalender)\b/.test(t)) return null;
+    let ohne = roh;
+    if (dauer) ohne = ohne.replace(dauer.stelle, " ");
+    const titel = titelAus(ohne);
+    return { aktion: "zeitfehlt", ...(titel ? { titel } : {}), ...(tag ? { tag } : {}), ...(dauer ? { minuten: dauer.minuten, dauerGenannt: true } : {}) };
+  }
+  // Ohne Auftragswort braucht es Tag oder Terminwort, sonst ist "um 15 Uhr
+  // Müsli" plötzlich ein Termin.
+  const terminwort = /\b(termin|treffen|date|meeting|call|zahnarzt|arzt|friseur|physio\w*|kunde|kundin|verabred\w*|besprechung|hochzeit|kino|konzert|therapie|vorstellungsgespraech|probetraining)\b/.test(t);
+  if (!klar && !tag && !terminwort) return null;
+  let rest = z.rest;
+  if (dauer) rest = rest.replace(dauer.stelle, " ");
+  const titel = titelAus(rest.replace(/(?<![\wäöüß])jede[nrs]?(?![\wäöüß])/gi, " ")) || (/\btermin\b/.test(t) ? "Termin" : "");
+  if (!titel || titel.length > 80 || (!klar && titel.split(" ").length > 8)) return null;
+  if (/^(aufstehen|aufwachen|wach|raus|bett|schlafen|ins bett|feierabend|fruehschicht|frueh ?dienst|spaet ?dienst|arbeiten|arbeit|schicht)\b/.test(foldUmlauts(titel.toLowerCase()))) return null;
+  return {
+    aktion: "eintragen", titel, tag: tag ?? heute, uhrzeit: hhmm(z.von),
+    minuten: z.bis ? z.bis - z.von : dauer?.minuten ?? 60, dauerGenannt: Boolean(z.bis || dauer), ...(serie ? { serie: true } : {}),
+  };
+}

@@ -4449,6 +4449,20 @@ export function buildActions({ onChange, anhaenge = [], anbieter = provider() } 
       // importiert diese Datei. Ein Kreis beim Laden lässt eine Seite leer.
       const { kalenderTermin, kalenderAenderungen } = await import("./kalender-schreiben.js");
       let a = { ...auftrag };
+      // Ein Termin, um den der Nutzer bittet, und alles, was kein Training
+      // ist, geht über denselben Weg wie ohne KI. Hier galt für den Zahnarzt
+      // die Dauer des Krafttrainings, ohne iPhone Kalender ging gar nichts.
+      const { terminAusfuehren, terminSuchen } = await import("./termin-sprache.js");
+      const istTraining = (s) => /training|trainieren|gym|krafttraining|einheit|push|pull|beine|ganzk/i.test(String(s || ""));
+      if (a.aktion === "eintragen" && a.erbeten === true && a.titel && !a.aufgabeId && !istTraining(a.titel) && a.uhrzeit) {
+        const text = await terminAusfuehren({ aktion: "eintragen", titel: a.titel, tag: a.tag || todayIso(), uhrzeit: a.uhrzeit.padStart(5, "0"), minuten: a.minuten || 60, dauerGenannt: Boolean(a.minuten) });
+        changed();
+        return text;
+      }
+      if (["verschieben", "loeschen"].includes(a.aktion) && a.suche && !istTraining(a.suche) && (a.aktion === "loeschen" ? a.bestaetigt === true || a.erbeten === true : a.zielTag || a.zielUhrzeit) && terminSuchen(a).treffer.length) {
+        const text = await terminAusfuehren(a);
+        if (text) { changed(); return text; }
+      }
       // Eine Aufgabe aus Todoist darf daevo von sich aus in den Kalender legen,
       // aber nur eine dringende: heute fällig oder überfällig und wichtig. Der
       // Titel ist die Aufgabe selbst, nie eine Liste. Höchstens drei am Tag,
@@ -4469,6 +4483,53 @@ export function buildActions({ onChange, anhaenge = [], anbieter = provider() } 
       }
       const text = await kalenderTermin(a);
       changed();
+      return text;
+    },
+    /** Abhaken, streichen, einstufen. Strenger als `aufgabeFinden`: jedes genannte Wort muss passen. */
+    async aufgabeSprache({ aktion, suche, wichtigkeit } = {}) {
+      const worte = foldUm(suche).split(/[^a-z0-9]+/).filter((w) => w.length > 2 && !FUELLWOERTER.has(w));
+      if (!worte.length) return null;
+      const passt = alleAufgaben().filter((a) => !a.erledigt && worte.every((w) => foldUm(a.text).includes(w)));
+      if (!passt.length) return null;
+      if (passt.length > 1) return `Welche meinst du? ${passt.slice(0, 4).map((a) => `„${a.text}“`).join(", ")}. Geändert habe ich noch nichts.`;
+      const a = passt[0];
+      if (aktion === "abhaken") {
+        const r = await aufgabeErledigen(a.id);
+        if (r.ok) changed();
+        return r.text;
+      }
+      if (todoistIdVon(a.id)) return `„${a.text}“ liegt in Todoist, das änderst du dort. Hier habe ich nichts geändert.`;
+      if (aktion === "loeschen") store.setAufgaben(store.getAufgaben().filter((x) => x.id !== a.id));
+      else store.setAufgaben(store.getAufgaben().map((x) => (x.id === a.id ? { ...x, wichtigkeit, warum: "von dir gesetzt" } : x)));
+      changed();
+      return aktion === "loeschen" ? `Gelöscht: ${a.text}.` : `Eingestuft: ${a.text} ist jetzt ${["nebensächlich", "normal", "wichtig"][wichtigkeit - 1]}.`;
+    },
+
+    /** Zahlen und Abend für die Wissensantworten, mit dem Kalender abgeglichen. */
+    wissenKontext() {
+      const profil = store.getProfile();
+      if (!profil) return {};
+      const heute = todayIso();
+      const n = dayNumbers();
+      const abend = abendroutineFuer(heute, tagPlusIso(heute, 1), Date.now());
+      const spaet = spaeterTerminFuer(profil, heute, store.getKalender().termine || []);
+      const t = (store.getKalender().termine || []).filter((x) => !x.ganztags && new Date(x.von).toDateString() === new Date().toDateString())
+        .sort((x, y) => x.von - y.von).find((x) => /training|gym|volleyball|workout|push|pull|beine/i.test(x.titel || "") && !/kund|probe|athletik/i.test(x.titel || ""));
+      const uhr = (ms) => new Date(ms).toTimeString().slice(0, 5);
+      const s = t ? null : (profil.sessions || []).find((x) => Number(x.weekday) === new Date().getDay() && /^\d{2}:\d{2}$/.test(x.startsAt || ""));
+      const plus = (u, m) => { const g = Number(u.slice(0, 2)) * 60 + Number(u.slice(3)) + m; return `${String(Math.floor(g / 60) % 24).padStart(2, "0")}:${String(g % 60).padStart(2, "0")}`; };
+      return {
+        gewichtKg: profil.weightKg, ziel: profil.goal, kcal: n.targets.kcal, proteinG: n.targets.proteinG, fettG: n.targets.fatG,
+        kohlenhydrateG: n.targets.carbsG, wasserMl: n.targets.waterMl, jetzt: nowTime(),
+        ...(abend ? { schlafenszeit: abend.schlafenszeit, wecker: abend.wecker, schlafDauer: abend.dauer, ...(abend.spaeter && spaet ? { spaet: spaet.titel } : {}) } : {}),
+        ...(t ? { training: { titel: t.titel, von: uhr(t.von), bis: uhr(t.bis) } } : s ? { training: { titel: "Training", von: s.startsAt, bis: plus(s.startsAt, Number(s.minutes) || 60) } } : {}),
+      };
+    },
+
+    async terminSprache(auftrag) {
+      const { terminAusfuehren } = await import("./termin-sprache.js");
+      const text = await terminAusfuehren(auftrag);
+      if (text) changed();
       return text;
     },
     async erinnerungAnlegen({ text, uhrzeit, bezug, versatz, tage = [], datum } = {}) {

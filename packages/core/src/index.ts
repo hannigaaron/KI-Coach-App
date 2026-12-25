@@ -61,6 +61,8 @@ export * from "./wochenrueckblick.js";
 export * from "./essensverlauf.js";
 export * from "./gedenktage.js";
 export * from "./feierabend.js";
+export * from "./terminsprache.js";
+export * from "./aufgabensprache.js";
 export * from "./sortierung.js";
 export * from "./tagwahl.js";
 export * from "./tagesfrage.js";
