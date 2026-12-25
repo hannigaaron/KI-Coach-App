@@ -7483,6 +7483,20 @@ Umbau vom 23. Dezember 2026, Auftrag "mach daraus eine 10 von 10":
 - Eine Stufe statt Plus und Pro, 3 Tage statt 7, Fragen, Leiste mit Knopf auf dem Handy.
 - Was nur die iPhone App kann, trägt die Marke "in Vorbereitung".
 
+Bewegung vom 25. Dezember 2026, angelehnt an neuewache.de, eigener Code ohne Bibliothek:
+
+- **Schaustück** (`schau`): 40 Bilder eines iPhones, das sich beim Scrollen eindreht,
+  dahinter läuft der Satz "Dein Tag. Eine App." durch. Die Bilder rechnet
+  `tools/spot/web4.cjs` mit `geraet.py` nach `aus/web`, als WebP liegen sie in
+  `landing/img/dreh`. Geladen werden sie erst, wenn die Bühne näher kommt.
+- **Morgen und Abend** (`wechsel`): das Wort füllt sich, ein Kreis aus der Ecke macht Nacht.
+- Überschriften ausserhalb der Bühnen steigen Wort für Wort auf (`.worte`), der Satz bei den
+  Zahlen leuchtet auf (`.leuchtet`), der Film öffnet sich wie ein Fenster, die blauen Knöpfe
+  füllen sich vom Zeiger aus.
+- Bei reduzierter Bewegung steht alles still und vollständig da.
+
+Die Seite für die E-Mail-Liste ist `landing/liste/index.html`, siehe `docs/WARTELISTE.md`.
+
 Die Zahlen (64 Werkzeuge, 165 Übungen, 77 Rezepte, 30 Fragen) stehen fest im HTML.
 Wer Preis oder Testphase ändert, ändert sie auch dort. Ein Test in `kauf.test.js`
 vergleicht die Testtage.

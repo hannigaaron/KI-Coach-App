@@ -201,7 +201,7 @@ def rechne(s, aus):
     f = float(os.environ.get("FEIN", "1"))
     sc.cycles.samples = int(os.environ.get("PROBEN", "96")); sc.cycles.use_denoising = True
     sc.cycles.max_bounces = 6; sc.render.film_transparent = True
-    sc.render.resolution_x, sc.render.resolution_y = int(1080 * f), int(1350 * f)
+    sc.render.resolution_x, sc.render.resolution_y = (int(m * f) for m in s.get("mass", (1080, 1350)))
     sc.view_settings.view_transform = "Standard"
     sc.render.image_settings.file_format = "PNG"; sc.render.image_settings.color_mode = "RGBA"
     sc.render.filepath = os.path.join(aus, s["name"] + ".png")
