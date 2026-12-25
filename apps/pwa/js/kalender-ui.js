@@ -37,6 +37,8 @@ export function kalenderUiStarten({ heute, toast, toastAktion, spueren, nachAend
   const alle = () => store.getKalender().termine || [];
   const kennung = (t) => String(t.uid ?? `${t.titel}-${t.von}`);
   const finden = (id) => alle().find((t) => kennung(t) === id);
+  // Bei einer Serie teilen sich in manchen Kalendern alle Termine eine Kennung, erst der Beginn macht es eindeutig.
+  const findenUm = (id, von) => alle().find((t) => kennung(t) === id && t.von === von) ?? finden(id);
 
   function hinweisText() {
     const s = store.getSettings();
@@ -317,6 +319,30 @@ export function kalenderUiStarten({ heute, toast, toastAktion, spueren, nachAend
     if (e.key === "Escape") blattSchliessen();
   });
 
+  /** Aus der Zeitleiste: das Blatt mit dem Feld, um das es geht. */
+  function terminOeffnen(uid, von, feld) {
+    const t = findenUm(uid, von);
+    if (!t) { toast("Den Termin gibt es im Kalender nicht mehr."); return; }
+    blattOeffnen({ t });
+    const ziel = el(feld === "titel" ? "tbName" : "tbVon");
+    if (ziel.disabled) return;
+    setTimeout(() => { ziel.focus(); if (feld === "titel") ziel.select(); }, 60);
+  }
+
+  async function terminEntfernen(uid, von) {
+    const t = findenUm(uid, von);
+    if (!t) { toast("Den Termin gibt es im Kalender nicht mehr."); return; }
+    const r = await terminLoeschen(t);
+    if (r.ok) { spueren("leicht"); nachAenderung(); }
+    mitRueckgaengig(r);
+  }
+
+  /** Ob Rückgängig beim Löschen etwas verliert: Notizen und Teilnehmer eines echten Kalendertermins. */
+  function loeschenEndgueltig(uid, von) {
+    const t = findenUm(uid, von);
+    return Boolean(t && bearbeitbar(t).ja && terminHerkunft(t) !== "lokal");
+  }
+
   zeichnen();
-  return { zeichnen, modus: () => modus };
+  return { zeichnen, modus: () => modus, terminOeffnen, terminEntfernen, loeschenEndgueltig };
 }

@@ -89,6 +89,8 @@ export interface BriefingPunkt {
   unter: string;
   /** Kennung der Aufgabe, zum Abhaken. */
   id?: string;
+  /** Kennung des Termins im Kalender, zum Ändern und Löschen. Mit `um` eindeutig, auch bei einer Serie. */
+  uid?: string;
   wichtig?: boolean;
   rezeptId?: string;
   foto?: boolean;
@@ -518,7 +520,7 @@ export function briefingPunkte(e: BriefingEingaben): BriefingPunkt[] {
     punkte.push({ art: "feierabend", um: fa.um, titel: "Feierabend", unter: fa.nach ? `Nach „${fa.nach}“ ist Schluss für heute` : "Ab jetzt steht nichts mehr an" });
   }
   for (const t of e.ablauf?.termine ?? []) {
-    punkte.push({ art: "termin", um: t.von, bis: t.bis, titel: ohneEigeneUhrzeit(t.titel, uhrzeit(t.von)), unter: `Termin bis ${uhrzeit(t.bis)}` });
+    punkte.push({ art: "termin", um: t.von, bis: t.bis, titel: ohneEigeneUhrzeit(t.titel, uhrzeit(t.von)), unter: `Termin bis ${uhrzeit(t.bis)}`, uid: t.uid });
   }
   for (const a of e.aufgaben) {
     punkte.push({ art: "aufgabe", um: tag && a.um ? amTag(tag, a.um) : null, titel: a.text, unter: a.wichtig ? "Aufgabe, wichtig" : "Aufgabe", id: a.id, wichtig: a.wichtig });

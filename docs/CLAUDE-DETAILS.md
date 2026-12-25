@@ -1317,6 +1317,34 @@ Zu tun im Briefing und über der Aufgabenliste auf Dein Tag,
 `todoistOeffnen`. Auf dem iPhone öffnet `todoist://` die App, ohne App geht es
 über die Webseite weiter, im Browser sofort die Webseite.
 
+### Wischen in der Zeitleiste
+
+Wunsch des Nutzers: jeden Eintrag zur Seite wischen und dann abhaken, ersetzen,
+verschieben oder löschen. `wischenAktionen` in `bewegung.js` schiebt die Karte
+nach links oder rechts und legt die Knöpfe frei, `aktionenFuer` in
+`kalender-zeitleiste.js` sagt, welche es je Art gibt, `kzTun` in `app.js` führt
+sie aus. Das Wischen selbst löscht nie etwas, erst ein Tipp auf den Knopf, und
+jede Änderung hat "Rückgängig". Ein echter Kalendertermin fragt einmal mit
+"Sicher?" nach, weil Rückgängig Notizen und Teilnehmer nicht zurückbringt.
+Zeigerereignisse statt Touch, damit es mit der Maus genauso geht, und mit der
+Tastatur zeigt ein Knopf mit Fokus seine Aktionen.
+
+Was nur einen Tag betrifft, steht in `settings.tagAenderung`
+(`tag-aenderung.js`): Mahlzeit gelöscht oder verschoben, Training gelöscht oder
+verschoben. Der Wochenplan bleibt. Eine gelöschte Mahlzeit geht als
+`ausgelassen` in `tagesessen`, der Rest verteilt sich neu, eine verschobene als
+`zeiten` und zieht die anderen nicht mit. Unter der Leiste steht dann
+"Gelöscht: Snack", mit "Zurückholen". Ein Training ersetzt man nur heute, weil
+die Zusammenstellung immer für heute rechnet.
+
+### Ein Klimmzug im Push Training, Dezember 2026
+
+"Training für heute" mit Brust, Schultern und Trizeps begann mit Klimmzügen: der
+Fokus Rücken aus dem Wochenplan bekam im Einzeltraining Zusatzplätze.
+`einzeltrainingBauen` nimmt vom Fokus jetzt nur, was auch gewählt ist, und
+`PASST.rumpf` nur Übungen der Gruppe Rumpf. `training.test.js` prüft alle 255
+Kombinationen der Partien mit vier Fokusvarianten.
+
 ### Ein Kundentermin wurde als Training gelöscht, Dezember 2026
 
 Auf "Hast du das vorgezogen?" antwortete der Nutzer mit einer langen Nachricht

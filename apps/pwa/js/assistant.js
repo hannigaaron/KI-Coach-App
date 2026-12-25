@@ -129,6 +129,7 @@ import { kalenderTrainingArt, kalenderTrainingMerken, titelSchluessel, ART_NAME 
 import { eigeneLebensmittel, eigenerPosten, eigenesIn, lebensmittelSpeichern, rezeptGrenze, rezeptIn, rezeptPosten, rezeptSpeichern } from "./bibliothek.js";
 import { essensTag, newId, nowTime, store, todayIso } from "./storage.js";
 import { aktiverPlan, bestellteEinheit, planEinheitFuer } from "./vorhaben.js";
+import { sessionsMitAenderung, tagAenderung } from "./tag-aenderung.js";
 import { gespeicherterPlan, uebungParameterSetzen } from "./plaene.js";
 import { schlafBasis } from "./schlafbasis.js";
 import { naechteAusSpeicher, ursachenText } from "./schlafursachen.js";
@@ -2477,12 +2478,14 @@ export function tagesessenFuer(tagIso = todayIso(), jetzt = Date.now()) {
     ziele: n.targets,
     gegessen: heute ? gegessen : [],
     jetzt: heute ? jetzt : undefined,
-    trainings: trainingAusProfil(profile.sessions, tagIso),
+    trainings: trainingAusProfil(sessionsMitAenderung(profile.sessions, tagIso), tagIso),
     ernaehrung: ernaehrungMitNotizen(profile),
     vorrat: store.getFridge(),
     gewohnt: gewohnteZutaten(),
     essenszeiten: profile.essenszeiten,
     gewaehlt: essenWahlFuer(tagIso),
+    ausgelassen: tagAenderung(tagIso).essenWeg,
+    zeiten: tagAenderung(tagIso).essenUm,
   });
 }
 
@@ -2522,6 +2525,10 @@ function trainingFuerBriefing(tagIso) {
   const sessions = (profile?.sessions || []).filter((s) => s.weekday === wochentag)
     .sort((a, b) => String(a.startsAt).localeCompare(String(b.startsAt)));
   const kalender = ablaufFuer(tagIso).training[0];
+  const ae = tagAenderung(tagIso);
+  // Selbst für diesen Tag gelöscht: dann ist dort kein Training, statt eines
+  // gestrichenen mit dem Satz über Erholung. Steht es im Kalender, gilt der Kalender.
+  if (ae.trainingWeg && !kalender) return null;
   // Was er für diesen Tag selbst bestellt hat, schlägt den Wochenplan: "morgen
   // um 14 Uhr Pull" ist genauer als "dienstags Krafttraining".
   const bestellt = bestellteEinheit(store.getSettings(), tagIso);
@@ -2530,7 +2537,7 @@ function trainingFuerBriefing(tagIso) {
       ? (store.getDay(tagIso).checkins || []).filter((c) => c.kind === "morning" && c.morgen).pop() : null;
     return {
       titel: `Training: ${trainingsTitel(bestellt.gruppen || [])}`,
-      um: bestellt.uhrzeit ?? (kalender ? uhrzeitVon(kalender.von) : sessions.find((x) => x.type === "strength")?.startsAt),
+      um: ae.trainingUm ?? bestellt.uhrzeit ?? (kalender ? uhrzeitVon(kalender.von) : sessions.find((x) => x.type === "strength")?.startsAt),
       minuten: bestellt.einheit.dauerMin ?? bestellt.minuten,
       uebungen: bestellt.einheit.positionen?.length,
       gestrichen: Boolean(morgensB?.trainingGestrichen),
@@ -2550,7 +2557,7 @@ function trainingFuerBriefing(tagIso) {
     : null;
   return {
     titel,
-    um: kalender ? uhrzeitVon(kalender.von) : s?.startsAt,
+    um: kalender ? uhrzeitVon(kalender.von) : ae.trainingUm ?? s?.startsAt,
     minuten: kalender ? Math.round((kalender.bis - kalender.von) / 60000) : s?.minutes,
     uebungen,
     gestrichen: Boolean(morgens?.trainingGestrichen),
@@ -5266,6 +5273,7 @@ export function buildActions({ onChange, anhaenge = [], anbieter = provider() } 
       if (heute.length === 0) {
         return `${wannWochentag} steht kein Training in deinem Wochenplan. Ein Ruhetag gehört zum Plan.`;
       }
+      if (tagAenderung(tag).trainingWeg) return `${wannWochentag} hast du dein Training selbst gestrichen. Im Kalender unter diesem Tag holst du es zurück.`;
       const zeilen = [`${wannWochentag}: ` + heute.map((s) => `${TYP_LABEL[s.type] || s.type} um ${s.startsAt}, ${s.minutes} Minuten`).join(", ") + "."];
       // Nach der Nachfrage am Mittag mit Fitheit 1 oder 2 ist das Training gestrichen.
       const morgens = inTagen === 0 ? (store.getDay(todayIso()).checkins || []).filter((c) => c.kind === "morning" && c.morgen).pop() : null;

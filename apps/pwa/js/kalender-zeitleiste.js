@@ -28,6 +28,38 @@ export function tageLeisteHtml(heute, gewaehlt, anzahl = 7) {
 
 const ART = { termin: "Termin", essen: "Essen", aufgabe: "Aufgabe", training: "Training", arbeit: "Arbeit", ich: "Für dich" };
 
+const strich = (d) => `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+const ZEICHEN = {
+  fertig: strich('<path d="M5 12.5l4.5 4.5L19 7.5"/>'),
+  ersetzen: strich('<path d="M4 8h13l-3-3M20 16H7l3 3"/>'),
+  verschieben: strich('<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>'),
+  weg: strich('<path d="M5 7h14M10 7V4.5h4V7M7 7l.8 12.5h8.4L17 7"/>'),
+};
+
+/**
+ * Was sich mit einem Punkt tun lässt, wenn jemand ihn zur Seite wischt.
+ * "Gegessen" gibt es nur heute: morgen ist noch nichts gegessen. Ein Training
+ * ersetzt man nur heute, weil die Zusammenstellung immer für heute rechnet.
+ */
+export function aktionenFuer(p, { heute = true } = {}) {
+  const verschieben = { tun: "verschieben", text: "Verschieben" };
+  const ersetzen = { tun: "ersetzen", text: "Ersetzen" };
+  // Vier Knöpfe nebeneinander: "Verschieben" passt dort nicht hinein, und beim
+  // Essen verschiebt sich ohnehin nur die Uhrzeit.
+  if (p.art === "essen" && p.mahlzeit) return [...(heute ? [{ tun: "fertig", text: "Gegessen" }] : []), ersetzen, { ...verschieben, kurz: "Zeit" }, { tun: "weg", text: "Löschen" }];
+  if (p.art === "termin" && p.uid) return [ersetzen, verschieben, { tun: "weg", text: "Löschen" }];
+  if (p.art === "aufgabe" && p.id) return [{ tun: "fertig", text: "Erledigt" }, verschieben, { tun: "weg", text: "Löschen" }];
+  if (p.art === "training") return [...(heute ? [ersetzen] : []), verschieben, { tun: "weg", text: "Löschen" }];
+  return [];
+}
+
+function aktionenHtml(p, i, heute) {
+  const liste = aktionenFuer(p, { heute });
+  if (!liste.length) return "";
+  return `<div class="kz-tun" data-anzahl="${liste.length}">${liste.map((a) =>
+    `<button type="button" class="kz-tun-${a.tun}" data-kz-tun="${a.tun}" data-kz="${i}" aria-label="${a.text}: ${esc(p.titel)}">${ZEICHEN[a.tun]}<span>${a.kurz ?? a.text}</span></button>`).join("")}</div>`;
+}
+
 /**
  * Die Leiste. `punkte` aus `briefingPunkte`, `jetzt` die Stelle des
  * nächsten Punkts oder -1, `uhr` macht aus Millisekunden "14:00",
@@ -35,7 +67,7 @@ const ART = { termin: "Termin", essen: "Essen", aufgabe: "Aufgabe", training: "T
  * `block` nennt die Art aus dem Ring, damit Punkt und Ring dieselbe Farbe
  * haben. Der Feierabend steht nicht als Karte da: er ist eine Grenze und kein Termin.
  */
-export function zeitleisteHtml(punkte, { jetzt = -1, uhr, tausch = () => "", block = () => null } = {}) {
+export function zeitleisteHtml(punkte, { jetzt = -1, uhr, tausch = () => "", block = () => null, heute = true } = {}) {
   const liste = punkte.map((p, i) => ({ p, i })).filter(({ p }) => p.art !== "feierabend");
   if (!liste.length) return `<p class="kz-leer">Nichts eingetragen. Ein freier Tag, oder der Kalender ist nicht verbunden.</p>`;
   return `<ol class="kz-leiste">${liste.map(({ p, i }) => {
@@ -54,11 +86,12 @@ export function zeitleisteHtml(punkte, { jetzt = -1, uhr, tausch = () => "", blo
     const art = p.art === "aufgabe" ? "aufgabe" : block(p) ?? p.art;
     return `<li class="kz-punkt kz-${p.art}${i === jetzt ? " jetzt" : ""}${p.konflikt?.length ? " kz-ueber" : ""}">`
       + `<time>${esc(zeit)}</time><span class="kz-dot${art === "aufgabe" ? "" : ` tb-${art}`}" aria-hidden="true"></span>`
-      + `<div class="kz-karte"${rezept}>${haken}${bild}`
+      // Die Aktionen liegen hinter der Karte und kommen beim Wischen hervor.
+      + `<div class="kz-bahn">${aktionenHtml(p, i, heute)}<div class="kz-karte"${rezept}>${haken}${bild}`
       // Austauschen sitzt als kleines Zeichen hinter den Kalorien, wie im
       // Entwurf: ein beschrifteter Knopf je Essen war grösser als das Gericht.
       + `<div class="kz-text"><b>${esc(p.titel)}</b>${unter || p.art === "essen" ? `<small>${esc(unter)}${p.art === "essen" ? tausch(p, zeit) : ""}</small>` : ""}${konflikt}</div>`
-      + `<span class="kz-art${art === "aufgabe" ? "" : ` tb-${art}`}">${ART[art] ?? ART[p.art] ?? ""}</span></div></li>`;
+      + `<span class="kz-art${art === "aufgabe" ? "" : ` tb-${art}`}">${ART[art] ?? ART[p.art] ?? ""}</span></div></div></li>`;
   }).join("")}</ol>`;
 }
 

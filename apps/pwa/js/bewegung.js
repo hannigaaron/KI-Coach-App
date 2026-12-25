@@ -234,6 +234,107 @@ export function wischenZumLoeschen(liste, auswahl, loeschen) {
   }, true);
 }
 
+/**
+ * Wischen legt Aktionen frei. In `bahn` liegen die Aktionen (`aktionen`) und
+ * darüber die Karte (`karte`). Die Karte folgt dem Finger nach links oder
+ * rechts und rastet auf der Breite der Knöpfe ein. Nichts passiert ohne einen
+ * Tipp auf einen Knopf: ein Termin, der beim Scrollen aus Versehen
+ * verschwindet, ist schlimmer als ein Tipp mehr.
+ *
+ * Zeiger statt Berührung, damit es mit der Maus am Laptop genauso geht.
+ * Senkrecht bleibt Scrollen, das regelt `touch-action: pan-y` im CSS.
+ */
+export function wischenAktionen(liste, { bahn, karte, aktionen, spueren = () => {} }) {
+  if (!liste) return { schliessen: () => {} };
+  let offen = null;
+  let zug = null;
+  let ebenGewischt = false;
+  const setzen = (b, x, weich) => {
+    const k = b.querySelector(karte);
+    if (!k) return;
+    k.style.transition = weich && !wenigBewegung() ? `transform 240ms ${KURVE}` : "none";
+    k.style.transform = x ? `translateX(${x}px)` : "";
+    b.classList.toggle("nach-rechts", x > 0);
+  };
+  const breite = (b) => b.querySelector(aktionen)?.getBoundingClientRect().width || 0;
+  const schliessen = (b = offen) => {
+    if (!b) return;
+    if (offen === b) offen = null;
+    setzen(b, 0, true);
+    b.classList.remove("offen");
+    // Erst wenn die Karte wieder darüber liegt, verschwinden die Knöpfe.
+    setTimeout(() => { if (offen !== b && zug?.b !== b) b.classList.remove("wischt"); }, wenigBewegung() ? 0 : 250);
+  };
+  const oeffnen = (b, seite) => {
+    if (offen && offen !== b) schliessen(offen);
+    offen = b;
+    b.classList.add("wischt", "offen");
+    setzen(b, seite * breite(b), true);
+  };
+
+  liste.addEventListener("pointerdown", (e) => {
+    ebenGewischt = false;
+    const b = e.target.closest(bahn);
+    if (offen && offen !== b) schliessen();
+    if (!b || !b.querySelector(aktionen) || !e.isPrimary || e.button > 0 || e.target.closest(aktionen)) return;
+    const start = offen === b ? (b.classList.contains("nach-rechts") ? 1 : -1) * breite(b) : 0;
+    zug = { b, id: e.pointerId, x0: e.clientX, y0: e.clientY, start, x: start, letzte: e.clientX, zeit: e.timeStamp, tempo: 0, los: false };
+  });
+  liste.addEventListener("pointermove", (e) => {
+    if (!zug || e.pointerId !== zug.id) return;
+    const mx = e.clientX - zug.x0;
+    if (!zug.los) {
+      const my = e.clientY - zug.y0;
+      if (Math.hypot(mx, my) <= 8) return;
+      if (Math.abs(mx) <= Math.abs(my) * 1.2) { zug = null; return; }
+      zug.los = true;
+      zug.b.classList.add("wischt");
+      try { zug.b.setPointerCapture(zug.id); } catch { /* der Zeiger ist schon weg */ }
+    }
+    const dt = e.timeStamp - zug.zeit;
+    if (dt > 0) { zug.tempo = (e.clientX - zug.letzte) / dt; zug.letzte = e.clientX; zug.zeit = e.timeStamp; }
+    const w = breite(zug.b);
+    const roh = zug.start + mx;
+    // Über die Knöpfe hinaus geht es nur zäh weiter.
+    zug.x = Math.abs(roh) > w ? Math.sign(roh) * (w + (Math.abs(roh) - w) * 0.2) : roh;
+    setzen(zug.b, zug.x, false);
+  });
+  const ende = (e) => {
+    if (!zug || e.pointerId !== zug.id) return;
+    const z = zug;
+    zug = null;
+    if (!z.los) return;
+    ebenGewischt = true;
+    const seite = Math.sign(z.x) || -1;
+    const schwung = z.tempo * seite;
+    const auf = schwung > 0.4 || (schwung > -0.4 && Math.abs(z.x) > breite(z.b) * 0.35);
+    if (auf) { if (offen !== z.b) spueren("leicht"); oeffnen(z.b, seite); } else schliessen(z.b);
+  };
+  liste.addEventListener("pointerup", ende);
+  liste.addEventListener("pointercancel", ende);
+  liste.addEventListener("dragstart", (e) => { if (e.target.closest(bahn)) e.preventDefault(); });
+  // Der Klick nach dem Wischen öffnet nichts, und ein Tipp auf die
+  // verschobene Karte schiebt sie nur zurück.
+  liste.addEventListener("click", (e) => {
+    const b = e.target.closest(bahn);
+    const knopf = e.target.closest(aktionen);
+    if (ebenGewischt || (b && b === offen && !knopf)) {
+      if (!ebenGewischt) schliessen(b);
+      ebenGewischt = false;
+      e.stopPropagation();
+      e.preventDefault();
+    }
+  }, true);
+  document.addEventListener("pointerdown", (e) => { if (offen && !liste.contains(e.target)) schliessen(); });
+  // Mit der Tastatur: ein Knopf mit Fokus zeigt seine Aktionen.
+  liste.addEventListener("focusin", (e) => {
+    const b = e.target.closest(bahn);
+    if (e.target.closest(aktionen)) { if (b !== offen) oeffnen(b, -1); } else if (offen && b !== offen) schliessen();
+  });
+  liste.addEventListener("focusout", (e) => { if (offen && !zug && e.relatedTarget && !offen.contains(e.relatedTarget)) schliessen(); });
+  return { schliessen };
+}
+
 /** So breit ist der Streifen am linken Rand, in dem das Wischen beginnen darf. */
 export const MENUE_RAND = 36;
 
