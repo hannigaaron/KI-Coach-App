@@ -19,10 +19,10 @@ bezahlten Monat.
    in `landing/liste/index.html` bei `action=""` einsetzen.
 6. Mit einer eigenen Adresse testen: eintragen, Mail bestätigen, in der Liste nachsehen.
 
-Solange `action` leer ist, sagt die Seite "Die Liste öffnet in Kürze" und speichert nichts. Die
-Feldnamen `EMAIL`, `email_address_check` und `locale` sowie `isAjax=1` sind die, die Brevo
-Formulare nach unserem Wissen benutzen. Die Hilfeseiten waren nicht abrufbar, beim Verbinden
-gegen den echten HTML Code prüfen. Kommt keine lesbare Antwort zurück, schickt die Seite das
-Formular ganz normal ab, und Brevo zeigt seine eigene Bestätigung.
+Verbunden seit dem 25. Dezember 2026. Geprüft gegen das echte Formular: die Feldnamen `EMAIL`,
+`email_address_check` und `locale` stimmen, `isAjax=1` liefert `{"success": ...}`, und Brevo
+erlaubt den Aufruf von daevo.de. Wird das Formular in Brevo gelöscht und neu angelegt, ändert
+sich die Adresse. Ist `action` leer, sagt die Seite "Die Liste öffnet in Kürze" und speichert
+nichts. Kommt keine lesbare Antwort zurück, schickt die Seite das Formular ganz normal ab.
 
 Der Datenschutztext steht in Abschnitt 12a von `apps/pwa/rechtliches/datenschutz.html`.
