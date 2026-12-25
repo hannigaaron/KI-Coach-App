@@ -118,7 +118,7 @@ import { gruppieren, profilUnter, profilZeilen, uebersichtHtml } from "./profil-
 import { tageLeisteHtml, tagZeile, zeitleisteHtml } from "./kalender-zeitleiste.js";
 import { kalenderUiStarten } from "./kalender-ui.js";
 import { todoistOeffnen } from "./kalender-bearbeiten.js";
-import { bewegungStarten, menueWischen, wischenZumLoeschen, zahlenZaehlen, zeileRaus } from "./bewegung.js";
+import { bewegungStarten, menueWischen, zurueckWischen, wischenZumLoeschen, zahlenZaehlen, zeileRaus } from "./bewegung.js";
 import { einwilligungOffen, einwilligungSetzen, einwilligungText, kiErlaubt } from "./einwilligung.js";
 import { ABO_STUFEN, ABO_TAKTE, aboPreis, ersparnisProzent, aboAnlass, aboAnlassLeer, aboLeiste, aboLink, kontoLoeschen, kontoSicherstellen, kontoStand, kontoText, sperreFuer } from "./konto.js";
 
@@ -3932,6 +3932,24 @@ menueWischen({
   flaeche: $("assistant"), menue: $("menu"), schliessen: menuSchliessen,
   oeffnen: () => { document.activeElement?.blur?.(); menuOeffnen(); },
 });
+const sichtbar = (e) => e.getClientRects().length > 0;
+zurueckWischen({
+  start: $("assistant"),
+  // Liegt etwas darüber, ein Blatt oder das Menü, wischt niemand die Seite darunter weg.
+  seite: () => ($("menu").hidden ? [...document.querySelectorAll(".view:not([hidden])")].find((v) => v !== $("assistant")) ?? null : null),
+  knopf: (v) => [...v.querySelectorAll(".back, [data-back], [data-zurueck]")].find(sichtbar) ?? null,
+  verlaesst: (k) => k.matches("[data-back]") && !k.closest('[data-view="profil"]')?.dataset.pfOffen,
+});
+// In einer Gruppe des Menüs führt dieselbe Geste zurück auf dessen Startseite.
+{
+  let ab = null;
+  $("menu").addEventListener("touchstart", (e) => { const t = e.touches[0]; ab = e.touches.length === 1 && t.clientX <= 36 ? t : null; }, { passive: true });
+  $("menu").addEventListener("touchend", (e) => {
+    const t = e.changedTouches[0], k = [...$("menu").querySelectorAll("[data-menu-zurueck]")].find(sichtbar);
+    if (ab && k && t.clientX - ab.clientX > 60 && Math.abs(t.clientY - ab.clientY) < 50) k.click();
+    ab = null;
+  });
+}
 // Ausserhalb des Menüs führt `data-go` ebenso in eine Ansicht, etwa die
 // Schlafkarte auf Heute oder der Knopf zum Schlaf unter Bereitschaft.
 document.addEventListener("click", (event) => {

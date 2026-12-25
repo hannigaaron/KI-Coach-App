@@ -313,3 +313,67 @@ export function menueWischen({ flaeche, menue, oeffnen, schliessen }) {
     el.addEventListener("touchcancel", abbruch);
   }
 }
+
+/**
+ * Zurück mit dem Finger vom linken Rand, wie in iOS. Die Seite folgt, darunter
+ * liegt schon der Startbildschirm. Losgelassen drückt die Geste den Zurück
+ * Knopf der Seite, damit es nur einen Weg zurück gibt und nicht zwei, die
+ * auseinanderlaufen.
+ *
+ * `seite()` gibt die offene Seite oder null, `knopf(seite)` ihren Zurück Knopf,
+ * `verlaesst(knopf)` ob er die Seite verlässt. Bei einer Unterseite rückt sie
+ * nur ein Stück mit, sonst käme der Startbildschirm hervor und ginge wieder.
+ */
+export function zurueckWischen({ start, seite, knopf, verlaesst }) {
+  let zug = null;
+  const lang = 110;
+  const aufraeumen = ({ el, geht }) => {
+    for (const s of ["transition", "transform", "zIndex", "boxShadow"]) el.style[s] = "";
+    if (geht && !el.hidden) start.hidden = true;
+  };
+  const enden = (weg) => {
+    const z = zug;
+    zug = null;
+    if (!z.richtung) return;
+    const ende = () => {
+      if (weg) z.k.click();
+      aufraeumen(z);
+      // Der Startbildschirm liegt schon da und darf nicht noch einmal hereinrutschen.
+      if (weg && z.geht) start.classList.remove("kommt-zurueck", "kommt-rein");
+    };
+    if (wenigBewegung()) { ende(); return; }
+    z.el.style.transition = `transform 220ms ${KURVE}`;
+    z.el.style.transform = `translateX(${weg && z.geht ? z.breite : 0}px)`;
+    setTimeout(ende, weg && !z.geht ? 0 : 220);
+  };
+  document.addEventListener("touchstart", (e) => {
+    if (zug || e.touches.length !== 1) { if (zug) enden(false); return; }
+    const t = e.touches[0], el = seite();
+    if (!el || t.clientX > MENUE_RAND || !el.contains(e.target)) return;
+    const k = knopf(el);
+    if (k) zug = { el, k, geht: verlaesst(k), x0: t.clientX, y0: t.clientY, richtung: null, x: 0, breite: 1, letzte: t.clientX, zeit: e.timeStamp, tempo: 0 };
+  }, { passive: true });
+  document.addEventListener("touchmove", (e) => {
+    if (!zug) return;
+    const t = e.touches[0], mx = t.clientX - zug.x0, my = t.clientY - zug.y0;
+    if (!zug.richtung) {
+      if (Math.hypot(mx, my) <= 8) return;
+      if (mx <= Math.abs(my) * 1.2) { zug = null; return; }
+      zug.richtung = "x";
+      zug.breite = zug.el.getBoundingClientRect().width || 1;
+      zug.el.classList.remove("kommt-zurueck", "kommt-rein");
+      if (zug.geht) { start.classList.remove("kommt-zurueck", "kommt-rein"); start.hidden = false; zug.el.style.zIndex = "2"; zug.el.style.boxShadow = "0 0 40px rgba(0, 0, 0, .35)"; }
+    }
+    if (e.cancelable) e.preventDefault();
+    const dt = e.timeStamp - zug.zeit;
+    if (dt > 0) { zug.tempo = (t.clientX - zug.letzte) / dt; zug.letzte = t.clientX; zug.zeit = e.timeStamp; }
+    zug.x = Math.max(0, mx);
+    zug.el.style.transform = `translateX(${zug.geht ? zug.x : Math.min(48, zug.x * 0.3)}px)`;
+  }, { passive: false });
+  document.addEventListener("touchend", (e) => {
+    if (!zug) return;
+    const tempo = e.timeStamp - zug.zeit > 80 ? 0 : zug.tempo;
+    enden(Boolean(zug.richtung) && menueOffenNach(zug.x / (zug.geht ? zug.breite : lang * 2), tempo));
+  });
+  document.addEventListener("touchcancel", () => { if (zug) enden(false); });
+}

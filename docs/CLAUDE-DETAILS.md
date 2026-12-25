@@ -6645,6 +6645,15 @@ wird über denselben Weg mit Rückgängig.
 Weniger Bewegung in den Bedienungshilfen schaltet alles davon ab, die Werte
 stimmen trotzdem.
 
+### Vom linken Rand wischen
+
+Auf jeder Seite führt Wischen vom linken Rand zurück, auf dem Startbildschirm
+öffnet es das Menü, in einer Gruppe des Menüs geht es auf dessen Startseite.
+`zurueckWischen` in `bewegung.js` drückt am Ende den Zurück Knopf der Seite: es
+gibt nur einen Weg zurück, die Geste ruft ihn auf. Bei einer Unterseite (ein
+Abschnitt im Profil) rückt die Seite nur ein Stück mit. Blätter und das Menü
+darüber sperren die Geste.
+
 ## Der Wechsel zwischen Ansichten
 
 Vorher schnitt die App hart um. Ein Schnitt ohne Übergang nimmt dem Nutzer die
