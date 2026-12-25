@@ -180,6 +180,10 @@ export async function terminAusfuehren(a, { jetzt = Date.now() } = {}) {
     }
     case "frei": return a.tagZwei ? `${freiText(a, jetzt)}\n${freiText({ ...a, tag: a.tagZwei }, jetzt)}` : freiText(a, jetzt);
     case "wann": {
+      if (a.suche === "naechster") {
+        const n = alle().filter((t) => !t.ganztags && t.von > jetzt).sort((x, y) => x.von - y.von)[0];
+        return n ? `Dein nächster Termin: ${n.titel}, ${wannText(n)}.` : "Es steht kein Termin mehr im Kalender.";
+      }
       const { treffer } = terminSuchen(a, jetzt);
       return treffer[0] ? `${treffer[0].titel}: ${wannText(treffer[0])}.` : `Einen Termin „${a.suche}“ finde ich nicht im Kalender.`;
     }

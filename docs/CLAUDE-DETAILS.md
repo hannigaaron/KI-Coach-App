@@ -29,7 +29,7 @@ für ihn ist.
 - Erzähltes Training braucht eine Dauer, "2 Stunden Volleyball" und "von 20 bis
   22 Uhr" reichen. Im Wochenplan zählt bei "20 bis 22 Uhr" der Beginn.
 
-`apps/pwa/js/szenarien.test.js` hält 108 Sätze mit der richtigen Antwort fest.
+`apps/pwa/js/szenarien.test.js` hält 117 Sätze mit der richtigen Antwort fest.
 Wer am Regelweg etwas ändert, ergänzt dort den Satz, der ihn dazu gebracht hat.
 
 ## Der Kalender bestimmt den Abend
@@ -59,7 +59,7 @@ zusammen zehn Termine oder mehr, sagt er das dazu.
 
 ## Wie gut der Regelweg Essen erkennt
 
-`tools/messung/essen-saetze.txt` hält 108 Sätze aus dem Alltag, `npx tsx
+`tools/messung/essen-saetze.txt` hält 117 Sätze aus dem Alltag, `npx tsx
 tools/messung/essen-messen.ts --offen` zählt, wie viele ganz ohne KI
 durchgehen. Erster Stand 69 Prozent, nach `foods-mehr.ts` 97 Prozent. Der Rest
 sind Marken (Proteinriegel, Flexpresso), die über Open Food Facts laufen.

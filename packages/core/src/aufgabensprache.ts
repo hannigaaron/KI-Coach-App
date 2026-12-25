@@ -21,6 +21,7 @@ export type AufgabenSatz =
   | { aktion: "einstufen"; suche: string; wichtigkeit: 1 | 2 | 3 }
   | { aktion: "alleverschieben"; tag: string }
   | { aktion: "restverschieben" }
+  | { aktion: "verschieben"; suche: string; tag: string }
   | { aktion: "liste" };
 
 /** Was nach "ich muss" steht und trotzdem nichts für eine Liste ist. */
@@ -118,6 +119,13 @@ export function aufgabeAusSatz(satz: string, heute: string, opt: { essen?: boole
     if (tag) return { aktion: "alleverschieben", tag };
   }
 
+  // "Die Steuer kann ich erst nächste Woche machen", "mach ich morgen".
+  const spaeter = /^(.+?)\s+(?:kann|schaff\w*|mach\w*)\s+ich\s+(?:erst\s+|lieber\s+|dann\s+)*(.+?)(?:\s+(?:machen|erledigen))?[.!]*$/i.exec(roh);
+  if (spaeter && !/\b(training|gym|sport|essen)\b/.test(t)) {
+    const tag = /\bwoche\b/i.test(spaeter[2]!) && !/tag\b|mittwoch/i.test(spaeter[2]!) ? tagVerschieben(heute, 7 - ((new Date(`${heute}T00:00:00Z`).getUTCDay() + 6) % 7)) : terminTag(spaeter[2]!, heute);
+    if (tag && tag > heute) return { aktion: "verschieben", suche: spaeter[1]!, tag };
+  }
+
   // Einstufen.
   const stufe = /\b(?:auf |ist |hat )?prio(?:ritaet)? ?(1|2|3|eins|zwei|drei)\b/.exec(t);
   const wichtig = /^(?:die |der |das |den |mach\w* |setz\w* |stuf\w* )?.+\b(?:ist|sind|wird)\s+(?:jetzt |sehr |echt |super |richtig )?(wichtig|dringend|unwichtig|nicht (?:so )?wichtig|nicht (?:so )?dringend|nebensaechlich)$/.exec(t.replace(/[.!]+$/, ""));
@@ -136,6 +144,8 @@ export function aufgabeAusSatz(satz: string, heute: string, opt: { essen?: boole
       ?? /^(?:ich )?bin (?:jetzt )?(?:fertig|durch) mit\s+(.+?)[.!]*$/i.exec(roh)
       ?? /^(?:ich\s+)?(?:hab|habe)\s+(.+?)\s+(?:endlich\s+|jetzt\s+|schon\s+)*(?:fertig|geschafft|erledigt)[.!]*$/i.exec(roh)
       ?? /^(.+?)\s+(?:ist|sind|wäre)\s+(?:jetzt |schon |endlich )*(?:fertig|erledigt|geschafft|durch|gemacht|abgeschlossen|raus)(?:\s+\S+t|\s+\S+en)?[.!]*$/i.exec(roh);
+    const schon = /^(.+?)\s+(?:hab|habe)\s+ich\s+(?:schon|bereits|gestern|eben|gerade)(?:\s+(?:gemacht|erledigt|fertig))?[.!]*$/i.exec(roh);
+    if (schon && schon[1]!.split(" ").length <= 5) return { aktion: "abhaken", suche: schon[1]! };
     if (hak && hak[1]!.split(" ").length <= 6 && !/,|(?<![\wäöüß])und(?![\wäöüß])/i.test(hak[1]!)) return { aktion: "abhaken", suche: hak[1]! };
   }
 
@@ -152,6 +162,7 @@ export function aufgabeAusSatz(satz: string, heute: string, opt: { essen?: boole
     ?? /^(?:bitte\s+)?(?:schreib|notier|vermerk)\w*\s+(?:mir\s+)?(?:mal\s+)?(?:bitte\s+)?(?:auf\s*)?[:,]?\s*(?:dass\s+ich\s+)?(.+?)(?:\s+(?:muss|soll|sollte))?(?:\s+auf)?[.!]*$/i.exec(roh)
     ?? /^(?:denk|merk)\w*\s+(?:dir\s+|bitte\s+)*(?:dran|daran)?,?\s*dass\s+ich\s+(.+?)\s+(?:muss|soll|sollte)[.!]*$/i.exec(roh)
     ?? /^(?:ich\s+)?(?:darf|will|sollte)\s+(?:ich\s+)?nicht\s+vergessen,?\s*(.+)$/i.exec(roh)
+    ?? /^(?:bitte\s+)?(?:daran|dran)\s+denken\s*[:,]?\s*(.+)$/i.exec(roh)
     ?? /^nicht\s+vergessen\s*[:,]?\s*(.+)$/i.exec(roh);
   const muss = klar ? null : /^(?:(?:und|dann|danach|außerdem|ach|oh|heute|morgen|übermorgen|später|nachher|gleich|bald)\s+)*(?:ich\s+)?(?:muss|müsste|sollte|soll)\s+(?:ich\s+)?(?!nicht(?![\wäöüß])|kein)(.+)$/i.exec(roh)
     // "Bis morgen 15 Uhr das Angebot rausschicken".

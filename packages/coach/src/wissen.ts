@@ -79,6 +79,8 @@ const WISSEN: Eintrag[] = [
   { muster: /\b(proteinshake\w*|eiweissshake\w*|proteinpulver|whey|eiweisspulver)\b/, ausser: /\b(gegessen|getrunken|hatte|kcal|wie ?viel (hat|haben|kcal|kalorien|protein hat)|g|ml|gramm)\b/, quelle: "Jäger et al. 2017, J Int Soc Sports Nutr",
     antwort: (k) => `Nur wenn es praktisch ist. Der Shake ist Essen in Pulverform, nicht mehr.${k.proteinG ? ` Schaffst du ${Math.round(k.proteinG)} g Protein aus Quark, Fleisch, Eiern und Hülsenfrüchten, brauchst du keinen.` : ""}` },
   // Koffein
+  { muster: /\bwie ?viel\w* koffein\b.*\b(hat|haben|ist in|steckt|enthaelt)\b/, quelle: "EFSA 2015, Scientific Opinion on the safety of caffeine",
+    antwort: "Ein Espresso hat rund 80 mg, eine Tasse Filterkaffee 90 mg, eine Tasse schwarzer Tee 50 mg und eine Dose Energydrink mit 250 ml 80 mg. Bis 400 mg am Tag gelten als unbedenklich." },
   { muster: /\b(bis wann|wie spaet|wann.*letzte\w*|abends|noch)\b.*\b(kaffee|koffein|espresso|energy)\b/, ausser: /\b(getrunken|gegessen|wasser)\b/, quelle: "Drake et al. 2013, J Clin Sleep Med, Gardiner et al. 2023, Sleep Med Rev",
     antwort: (k) => k.schlafenszeit
       ? `Bis etwa ${hhmm(min(k.schlafenszeit) - 9 * 60)}. Du willst heute um ${k.schlafenszeit} schlafen, und Koffein wirkt noch viele Stunden nach.${k.jetzt && min(k.jetzt) > min(k.schlafenszeit) - 9 * 60 && min(k.schlafenszeit) > 12 * 60 ? " Jetzt lieber entkoffeiniert." : ""}`
@@ -155,7 +157,7 @@ const WISSEN: Eintrag[] = [
     antwort: "Milch ist in Ordnung, wenn du sie verträgst. Sie liefert Protein und Kalzium. Zwei Portionen Milch, Joghurt oder Quark am Tag reichen." },
   { muster: /\b(oel|fett)\b.*\b(braten|kochen|erhitzen)\b/, quelle: "BfR und DGE, Rapsöl als Standardöl",
     antwort: "Raffiniertes Rapsöl zum Braten, Olivenöl bei mittlerer Hitze und für Salat. Miss es ab: ein Esslöffel hat rund 110 kcal." },
-  { muster: /\b(kartoffeln?|brot|reis|nudeln|haferflocken|nuesse|banane\w*|avocado)\b.*\b(gesund|ungesund|dick|schlecht)\b/, ausser: /\b(gegessen|hatte)\b/, quelle: "Hall et al. 2012, Am J Clin Nutr",
+  { muster: /\b(kartoffeln?|salat|obst|kaese|fleisch|fisch|brot|reis|nudeln|haferflocken|nuesse|banane\w*|avocado)\b.*\b(gesund|ungesund|dick|schlecht)\b/, ausser: /\b(gegessen|hatte)\b/, quelle: "Hall et al. 2012, Am J Clin Nutr",
     antwort: "Passt gut in deinen Plan. Kein einzelnes Lebensmittel macht dick, die Menge über den Tag zählt. Trag es ein, dann siehst du, was es ausmacht." },
   { muster: /\bvor (dem|einem|meinem) (training|sport|gym|volleyball|krafttraining)\b.*\bessen\b|\bessen\b.*\bvor (dem|meinem) (training|sport|gym)\b|\bpre ?-?workout meal\b/, ausser: /\b(gegessen|hab|hatte)\b/, quelle: "Kerksick et al. 2017, J Int Soc Sports Nutr",
     antwort: (k) => {
@@ -166,11 +168,13 @@ const WISSEN: Eintrag[] = [
     } },
   { muster: /\bnach (dem|einem|meinem) (training|sport|gym|volleyball|krafttraining)\b.*\bessen\b|\bessen\b.*\bnach (dem|meinem) (training|sport|gym)\b/, ausser: /\b(gegessen|hab|hatte|muss ich)\b/, quelle: "Kerksick et al. 2017, J Int Soc Sports Nutr",
     antwort: (k) => `Eine normale Mahlzeit mit ${k.gewichtKg ? `rund ${rund(k.gewichtKg * 0.4)} g` : "30 bis 40 g"} Protein und Kohlenhydraten, etwa Quark mit Haferflocken und Beeren.${k.training && min(k.training.bis) >= 20 * 60 + 30 ? ` Heute bist du erst um ${k.training.bis} fertig, dann lieber leicht und klein.` : " Zwei Stunden Zeit hast du."}` },
+  { muster: /\b(wie lange|wann)\b.*\b(nach dem essen|nach dem fruehstueck|nach einer mahlzeit)\b.*\b(training|trainier\w*|sport|warten)\b|\bwie lange\b.*\bwarten\b.*\btraining\b/, quelle: "Kerksick et al. 2017, J Int Soc Sports Nutr",
+    antwort: "Nach einer großen Mahlzeit zwei bis drei Stunden, nach etwas Kleinem reicht eine halbe bis ganze Stunde. Viel Fett und Ballaststoffe brauchen länger." },
   { muster: /\b(heisshunger|suessigkeiten|lust auf suesses|naschen|snacken)\b/, ausser: /\b(gegessen|hatte|attacke\w*)\b/, quelle: "Leidy et al. 2015, Am J Clin Nutr",
     antwort: "Meist fehlt vorher etwas: iss mehr Protein und Ballaststoffe, lass keine Mahlzeit aus und schlaf genug. Akut hilft ein Glas Wasser, zehn Minuten warten, dann Obst mit Quark. Plan Süßes fest ein, statt es zu verbieten." },
   { muster: /\b(restaurant|auswaerts|essen gehen)\b/, ausser: /\b(gegessen|war|hatte|termin|um \d)\b/, quelle: "Praxisregel, keine Studie",
     antwort: "Such zuerst das Protein aus: Steak, Fisch, Hähnchen. Dazu Gemüse und eine Beilage, Soße extra. Schreib mir danach grob, was es war, das reicht." },
-  { muster: /\b(blaeh\w*|verdauung|voellegefuehl|blaehbauch)\b/, ausser: /\b(periode|zyklus)\b/, quelle: "Praxisregel, bei Dauer ärztlich klären",
+  { muster: /\b(\w*blaeh\w*|verdauung|voellegefuehl|blaehbauch)\b/, ausser: /\b(periode|zyklus)\b/, quelle: "Praxisregel, bei Dauer ärztlich klären",
     antwort: "Iss langsamer, steiger Ballaststoffe nur Schritt für Schritt und lass testweise Kohlensäure und Süßstoffe weg. Ein Spaziergang nach dem Essen hilft. Bleibt es über Wochen, geh zum Arzt." },
 
   // Training
@@ -180,7 +184,7 @@ const WISSEN: Eintrag[] = [
     antwort: "Keine Sorge. Zwei bis drei Einheiten pro Woche bremsen den Muskelaufbau nicht messbar. Iss genug und leg harte Läufe nicht direkt vor das Beintraining." },
   { muster: /\b(dehnen|stretching)\b.*\b(vor|nach|sinnvoll|bringt|soll\w*|muss)\b|\b(vor|nach)\b.*\b(dehnen|stretching)\b/, ausser: /\b(gemacht|war|hab|minuten)\b/, quelle: "Behm et al. 2016, Appl Physiol Nutr Metab",
     antwort: "Vor schweren Sätzen lieber dynamisch: Beinschwünge, Armkreisen, leichte Sätze. Langes statisches Dehnen über eine Minute je Muskel kostet kurz Kraft, das machst du danach oder an einem anderen Tag." },
-  { muster: /\b(aufwaermen|warm ?up|waerme? ich mich)\b/, ausser: /\b(gemacht|essen|minuten aufgewaermt)\b/, quelle: "Fradkin et al. 2010, J Strength Cond Res",
+  { muster: /\b(aufwaerm\w*|warm ?up|waerme? ich mich)\b/, ausser: /\b(gemacht|essen|minuten aufgewaermt)\b/, quelle: "Fradkin et al. 2010, J Strength Cond Res",
     antwort: "Fünf Minuten locker auf dem Rad oder Rudergerät, dann zwei bis drei leichtere Sätze der ersten Übung: 50, 70 und 85 Prozent vom Arbeitsgewicht. Das reicht." },
   { muster: /\b(pause\w*)\b.*\b(zwischen|saetze\w*|satz\w*)\b|\bsatzpause\w*\b/, ausser: /\b(gemacht|hab)\b/, quelle: "Schoenfeld et al. 2016, J Strength Cond Res",
     antwort: "Zwei bis drei Minuten bei schweren Grundübungen, ein bis zwei bei kleinen Übungen. Kürzer kostet dich Wiederholungen im nächsten Satz." },
@@ -248,7 +252,7 @@ const WISSEN: Eintrag[] = [
 
 const FRAGE = /\?|^(ist|sind|was|wie|wann|warum|wieso|weshalb|welche\w*|wieviel|wo|bis wann|soll|sollte|kann|darf|muss|brauch\w*|hilft|helfen|bringt|bringen|macht|machen|zaehlt|zaehlen|reicht|reichen|lohnt|ab wann|um wie|cardio|ganzkoerper|kraft|schlafen nach|gibt es)\b|\b(was tun|was hilft|was kann ich (tun|machen))\b/;
 /** Probleme ohne Fragewort, die trotzdem eine Antwort wollen. */
-const PROBLEM = /^(ich )?(kann (einfach |abends |nachts )?nicht (ein)?schlafen|komm\w* nicht weiter|stagnier\w*|nehm\w* nicht (mehr )?ab|wach\w* (nachts |staendig |immer )+auf)\b/;
+const PROBLEM = /^(ich )?(mein bauch ist .*blaeh\w*|kann (einfach |abends |nachts )?nicht (ein)?schlafen|komm\w* nicht weiter|stagnier\w*|nehm\w* nicht (mehr )?ab|(hab|habe|bin|mein bauch ist) .*blaeh\w*|wach\w* (nachts |staendig |immer )+auf)\b/;
 
 /** Der Eintrag zur Frage, oder null. Nur Fragen: "Kreatin genommen" ist keine. */
 function findeWissen(nachricht: string): Eintrag | null {

@@ -4574,6 +4574,11 @@ export function buildActions({ onChange, anhaenge = [], anbieter = provider() } 
         return r.text;
       }
       if (todoistIdVon(a.id)) return `„${a.text}“ liegt in Todoist, das änderst du dort. Hier habe ich nichts geändert.`;
+      if (aktion === "verschieben") {
+        const neu = aufgabeVerschieben(a.id, tag);
+        changed();
+        return `Verschoben: ${neu.text}, jetzt ${tagWort(tag, todayIso())}.`;
+      }
       if (aktion === "loeschen") store.setAufgaben(store.getAufgaben().filter((x) => x.id !== a.id));
       else store.setAufgaben(store.getAufgaben().map((x) => (x.id === a.id ? { ...x, wichtigkeit, warum: "von dir gesetzt" } : x)));
       changed();

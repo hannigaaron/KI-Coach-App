@@ -2001,7 +2001,7 @@ function aufgabeNebenbei(teil: string): string | null {
   const satz = roh.replace(/^(?:(?:danach|dann|außerdem|noch|und)\s+)+/i, "");
   const text = foldUmlauts(satz.toLowerCase());
   if (/^(neue )?(aufgabe|to ?do)\b/.test(text)) return null;
-  if (/\?/.test(teil) || /\d\s*(g|ml|kcal|kg)\b/.test(text)) return null;
+  if (/\?/.test(teil) || /^muss ich\b/.test(text) || /\d\s*(g|ml|kcal|kg)\b/.test(text)) return null;
   if (/\b(essen|trinken|trainieren|schlafen|abnehmen|laufen|joggen|sport|training|gym|nicht|kein\w*|haette|wuerde|gestern|wenn|er|sie|wir)\b/.test(text)) return null;
   const an = /^(?:ach und |und )?erinner\w*\s+mich\s+(?:bitte\s+)?(?:(heute|morgen|übermorgen)\s+)?an\s+(?:den |die |das |meinen? |mein )?(.+)$/i.exec(satz);
   // Mit Uhrzeit ist es eine Erinnerung, die legt der Regelweg selbst an.
@@ -2151,6 +2151,14 @@ export async function runOffline(
       const r = await actions.erinnerungAnlegen({ text: t.titel!, uhrzeit: `${String(Math.floor(min / 60)).padStart(2, "0")}:${String(min % 60).padStart(2, "0")}`, tage: [], datum: tag });
       return { text: [erst?.text, r].filter(Boolean).join("\n"), ausgeführt: [...(erst?.ausgeführt ?? []), ...(r.startsWith("Erinnerung angelegt") ? ["Erinnerung angelegt"] : [])], source: "offline" };
     }
+  }
+
+  // "Gestern und heute je eine Stunde trainiert": zwei Tage, zwei Einheiten.
+  const beideTage = einzeln ? null : /^(.*?)\b(?:gestern und heute|heute und gestern)\b(.*)$/i.exec(satz);
+  if (beideTage && trainingAus(foldUmlauts(satz.toLowerCase()))) {
+    const rest = `${beideTage[1]} ${beideTage[2]!.replace(/\b(?:je|jeweils)\b/i, "")}`.replace(/\s+/g, " ").trim();
+    const zwei = [await runOffline(`gestern ${rest}`, actions, false, { nachModellfehler, einzeln: true }), await runOffline(`heute ${rest}`, actions, false, { nachModellfehler, einzeln: true })];
+    return { text: zwei.map((r) => r.text).join("\n"), ausgeführt: [...new Set(zwei.flatMap((r) => r.ausgeführt))], source: "offline" };
   }
 
   if (!einzeln) {
@@ -2534,6 +2542,15 @@ async function regelweg(
   // Zweigen, die ohne Tag antworten.
   // Termine vor allem, was einträgt: "Trag morgen um 15 Uhr Zahnarzt ein" wurde
   // als Mahlzeit gelesen, mit der Frage nach den Nährwerten von "Zahnarzt".
+  // "Wir brauchen noch Haferflocken und Milch" wurde als gegessen eingetragen.
+  const fehlt = /^(wir|ich) (brauch\w*|muessen|muss) (noch|wieder|neue?n?)\b/.test(text) ? postenFuerListe(nachricht) : [];
+  if (fehlt.length) return { text: await actions.einkaufslisteErgaenzen({ posten: fehlt }), ausgeführt: ["Einkaufsliste ergänzt"], source: "offline" };
+  if (/^was kannst du\b|^(wie|wobei) kannst du mir helfen\b/.test(text)) {
+    return { text: "Sag mir einfach, was ist:\n- Essen: 200 g Reis und 150 g Hähnchen\n- Training: 60 Minuten Gym\n- Termine: morgen 15 Uhr Zahnarzt\n- Aufgaben: ich muss bis Freitag die Rechnung schicken\n- Fragen: wie viel Schlaf brauche ich?", ausgeführt, source: "offline" };
+  }
+  if (/\b(am wichtigsten|das wichtigste|top ?prioritaet)\b/.test(text) && /\b(heute|jetzt|was)\b/.test(text) && !/\b(ernaehrung|training|muskel\w*|abnehmen)\b/.test(text)) return { text: await actions.aufgabenPriorisieren(), ausgeführt, source: "offline" };
+  if (/\b(langweilig|langeweile)\b/.test(text) && !/\?/.test(text)) return { text: "Nutz die Luft: zehn Minuten raus, oder die kleinste Aufgabe von deiner Liste. Sag „welche Aufgaben sind offen“, dann such ich sie dir raus.", ausgeführt, source: "offline" };
+
   const terminsatz = actions.terminSprache
     ? terminAusSatz(nachricht, heuteIsoLokal(), { nacht: istNacht(), essen: parseMealOffline(nachricht).entries.length > 0 }) : null;
   // Die Frage nach einem ganzen Tag bekommt das Briefing: Termine und Aufgaben, nicht nur die Termine.
@@ -2941,7 +2958,7 @@ async function regelweg(
     return { text: "Stark. Schritte kommen aus Apple Health, von Hand trage ich sie nicht ein.", ausgeführt, source: "offline" };
   }
   const getanSatz = (/\b(hab|habe)\b.*\b(gemacht|bezahlt|geschrieben|geschickt|abgeschickt|gebucht|angerufen|abgeholt|abgegeben|geputzt|aufgeraeumt|ueberwiesen|gekuendigt|weggebracht)\b/.test(text) || /\bbin ich fertig\b/.test(text))
-    && !/\b(\w*training|einheit|sport|gym|hiit|cardio|kniebeug\w*|bankdr\w*|klimmz\w*|saetze|sitze|\d+ ?x ?\d+|hausaufgabe\w*)\b/.test(text) && parseMealOffline(text).entries.length === 0;
+    && !/\b(\w*training|push|pull|oberkoerper|unterkoerper|ganzkoerper|einheit|sport|gym|hiit|cardio|kniebeug\w*|bankdr\w*|klimmz\w*|saetze|sitze|\d+ ?x ?\d+|hausaufgabe\w*)\b/.test(text) && parseMealOffline(text).entries.length === 0;
   if (getanSatz || pattern("erledigt", "abhaken", "hake ab", "fertig mit", "hab ich gemacht", "ist durch").test(text)) {
     // Eine Verneinung hakt nichts ab: "Die Steuer ist noch nicht erledigt"
     // schloss vorher die Steuer, bei Todoist gleich dort. Gelesen wird je
@@ -3746,6 +3763,12 @@ export function profilAus(text: string): { ziel?: string; schritte?: number; auf
 export function postenFuerListe(satz: string): string[] {
   const m = /\b(?:setz|schreib|pack|tu|füg|fueg|nimm|kommt|kommen)\w*\s+(?:mir\s+|bitte\s+|noch\s+)*(.+?)\s+(?:mit\s+)?(?:auf|in|zu)\s+(?:die|den|meine|meinen|der)?\s*(?:einkaufsliste|einkaufszettel|liste)\b/i.exec(satz);
   // "Milch und Eier auf die Einkaufsliste": ohne Verb, wenn der Satz damit endet.
+  const brauch = m ? null : /^(?:wir|ich)\s+(?:brauch(?:en|e)?|müssen|muss)\s+(?:noch|wieder|neue?n?)\s+(.+?)(?:\s+(?:kaufen|holen|besorgen))?[.!]*$/i.exec(satz);
+  // "Ich muss noch 3 Eier essen" ist ein Vorsatz und kein Einkauf.
+  if (brauch && !/\b(essen|trinken|kochen|machen|schaffen)\b/i.test(satz) && (/^\S+\s+brauch/i.test(satz) || /\b(kaufen|holen|besorgen)\b/i.test(satz))) {
+    const teile = brauch[1]!.split(/\s*,\s*|\s+und\s+/i).map((p) => p.trim()).filter(Boolean);
+    if (teile.length && teile.every((p) => findFood(p.replace(/^\d+\s*\S*\s+/, "")) || findFood(p))) return teile;
+  }
   const kurz = m ? null : /^(.+?)\s+(?:kaufen|holen|besorgen)\s+auf\s+(?:die|den|meine|meinen)\s+(?:einkaufs)?(?:liste|zettel)[.!]*$/i.exec(satz) ?? /^(?!.*\?)(?!.*\b(?:steht|stehen|ist|sind|was|gib|zeig\w*|lösch\w*|nimm|streich\w*)\b)(.+?)\s+(?:mit\s+)?auf\s+(?:die|den|meine|meinen)\s+(?:einkaufsliste|einkaufszettel)(?:\s+bitte)?[.!]*$/i.exec(satz);
   if (!m && !kurz) return [];
   return (m ?? kurz!)[1]!
@@ -3822,7 +3845,7 @@ function extractGewicht(text: string): number | null {
  * ihn anluegt.
  */
 /** Sportarten und Wörter für eine Einheit, die mit einer Dauer daneben für sich stehen. */
-const SPORT_NOMEN = /\b(volleyball|fussball|basketball|handball|tennis|badminton|yoga|pilates|spinning|radfahren|fahrrad|laufen|joggen|schwimmen|wandern|boxen|klettern|bouldern|rudern|gym|training|krafttraining|workout|crosstrainer|cardio|hiit|dehnen|mobility|stretching)\b/;
+const SPORT_NOMEN = /\b(volleyball|fussball|basketball|handball|tennis|badminton|yoga|pilates|spinning|radfahren|fahrrad|laufen|joggen|schwimmen|wandern|boxen|klettern|bouldern|rudern|gym|training|krafttraining|workout|crosstrainer|cardio|hiit|dehnen|mobility|stretching|push|pull|beine|oberkoerper|unterkoerper|ganzkoerper)\b/;
 
 function trainingAus(text: string): { art: string; minuten: number } | null {
   if (istAbsicht(text)) return null;
