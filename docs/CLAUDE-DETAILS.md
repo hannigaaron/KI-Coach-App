@@ -2,6 +2,46 @@
 
 Aus `CLAUDE.md` ausgelagert, Wortlaut unverändert. Gelten genauso wie dort. Vor der Arbeit an einem Bereich den Abschnitt lesen: `grep -n "^## " docs/CLAUDE-DETAILS.md`, dann nur diesen Bereich mit `sed -n 'A,Bp'` oder Read mit Offset.
 
+## Termine, Aufgaben und Fachfragen ohne KI
+
+Der Regelweg versteht die drei Dinge jetzt an der Form des Satzes, nicht an
+einer Liste fester Verben. Reihenfolge in `regelweg()`: Termin, Fachfrage,
+Aufgabe, dann alles andere. Jeder Leser gibt `null` zurück, wenn der Satz nicht
+für ihn ist.
+
+- `packages/core/src/terminsprache.ts` liest eintragen, verschieben, absagen,
+  frei, wann, Woche. Ausgeführt in `apps/pwa/js/termin-sprache.js`, in der
+  iPhone App im echten Kalender, sonst in daevo. Die KI geht über denselben Weg
+  (`kalenderTermin`). Eine Stunde von 1 bis 6 ohne "früh" ist nachmittags.
+  Fehlt die Uhrzeit, wird gefragt. Jede Antwort nennt Tag, Beginn und Ende.
+  Gibt es den Termin nicht, steht das da, statt "nicht verstanden".
+- `packages/core/src/aufgabensprache.ts` liest anlegen, abhaken, streichen,
+  einstufen, alle verschieben. Titel ohne Frist, Artikel und Füllwörter. Mehrere
+  Vorhaben in einem Satz werden mehrere Aufgaben. Abhaken und Streichen nur,
+  wenn jedes genannte Wort passt, bei zwei Treffern wird gefragt.
+- `packages/coach/src/wissen.ts` hat die festen Antworten auf typische Fragen.
+  Höchstens drei kurze Sätze, erst die Antwort. Zahlen und Bettzeit kommen aus
+  `wissenKontext()`, also aus Rechenkern und Kalender. `quelle` ist Pflicht und
+  kommt auf "Woher weisst du das". Neue Einträge nur mit Quelle, die es gibt,
+  und nie mit Ja oder Nein beginnen, wenn die Frage auch umgekehrt gestellt
+  werden kann ("Machen Kohlenhydrate dick" und "Darf ich Kohlenhydrate essen").
+- `glaetten()` macht aus "Kannst du mir ... eintragen" den Auftrag "trag ... ein".
+- Erzähltes Training braucht eine Dauer, "2 Stunden Volleyball" und "von 20 bis
+  22 Uhr" reichen. Im Wochenplan zählt bei "20 bis 22 Uhr" der Beginn.
+
+`apps/pwa/js/szenarien.test.js` hält 108 Sätze mit der richtigen Antwort fest.
+Wer am Regelweg etwas ändert, ergänzt dort den Satz, der ihn dazu gebracht hat.
+
+## Der Kalender bestimmt den Abend
+
+Regel des Nutzers: keine Standardfloskel, die dem Kalender widerspricht. Bei
+Training von 20 bis 22 Uhr stand "ab 21 Uhr Feierabend". `feierabend.ts` legt den
+Feierabend nie vor das Ende des letzten Termins, `abendplan` rückt die Routine
+hinter ihn, und `ausTerminHeraus` in `mitteilungen.js` hält Fragen und Impulse
+bis zehn Minuten nach dem Termin zurück. Zu nah am Schlafen entfallen sie.
+Blöcke über drei Stunden gelten als Arbeit und verschieben nichts. Eigene
+Erinnerungen und Supplements kommen immer zur gewählten Zeit.
+
 ## Wie gut der Regelweg Essen erkennt
 
 `tools/messung/essen-saetze.txt` hält 108 Sätze aus dem Alltag, `npx tsx

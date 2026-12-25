@@ -186,6 +186,33 @@ export function entzerren(liste, spaetestens = () => 1380) {
   return aus;
 }
 
+/* Diese kommen zur gewählten Zeit, egal was im Kalender steht. */
+const FEST = new Set(["eigene", "supplements", "morgen", "nachfrage", "runterfahren", "vorausblick", "ueberschneidung"]);
+
+/**
+ * Keine Frage mitten in einen Termin. "Hattest du heute fünf Minuten für
+ * dich" kam um 21 Uhr, mitten im Training von 20 bis 22 Uhr. Jetzt wartet sie
+ * bis zehn Minuten nach dem Ende. Wäre das zu nah am Schlafen, entfällt sie.
+ * Blöcke über drei Stunden sind Arbeit, da bleibt alles, wie es ist.
+ */
+export function ausTerminHeraus(m, termine, profil, spaetestens) {
+  if (FEST.has(m.art)) return m;
+  const basis = new Date(`${m.tag}T00:00:00`).getTime();
+  const wochentag = new Date(`${m.tag}T12:00:00`).getDay();
+  const imKalender = termine.filter((t) => !t.ganztags && !t.frei && t.bis - t.von <= 3 * 3600000)
+    .map((t) => ({ von: Math.round((t.von - basis) / 60000), bis: Math.round((t.bis - basis) / 60000), training: TRAINING_TITEL.test(t.titel || "") }));
+  const amTag = imKalender.filter((t) => t.von >= 0 && t.von < 1440);
+  const ausPlan = amTag.some((t) => t.training) ? [] : (profil.sessions || [])
+    .filter((s) => Number(s.weekday) === wochentag && /^\d{1,2}:\d{2}$/.test(String(s.startsAt || "")))
+    .map((s) => ({ von: minuten(s.startsAt), bis: minuten(s.startsAt) + (Number(s.minutes) || 60) }));
+  const belegt = [...amTag, ...ausPlan].sort((a, b) => a.von - b.von);
+  let t = minuten(m.uhrzeit);
+  const start = t;
+  for (const b of belegt) if (t >= b.von && t < b.bis) t = b.bis + 10;
+  if (t === start) return m;
+  return t > spaetestens(m.tag) || t >= 1440 ? null : { ...m, uhrzeit: uhrzeitAus(t) };
+}
+
 export function mitteilungsPlan({ store, jetzt, luecke = null, ziel = null, vorausblicke = [] }) {
   const profil = store.getProfile();
   const aus = store.getSettings().mitteilungenAus || {};
@@ -407,7 +434,8 @@ export function mitteilungsPlan({ store, jetzt, luecke = null, ziel = null, vora
     if (bis <= von) bis += 1440;
     return bis - 60;
   };
-  return entzerren(plan
+  const ausgewichen = plan.map((m) => (profil ? ausTerminHeraus(m, termine, profil, spaetestens) : m)).filter(Boolean);
+  return entzerren(ausgewichen
     .filter((m) => mitteilungErlaubt(einstellungen, m.art))
     .filter(imWachfenster), spaetestens)
     .filter((m) => m.tag > jetzt.tag || minuten(m.uhrzeit) > minuten(jetzt.uhrzeit))

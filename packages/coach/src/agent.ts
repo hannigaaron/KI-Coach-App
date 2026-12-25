@@ -1542,7 +1542,7 @@ export function trainingHeuteAus(text: string, jetzt: Date = new Date()): { grup
     // "Heute Pull, 45 min" und "ich mach heute Beine" sind dieselbe Absicht,
     // nur kürzer gesagt. Ohne das kam darauf der Satz, der Regelweg verstehe
     // nur einfache Sätze.
-    || (new RegExp(`\\b${tagWort}\\b`).test(kern) && (/\b(mach|mache|machen|steht|ist|gibt'?s|gibt es)\b|\d{2,3}\s*(min|minuten)\b/.test(kern) || /\bum\s+\d{1,2}\b/.test(kern)));
+    || (new RegExp(`\\b${tagWort}\\b`).test(kern) && (/\b(mach|mache|machen|steht|ist|gibt'?s|gibt es)\b|\d{2,3}\s*(min|minuten)\b/.test(kern) || /\bum\s+\d{1,2}\b|\b\d{1,2}(?:[:.]\d{2})?\s*uhr\b/.test(kern)));
   const bezug = new RegExp(`\\b(${tagWort.slice(1, -1)}|gleich|jetzt|nachher|training|einheit|workout|gym|studio)\\b`).test(kern);
   if (!absicht || !bezug) return null;
   const gruppen: string[] = [];
