@@ -125,10 +125,10 @@ const BELASTET: Record<Beschwerde, (e: PlanUebung) => boolean> = {
     || ["kniebeuge-langhantel", "frontkniebeuge", "kniebeuge-multipresse", "rudern-langhantel", "t-bar-rudern", "good-morning"].includes(e.id),
   schulter: (e) =>
     e.pattern === "vertical_push"
-    || ["dips", "bankdruecken", "schraegbankdruecken", "bankdruecken-multipresse", "schraegbankdruecken-multipresse",
+    || ["dips", "dip-maschine", "bankdruecken", "schraegbankdruecken", "bankdruecken-multipresse", "schraegbankdruecken-multipresse",
       "fliegende-kurzhantel", "butterfly-schraegbank-kurzhantel", "klimmzug-breit", "seitheben"].includes(e.id),
   ellbogen: (e) =>
-    e.pattern === "elbow_flexion" || e.pattern === "elbow_extension" || ["dips", "enges-bankdruecken"].includes(e.id),
+    e.pattern === "elbow_flexion" || e.pattern === "elbow_extension" || ["dips", "dip-maschine", "enges-bankdruecken"].includes(e.id),
   handgelenk: (e) =>
     ["liegestuetz", "dips", "bankdruecken", "schraegbankdruecken", "enges-bankdruecken", "schulterdruecken-langhantel",
       "frontkniebeuge", "langhantel-curl", "french-press", "bankdruecken-multipresse", "schraegbankdruecken-multipresse",
@@ -222,7 +222,8 @@ const PASST: Record<Platz, (e: PlanUebung) => boolean> = {
   brust_iso: (e) => e.pattern === "chest_isolation",
   bizeps: (e) => e.pattern === "elbow_flexion",
   trizeps: (e) => e.pattern === "elbow_extension",
-  rumpf: (e) => e.pattern.startsWith("core_"),
+  // Hüftbeugen am Kabel führt die Datenbank unter Beine, es trifft den Hüftbeuger und nicht den Bauch.
+  rumpf: (e) => e.pattern.startsWith("core_") && e.gruppe === "rumpf",
 };
 
 /** Welche Plätze zu einer Partie gehören, die schwerste zuerst. */
@@ -1099,9 +1100,13 @@ export function einzeltrainingBauen(w: EinzelWunsch, uebungen: PlanUebung[]): Pl
   // der zweite Durchgang füllt die Zeit. Ein dritter war nur nötig, als jede
   // Partie einen Platz kannte.
   if (gruppen.includes("rumpf")) plaetze.push("rumpf");
+  // Der Fokus aus dem Wochenplan ordnet hier nur, was gewählt ist. Im Betrieb
+  // stand bei Brust, Schultern und Trizeps ein Klimmzug ganz oben, weil Rücken
+  // der Fokus des Plans war. Wer Partien antippt, bekommt genau diese.
+  const fokus = (w.fokus ?? []).flatMap((f) => (f === "arme" ? (["arme", "bizeps", "trizeps"] as FokusGruppe[]) : [f])).filter((f) => gruppen.includes(f));
   const wunsch: PlanWunsch = {
     tage: 1, minuten: w.minuten, niveau: w.niveau, ziel: w.ziel, ort: w.ort, beschwerden: w.beschwerden,
-    meiden: w.meiden, fokus: w.fokus, variante: w.variante ?? 0,
+    meiden: w.meiden, fokus, variante: w.variante ?? 0,
   };
   const erlaubt = uebungen.filter((e) => RANG[e.level] <= RANG[w.niveau] && uebungErlaubt(e, wunsch));
   const vorlage: Tagesvorlage = { titel: EINZEL_TITEL, fokus: gruppen.map((g) => FOKUS_NAME[g]).join(", "), plaetze, extra, geschuetzt };

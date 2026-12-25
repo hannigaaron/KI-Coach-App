@@ -320,6 +320,26 @@ Strichfiguren, keine Clip Art, keine Karten mit Rahmen um Text.
   Reverse Butterfly an der Maschine und Trizepsstrecken über Kopf liegend
   mit Kurzhanteln. Der Curl auf der Schrägbank ist beidarmig gleichzeitig,
   Schritte und Foto zeigen das.
+- Brustpresse liegend (Maschine) und Dip Maschine, vom Nutzer gewünscht, die
+  Fotos von ihm freigegeben. Gelungen sind sie erst mit einem Herstellerfoto
+  als Vorlage, auf dem jemand am Gerät trainiert (`use_case: edit`, Person,
+  Farbe und Raum tauschen, Haltung und Gerät behalten). Ein Produktfoto ohne
+  Person reichte nicht. Vor dem Absenden die gewünschte Phase der Bewegung
+  klären, Start oder Ende. Eine neue Übung ohne Foto trägt `ohneFoto: true`
+  und zeigt in Listen eine neutrale Kachel.
+- Erste Bilder zu beiden Maschinen verworfen, Dezember 2026. Geprüft waren nur
+  Hände, Finger und Gesamteindruck, die Fehler sah der Nutzer. Brustpresse
+  liegend: der rechte Griff hing am Standrahmen statt am Hebelarm. Dip
+  Maschine: Hände auf Brusthöhe und Unterarme waagerecht, obwohl die Kraft
+  nach unten geht, und der linke Griff war ein T, der rechte ein L. Deshalb
+  vor jedem "passt", vergrößert und neben dem Foto des echten Geräts:
+  1. jeden Griff einzeln vom Finger bis zum Drehpunkt verfolgen, links und
+     rechts, ohne Lücke und ohne Rahmenteil dazwischen,
+  2. linker und rechter Griff sind gleich gebaut und gespiegelt,
+  3. der Unterarm steht in Druckrichtung, bei Dips also senkrecht.
+  4. der Griffabstand stimmt: bei der liegenden Brustpresse Hände knapp
+     weiter als die Schultern, bei der Dip Maschine direkt neben der Hüfte.
+     Auf beiden Bildern waren die Griffe viel zu weit auseinander.
 - Bauch am Boden: Crunch, Sit-up, Russian Twist, Bicycle Crunch und
   Hüftheben am Boden (Reverse Crunch, langsam abrollen). Russian Twist und
   Bicycle tragen `core_rotation`. Ihre Videos sind über die Vorschaubilder
@@ -1316,6 +1336,34 @@ Todoist: der Knopf "Todoist" in der Leiste, "In Todoist öffnen" auf der Karte
 Zu tun im Briefing und über der Aufgabenliste auf Dein Tag,
 `todoistOeffnen`. Auf dem iPhone öffnet `todoist://` die App, ohne App geht es
 über die Webseite weiter, im Browser sofort die Webseite.
+
+### Wischen in der Zeitleiste
+
+Wunsch des Nutzers: jeden Eintrag zur Seite wischen und dann abhaken, ersetzen,
+verschieben oder löschen. `wischenAktionen` in `bewegung.js` schiebt die Karte
+nach links oder rechts und legt die Knöpfe frei, `aktionenFuer` in
+`kalender-zeitleiste.js` sagt, welche es je Art gibt, `kzTun` in `app.js` führt
+sie aus. Das Wischen selbst löscht nie etwas, erst ein Tipp auf den Knopf, und
+jede Änderung hat "Rückgängig". Ein echter Kalendertermin fragt einmal mit
+"Sicher?" nach, weil Rückgängig Notizen und Teilnehmer nicht zurückbringt.
+Zeigerereignisse statt Touch, damit es mit der Maus genauso geht, und mit der
+Tastatur zeigt ein Knopf mit Fokus seine Aktionen.
+
+Was nur einen Tag betrifft, steht in `settings.tagAenderung`
+(`tag-aenderung.js`): Mahlzeit gelöscht oder verschoben, Training gelöscht oder
+verschoben. Der Wochenplan bleibt. Eine gelöschte Mahlzeit geht als
+`ausgelassen` in `tagesessen`, der Rest verteilt sich neu, eine verschobene als
+`zeiten` und zieht die anderen nicht mit. Unter der Leiste steht dann
+"Gelöscht: Snack", mit "Zurückholen". Ein Training ersetzt man nur heute, weil
+die Zusammenstellung immer für heute rechnet.
+
+### Ein Klimmzug im Push Training, Dezember 2026
+
+"Training für heute" mit Brust, Schultern und Trizeps begann mit Klimmzügen: der
+Fokus Rücken aus dem Wochenplan bekam im Einzeltraining Zusatzplätze.
+`einzeltrainingBauen` nimmt vom Fokus jetzt nur, was auch gewählt ist, und
+`PASST.rumpf` nur Übungen der Gruppe Rumpf. `training.test.js` prüft alle 255
+Kombinationen der Partien mit vier Fokusvarianten.
 
 ### Ein Kundentermin wurde als Training gelöscht, Dezember 2026
 

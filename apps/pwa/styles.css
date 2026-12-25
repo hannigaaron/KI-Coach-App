@@ -5227,7 +5227,27 @@ button.kz-tag { flex: 1 0 44px; display: flex; flex-direction: column; align-ite
 .kz-essen .kz-dot { background: var(--makro-fett); }
 .kz-aufgabe .kz-dot { background: var(--makro-protein); }
 .kz-training .kz-dot { background: var(--makro-kohlenhydrate); }
-.kz-karte { display: flex; align-items: center; gap: 12px; min-height: 58px; padding: 12px 14px; border-radius: 18px; background: var(--flaeche); box-shadow: var(--haarlinie); }
+/* Hinter jeder Karte liegen ihre Aktionen. Sichtbar erst, wenn die Karte sich
+   bewegt: die Kartenfläche ist im dunklen Design durchscheinend. */
+.kz-bahn { position: relative; min-width: 0; border-radius: 18px; }
+.kz-bahn.wischt { overflow: hidden; }
+.kz-tun { position: absolute; inset: 0 0 0 auto; display: flex; gap: 6px; padding-left: 8px; max-width: 100%; opacity: 0; pointer-events: none; }
+.kz-bahn.nach-rechts .kz-tun { inset: 0 auto 0 0; padding: 0 8px 0 0; }
+.kz-bahn.wischt .kz-tun { opacity: 1; }
+.kz-bahn.offen .kz-tun { pointer-events: auto; }
+.kz-tun button { flex: 1 1 80px; width: 80px; min-width: 0; min-height: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; padding: 0 2px; border: 0; border-radius: 14px; background: color-mix(in srgb, var(--text) 10%, var(--bg)); box-shadow: none; color: var(--text); font-size: 12px; font-weight: 600; line-height: 1.1; white-space: nowrap; cursor: pointer; }
+.kz-tun button span { font-family: var(--schrift-text); font-size: 12px; font-weight: 600; letter-spacing: 0; }
+.kz-tun[data-anzahl="4"] { gap: 4px; }
+.kz-tun[data-anzahl="4"] button { flex-basis: 64px; width: 64px; }
+/* Sehr schmale Telefone: nur die Zeichen, die Namen stehen weiter für den Screenreader da. */
+@media (max-width: 359px) { .kz-tun button span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); } }
+button.kz-tun-fertig { background: color-mix(in srgb, var(--makro-protein) 26%, var(--bg)); }
+button.kz-tun-weg { background: color-mix(in srgb, var(--bad) 24%, var(--bg)); }
+.kz-tun button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.kz-weg { margin: 4px 0 0; color: var(--muted); font-size: 14px; }
+.sb-tage { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: var(--s-3) 0; }
+.sb-tage[hidden] { display: none; }
+.kz-karte { touch-action: pan-y; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; position: relative; display: flex; align-items: center; gap: 12px; min-height: 58px; padding: 12px 14px; border-radius: 18px; background: var(--flaeche); box-shadow: var(--haarlinie); }
 .kz-punkt.jetzt .kz-karte { box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--brand) 60%, transparent); background: color-mix(in srgb, var(--brand) 8%, var(--flaeche)); }
 .kz-text { display: flex; flex-direction: column; gap: 2px; flex: 1; min-width: 0; }
 .kz-text b { font-size: 16px; font-weight: 600; line-height: 1.25; }

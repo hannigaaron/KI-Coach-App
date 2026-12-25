@@ -473,3 +473,24 @@ test("eine Notiz mit Schmerz wird beim nächsten Mal ein Hinweis, eine Einstellu
   assert.equal(schmerzHinweis("Sitz auf 4, Griff eng"), "");
   assert.equal(schmerzHinweis(""), "");
 });
+
+test("Training für heute bringt nur, was gewählt ist, auch mit Fokus im Plan", () => {
+  // Im Betrieb: Brust, Schultern, Trizeps gewählt, Rücken als Fokus des Plans, oben stand "Klimmzug breit".
+  const gehoert = { beine: "beine", po: "beine", brust: "brust", ruecken: "ruecken", schultern: "schultern", bizeps: "arme", trizeps: "arme", rumpf: "rumpf" };
+  const partien = Object.keys(gehoert);
+  const nachId = new Map(UEBUNGEN.map((u) => [u.id, u]));
+  for (let m = 1; m < 2 ** partien.length; m++) {
+    const gruppen = partien.filter((_, i) => (m >> i) & 1);
+    for (const fokus of [["ruecken"], ["po"], ["arme"], ["brust", "beine"]]) {
+      const e = einzeltrainingBauen({ minuten: 60, gruppen, niveau: "advanced", ziel: "muskel", fokus }, UEBUNGEN);
+      for (const p of e?.positionen ?? []) {
+        const u = nachId.get(p.id);
+        // Die hintere Schulter gehört an einem Rückentag dazu, sie zieht mit.
+        const passt = gruppen.some((g) => gehoert[g] === u.gruppe) || (u.gruppe === "schultern" && gruppen.includes("ruecken"));
+        assert.ok(passt, `${gruppen.join("+")} mit Fokus ${fokus}: ${u.name}`);
+        if (u.pattern === "elbow_flexion") assert.ok(gruppen.includes("bizeps"), `${gruppen.join("+")}: ${u.name}`);
+        if (u.pattern === "elbow_extension") assert.ok(gruppen.includes("trizeps"), `${gruppen.join("+")}: ${u.name}`);
+      }
+    }
+  }
+});

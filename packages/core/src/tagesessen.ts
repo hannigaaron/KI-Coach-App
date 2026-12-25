@@ -184,12 +184,20 @@ export function tagesessen(p: {
    * Mahlzeit dieser Art schon gegessen, gilt das Gegessene.
    */
   gewaehlt?: GewaehlteMahlzeit[];
+  /** An diesem Tag weggelassen: kein Vorschlag, der Rest verteilt sich auf die anderen Mahlzeiten. */
+  ausgelassen?: MahlzeitArt[];
+  /** Vom Nutzer verschoben, je Mahlzeit HH:MM. Gilt vor Kalender und Fenster: er weiss, wann er isst. */
+  zeiten?: Partial<Record<MahlzeitArt, string>>;
 }): Tagesessen {
   const { ablauf: a, ziele } = p;
   const hinweise: string[] = [];
   const gegessen = p.gegessen ?? [];
   const gegesseneArten = new Set(gegessen.map((m) => artAus(m.at)).filter(Boolean) as MahlzeitArt[]);
-  const gewaehlt = (p.gewaehlt ?? []).filter((w) => !gegesseneArten.has(w.art) && w.posten.length);
+  const gewaehlt = (p.gewaehlt ?? []).filter((w) => !gegesseneArten.has(w.art) && w.posten.length && !p.ausgelassen?.includes(w.art));
+  const eigeneZeit = (art: MahlzeitArt): number | null => {
+    const m = /^(\d{1,2}):(\d{2})$/.exec(p.zeiten?.[art] ?? "");
+    return m ? new Date(`${a.tag}T00:00:00`).getTime() + (Number(m[1]) * 60 + Number(m[2])) * 60000 : null;
+  };
   const gewaehltSumme = (w: GewaehlteMahlzeit) => w.posten.reduce((s, x) => ({
     kcal: s.kcal + (Number(x.kcal) || 0), proteinG: s.proteinG + (Number(x.proteinG) || 0),
     fatG: s.fatG + (Number(x.fatG) || 0), carbsG: s.carbsG + (Number(x.carbsG) || 0),
@@ -294,7 +302,8 @@ export function tagesessen(p: {
   // Welche Mahlzeiten noch offen sind: nicht gegessen und nicht vorbei.
   const reihenfolge: MahlzeitArt[] = ["fruehstueck", "mittagessen", "snack", "abendessen"];
   const offen = reihenfolge.filter((art) => {
-    if (gegesseneArten.has(art) || gewaehlt.some((w) => w.art === art)) return false;
+    if (gegesseneArten.has(art) || gewaehlt.some((w) => w.art === art) || p.ausgelassen?.includes(art)) return false;
+    if (eigeneZeit(art) !== null) return true;
     // Abendessen ist nie vorbei, solange nichts eingetragen ist. Was nicht
     // eingetragen ist, ist vergessen und nicht ausgefallen.
     if (art === "abendessen") return !(p.jetzt && p.jetzt > a.wachBis - 45 * 60000);
@@ -304,14 +313,14 @@ export function tagesessen(p: {
 
   // Ein Snack ohne Training ist kein Muss. Er bleibt, wenn der Tag lang ist
   // oder viel Energie braucht, sonst würden drei Mahlzeiten zu gross.
-  const mitSnack = offen.filter((art) => art !== "snack" || rollen.snack || ziele.kcal >= 2400);
+  const mitSnack = offen.filter((art) => art !== "snack" || eigeneZeit("snack") !== null || rollen.snack || ziele.kcal >= 2400);
 
   // Die gewählten Mahlzeiten stehen zu ihrer Zeit, sonst zur Wunschzeit ihres Fensters.
   const gewaehltePlanen = (): GeplanteMahlzeit[] => gewaehlt.map((w) => {
     const f = fenster[w.art];
-    const um = w.um && /^\d{1,2}:\d{2}$/.test(w.um)
+    const um = eigeneZeit(w.art) ?? (w.um && /^\d{1,2}:\d{2}$/.test(w.um)
       ? new Date(`${a.tag}T00:00:00`).getTime() + (Number(w.um.split(":")[0]) * 60 + Number(w.um.split(":")[1])) * 60000
-      : (platzImFenster(frei, amTag(a.tag, f.von), amTag(a.tag, f.bis), amTag(a.tag, f.wunsch), w.art === "snack" ? MIN_SNACK : MIN_ESSEN) ?? amTag(a.tag, f.wunsch));
+      : (platzImFenster(frei, amTag(a.tag, f.von), amTag(a.tag, f.bis), amTag(a.tag, f.wunsch), w.art === "snack" ? MIN_SNACK : MIN_ESSEN) ?? amTag(a.tag, f.wunsch)));
     const z = gewaehltSumme(w);
     const rolle = rollen[w.art];
     return {
@@ -332,7 +341,7 @@ export function tagesessen(p: {
   // 1200 kcal und darunter der Hinweis, dass das zu viel ist.
   let spaet = false;
   const hauptOffen = mitSnack.filter((art) => art !== "snack").length;
-  if (!mitSnack.includes("snack") && mitSnack.includes("abendessen") && hauptOffen
+  if (!mitSnack.includes("snack") && !p.ausgelassen?.includes("snack") && mitSnack.includes("abendessen") && hauptOffen
     && rest.kcal / hauptOffen > 900 && schlafen - fenster.abendessen.wunsch >= 3) {
     const von = Math.max(fenster.abendessen.wunsch + 2, p.jetzt ? stundeVon(p.jetzt) + 1.5 : 0);
     if (von <= schlafen - 0.75) {
@@ -364,6 +373,7 @@ export function tagesessen(p: {
   // Selbst gewählte Mahlzeiten stehen schon fest und blockieren ihre Zeit.
   const mahlzeitZeit = (um: number, art: MahlzeitArt) => ({ von: um, bis: um + (art === "snack" ? MIN_SNACK : MIN_ESSEN) * 60000 });
   const gesetzt: Array<{ von: number; bis: number }> = gewaehltePlanen().map((m) => mahlzeitZeit(m.um, m.art));
+  for (const x of anteile) { const fest = eigeneZeit(x.art); if (fest !== null) gesetzt.push(mahlzeitZeit(fest, x.art)); }
   const untergrenzeTag = Math.max(a.wachVon, p.jetzt ?? 0);
   let letzteEnde = 0;
   for (const anteil of anteile) {
@@ -383,7 +393,8 @@ export function tagesessen(p: {
     const bis = art === "abendessen" && p.jetzt && amTag(a.tag, f.bis) < p.jetzt ? Math.min(a.wachBis, p.jetzt + 90 * 60000) : amTag(a.tag, f.bis);
     const wunsch = Math.max(amTag(a.tag, f.wunsch), von);
     const dauer = art === "snack" ? MIN_SNACK : MIN_ESSEN;
-    const platz = bis > von ? platzImFenster(frei, von, bis, wunsch, dauer) : null;
+    const fest = eigeneZeit(art);
+    const platz = fest !== null ? fest : bis > von ? platzImFenster(frei, von, bis, wunsch, dauer) : null;
     const rolle = rollen[art];
     const info = mahlzeitInfo(art);
 
@@ -395,7 +406,7 @@ export function tagesessen(p: {
       const alles = [...a.termine.map((x) => ({ von: x.von, bis: x.bis, titel: x.titel })), ...trainings];
       const danach = alles.filter((x) => x.von >= platz && x.von - platz <= 75 * 60000).sort((x, y) => x.von - y.von)[0];
       const davor = alles.filter((x) => x.bis <= platz && platz - x.bis <= 45 * 60000).sort((x, y) => y.bis - x.bis)[0];
-      grund = rolle?.grund
+      grund = fest !== null ? "deine Zeit" : rolle?.grund
         ?? (danach ? `vor „${danach.titel}“ um ${uhrzeit(danach.von)}`
           : davor ? `nach „${davor.titel}“`
           : Math.abs(platz - wunsch) > 30 * 60000 ? "die nächste freie Lücke im Kalender" : "frei im Kalender");
@@ -446,8 +457,12 @@ export function tagesessen(p: {
         }
       }
     }
-    gesetzt.push(mahlzeitZeit(um, art));
-    letzteEnde = um + dauer * 60000;
+    // Eine selbst gesetzte Zeit steht schon in `gesetzt` und schiebt die anderen
+    // nicht: ein Snack auf 21 Uhr darf das Abendessen nicht auf 22 Uhr ziehen.
+    if (fest === null) {
+      gesetzt.push(mahlzeitZeit(um, art));
+      letzteEnde = um + dauer * 60000;
+    }
 
     const ergebnis = rezeptEmpfehlungen({
       ziel: { kcal: anteil.kcal, proteinG: anteil.proteinG, fatG: anteil.fatG, carbsG: anteil.carbsG },

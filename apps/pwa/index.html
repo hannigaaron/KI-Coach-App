@@ -455,6 +455,22 @@ try {
     </div>
   </div>
 
+  <div id="schiebeBlatt" class="blatt" hidden>
+    <div class="blatt-innen" role="dialog" aria-modal="true" aria-labelledby="sbTitel">
+      <header class="blatt-kopf">
+        <h2 id="sbTitel">Verschieben</h2>
+        <button id="sbSchliessen" class="icon-btn" aria-label="Schließen"><span class="kreuz"></span></button>
+      </header>
+      <div class="blatt-scroll">
+        <p class="sub" id="sbWas"></p>
+        <div id="sbTage" class="sb-tage"></div>
+        <div class="field" id="sbDatumFeld"><label for="sbDatum">Anderer Tag</label><input id="sbDatum" type="date"></div>
+        <div class="field" id="sbZeitFeld"><label for="sbZeit">Neue Uhrzeit</label><input id="sbZeit" type="time" step="300"></div>
+        <button type="button" id="sbSpeichern" class="primary breit">Verschieben</button>
+      </div>
+    </div>
+  </div>
+
   <div id="tagWahlBlatt" class="blatt" hidden>
     <div class="blatt-innen" role="dialog" aria-modal="true" aria-labelledby="twTitel">
       <header class="blatt-kopf">

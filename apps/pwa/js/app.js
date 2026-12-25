@@ -120,7 +120,8 @@ import { gruppieren, profilUnter, profilZeilen, uebersichtHtml } from "./profil-
 import { tageLeisteHtml, tagZeile, zeitleisteHtml } from "./kalender-zeitleiste.js";
 import { kalenderUiStarten } from "./kalender-ui.js";
 import { todoistOeffnen } from "./kalender-bearbeiten.js";
-import { bewegungStarten, menueWischen, zurueckWischen, wischenZumLoeschen, zahlenZaehlen, zeileRaus } from "./bewegung.js";
+import { essenVerschieben, essenWeglassen, tagAenderung, trainingVerschieben, trainingWeglassen, wegZurueckholen } from "./tag-aenderung.js";
+import { bewegungStarten, menueWischen, zurueckWischen, wischenAktionen, wischenZumLoeschen, zahlenZaehlen, zeileRaus } from "./bewegung.js";
 import { einwilligungOffen, einwilligungSetzen, einwilligungText, kiErlaubt } from "./einwilligung.js";
 import { ABO_STUFEN, ABO_TAKTE, aboPreis, ersparnisProzent, aboAnlass, aboAnlassLeer, aboLeiste, aboLink, kontoLoeschen, kontoSicherstellen, kontoStand, kontoText, sperreFuer } from "./konto.js";
 
@@ -5785,13 +5786,12 @@ function bsaImEditor(fokus) {
 }
 $("bsaScan").addEventListener("click", () => bsaImEditor("barcode"));
 $("bsaSuchen").addEventListener("click", () => bsaImEditor("suche"));
-$("bsaGegessen").addEventListener("click", () => {
-  if (!bsaZeile) return;
-  const art = bsaZeile.art;
+/** Eine geplante Mahlzeit als gegessen eintragen, mit Rückgängig. Falsch heisst, es gab nichts zum Eintragen. */
+function geplantesEssenEintragen(art) {
   const vorher = essenWahlFuer(todayIso()).find((w) => w.art === art);
   const r = geplanteMahlzeitEintragen(art);
-  if (!r) { $("bsaHinweis").textContent = "Dazu gibt es nichts zum Eintragen. Sag oder tipp oben, was du gegessen hast."; return; }
-  bsaSchliessen();
+  if (!r) return false;
+  spueren("erfolg");
   briefingNeu();
   refreshAll();
   toastAktion(`${MAHLZEIT_NAME[art] || "Mahlzeit"} eingetragen, ${r.kcal} kcal um ${r.at}.`, "Rückgängig", () => {
@@ -5800,6 +5800,12 @@ $("bsaGegessen").addEventListener("click", () => {
     briefingNeu();
     refreshAll();
   });
+  return true;
+}
+$("bsaGegessen").addEventListener("click", () => {
+  if (!bsaZeile) return;
+  if (!geplantesEssenEintragen(bsaZeile.art)) { $("bsaHinweis").textContent = "Dazu gibt es nichts zum Eintragen. Sag oder tipp oben, was du gegessen hast."; return; }
+  bsaSchliessen();
 });
 $("bsaVorschlagZurueck").addEventListener("click", () => {
   if (!bsaZeile) return;
@@ -6088,10 +6094,118 @@ function zeitleisteZeichnen(a = ablaufFuer(kalenderTag)) {
   try { tagesringZeichnen(kalenderTag, punkte); } catch (e) { console.error(e); $("kalRing").innerHTML = ""; }
   const jetzt = kalenderTag === todayIso() ? naechsterPunkt(punkte, Date.now()) : -1;
   const arten = new Map(tagesbloecke(kalenderTag, punkte).map((x) => [x.titel, x.art]));
+  kzPunkte = punkte;
   $("kalZeitleiste").innerHTML = zeitleisteHtml(punkte, {
+    heute: kalenderTag === todayIso(),
     jetzt, uhr: uhrzeit, block: (p) => arten.get(p.titel),
     tausch: (p, zeit) => tauschKnopf(p.mahlzeit, p.titel, p.kcal, zeit).replace("Austauschen</button>", '<span class="kz-tausch-text">Austauschen</span></button>'),
-  });
+  }) + kzWegHtml(kalenderTag);
+}
+
+/** Was hinter den Karten der Zeitleiste steht, in derselben Reihenfolge. */
+let kzPunkte = [];
+
+/** Eine Zeile unter der Leiste, solange an dem Tag etwas weggelassen ist. */
+function kzWegHtml(tag) {
+  const ae = tagAenderung(tag);
+  const was = [...ae.essenWeg.map((a) => MAHLZEIT_NAME[a] ?? a), ...(ae.trainingWeg ? ["Training"] : [])];
+  return was.length ? `<p class="kz-weg">Gelöscht: ${escapeHtml(was.join(", "))} <button type="button" class="text-knopf" data-kz-zurueck>Zurückholen</button></p>` : "";
+}
+
+/** Nach einer Änderung am Tag: alles neu rechnen, mit dem Weg zurück. */
+function tagGeaendert(text, zurueck) {
+  briefingNeu();
+  toastAktion(text, "Rückgängig", () => { zurueck(); briefingNeu(); });
+}
+
+/** Aufgaben ändern und die Liste von vorher zurücklegen können. */
+function aufgabenMitWeg(text, tun) {
+  const vorher = store.getAufgaben().map((a) => ({ ...a }));
+  tun();
+  tagGeaendert(text, () => store.setAufgaben(vorher));
+}
+
+/** Das kleine Blatt zum Verschieben: Uhrzeit für Essen und Training, Tag für Aufgaben. */
+let schiebeFertig = null;
+function schiebeOeffnen({ was, zeit = null, abTag = null, fertig }) {
+  schiebeFertig = fertig;
+  $("sbWas").textContent = was;
+  $("sbZeitFeld").hidden = zeit === null;
+  $("sbSpeichern").hidden = zeit === null;
+  $("sbZeit").value = zeit ?? "";
+  $("sbDatumFeld").hidden = $("sbTage").hidden = abTag === null;
+  if (abTag !== null) {
+    const tage = [folgetag(abTag), folgetag(folgetag(abTag))];
+    $("sbTage").innerHTML = tage.map((t) => { const w = tagGesagt(t); return `<button type="button" class="ghost" data-sb-tag="${t}">${escapeHtml(w[0].toUpperCase() + w.slice(1))}</button>`; }).join("");
+    $("sbDatum").min = tage[0];
+    $("sbDatum").value = "";
+  }
+  $("schiebeBlatt").hidden = false;
+}
+function schiebeSchliessen() { $("schiebeBlatt").hidden = true; schiebeFertig = null; }
+function schiebeNehmen(wert) {
+  const f = schiebeFertig;
+  schiebeSchliessen();
+  spueren("erfolg");
+  f?.(wert);
+}
+$("sbSchliessen").addEventListener("click", schiebeSchliessen);
+$("schiebeBlatt").addEventListener("click", (ev) => {
+  if (ev.target === $("schiebeBlatt")) { schiebeSchliessen(); return; }
+  const k = ev.target.closest("[data-sb-tag]");
+  if (k) schiebeNehmen(k.dataset.sbTag);
+});
+$("schiebeBlatt").addEventListener("keydown", (ev) => { if (ev.key === "Escape") schiebeSchliessen(); });
+$("sbDatum").addEventListener("change", () => { const w = $("sbDatum").value; if (w && w >= $("sbDatum").min) schiebeNehmen(w); });
+$("sbSpeichern").addEventListener("click", () => {
+  if (!/^\d{2}:\d{2}/.test($("sbZeit").value)) { $("sbZeit").focus(); return; }
+  schiebeNehmen($("sbZeit").value.slice(0, 5));
+});
+
+/** Ein Tipp auf eine Aktion hinter der Karte. */
+async function kzTun(knopf) {
+  const p = kzPunkte[Number(knopf.dataset.kz)];
+  const tun = knopf.dataset.kzTun;
+  const tag = kalenderTag;
+  if (!p) return;
+  if (p.art === "termin") {
+    if (tun !== "weg") { kzWischen.schliessen(); kalenderUi.terminOeffnen(p.uid, p.um, tun === "ersetzen" ? "titel" : "zeit"); return; }
+    // Ein echter Kalendertermin kommt über Rückgängig ohne Notizen und
+    // Teilnehmer wieder. Deshalb fragt der Knopf einmal nach.
+    if (kalenderUi.loeschenEndgueltig(p.uid, p.um) && !knopf.dataset.sicher) {
+      knopf.dataset.sicher = "1";
+      knopf.querySelector("span").textContent = "Sicher?";
+      return;
+    }
+    knopf.disabled = true;
+    kzWischen.schliessen();
+    await kalenderUi.terminEntfernen(p.uid, p.um);
+    knopf.disabled = false;
+    return;
+  }
+  kzWischen.schliessen();
+  if (p.art === "essen") {
+    const name = MAHLZEIT_NAME[p.mahlzeit] || "Mahlzeit";
+    if (tun === "fertig") geplantesEssenEintragen(p.mahlzeit);
+    else if (tun === "ersetzen") bsaOeffnen({ art: p.mahlzeit, name, gericht: p.titel, kcal: p.kcal ?? 0, um: uhrzeit(p.um) }, tag);
+    else if (tun === "weg") { spueren("leicht"); tagGeaendert(`${name} gelöscht. Der Rest ist neu gerechnet.`, essenWeglassen(tag, p.mahlzeit)); }
+    else schiebeOeffnen({ was: `${name}: ${p.titel}`, zeit: uhrzeit(p.um), fertig: (um) => tagGeaendert(`${name} um ${um}`, essenVerschieben(tag, p.mahlzeit, um)) });
+  } else if (p.art === "aufgabe") {
+    if (tun === "fertig") {
+      spueren("erfolg");
+      const ergebnis = await aufgabeErledigen(p.id);
+      briefingNeu();
+      abgehaktMelden(ergebnis, briefingNeu);
+    } else if (tun === "weg") { spueren("leicht"); aufgabenMitWeg(`Gelöscht: ${p.titel}`, () => aufgabeLoeschen(p.id)); }
+    else schiebeOeffnen({ was: p.titel, abTag: tag, fertig: (ziel) => aufgabenMitWeg(`Verschoben auf ${tagGesagt(ziel)}: ${p.titel}`, () => aufgabeVerschieben(p.id, ziel)) });
+  } else if (p.art === "training") {
+    if (tun === "ersetzen") {
+      showView("plaene");
+      $("plEinzeln").open = true;
+      setTimeout(() => $("plEinzeln").scrollIntoView({ block: "start" }), 120);
+    } else if (tun === "weg") { spueren("leicht"); tagGeaendert("Training für diesen Tag gelöscht. Dein Plan bleibt.", trainingWeglassen(tag)); }
+    else schiebeOeffnen({ was: p.titel, zeit: p.um === null ? "" : uhrzeit(p.um), fertig: (um) => tagGeaendert(`Training um ${um}`, trainingVerschieben(tag, um)) });
+  }
 }
 $("btnTodoistTag").addEventListener("click", () => { todoistOeffnen(); });
 kalenderUi = kalenderUiStarten({
@@ -6106,7 +6220,11 @@ $("kalTage").addEventListener("click", (ev) => {
   spueren("leicht");
   renderKalender();
 });
+const kzWischen = wischenAktionen($("kalZeitleiste"), { bahn: ".kz-bahn", karte: ".kz-karte", aktionen: ".kz-tun", spueren });
 $("kalZeitleiste").addEventListener("click", async (ev) => {
+  const tun = ev.target.closest("[data-kz-tun]");
+  if (tun) { await kzTun(tun); return; }
+  if (ev.target.closest("[data-kz-zurueck]")) { wegZurueckholen(kalenderTag); briefingNeu(); return; }
   const tauschen = ev.target.closest("[data-essen-tauschen]");
   if (tauschen) { tauschOeffnen(tauschen, kalenderTag); return; }
   const knopf = ev.target.closest("[data-erledigt]");

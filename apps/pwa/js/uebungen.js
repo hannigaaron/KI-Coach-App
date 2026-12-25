@@ -142,7 +142,8 @@ const kommaListe = (felder) => felder.join(", ");
 
 /** Pfade der Fotos. Eines je Übung, dazu ein Hochformat Ausschnitt für das Raster. */
 export const fotoPfad = (u) => `./img/uebungen/${u.id}.jpg`;
-export const vorschauPfad = (u) => `./img/uebungen/kachel/${u.id}.jpg`;
+// Eine neue Übung ohne Foto bekommt eine neutrale Kachel, bis ein geprüftes Bild da ist.
+export const vorschauPfad = (u) => (u.ohneFoto ? "./img/uebungen/kachel/ohne-foto.svg" : `./img/uebungen/kachel/${u.id}.jpg`);
 export const alternativPfad = (u) => `./img/uebungen/alternative/${u.id}.jpg`;
 
 /**
@@ -322,8 +323,8 @@ export function uebungenStarten({ log = () => [], heute = () => new Date().toISO
     reiter(ansicht);
     // Eine eigene Übung hat kein Foto. Ein leerer Rahmen sähe aus wie ein
     // kaputtes Bild.
-    $("ueFoto").hidden = Boolean(u.eigen);
-    if (!u.eigen) $("ueFoto").src = fotoPfad(u);
+    $("ueFoto").hidden = Boolean(u.eigen || u.ohneFoto);
+    if (!u.eigen && !u.ohneFoto) $("ueFoto").src = fotoPfad(u);
     $("ueFoto").alt = `${u.name}: so sieht die Ausführung aus`;
     $("ueGruppe").textContent = gruppenName(u);
     $("ueTitel").textContent = u.name;
