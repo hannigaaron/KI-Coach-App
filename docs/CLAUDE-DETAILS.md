@@ -7497,3 +7497,12 @@ war. Musik für beide in `stuecke4.mjs`.
 `vorstart.sh` und `CTA="Jetzt folgen" node bilder.cjs` machen Fassungen für die Zeit
 vor dem Start im App Store, nach `aus/vorstart`: gleicher Film, anderer Knopf. Mit
 "3 Tage kostenlos testen" darf nichts raus, solange es die Testphase nicht gibt.
+
+### Zwanzig Reels aus einem Drehbuch, zwanzig Plakate
+
+`tools/spot/drehbuch.js` beschreibt `epischa` bis `epischt` in Szenen und Schlägen,
+`episch.js` macht daraus das Bild, `stuecke5.mjs` den Ton. Ein neuer Film ist ein
+neuer Eintrag im Drehbuch. Rechnen: `FPS=30 ARTEN=hoch sh tools/spot/bauen.sh epischa`.
+Die Plakate liegen in `bilder3.html`, `node tools/spot/bilder3.cjs` schreibt sie und
+meldet Zeilen, die zu breit sind. Gezeigt werden nur echte Aufnahmen aus
+`aufnehmen.cjs` (`runde4` für den Chat, `DATUM=2026-12-25 ... feiertag`).

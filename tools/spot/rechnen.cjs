@@ -9,7 +9,7 @@ const { chromium } = require("playwright");
 const http = require("http"), fs = require("fs"), path = require("path"), { spawn } = require("child_process");
 const WURZEL = path.join(__dirname, "../.."), AUS = path.join(__dirname, "aus");
 const [film = "satz", art = "quer", ...punkte] = process.argv.slice(2);
-const [B, H] = art === "hoch" ? [1080, 1920] : [1920, 1080], FPS = 60, TEILE = 4;
+const [B, H] = art === "hoch" ? [1080, 1920] : [1920, 1080], FPS = Number(process.env.FPS) || 60, TEILE = 4;
 const CTA = process.env.CTA || "", ALT = ["3 Tage kostenlos testen", "Jetzt ausprobieren", "Lücke finden"];
 const orte = JSON.parse(fs.readFileSync(path.join(__dirname, "app/orte.json"), "utf8"));
 const TYP = { ".html": "text/html", ".js": "text/javascript", ".jpg": "image/jpeg", ".woff2": "font/woff2" };

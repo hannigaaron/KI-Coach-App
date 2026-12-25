@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="de"><head><meta charset="utf-8"><title>daevo Plakate</title>
+<style>
+@font-face { font-family: Poppins; font-weight: 300; src: url(../../landing/schrift/poppins-300.woff2); }
+@font-face { font-family: Poppins; font-weight: 500; src: url(../../landing/schrift/poppins-500.woff2); }
+@font-face { font-family: Poppins; font-weight: 600; src: url(../../landing/schrift/poppins-600.woff2); }
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { font-family: Poppins, sans-serif; -webkit-font-smoothing: antialiased; }
+/* Plakate, 1080 x 1350: eine Farbfläche, eine große Zeile, ein echter Ausschnitt aus der App. */
+.p { position: relative; width: 1080px; height: 1350px; overflow: hidden; background: var(--g); color: var(--s); }
+.p > * { position: absolute; }
+h1 { left: 64px; right: 64px; top: 78px; font-weight: 600; letter-spacing: -.055em; line-height: .98; font-size: var(--px); white-space: nowrap; }
+h1 i { font-style: normal; font-weight: 300; }
+h1 s { text-decoration-thickness: .07em; font-weight: 300; opacity: .5; }
+h1 em { font-style: normal; color: var(--a); }
+.feld { left: 0; right: 0; bottom: 0; background: #0c1016; border-radius: 64px 64px 0 0; overflow: hidden; }
+.feld div { position: absolute; background-size: 100% auto; background-repeat: no-repeat; -webkit-mask-image: linear-gradient(90deg, transparent, #000 3%, #000 97%, transparent), linear-gradient(180deg, transparent, #000 5%, #000 92%, transparent); -webkit-mask-composite: source-in; mask-composite: intersect; }
+.fuss { left: 64px; right: 64px; bottom: 50px; display: flex; justify-content: space-between; align-items: flex-end; z-index: 3; }
+.fuss svg { display: block; width: 210px; height: auto; overflow: visible; } .fuss span { font-weight: 500; font-size: 30px; letter-spacing: -.02em; opacity: .75; padding-bottom: 2px; }
+.voll { inset: 0; background-size: cover; background-position: center; }
+.schleier { inset: 0; }
+.nah { inset: 0; overflow: hidden; } .nah img { position: absolute; width: 390px; transform-origin: 0 0; left: 0; top: 0; }
+</style></head><body>
+<script>
+const WELT = { weiss: ["#f4f8fa", "#0b1218", "#1e7fa8", 0], blau: ["#96d8f0", "#07131a", "#ffffff", 0], gold: ["#f0be6e", "#1a1206", "#ffffff", 0], rosa: ["#e694ad", "#1d0d13", "#ffffff", 0], gruen: ["#2ec379", "#04160d", "#ffffff", 0], lila: ["#b6a0e9", "#120c20", "#ffffff", 0], nacht: ["#0c1016", "#eef6fa", "#96d8f0", 1] };
+// Ausschnitt: Bild, y und Höhe in App Punkten (390 breit), Höhe der ganzen Seite
+const P = [
+  ["letzter-kaffee", "weiss", "<i>Wann war dein</i><br>letzter Kaffee?", 128, { app: ["chat-kaffee", 196, 252] }],
+  ["bauch-weg", "rosa", "<i>Bauch weg in</i><br><i>7 Tagen?</i> Nein.", 134, { app: ["chat-bauch", 196, 304] }],
+  ["drumherum", "gruen", "<i>Schulter zwickt?</i><br>Trainier<br>drumherum.", 124, { app: ["chat-schulter", 196, 306] }],
+  ["einmal-sagen", "blau", "<i>Sag es</i><br>einmal.", 236, { app: ["chat-aufgaben", 326, 240] }],
+  ["mit-quelle", "weiss", "<i>Kreatin?</i><br>Ja. <em>Mit Quelle.</em>", 148, { app: ["chat-kreatin", 484, 196] }],
+  ["feiertag", "gold", "<i>Heute ist</i><br>Feiertag.<br><i>Auch für</i> dich.", 146, { app: ["feiertag", 338, 216] }],
+  ["halb-elf", "lila", "22:30. <i>Training</i><br><i>vorbei.</i> Und jetzt?", 124, { app: ["chat-schlaf", 470, 222] }],
+  ["drei-eintraege", "blau", "<i>Ein</i> Satz.<br><i>Drei</i> Einträge.", 148, { app: ["chat-gemischt", 326, 318] }],
+  ["abendessen", "nacht", "<i>Abendessen?</i><br>Gelöst.", 152, { foto: "rezepte/haehnchen-curry-reis" }],
+  ["siebenundsiebzig", "nacht", "77 <i>Rezepte.</i><br>Null <i>Rätseln.</i>", 148, { foto: "rezepte/protein-pancakes" }],
+  ["uebungen", "nacht", "165 <i>Übungen.</i><br>Ein <i>Plan.</i>", 160, { foto: "uebungen/bankdruecken" }],
+  ["wofuer", "nacht", "24 <i>Stunden.</i><br>Wofür?", 160, { nah: ["neu-ring", 200, 440, 330, 880] }],
+  ["schlaf-lesbar", "nacht", "<i>Dein Schlaf.</i><br>Endlich lesbar.", 134, { nah: ["lang-schlafseite", 195, 262, 330, 780] }],
+  ["rot-heisst-pause", "nacht", "Rot <i>heißt</i><br>Pause.", 196, { nah: ["kater-0", 195, 640, 300, 850] }],
+  ["fuenf-apps", "blau", "<s>Kalender</s><br><s>To-dos</s><br><s>Kalorien</s><br><s>Training</s><br><s>Schlaf</s><br>Eine App.", 168, {}],
+  ["motivation", "weiss", "<i>Motivation</i><br><i>kommt</i><br><i>und geht.</i><br><em>Dein Plan<br>bleibt.</em>", 184, {}],
+  ["disziplin", "nacht", "<i>Disziplin</i><br><i>ist ein</i><br><em>Kalender-<br>eintrag.</em>", 194, {}],
+  ["montag", "gold", "<i>Du brauchst</i><br><i>keinen neuen</i><br>Montag.", 150, {}],
+  ["woche-voll", "weiss", "<i>Woche voll.</i><br>Training <em>drin.</em>", 142, { app: ["woche-nach", 262, 500] }],
+  ["und-du", "gruen", "<i>Arbeit. Arbeit.</i><br><i>Arbeit.</i> Und du?", 134, { app: ["balance", 100, 420] }],
+];
+const F = 1080 / 390;
+document.body.innerHTML = P.map(([name, welt, h, px, o], i) => {
+  const [g, s, a, dunkel] = WELT[welt]; let in_ = "", fussHell = dunkel;
+  if (o.app) { const [n, y, hoehe] = o.app, platz = 1350 - 120 - (78 + px * .98 * (h.split("<br>").length) + 56), k = Math.min(1, platz / (hoehe * F)), H = Math.min(platz, hoehe * F * k), b = 1080 * k; in_ = `<div class="feld" style="height:${H + 150}px"><div style="left:${(1080 - b) / 2}px;top:14px;width:${b}px;height:${H}px;background-image:url(app/${n}.jpg);background-position:0 ${-y * F * k}px"></div></div>`; fussHell = 1; }
+  if (o.foto) in_ = `<div class="voll" style="background-image:url(../../apps/pwa/img/${o.foto}.jpg);top:250px"></div><div class="schleier" style="background:linear-gradient(180deg,#0c1016 23%,rgba(12,16,22,.2) 48%,transparent 62%,rgba(12,16,22,.9) 100%)"></div>`;
+  if (o.nah) { const [n, x, y, breite, mitte] = o.nah, z = 1080 / breite; in_ = `<div class="nah"><img src="app/${n}.jpg" style="transform:translate(540px,${mitte}px) scale(${z}) translate(${-x}px,${-y}px)"></div><div class="schleier" style="background:linear-gradient(180deg,#0c1016 31%,rgba(12,16,22,0) 44%,transparent 80%,#0c1016 96%)"></div>`; }
+  return `<div class="p" id="p${i + 1}" data-name="${name}" style="--g:${g};--s:${s};--a:${a};--px:${px}px">${in_}<h1>${h}</h1><div class="fuss" style="color:${fussHell ? "#eef6fa" : s}">${fussHell ? WORT_HELL : WORT_DUNKEL}<span>daevo.de</span></div></div>`;
+}).join("");
+</script></body></html>

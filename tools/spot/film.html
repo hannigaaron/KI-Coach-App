@@ -79,5 +79,5 @@ body { font-family: Poppins, sans-serif; color: #eef6fa; -webkit-font-smoothing:
 <script src="bunt.js"></script>
 <script src="format.js"></script>
 <script>if (/^coach/.test(new URLSearchParams(location.search).get("film"))) document.write('<script src="coachgrund.js"><\/script><script src="ruhig.js"><\/script>');</script>
-<script>document.write(`<script src="${(new URLSearchParams(location.search).get("film") || "satz").replace(/[^a-z]/g, "")}.js"><\/script>`);</script>
+<script>{ const f = (new URLSearchParams(location.search).get("film") || "satz").replace(/[^a-z]/g, ""); for (const d of f.startsWith("episch") ? ["drehbuch", "episch"] : [f]) document.write(`<script src="${d}.js"><\/script>`); }</script>
 </body></html>
