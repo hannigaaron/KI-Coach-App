@@ -7540,3 +7540,13 @@ neuer Eintrag im Drehbuch. Rechnen: `FPS=30 ARTEN=hoch sh tools/spot/bauen.sh ep
 Die Plakate liegen in `bilder3.html`, `node tools/spot/bilder3.cjs` schreibt sie und
 meldet Zeilen, die zu breit sind. Gezeigt werden nur echte Aufnahmen aus
 `aufnehmen.cjs` (`runde4` für den Chat, `DATUM=2026-12-25 ... feiertag`).
+
+**Plakate mit echten Geräten** (`plakate4.cjs`, `geraet.py`, `bilder4.html`,
+`bilder4.cjs`). Die flachen Plakate aus `bilder3` gefielen dem Betreiber nicht,
+seine Vorlage: plastische iPhones, Lichtbögen oder seidiges Hellblau, das d aus
+Partikeln, Symbole, breiter Knopf. Die Geräte rechnet Blender als Python Paket
+(`uv venv -p 3.13`, `bpy pillow fonttools brotli`), der Rest ist HTML. Ablauf:
+`node plakate4.cjs > szenen.json`, `python geraet.py szenen.json aus/geraete`,
+`node bilder4.cjs`. Vorschau mit `FEIN=.4 PROBEN=10`, fertig mit `FEIN=1.5
+PROBEN=40`. Satoshi kommt aus `scripts/schrift-holen.mjs`. Nur echte Aufnahmen aus
+`app/`, keine erfundenen Werte, nichts mit kostenlosen Tagen vor dem Abo.
