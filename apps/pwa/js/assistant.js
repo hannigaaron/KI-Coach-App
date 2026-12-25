@@ -5,7 +5,7 @@ import {
   mahlzeitAusFoto, modellFuerBilder, naehrwerteImNetz, produktPerBarcode, produkteSuchen, summiere, vorratAusFoto,
   todoistAbhaken, todoistAnlegen, todoistAufgaben, todoistIdVon, todoistWiederOeffnen, PERSONA_TEILE, IDEEN_FRAGE, vorratsplanBauen, vorratsplanText,
 } from "@daevo/coach";
-import { ZUTATEN, vorratTrifft, zyklusStand, essenszeitAus, foldUmlauts, schlafwert, schlafZiel, wochenrueckblick, wochenbeginn, wochenschnitt, wochenschnittText, tagKurz, tagStand, rueckblickArt, periodeBeenden, periodeBeginnen, suchWoerter, symptomUmschalten, trefferWerten, zyklusText, SYMPTOME, uebungErlaubt, vorausblick, vorausblickText, vorausblickUhrzeit, tagesessen, tagesessenText, trainingAusProfil, tagesbriefing, freienPlatzFinden, platzText, tagLang, tagWort, tagAufloesen, istNacht, tagVerschieben, tagAusText, aufgabeStufe, vernachlaessigteBereiche, bereichDerAufgabe, familienNamenAus, anheben, einzeltrainingBauen, abdeckungsLuecken, FOKUS_NAME, alternativen, planNachrechnen, positionFuer, regeneration, regenText, koerperlage, koerperlageText,
+import { aktivitaetFinden, verbrauchSchaetzen, ZUTATEN, vorratTrifft, zyklusStand, essenszeitAus, foldUmlauts, schlafwert, schlafZiel, wochenrueckblick, wochenbeginn, wochenschnitt, wochenschnittText, tagKurz, tagStand, rueckblickArt, periodeBeenden, periodeBeginnen, suchWoerter, symptomUmschalten, trefferWerten, zyklusText, SYMPTOME, uebungErlaubt, vorausblick, vorausblickText, vorausblickUhrzeit, tagesessen, tagesessenText, trainingAusProfil, tagesbriefing, freienPlatzFinden, platzText, tagLang, tagWort, tagAufloesen, istNacht, tagVerschieben, tagAusText, aufgabeStufe, vernachlaessigteBereiche, bereichDerAufgabe, familienNamenAus, anheben, einzeltrainingBauen, abdeckungsLuecken, FOKUS_NAME, alternativen, planNachrechnen, positionFuer, regeneration, regenText, koerperlage, koerperlageText,
 } from "@daevo/core";
 import { REGIONEN } from "./muskelkarte.js";
 import { katerAusSatz, katerTage, katerUmschalten, regenTrainings, regenAngaben } from "./regeneration-daten.js";
@@ -614,6 +614,14 @@ export function dayNumbers(day = todayIso()) {
   };
 }
 
+/** Kalorien für ein Training aus dem Chat, aus dem Kern geschätzt. Leer, wenn sich nichts schätzen lässt. */
+function geschaetzterVerbrauch(art, minuten, notiz) {
+  // Die Notiz zählt nur, wenn sie zur Art passt: "nach dem Laufen gedehnt" ist kein Lauf.
+  const w = aktivitaetFinden(notiz || "");
+  const s = verbrauchSchaetzen({ name: w?.art === art ? w.name : "", art, minuten, gewichtKg: Number(store.getProfile()?.weightKg) });
+  return s ? { kcal: s.kcal, kcalGeschaetzt: true } : {};
+}
+
 /**
  * Was Apple Health für den Tag weiss, als Sätze für den Coach. Ohne das
  * antwortete er auf "wie viel hab ich verbrannt" mit einer Schätzung aus dem
@@ -628,7 +636,7 @@ function gesundheitZeilen(n) {
       + (n.aktivitaet.zuschlagKcal > 0 ? `, ${n.aktivitaet.zuschlagKcal} kcal sind deshalb aufs Ziel gekommen.` : ", das Ziel bleibt."));
   }
   const tr = (n.data.trainings || []).filter((t) => Number(t.kcal) > 0 || Number(t.puls) > 0);
-  for (const t of tr) z.push(`Training ${t.at || ""} ${t.minutes} Minuten${t.kcal ? `, ${t.kcal} kcal aktiv` : ""}${t.puls ? `, Puls im Schnitt ${t.puls}` : ""}.`);
+  for (const t of tr) z.push(`Training ${t.at || ""} ${t.minutes} Minuten${t.kcal ? `, ${t.kcal} kcal ${t.kcalGeschaetzt ? "geschätzt" : "aktiv"}` : ""}${t.puls ? `, Puls im Schnitt ${t.puls}` : ""}.`);
   if (Number.isFinite(g.schlafMinuten)) z.push(`Schlaf letzte Nacht: ${Math.floor(g.schlafMinuten / 60)} h ${g.schlafMinuten % 60} min.`);
   if (Number.isFinite(g.ruhepuls)) z.push(`Ruhepuls ${Math.round(g.ruhepuls)}.`);
   if (Number.isFinite(g.hrv)) z.push(`HRV ${Math.round(g.hrv)} ms.`);
@@ -5448,7 +5456,7 @@ export function buildActions({ onChange, anhaenge = [], anbieter = provider() } 
         return `${TYP_LABEL[art] || art}, ${minuten} Minuten eingetragen. Die Sätze von ${spaeter ? tagWort(day, todayIso()) : "heute"} gehören dazu.`;
       }
       const id = newId();
-      store.addTraining(day, { id, type: art, minutes: minuten, at: spaeter ? "12:00" : nowTime(), note: notiz || "" });
+      store.addTraining(day, { id, type: art, minutes: minuten, at: spaeter ? "12:00" : nowTime(), note: notiz || "", ...geschaetzterVerbrauch(art, minuten, notiz) });
       zuletztTrainiert = { tag: day, id, um: Date.now() };
       changed();
       const heute = store.getDay(day).trainings.length;

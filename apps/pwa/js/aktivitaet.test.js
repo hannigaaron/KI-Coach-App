@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { aktivitaetBauen, artZuName, aktivitaetVorschlaege } from "./aktivitaet.js";
+import { aktivitaetBauen, artZuName, aktivitaetVorschlaege, schaetzungText } from "./aktivitaet.js";
 
 test("Aktivität: Name bestimmt die Art, Dauer ist Pflicht", () => {
   assert.equal(artZuName("Volleyball"), "team_sport");
@@ -30,4 +30,13 @@ test("Aktivität: Komma, Grenzen, freiwillige Felder bleiben weg", () => {
 test("Aktivität: Vorschläge nach Anfang", () => {
   assert.deepEqual(aktivitaetVorschlaege("vol"), ["Volleyball"]);
   assert.ok(aktivitaetVorschlaege("").length > 0);
+});
+
+test("Aktivität: geschätzte Kalorien sind als geschätzt markiert, eigene nicht", () => {
+  const b = { name: "Volleyball", minuten: "120", kcal: "522" };
+  assert.equal(aktivitaetBauen({ ...b, kcalGeschaetzt: true }, { id: "x" }).training.kcalGeschaetzt, true);
+  assert.equal("kcalGeschaetzt" in aktivitaetBauen({ ...b, kcalGeschaetzt: false }, { id: "x" }).training, false);
+  assert.match(schaetzungText({ name: "Volleyball", ausTempo: false }, { minuten: 120, gewichtKg: 87.5 }), /Volleyball aus 120 min, 87,5 kg/);
+  assert.match(schaetzungText({ name: null }, { minuten: 30, gewichtKg: 80 }), /grober Wert/);
+  assert.equal(schaetzungText(null, { minuten: 0, gewichtKg: 80 }), "");
 });

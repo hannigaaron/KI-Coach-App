@@ -801,12 +801,14 @@ try {
           <input id="akName" type="text" list="akListe" autocomplete="off" maxlength="60" placeholder="Aktivität suchen, etwa Volleyball"></div>
         <datalist id="akListe"></datalist>
         <div id="akArten" class="pills" role="group" aria-label="Art der Aktivität"></div>
+        <div id="akStufen" class="pills" role="group" aria-label="Intensität"></div>
         <div class="field-row">
           <div class="field"><label for="akMinuten">Dauer</label>
             <div class="ak-einheit"><input id="akMinuten" type="number" inputmode="numeric" min="1" step="1"><span>min</span></div></div>
           <div class="field"><label for="akKcal">Verbrannte Kalorien</label>
             <div class="ak-einheit"><input id="akKcal" type="number" inputmode="numeric" min="0" step="1"><span>kcal</span></div></div>
         </div>
+        <p id="akSchaetzung" class="feld-hilfe ak-schaetzung" aria-live="polite"></p>
         <div class="field-row">
           <div class="field"><label for="akSchritte">Schritte</label>
             <div class="ak-einheit"><input id="akSchritte" type="number" inputmode="numeric" min="0" step="1"></div></div>
@@ -816,7 +818,7 @@ try {
         <div class="field"><label for="akZeit">Uhrzeit</label><input id="akZeit" type="time"></div>
         <div class="field"><label for="akNotiz">Notizen</label><textarea id="akNotiz" rows="3" maxlength="300"></textarea></div>
         <p id="akHinweis" class="feld-hilfe" role="status"></p>
-        <p class="fineprint">Kalorien trägst du selbst ein. daevo schätzt sie nicht, und sie fließen nicht in dein Tagesziel.</p>
+        <p class="fineprint">Diese Kalorien ändern dein Tagesziel nicht.</p>
       </div>
       <div class="rb-knoepfe">
         <button type="button" id="akSpeichern" class="primary breit">Speichern</button>

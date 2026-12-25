@@ -3,7 +3,7 @@ import "./nativ.js";
 import { chatHtml, chatSprechbar, essenskarteHtml, ohneTagesliste, optionenAus, textOhneKarte } from "./chat-format.js";
 import { briefingZeigen } from "./briefing-show.js";
 import { vorschlagAnsicht } from "./essens-vorschlag.js";
-import {
+import { INTENSITAETEN, verbrauchSchaetzen,
   BEREICHE, BEREICH_NAME, CHECKIN_BOEGEN, CHECKIN_MITTE, STANDARD_ZIELE, WOCHENTAGE,
   MAHLZEITEN, bogenAmTag, bogenFuer, eintragAus100g, energyBreakdown, hatAngebot, mengeLesen,
   ORDNER, eigeneEinheitAnlegen, eigeneEinheitEntfernen, einheitGrammSetzen, einheitenFuer, packungGramm, mengeInEinheitLesen, mengeInEinheitSetzen, mengeSetzen, nachOrdnern, naehrwerteFuer, offeneMahlzeiten, portionsVorschlag, skalierbar,
@@ -108,7 +108,7 @@ import { schlafUrsachen as schlafUrsachenRechnen } from "@daevo/core";
 import { kennzahlenAus as karteAus, trainingskarteHtml, trainingTeilen } from "./trainingskarte.js";
 import { dauerVergleich, indexVergleich, schlafBasis } from "./schlafbasis.js";
 import { bandBloecke, bandHtml, ringHtml } from "./himmel.js";
-import { ARTEN as AK_ARTEN, aktivitaetBauen, aktivitaetVorschlaege, artZuName } from "./aktivitaet.js";
+import { ARTEN as AK_ARTEN, aktivitaetBauen, aktivitaetVorschlaege, artZuName, schaetzungText } from "./aktivitaet.js";
 import { kalenderTrainingFrage, kalenderTrainingGefragtMerken, kalenderTrainingOffen } from "./kalender-training.js";
 import { detailZeilen, favoriten, favoritUmschalten, istFavorit, makroZeile, einheitenAnwenden, einheitenMerken, anteilAmZiel, eigeneLebensmittel, eigeneSuche, eigenerPosten, lebensmittelLoeschen, lebensmittelSpeichern, eigeneRezepte, essensplanFrei, proFrei, hauptMakro, rezeptGrenze, rezeptLoeschen, rezeptSpeichern, summe as postenSumme, tabellenBild, tabellenPosten, tabellenSuche, zuletztGegessen, vorschlaege, produktGemerkt, produktPosten } from "./bibliothek.js";
 import { abschlussDaten, abschlussHtml, storyTeilen } from "./abschluss.js";
@@ -2035,7 +2035,7 @@ function renderBewegung(n, istHeute) {
   const ART = { strength: "Krafttraining", cardio: "Ausdauer", team_sport: "Mannschaftssport", mobility: "Mobilität" };
   $("bwTrainings").innerHTML = trainings.length
     ? `<ul class="bw-trainings">${trainings.map((t) => {
-        const teile = [`${t.minutes} min`, t.kcal ? `${zahlText(t.kcal)} kcal` : "", t.distanceKm ? `${zahlText(t.distanceKm)} km` : "", t.steps ? `${zahlText(t.steps)} Schritte` : "", t.puls ? `Puls ${t.puls}${t.pulsMax ? `, max ${t.pulsMax}` : ""}` : ""].filter(Boolean);
+        const teile = [`${t.minutes} min`, t.kcal ? `${t.kcalGeschaetzt ? "ca. " : ""}${zahlText(t.kcal)} kcal` : "", t.distanceKm ? `${zahlText(t.distanceKm)} km` : "", t.steps ? `${zahlText(t.steps)} Schritte` : "", t.puls ? `Puls ${t.puls}${t.pulsMax ? `, max ${t.pulsMax}` : ""}` : ""].filter(Boolean);
         const sym = t.type === "strength" ? "hantel" : t.type === "cardio" ? "laufen" : t.type === "mobility" ? "welle" : "puls";
         return `<li><span class="bw-sym">${symbol(sym, { groesse: 18 })}</span><span class="bw-tr-name"><b>${escapeHtml(t.name || ART[t.type] || "Training")}${t.at ? ` <small>${escapeHtml(t.at)}</small>` : ""}</b><small>${escapeHtml(teile.join(" · "))}</small></span><button type="button" class="bw-bild" data-bw-bild="${escapeHtml(String(t.id ?? ""))}">Bild</button></li>`;
       }).join("")}</ul>`
@@ -7012,16 +7012,38 @@ function mahlzeitNeu(fokus, tag = day) {
 /* ---------- Aktivität von Hand erfassen ---------- */
 
 let akArt = "";
+let akStufe = "normal";
+/** Der Nutzer hat eine eigene Zahl eingetragen. Dann überschreibt die Schätzung sie nicht mehr. */
+let akKcalEigen = false;
+function akStufenZeichnen() {
+  $("akStufen").innerHTML = INTENSITAETEN.map((s) => `<button type="button" class="pill${akStufe === s.id ? " on" : ""}" aria-pressed="${akStufe === s.id}" data-ak-stufe="${s.id}">${s.label}</button>`).join("");
+}
+/** Die Kalorien aus Name, Dauer, Gewicht und Intensität vorschlagen, bei jeder Änderung neu. */
+function akSchaetzen() {
+  if (akKcalEigen) { $("akSchaetzung").textContent = "Dein eigener Wert. Leer das Feld, dann rechnet daevo wieder."; return; }
+  const gewichtKg = Number(store.getProfile()?.weightKg);
+  const minuten = Number($("akMinuten").value);
+  const s = verbrauchSchaetzen({
+    name: $("akName").value, art: akArt || null, minuten, gewichtKg, intensitaet: akStufe,
+    km: Number($("akKm").value.replace(",", ".")) || null,
+  });
+  $("akKcal").value = s ? String(s.kcal) : "";
+  $("akSchaetzung").textContent = schaetzungText(s, { minuten, gewichtKg });
+}
 function akArtenZeichnen() {
   $("akArten").innerHTML = AK_ARTEN.map((a) => `<button type="button" class="pill${akArt === a.id ? " on" : ""}" data-ak-art="${a.id}">${a.label}</button>`).join("");
 }
 function aktivitaetOeffnen() {
   akArt = "";
+  akStufe = "normal";
+  akKcalEigen = false;
   for (const id of ["akName", "akMinuten", "akKcal", "akSchritte", "akKm", "akNotiz"]) $(id).value = "";
   $("akZeit").value = nowTime();
   $("akHinweis").textContent = "";
   $("akListe").innerHTML = aktivitaetVorschlaege("", 30).map((n) => `<option value="${escapeHtml(n)}"></option>`).join("");
   akArtenZeichnen();
+  akStufenZeichnen();
+  akSchaetzen();
   $("aktivitaetBlatt").hidden = false;
   document.body.classList.add("blatt-offen");
 }
@@ -7037,15 +7059,31 @@ $("akArten").addEventListener("click", (ev) => {
   if (!k) return;
   akArt = akArt === k.dataset.akArt ? "" : k.dataset.akArt;
   akArtenZeichnen();
+  akSchaetzen();
 });
+$("akStufen").addEventListener("click", (ev) => {
+  const k = ev.target.closest("[data-ak-stufe]");
+  if (!k) return;
+  akStufe = k.dataset.akStufe;
+  akStufenZeichnen();
+  akSchaetzen();
+});
+for (const id of ["akMinuten", "akKm"]) $(id).addEventListener("input", akSchaetzen);
+$("akKcal").addEventListener("input", () => {
+  akKcalEigen = $("akKcal").value.trim() !== "";
+  // Beim Leeren nicht sofort wieder füllen, sonst lässt sich keine eigene Zahl tippen.
+  if (akKcalEigen) akSchaetzen();
+});
+$("akKcal").addEventListener("change", akSchaetzen);
 // Ein bekannter Name setzt die Art, solange niemand eine gewählt hat.
 $("akName").addEventListener("input", () => {
   const a = artZuName($("akName").value);
   if (a && a !== akArt) { akArt = a; akArtenZeichnen(); }
+  akSchaetzen();
 });
 $("akSpeichern").addEventListener("click", () => {
   const r = aktivitaetBauen({
-    name: $("akName").value, art: akArt, minuten: $("akMinuten").value, kcal: $("akKcal").value,
+    name: $("akName").value, art: akArt, minuten: $("akMinuten").value, kcal: $("akKcal").value, kcalGeschaetzt: !akKcalEigen,
     schritte: $("akSchritte").value, km: $("akKm").value, at: $("akZeit").value, notiz: $("akNotiz").value,
   }, { id: newId(), jetzt: nowTime() });
   if (r.fehler) { $("akHinweis").textContent = r.fehler; return; }
