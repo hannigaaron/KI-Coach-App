@@ -320,10 +320,13 @@ Strichfiguren, keine Clip Art, keine Karten mit Rahmen um Text.
   Reverse Butterfly an der Maschine und Trizepsstrecken über Kopf liegend
   mit Kurzhanteln. Der Curl auf der Schrägbank ist beidarmig gleichzeitig,
   Schritte und Foto zeigen das.
-- Brustpresse liegend (Maschine) und Dip Maschine, vom Nutzer gewünscht.
-  Noch ohne Foto: `ohneFoto: true` zeigt in Listen eine neutrale Kachel und
-  lässt das Bild auf der Detailseite weg. Mit dem Foto fällt das Feld raus,
-  ein Test erinnert daran.
+- Brustpresse liegend (Maschine) und Dip Maschine, vom Nutzer gewünscht, die
+  Fotos von ihm freigegeben. Gelungen sind sie erst mit einem Herstellerfoto
+  als Vorlage, auf dem jemand am Gerät trainiert (`use_case: edit`, Person,
+  Farbe und Raum tauschen, Haltung und Gerät behalten). Ein Produktfoto ohne
+  Person reichte nicht. Vor dem Absenden die gewünschte Phase der Bewegung
+  klären, Start oder Ende. Eine neue Übung ohne Foto trägt `ohneFoto: true`
+  und zeigt in Listen eine neutrale Kachel.
 - Erste Bilder zu beiden Maschinen verworfen, Dezember 2026. Geprüft waren nur
   Hände, Finger und Gesamteindruck, die Fehler sah der Nutzer. Brustpresse
   liegend: der rechte Griff hing am Standrahmen statt am Hebelarm. Dip

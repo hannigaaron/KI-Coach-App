@@ -5329,7 +5329,6 @@ export const UEBUNGEN = [
   "level": "beginner",
   "mechanics": "compound",
   "repRange": "8-12",
-  "ohneFoto": true,
   "steps": [
    "Flach auf die Bank legen, die Griffe auf Höhe der unteren Brust, Füße fest am Boden",
    "Schulterblätter nach hinten unten ziehen, Handgelenke gerade",
@@ -5366,10 +5365,9 @@ export const UEBUNGEN = [
   "level": "beginner",
   "mechanics": "compound",
   "repRange": "8-12",
-  "ohneFoto": true,
   "steps": [
    "Sitz so einstellen, dass die Ellbogen in der Startposition etwa 90 Grad gebeugt sind",
-   "Rücken an die Lehne, Schultern tief, Griffe neben dem Körper fassen",
+   "Je nach Gerät Brust oder Rücken ans Polster, Schultern tief, Griffe eng neben der Hüfte fassen",
    "Griffe nach unten drücken, bis die Arme fast gestreckt sind",
    "Langsam zurück, bis die Ellbogen wieder etwa 90 Grad erreichen"
   ],
