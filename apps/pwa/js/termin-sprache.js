@@ -36,8 +36,9 @@ let rueckweg = null;
 export function terminGedaechtnisLeeren() { zuletzt = null; rueckweg = null; }
 
 /** Findet einen Termin nach Namen. Mehrere Treffer: der nächste ab jetzt, sonst der jüngste vergangene. */
-export function terminSuchen({ suche, tag } = {}, jetzt = Date.now()) {
-  const kandidaten = alle().filter((t) => !t.ganztags && (!tag || iso(t.von) === tag));
+export function terminSuchen({ suche, tag, uhrzeit } = {}, jetzt = Date.now()) {
+  const kandidaten = alle().filter((t) => !t.ganztags && (!tag || iso(t.von) === tag) && (!uhrzeit || uhr(t.von) === uhrzeit));
+  if (uhrzeit && (!suche || suche === "letzter")) return { treffer: kandidaten.filter((t) => t.bis >= jetzt).sort((a, b) => a.von - b.von) };
   if (!suche || suche === "letzter") {
     const da = zuletzt && alle().find((t) => t.von === zuletzt.von && t.titel === zuletzt.titel);
     if (da && (!tag || iso(da.von) === tag)) return { treffer: [da] };
@@ -104,6 +105,7 @@ async function verschieben(a, jetzt) {
 }
 
 async function loeschen(a, jetzt) {
+  if (a.suche === "alle") return `Alle auf einmal lösche ich nicht, sag mir welchen.\n${tagText(a.tag)}`;
   const { treffer, unklar } = terminSuchen(a, jetzt);
   if (unklar && treffer.length > 1) return `${NICHT} Welchen soll ich löschen? ${treffer.slice(0, 4).map((t) => `„${t.titel}“ um ${uhr(t.von)}`).join(", ")}.`;
   const t = treffer[0];
@@ -176,7 +178,7 @@ export async function terminAusfuehren(a, { jetzt = Date.now() } = {}) {
       });
       return zeilen.length ? [a.tag === "naechste" ? "Nächste Woche:" : "Diese Woche:", ...zeilen].join("\n") : `${a.tag === "naechste" ? "Nächste" : "Diese"} Woche steht nichts im Kalender.`;
     }
-    case "frei": return freiText(a, jetzt);
+    case "frei": return a.tagZwei ? `${freiText(a, jetzt)}\n${freiText({ ...a, tag: a.tagZwei }, jetzt)}` : freiText(a, jetzt);
     case "wann": {
       const { treffer } = terminSuchen(a, jetzt);
       return treffer[0] ? `${treffer[0].titel}: ${wannText(treffer[0])}.` : `Einen Termin „${a.suche}“ finde ich nicht im Kalender.`;

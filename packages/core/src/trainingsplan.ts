@@ -498,7 +498,10 @@ const FOKUS_WORT: Record<Platz, string> = {
 };
 
 function fokusAus(plaetze: Platz[]): string {
-  return [...new Set(plaetze.map((p) => FOKUS_WORT[p]))].join(", ");
+  const worte = new Set(plaetze.map((p) => FOKUS_WORT[p]));
+  // "Knie, Hüfte, Drücken, Ziehen" sagt dem Trainierenden nichts, "Ganzkörper" schon.
+  if ((worte.has("Knie") || worte.has("Hüfte")) && worte.has("Drücken") && worte.has("Ziehen")) return "Ganzkörper";
+  return [...new Set([...worte].map((w) => (w === "Knie" ? "Beine" : w === "Hüfte" ? "Po" : w)))].join(", ");
 }
 
 /** Stabiler Streuwert aus Text, damit dieselbe Eingabe denselben Plan ergibt. */

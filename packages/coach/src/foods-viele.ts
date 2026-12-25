@@ -124,7 +124,8 @@ hirse|Hirse|hirse,amaranth,buchweizen,dinkel,grünkern,polenta,maisgrieß,grieß
 haferkleie|Haferkleie|haferkleie,weizenkleie,flohsamenschalen,leinsamenmehl,weizenmehl,dinkelmehl|350|11|5|60|20
 protein_pulver|Proteinpulver|proteinpulver,eiweißpulver,protein shake pulver,casein,vegan protein,erbsenprotein,reisprotein|385|78|6|7|30
 mass_gainer|Mass Gainer|mass gainer,weight gainer,gainer,maltodextrin,dextrose,traubenzucker|380|20|4|68|50
-kreatin|Kreatin|kreatin,creatin,bcaa,eaa,glutamin,pre workout,vitamine,omega 3,magnesium|0|0|0|0|5
+kreatin|Kreatin|kreatin,creatin|0|0|0|0|5
+supplement|Supplement|bcaa,eaa,glutamin,pre workout,vitamine,omega 3,magnesium|0|0|0|0|5
 muesliriegel_pur|Müsliriegel|müsliriegel,getreideriegel,corny,nussriegel,fruchtriegel,energieriegel,datteriegel|400|6|12|65|25
 studentenfutter|Studentenfutter|studentenfutter,nussmischung,trailmix,nuss frucht mix,nüsse gemischt|500|13|35|35|30|h30
 macadamia|Macadamia|macadamia,pekannüsse,paranüsse,kokosraspeln,kokosflocken,kokosnuss|700|8|72|6|30|h30

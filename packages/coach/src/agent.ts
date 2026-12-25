@@ -2171,6 +2171,21 @@ export async function runOffline(
     }
   }
 
+  // "Um 1 ins Bett und um 7 aufgestanden" ist eine Schlafdauer.
+  const bett = /\bum (\d{1,2})(?::(\d{2}))?(?: uhr)?\s+(?:ins bett|eingeschlafen|schlafen gegangen|schlafen)\b.*?\bum (\d{1,2})(?::(\d{2}))?(?: uhr)?\s+(?:aufgestanden|aufgewacht|wach|raus|hoch)\b/.exec(foldUmlauts(satz.toLowerCase()));
+  if (bett) {
+    const ab = Number(bett[1]) * 60 + Number(bett[2] ?? 0);
+    const lang = ((Number(bett[3]) * 60 + Number(bett[4] ?? 0) - ab) + 1440) % 1440;
+    // "Um 11 ins Bett" ist 23 Uhr.
+    const min = lang > 720 && ab >= 8 * 60 && ab <= 12 * 60 ? lang - 720 : lang;
+    if (min >= 60 && min <= 840) satz = `Ich hab ${Math.round(min / 6) / 10} Stunden geschlafen`.replace(".", ",");
+  }
+
+  const genommen = foldUmlauts(satz.toLowerCase());
+  if (/\b(genommen|eingenommen|geschluckt)\b/.test(genommen) && /\b(supplement\w*|vitamin\w*|magnesium|zink|omega ?3|kreatin|ashwagandha|eisen|tablette\w*|melatonin)\b/.test(genommen) && !/\?|\b(nicht|kein\w*|vergessen|shake|gegessen|getrunken|zugenommen|abgenommen|\d+ ?ml)\b/.test(genommen)) {
+    return { text: "Gut. Kalorien haben sie keine, deshalb steht nichts im Tag. Eine Erinnerung bekommst du mit: erinner mich jeden Tag um 8 an Magnesium.", ausgeführt: [], source: "offline" };
+  }
+
   const { rest, gruende } = tatsachen(satz);
   // "Trag ein, dass ich zum Mittag Reis esse" ist ein Auftrag und gilt sofort.
   const grund = gruende.length && !mahlzeitAuftrag(satz) ? gruende[0]! : null;
@@ -2523,7 +2538,7 @@ async function regelweg(
     const antwort = await actions.terminSprache(terminsatz);
     // Null: diesen Termin gibt es nicht. "Verschieb die Steuer" meint dann die Aufgabe.
     if (antwort) {
-      const schreibt = ["eintragen", "verschieben", "loeschen"].includes(terminsatz.aktion) && !antwort.startsWith(NICHT_GESPEICHERT);
+      const schreibt = ["eintragen", "verschieben", "loeschen"].includes(terminsatz.aktion) && terminsatz.suche !== "alle" && !antwort.startsWith(NICHT_GESPEICHERT);
       return { text: antwort, ausgeführt: schreibt ? ["Kalender geändert"] : [], source: "offline" };
     }
   }
@@ -2538,7 +2553,7 @@ async function regelweg(
   if (aufgabe?.aktion === "anlegen") return aufgabenAnlegen(aufgabe.punkte, actions);
   if (aufgabe && actions.aufgabeSprache) {
     const antwort = await actions.aufgabeSprache(aufgabe);
-    if (antwort) return { text: antwort, ausgeführt: [aufgabe.aktion === "abhaken" ? "Aufgabe abgehakt" : aufgabe.aktion === "loeschen" ? "Aufgabe gelöscht" : "Aufgabe eingestuft"], source: "offline" };
+    if (antwort) return { text: antwort, ausgeführt: [aufgabe.aktion === "abhaken" ? "Aufgabe abgehakt" : aufgabe.aktion === "loeschen" ? "Aufgabe gelöscht" : aufgabe.aktion === "alleverschieben" ? "Aufgaben verschoben" : "Aufgabe eingestuft"], source: "offline" };
   }
 
   const tagesfrage = tagesfrageAus(nachricht, heuteIsoLokal(), istNacht());
@@ -2741,7 +2756,7 @@ async function regelweg(
   // "Was soll ich morgen trainieren" ist eine Frage nach dem Plan, nicht nach
   // der Tagesform. Für heute nur, wenn weder Schlaf noch Stress im Satz steht,
   // sonst gehört sie zur Anpassung darunter.
-  const stelle = /\b(trainier\w*|training|gym|workout)\b/.test(text) && /\?|\b(was|kann|soll|darf|wie|welche\w*)\b/.test(text) ? beschwerdeAus(text) : null;
+  const stelle = /\b(trainier\w*|training|gym|workout|(beine|push|pull|oberkoerper|kniebeuge\w*) machen)\b/.test(text) && /\?|\b(was|kann|soll|darf|wie|welche\w*)\b/.test(text) ? beschwerdeAus(text) : null;
   if (stelle) {
     await actions.merken({ text: `Beschwerden: ${nachricht.trim()}`, art: "fakt", wichtigkeit: 5 });
     const oben = /^(schulter|nacken|ellbogen|ellenbogen|handgelenk|brust)/i.test(stelle);
@@ -2754,7 +2769,7 @@ async function regelweg(
   }
 
   const tagesform = pattern("geschlafen", "nacht", "stress", "gestresst", "platt", "kaputt", "muede", "erschoepft", "voller tag").test(text);
-  const trainingTag = /\b(was|welches|welche)\b.*\b(trainier\w*|training|einheit|uebungen)\b/.test(text)
+  const trainingTag = /\bnur\b.*\d ?(min|minuten)\b/.test(text) ? null : /\b(was|welches|welche)\b.*\b(trainier\w*|training|einheit|uebungen)\b/.test(text)
     ? (/\bmorgen\b/.test(text) ? 1 : /\buebermorgen\b/.test(text) ? 2 : (/\bheute\b/.test(text) && !tagesform) ? 0 : null)
     : null;
   if (trainingTag !== null) {
@@ -3188,7 +3203,7 @@ async function regelweg(
   // Vor dem Muster Zweig. "Kann ich heute hart trainieren" ist eine Frage nach
   // dem heutigen Zustand, "warum bin ich ständig müde" eine nach Wochen.
   if (pattern("tagesform", "bereitschaft", "wie belastbar", "kann ich heute (hart|schwer)",
-    "bin ich heute (fit|bereit)", "wie fit bin ich", "schaffe ich heute ein training").test(text)) {
+    "bin ich heute (fit|bereit)", "soll ich heute (lieber |besser |mal )?(eine |einen )?(pause|ruhetag)", "wie fit bin ich", "schaffe ich heute ein training").test(text)) {
     return { text: await actions.bereitschaftAbrufen(), ausgeführt, source: "offline" };
   }
 
@@ -3778,11 +3793,12 @@ function extractMl(input: string): number | null {
 function extractGewicht(text: string): number | null {
   // "86,2 kg" allein ist eine Wiegung. Der Schnellweg schickt genau diese Sätze hierher.
   const nackt = /^(?:heute|jetzt|gerade|morgens)?\s*\d{2,3}(?:[.,]\d)?\s*(?:kg|kilo)[.! ]*$/.test(text);
-  if (!nackt && !pattern("wiege", "gewogen", "gewicht", "waage").test(text)) return null;
+  const hab = /^(?:ich )?(?:hab|habe|bin bei|bin auf) (?:heute |jetzt |gerade )?\d{2,3}(?:[.,]\d)?\s*(?:kg|kilo)(?: heute| morgens?| morgen| frueh| gerade| jetzt)*[.! ]*$/.test(text);
+  if (!nackt && !hab && !pattern("wiege", "gewogen", "gewicht", "waage").test(text)) return null;
   // "Mein Zielgewicht ist 84 kg" oder "ich will 80 kilo wiegen" ist keine
   // Wiegung. Beides ging im Betrieb als Messwert in den Tag und damit in
   // Grundumsatz, Protein und Trend.
-  if (pattern("ziel", "wunsch", "runter auf", "kommen auf", "abnehmen auf", "zunehmen auf").test(text) || istAbsicht(text)) return null;
+  if (pattern("ziel", "wunsch", "geschafft", "bankdr", "gehoben", "runter auf", "kommen auf", "abnehmen auf", "zunehmen auf").test(text) || istAbsicht(text)) return null;
   const match = /(\d{2,3}(?:[.,]\d)?)\s*(kg|kilo)/.exec(text) ?? /(\d{2,3}(?:[.,]\d)?)/.exec(text);
   if (!match) return null;
   const wert = Number(match[1]!.replace(",", "."));
@@ -3831,7 +3847,9 @@ function trainingAus(text: string): { art: string; minuten: number } | null {
       : pattern("mobility", "gedehnt", "dehnen", "stretching", "pilates", "beweglichkeit", "yoga").test(text) ? "mobility"
         : "strength";
 
-  const minuten = dauerAus(text);
+  // "War beim Volleyball von 20 bis 22 Uhr": die Dauer steht in den Uhrzeiten.
+  const z = zeitAusSatz(text);
+  const minuten = dauerAus(text) ?? (z?.bis ? z.bis - z.von : null);
   return minuten === null ? null : { art, minuten: Math.min(480, minuten) };
 }
 

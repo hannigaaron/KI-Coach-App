@@ -19,6 +19,7 @@ export type AufgabenSatz =
   | { aktion: "anlegen"; punkte: AufgabenPunkt[] }
   | { aktion: "abhaken" | "loeschen"; suche: string }
   | { aktion: "einstufen"; suche: string; wichtigkeit: 1 | 2 | 3 }
+  | { aktion: "alleverschieben"; tag: string }
   | { aktion: "liste" };
 
 /** Was nach "ich muss" steht und trotzdem nichts für eine Liste ist. */
@@ -49,7 +50,7 @@ export function aufgabenTitel(roh: string): string {
     .replace(/\s+/g, " ").trim();
   for (let i = 0; i < 6; i++) {
     s = s.replace(/^(?:,|:|-|und|noch|auch|mal|wieder|dann|danach|nachher|später|gleich|bitte|endlich|eigentlich|irgendwann|schnell|kurz|ich|die|das|den|der|dem|meinen|meine|mein)(?=\s|$)\s*/i, "")
-      .replace(/\s*(?:,|:|-|und|noch|bis|am|bitte|mal|muss|soll|sollte)$/i, "").trim();
+      .replace(/(?:\s*[,:-]|(?:^|\s+)(?:und|noch|bis|am|bitte|mal|muss|soll|sollte))$/i, "").trim();
   }
   return s ? s.charAt(0).toUpperCase() + s.slice(1) : "";
 }
@@ -108,6 +109,11 @@ export function aufgabeAusSatz(satz: string, heute: string, opt: { essen?: boole
   if (/\?\s*$/.test(roh) || /^(?:was|wie|wann|warum|wieso|wo|wer|welche\w*|soll|sollte ich|muss ich|kann|darf ich|ist|sind)\b/.test(t)) return null;
   if (opt.essen || /\berinner\w*\b|\bweck\w*\b/.test(t)) return null;
 
+  if (/^(?:bitte )?(?:verschieb|schieb|verleg)\w*\b.*\balle(?:s)?\b/.test(t) && !/\b(termine?|training\w*)\b/.test(t)) {
+    const tag = aufgabenFrist(roh, heute);
+    if (tag) return { aktion: "alleverschieben", tag };
+  }
+
   // Einstufen.
   const stufe = /\b(?:auf |ist |hat )?prio(?:ritaet)? ?(1|2|3|eins|zwei|drei)\b/.exec(t);
   const wichtig = /^(?:die |der |das |den |mach\w* |setz\w* |stuf\w* )?.+\b(?:ist|sind|wird)\s+(?:jetzt |sehr |echt |super |richtig )?(wichtig|dringend|unwichtig|nicht (?:so )?wichtig|nicht (?:so )?dringend|nebensaechlich)$/.exec(t.replace(/[.!]+$/, ""));
@@ -124,6 +130,7 @@ export function aufgabeAusSatz(satz: string, heute: string, opt: { essen?: boole
     const hak = /^(?:bitte )?hak\w*\s+(?:mal |bitte )?(.+?)\s+ab[.!]*$/i.exec(roh) ?? /^(.+?)\s+abhaken[.!]*$/i.exec(roh)
       ?? /^(?:ich )?(?:bin|hab|habe)?\s*(?:ich )?(?:jetzt )?(?:mit\s+)(.+?)\s+(?:bin ich )?(?:jetzt )?(?:fertig|durch)[.!]*$/i.exec(roh)
       ?? /^(?:ich )?bin (?:jetzt )?(?:fertig|durch) mit\s+(.+?)[.!]*$/i.exec(roh)
+      ?? /^(?:ich\s+)?(?:hab|habe)\s+(.+?)\s+(?:endlich\s+|jetzt\s+|schon\s+)*(?:fertig|geschafft|erledigt)[.!]*$/i.exec(roh)
       ?? /^(.+?)\s+(?:ist|sind|wäre)\s+(?:jetzt |schon |endlich )*(?:fertig|erledigt|geschafft|durch|gemacht|abgeschlossen|raus)(?:\s+\S+t|\s+\S+en)?[.!]*$/i.exec(roh);
     if (hak && hak[1]!.split(" ").length <= 6 && !/,|(?<![\wäöüß])und(?![\wäöüß])/i.test(hak[1]!)) return { aktion: "abhaken", suche: hak[1]! };
   }
@@ -136,9 +143,10 @@ export function aufgabeAusSatz(satz: string, heute: string, opt: { essen?: boole
 
   // Anlegen. Erst der Rahmen, dann der Inhalt.
   if (/\b(einkaufsliste|einkaufszettel|kalender|termin)\b/.test(t)) return null;
-  const klar = /^(?:bitte\s+)?(?:(?:leg|erstell|mach|schreib|notier|trag|setz|pack)\w*\s+)?(?:mir\s+)?(?:bitte\s+)?(?:eine?\s+)?(?:neue[rs]?\s+)?(?:aufgabe|to-?\s?do)(?:\s+an)?\s*[:,-]?\s+(?!(?:ist|sind|liste|verschieb\w*|lösch\w*|erledigt|fertig)(?![\wäöüß]))(.+)$/i.exec(roh)
+  const klar = /^(?:bitte\s+)?(?:(?:leg|erstell|mach|schreib|notier|trag|setz|pack)\w*\s+)?(?:mir\s+)?(?:bitte\s+)?(?:eine?\s+)?(?:neue[rs]?\s+)?(?:aufgabe|to-?\s?do)(?:\s+(?:an|draus|daraus))?\s*[:,-]?\s+(?!(?:ist|sind|liste|verschieb\w*|lösch\w*|erledigt|fertig)(?![\wäöüß]))(.+)$/i.exec(roh)
     ?? /^(.+?)\s+(?:als aufgabe|auf (?:die|meine) to-?\s?do[- ]?liste|auf (?:die|meine) aufgabenliste)(?:\s+(?:an|anlegen|eintragen|setzen))?[.!]*$/i.exec(roh)
     ?? /^(?:bitte\s+)?(?:schreib|notier|vermerk)\w*\s+(?:mir\s+)?(?:mal\s+)?(?:bitte\s+)?(?:auf\s*)?[:,]?\s*(?:dass\s+ich\s+)?(.+?)(?:\s+(?:muss|soll|sollte))?(?:\s+auf)?[.!]*$/i.exec(roh)
+    ?? /^(?:denk|merk)\w*\s+(?:dir\s+|bitte\s+)*(?:dran|daran)?,?\s*dass\s+ich\s+(.+?)\s+(?:muss|soll|sollte)[.!]*$/i.exec(roh)
     ?? /^(?:ich\s+)?(?:darf|will|sollte)\s+(?:ich\s+)?nicht\s+vergessen,?\s*(.+)$/i.exec(roh)
     ?? /^nicht\s+vergessen\s*[:,]?\s*(.+)$/i.exec(roh);
   const muss = klar ? null : /^(?:(?:und|dann|danach|außerdem|ach|oh|heute|morgen|übermorgen|später|nachher|gleich|bald)\s+)*(?:ich\s+)?(?:muss|müsste|sollte|soll)\s+(?:ich\s+)?(?!nicht(?![\wäöüß])|kein)(.+)$/i.exec(roh)

@@ -4486,7 +4486,14 @@ export function buildActions({ onChange, anhaenge = [], anbieter = provider() } 
       return text;
     },
     /** Abhaken, streichen, einstufen. Strenger als `aufgabeFinden`: jedes genannte Wort muss passen. */
-    async aufgabeSprache({ aktion, suche, wichtigkeit } = {}) {
+    async aufgabeSprache({ aktion, suche, wichtigkeit, tag } = {}) {
+      if (aktion === "alleverschieben") {
+        const eigene = alleAufgaben().filter((a) => !a.erledigt && !todoistIdVon(a.id) && !(a.ab && a.ab > todayIso()));
+        if (!eigene.length) return "Es ist keine Aufgabe offen, die ich verschieben könnte.";
+        for (const a of eigene) aufgabeVerschieben(a.id, tag);
+        changed();
+        return `Verschoben auf ${tagWort(tag, todayIso())}: ${eigene.map((a) => a.text).join(", ")}.`;
+      }
       const worte = foldUm(suche).split(/[^a-z0-9]+/).filter((w) => w.length > 2 && !FUELLWOERTER.has(w));
       if (!worte.length) return null;
       const passt = alleAufgaben().filter((a) => !a.erledigt && worte.every((w) => foldUm(a.text).includes(w)));
