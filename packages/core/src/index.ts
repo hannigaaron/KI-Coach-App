@@ -74,3 +74,4 @@ export * from "./koerpersignale.js";
 export * from "./normbereiche.js";
 export * from "./mikro.js";
 export * from "./mitteilungsbereiche.js";
+export * from "./satzsprache.js";

@@ -58,11 +58,13 @@ export function zielText(nativ = kannSchreiben()) {
 
 const neueKennung = () => `daevo-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
 
-function pruefen({ titel, von, bis }) {
+function pruefen({ titel, von, bis, ganztags }) {
   if (!String(titel ?? "").trim()) return "Gib dem Termin einen Titel.";
   if (!Number.isFinite(von) || !Number.isFinite(bis)) return "Beginn und Ende fehlen.";
   if (bis <= von) return "Das Ende liegt vor dem Beginn.";
-  if (bis - von > 24 * 3600000) return "Ein Termin dauert höchstens einen Tag. Ganztägige Termine trägst du im Kalender selbst ein.";
+  if (ganztags) return bis - von > 60 * 86400000 ? "Länger als 60 Tage trage ich nichts am Stück ein." : "";
+  // Eine Stunde Luft: am Tag der Zeitumstellung hat ein ganzer Tag 25.
+  if (bis - von > 25 * 3600000) return "Ein Termin mit Uhrzeit dauert höchstens einen Tag. Ganze Tage sagst du mir im Chat, zum Beispiel: Urlaub von Montag bis Freitag.";
   return "";
 }
 
@@ -97,12 +99,12 @@ async function neuLesen() {
  * Legt einen Termin an. Gibt `{ ok, text, undo }` zurück: `undo` nimmt genau
  * diese Änderung zurück und ist nur da, wenn sie gelang.
  */
-export async function terminAnlegen({ titel, von, bis, ort = "" }) {
-  const fehler = pruefen({ titel, von, bis });
+export async function terminAnlegen({ titel, von, bis, ort = "", ganztags = false }) {
+  const fehler = pruefen({ titel, von, bis, ganztags });
   if (fehler) return { ok: false, text: fehler };
   const sauber = String(titel).trim().slice(0, 120);
   if (kannSchreiben()) {
-    const e = await nachNativ("anlegen", { titel: sauber, von, bis, ort, kalender: zielKalenderId(), notiz: "Angelegt in daevo." });
+    const e = await nachNativ("anlegen", { titel: sauber, von, bis, ort, ...(ganztags ? { ganztags: true } : {}), kalender: zielKalenderId(), notiz: "Angelegt in daevo." });
     if (!e.ok) return { ok: false, text: e.text };
     await neuLesen();
     const eid = e.r?.eid;
@@ -113,14 +115,14 @@ export async function terminAnlegen({ titel, von, bis, ort = "" }) {
   }
   if (!imFenster(von, bis)) return { ok: false, text: "Weiter als drei Monate voraus kann ich einen Termin in daevo noch nicht merken. Im echten Kalender geht es in der iPhone App." };
   const uid = neueKennung();
-  lokalSetzen([...lokaleTermine(), { uid, titel: sauber, ort, von, bis, ganztags: false, lokal: true }]);
+  lokalSetzen([...lokaleTermine(), { uid, titel: sauber, ort, von, bis, ganztags, lokal: true }]);
   return { ok: true, text: `„${sauber}“ ist in daevo gemerkt.`, undo: async () => lokalSetzen(lokaleTermine().filter((t) => t.uid !== uid)) };
 }
 
 /** Ändert Titel, Ort und Zeit. `neu` trägt nur, was sich ändert. */
 export async function terminAendern(t, neu) {
   const werte = { titel: neu.titel ?? t.titel, ort: neu.ort ?? t.ort ?? "", von: neu.von ?? t.von, bis: neu.bis ?? t.bis };
-  const fehler = pruefen(werte);
+  const fehler = pruefen({ ...werte, ganztags: t.ganztags });
   if (fehler) return { ok: false, text: fehler };
   const frei = bearbeitbar(t);
   if (!frei.ja) return { ok: false, text: frei.grund };

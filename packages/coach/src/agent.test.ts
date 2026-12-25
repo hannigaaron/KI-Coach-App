@@ -1543,7 +1543,7 @@ test("Sätze aus der Gegenprobe werden ohne KI richtig verstanden", async () => 
     ["Eigentlich wollte ich trainieren, bin aber auf dem Sofa geblieben", /^Kommt vor\./],
     ["Ich will heute noch trainieren", /^Guter Plan\./],
     ["Mein Kunde hat heute 100 kg Bankdrücken geschafft", /Für dich trage ich nichts ein/],
-    ["Ich hab 100 kg Bankdrücken geschafft", /^Stark\. Gewichte/],
+    ["Ich hab 100 kg Bankdrücken geschafft", /^Eingetragen habe ich nichts, ich erkenne/],
     ["Ich bin total platt heute", /^Dann mach heute langsamer/],
     ["Ich schlafe seit Wochen schlecht und weiß nicht warum", /gleichen Zeit aufstehen/],
     ["Ich vermisse sie und kann mich nicht konzentrieren", /^Das tut weh/],

@@ -682,7 +682,7 @@ export function verlaufHtml(log, grenze = 10) {
       const name = nachId.get(e.uebung)?.name ?? e.uebung;
       const s2 = e.masse
         ? e.saetze.map((x) => satzText(x, e.masse)).join(" · ")
-        : e.saetze.map((x) => `${String(x.kg).replace(".", ",")} kg × ${x.wdh}${x.rir !== null && x.rir !== undefined ? `, ${x.rir} RIR` : ""}`).join(" · ");
+        : e.saetze.map((x) => x.offen ? satzText(x) : `${String(x.kg).replace(".", ",")} kg × ${x.wdh}${x.rir !== null && x.rir !== undefined ? `, ${x.rir} RIR` : ""}`).join(" · ");
       return `<li><b>${esc(name)}</b><span>${esc(s2)}</span></li>`;
     }).join("");
     // Ein Tipp öffnet das Training so, wie es im Training aussah, mit allen
@@ -1269,6 +1269,15 @@ export function plaeneStarten({
       const v = heuteVorschlag(log(), heute());
       heuteStand = { ...heuteStand, gruppen: v.gruppen, text: v.text, variante: 0 };
       ansichtZeichnen();
+    },
+    /**
+     * Plan und Protokoll können sich im Chat geändert haben. Diese Seite hält
+     * den Plan im Speicher und schrieb beim nächsten Tippen den alten zurück.
+     */
+    abgleichen() {
+      const jetzt = gespeicherterPlan(speicher.lesen());
+      if (jetzt && JSON.stringify(jetzt.einheiten) !== JSON.stringify(gespeichert?.einheiten)) this.laden();
+      else ansichtZeichnen();
     },
     laden() {
       pruefen();

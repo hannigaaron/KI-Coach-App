@@ -2,7 +2,7 @@ import { essenszeitAus, tagVerschieben, tagZurueckAus } from "@daevo/core";
 import { eintragArtAus, glaetten, grundAus, letztesPaar, satzteile, tatsachen, zahlAusWort, type Grund } from "./verstehen.js";
 import { erinnerungAus, planAenderungAus, kalenderAuftragAus, tagesfrageAus, tagAusText, tagLang, istNacht, ARTEN } from "@daevo/core";
 import { hatWissen, wissenAntwort, wissenQuelle, type WissenKontext } from "./wissen.js";
-import { aufgabeAusSatz, terminAusSatz, zeitAusSatz, terminTag, type AufgabenSatz } from "@daevo/core";
+import { aufgabeAusSatz, terminAusSatz, zeitAusSatz, terminTag, nachtragAusSatz, planUebungAusSatz, protokollAusSatz, type AufgabenSatz, type TrainingsAuftrag } from "@daevo/core";
 import type { KalenderAuftrag, TerminSatz } from "@daevo/core";
 import type { PlanAenderung, TrainingType } from "@daevo/core";
 import { fehlerErklaerung } from "./fehler.js";
@@ -124,6 +124,10 @@ export interface AgentActions {
   trainingsverlaufAbrufen?(input: { tage?: number }): Promise<string>;
   /** Was an einem früheren Tag gegessen wurde, oder der Schnitt einer Woche. */
   essensverlaufAbrufen?(input: { tag?: string; tageZurueck?: number; woche?: boolean; wochenZurueck?: number }): Promise<string>;
+  /** Ob ein Name eine Übung ist. Sofort, ohne Promise: der Leser fragt je Wortgruppe. */
+  uebungKennen?(name: string): string | null;
+  /** Sätze ins Protokoll und Übungen im Plan ändern. Null, wenn das Training damit nichts anfangen kann. */
+  trainingSprache?(auftrag: TrainingsAuftrag): Promise<string | null>;
   uebungenSuchen?(input: { suche?: string; ersatzFuer?: string }): Promise<string>;
   planUebernehmen?(input: { einheiten: Array<{ titel: string; uebungen: Array<Record<string, unknown>> }> }): Promise<string>;
   ernaehrungsplanUebernehmen?(input: { mahlzeiten: Array<{ art: string; name: string; zutaten: string }> }): Promise<string>;
@@ -950,6 +954,13 @@ async function execute(
         const tag = typeof input.tag === "string" && /^\d{4}-\d{2}-\d{2}$/.test(input.tag) ? input.tag : undefined;
         const uhrzeit = typeof input.uhrzeit === "string" && /^\d{1,2}:\d{2}$/.test(input.uhrzeit) ? input.uhrzeit : undefined;
         const minuten = Number(input.minuten);
+        if (aktion === "eintragen" && input.ganztaegig === true && actions.terminSprache) {
+          const titel = String(input.titel ?? "").trim().slice(0, 60);
+          if (!titel || !tag) return { text: "Für einen ganzen Tag brauche ich Titel und Tag.", fehler: true };
+          const bisTag = typeof input.bisTag === "string" && /^\d{4}-\d{2}-\d{2}$/.test(input.bisTag) ? input.bisTag : undefined;
+          const text = await actions.terminSprache({ aktion: "ganztags", titel, tag, ...(bisTag ? { bisTag } : {}) }) ?? "";
+          return text.startsWith(NICHT_GESPEICHERT) ? { text, fehler: true } : { text, notiz: "Kalender geändert" };
+        }
         const text = await actions.kalenderTermin({
           aktion,
           ...(typeof input.suche === "string" && input.suche.trim() ? { suche: input.suche.trim().slice(0, 60) } : {}),
@@ -1067,6 +1078,24 @@ async function execute(
         });
         return mitVermerk(text, "Training eingetragen");
       }
+      case "saetze_eintragen": {
+        if (!actions.trainingSprache) return { text: "Das gibt es in dieser Fassung nicht.", fehler: true };
+        const zahl = (x: unknown): number | undefined => (x === undefined || x === null || x === "" || !Number.isFinite(Number(x)) ? undefined : Number(x));
+        const uebungen = (Array.isArray(input.uebungen) ? input.uebungen : []).filter((x): x is Record<string, unknown> => Boolean(x) && typeof x === "object" && Boolean((x as Record<string, unknown>).name))
+          .slice(0, 20).map((x) => {
+            const je = (Array.isArray(x.saetze) ? x.saetze : []).filter((y): y is Record<string, unknown> => Boolean(y) && typeof y === "object").slice(0, 12)
+              .map((y) => ({ ...(zahl(y.kg) !== undefined ? { kg: zahl(y.kg)! } : {}), ...(zahl(y.wdh) ? { wdh: zahl(y.wdh)! } : {}), ...(zahl(y.sekunden) ? { menge: zahl(y.sekunden)! } : {}) }));
+            const n = zahl(x.anzahl);
+            return { name: String(x.name).slice(0, 80), saetze: je, ...(n ? { anzahl: Math.min(12, Math.round(n)) } : {}), ...(je.some((y) => "menge" in y) ? { einheit: "sek" as const } : {}), ...(zahl(x.reserve) !== undefined ? { rir: zahl(x.reserve)! } : {}) };
+          });
+        const text = await actions.trainingSprache({
+          art: "protokoll", uebungen, weggelassen: (Array.isArray(input.weggelassen) ? input.weggelassen : []).map(String).slice(0, 20), rest: [],
+          ...(input.plan === "nur" || input.plan === "ganz" ? { plan: input.plan } : {}), ...(input.wieLetztesMal === true ? { letztesMal: true } : {}),
+          ...(zahl(input.minuten) ? { minuten: clamp(zahl(input.minuten)!, 5, 300) } : {}),
+          ...(typeof input.tag === "string" && /^\d{4}-\d{2}-\d{2}$/.test(input.tag) ? { tag: input.tag } : {}),
+        }) ?? `${NICHT_GESPEICHERT} Keine dieser Übungen kenne ich.`;
+        return text.startsWith(NICHT_GESPEICHERT) ? { text, fehler: true } : { text, notiz: "Sätze eingetragen" };
+      }
       case "profil_aendern": {
         const text = await actions.profilAendern({
           ziel: typeof input.ziel === "string" ? input.ziel : undefined,
@@ -1151,6 +1180,16 @@ async function execute(
       }
       case "trainingsplan_uebung_aendern": {
         if (!actions.planUebungAendern) return { text: "Das gibt es in dieser Fassung nicht.", fehler: true };
+        const was = String(input.aktion ?? "werte");
+        if (["tauschen", "entfernen", "hinzufuegen"].includes(was) && actions.trainingSprache) {
+          const n = Number(input.saetze);
+          const text = await actions.trainingSprache({
+            art: "plan", aktion: was as "tauschen" | "entfernen" | "hinzufuegen", uebung: String(input.uebung ?? ""), nurHeute: input.nurHeute === true,
+            ...(input.neu ? { neu: String(input.neu) } : {}), ...(n > 0 ? { saetze: Math.min(10, Math.round(n)) } : {}),
+            ...(input.wdh ? { wdh: String(input.wdh).replace(/\s/g, "") } : {}), ...(input.einheit ? { satz: String(input.einheit) } : {}),
+          }) ?? `${NICHT_GESPEICHERT} Diese Übung finde ich nicht.`;
+          return text.startsWith(NICHT_GESPEICHERT) ? { text, fehler: true } : { text, notiz: input.nurHeute === true ? "Training für heute geändert" : "Trainingsplan angepasst" };
+        }
         const zahl = (x: unknown) => (x === undefined || x === null || x === "" || !Number.isFinite(Number(x)) ? undefined : Number(x));
         const text = await actions.planUebungAendern({
           uebung: String(input.uebung ?? ""),
@@ -1922,7 +1961,7 @@ function heuteIsoLokal(): string {
 const EINTRAGEND = new Set(["mahlzeitErfassen", "wasserEintragen", "trainingEintragen", "gewichtEintragen", "zeitEintragen"]);
 
 /** Was neben einem Eintrag im selben Satz stehen darf und einzeln beantwortet wird. */
-const NEBEN = new Set([...EINTRAGEND, "erinnerungAnlegen", "aufgabeAnlegen", "aufgabeAbhaken", "tagesstandAbrufen", "checkinSpeichern", "mahlzeitVorschlagen", "tagZuEndePlanen", "essensplanAbrufen", "tagesablaufPlanen", "trainingsplanAbrufen", "briefingErstellen", "kalenderTermin", "terminSprache", "trainingHeute"]);
+const NEBEN = new Set([...EINTRAGEND, "erinnerungAnlegen", "aufgabeAnlegen", "aufgabeAbhaken", "tagesstandAbrufen", "checkinSpeichern", "mahlzeitVorschlagen", "tagZuEndePlanen", "essensplanAbrufen", "tagesablaufPlanen", "trainingsplanAbrufen", "briefingErstellen", "kalenderTermin", "terminSprache", "trainingHeute", "trainingSprache"]);
 
 /** Was nur vorliest. */
 const VORLESEN = new Set(["tagesstandAbrufen", "mahlzeitVorschlagen", "tagZuEndePlanen", "essensplanAbrufen", "tagesablaufPlanen", "trainingsplanAbrufen", "briefingErstellen"]);
@@ -1984,6 +2023,8 @@ async function probe(satz: string, actions: AgentActions): Promise<string | null
   const stumm = new Proxy({}, {
     get: (_z, n) => {
       if (typeof n !== "string" || typeof (actions as unknown as Record<string, unknown>)[n] !== "function") return undefined;
+      // Der Leser für Sätze fragt sofort nach dem Namen. Eine Antwort "ok" machte jedes Wort zur Übung.
+      if (n === "uebungKennen") return (name: string) => actions.uebungKennen!(name);
       return async () => { if (n === "standardAusSatz") return null; namen.push(n); return "ok"; };
     },
   }) as AgentActions;
@@ -2068,7 +2109,7 @@ async function anliegen(satz: string, actions: AgentActions): Promise<string[] |
   }
   if (vorweg && stuecke.length) stuecke[stuecke.length - 1]!.text += ` und ${vorweg}`;
   if (frage && stuecke.length === 1 && EINTRAGEND.has(stuecke[0]!.art) && !stuecke[0]!.text.includes("?")) return [stuecke[0]!.text, frage];
-  if (stuecke.length < 2 || !stuecke.some((s) => EINTRAGEND.has(s.art) || s.art === "aufgabeAnlegen" || s.art === "terminSprache" || s.art === "trainingHeute")) return null;
+  if (stuecke.length < 2 || !stuecke.some((s) => EINTRAGEND.has(s.art) || s.art === "aufgabeAnlegen" || s.art === "terminSprache" || s.art === "trainingHeute" || s.art === "trainingSprache")) return null;
   // "Gestern 3 Eier gegessen und 60 Minuten trainiert": der Tag gilt für beides.
   const tagWort = /\b(gestern|vorgestern|heute)\b/i.exec(stuecke[0]!.text)?.[1];
   // "Morgen um 10 Kunde Müller und um 14 Uhr Meeting": der Tag gilt für beide Termine.
@@ -2133,6 +2174,8 @@ export async function runOffline(
     if (folge && typeof folge !== "string") return folge;
     if (folge) satz = folge;
   }
+  const saetze = einzeln ? null : await trainingAusSatz(satz, actions, true);
+  if (saetze) return saetze;
   if (anDaevo(foldUmlauts(satz.toLowerCase()))) return regelweg(satz, actions, false, { nachModellfehler });
 
   // "Trag morgen 15 Uhr Zahnarzt ein und erinner mich um 14 Uhr daran", auch
@@ -2259,6 +2302,30 @@ async function folgeAus(satz: string, verlauf: ChatMessage[], actions: AgentActi
   if (/^Stark\. Wie lange/.test(antwort) && dauerAus(t) !== null && !trainingAus(t)) return `${frage.replace(/[.!]+$/, "")} ${satz}`;
   if (/^Wann soll ich dich erinnern/.test(antwort) && /\d/.test(satz) && !/erinner/.test(t)) return `${frage.replace(/[.!]+$/, "")} ${/\b(um|in)\b/.test(t) ? satz : `um ${satz}`}`;
   if (/^Welche Aufgabe soll weg|^Alle Aufgaben lösche/.test(antwort) && woerter <= 6 && !/^(keine|egal|doch|nein)\b/.test(t)) return `lösch die Aufgabe ${satz}`;
+  // Die Sätze oder die Planänderung von eben.
+  if (actions.trainingSprache) {
+    const zahlen = nachtragAusSatz(satz);
+    const vonSaetzen = /^(Im Protokoll|Im Plan geändert|Nur für heute geändert)/m.test(antwort);
+    const saetzeFehlen = /Wie viele Sätze ([^?,]+?)(?:, und mit welchem Gewicht)?\?/.exec(antwort)?.[1];
+    if (saetzeFehlen && !/^(Wie viele Wiederholungen|Mit wie viel Gewicht|Zahlen fehlen)/m.test(antwort) && !/ und /.test(saetzeFehlen) && zahlen?.angabe.saetze.length) return `${saetzeFehlen} ${/\d\s*(x|s[aä]tze?|satz)/i.test(satz) ? satz : `1 Satz ${satz}`} gemacht`;
+    if (vonSaetzen) {
+      if (/^(rueckgaengig|mach das (wieder )?rueckgaengig|nimm das (wieder )?zurueck|loesch(e)? (das|es)( wieder)?|(doch|lieber) nicht|(das|es) war falsch|weg damit|das (wieder )?(loeschen|raus))( bitte)?$/.test(kern)) {
+        const text = await actions.trainingSprache({ art: "rueckgaengig" });
+        if (text) return fertig(text, "Änderung zurückgenommen");
+      }
+      const richtig = /^\s*(?:(?:nein|nee|ne|sorry|ups)[, ]+)?(?:(?:das|es) war(?:en)? (?:aber |doch )?|ich meinte?\s+|sondern\s+|nicht .+? sondern )?(.+?)[.!]*$/i.exec(satz)?.[1];
+      if (richtig && /^\s*(nein|nee|ne|sorry|ups|das|es|ich mein|sondern|nicht)/i.test(satz) && !/\d/.test(richtig) && actions.uebungKennen?.(richtig)) {
+        const text = await actions.trainingSprache({ art: "umbenennen", neu: richtig });
+        if (text) return fertig(text, "Sätze korrigiert");
+      }
+      const namen = [...antwort.matchAll(/^- ([^:]+): \d/gm)].map((m) => m[1]!);
+      if (zahlen && /\bnoch\b/.test(t) && namen.length === 1) return `${/^Im Protokoll[^:\n]*, (gestern|vorgestern):/m.exec(antwort)?.[1] ?? ""} noch ${namen[0]} ${satz.replace(/^\s*(?:und\s+)?noch\s+/i, "")} gemacht`;
+      if (zahlen && /\?|^Zahlen fehlen/m.test(antwort)) {
+        const text = await actions.trainingSprache(zahlen);
+        if (text) return fertig(text, "Sätze eingetragen");
+      }
+    }
+  }
   // Der Termin von eben: Uhrzeit nachgereicht, geändert oder zurückgenommen.
   if (actions.terminSprache) {
     const zeitFehlt = /^Um wie viel Uhr(?: ist „(.+)“)?\?/.exec(antwort);
@@ -2415,6 +2482,33 @@ async function aufgabenAnlegen(punkte: { text: string; faellig?: string; minuten
   return { text: ["Auf deiner Liste:", ...kurz].join("\n"), ausgeführt: [`${zeilen.length} Aufgaben notiert`], source: "offline" };
 }
 
+/**
+ * Sätze und Übungen: "Bankdrücken 3x8 80 kg", "nur Bankdrücken und Rudern aus
+ * dem Plan gemacht", "tausch Kniebeuge gegen Beinpresse". `nurGanz` heisst:
+ * bleibt ein Teil des Satzes übrig, etwa Essen, teilt ihn erst `anliegen`.
+ */
+async function trainingAusSatz(satz: string, actions: AgentActions, nurGanz: boolean): Promise<AgentReply | null> {
+  if (!actions.trainingSprache || !actions.uebungKennen) return null;
+  // Ein Lebensmittel geht immer vor. "2 Bananen" traf den Beinamen einer Halteübung.
+  const kennt = (n: string): boolean => Boolean(actions.uebungKennen!(n)) && !(parseMealOffline(`100 g ${n}`).entries.some((e) => e.kcal > 0) && !/\b(dips?|squats?)\b/i.test(n));
+  const fertig = (text: string, getan: string): AgentReply => ({ text, ausgeführt: text.startsWith(NICHT_GESPEICHERT) ? [] : [getan], source: "offline" });
+  const plan = planUebungAusSatz(satz, kennt);
+  if (plan) {
+    const text = await actions.trainingSprache({ ...plan, satz });
+    return text ? fertig(text, plan.nurHeute ? "Training für heute geändert" : "Trainingsplan geändert") : null;
+  }
+  const p = protokollAusSatz(satz, kennt);
+  if (!p || (nurGanz && p.rest.length)) return null;
+  // Das Training eines anderen und ein Wunsch stehen nicht im eigenen Protokoll.
+  if (tatsachen(satz).gruende.some((g) => g === "andere" || g === "hypothetisch" || g === "gewohnheit" || g === "vorhaben")) return null;
+  const jetzt = new Date();
+  const zurueck = tagZurueckAus(satz, jetzt);
+  if (zurueck === "unklar") return fertig(`${NICHT_GESPEICHERT} An welchem Tag war das?`, "");
+  const tage = (zurueck ?? 0) === 0 && jetzt.getHours() < 3 ? 1 : zurueck ?? 0;
+  const text = await actions.trainingSprache({ ...p, satz, ...(tage > 0 ? { tag: tagVerschieben(isoTag(jetzt), -tage) } : {}) });
+  return text ? fertig(text, "Sätze eingetragen") : null;
+}
+
 async function regelweg(
   nachricht: string,
   actions: AgentActions,
@@ -2503,6 +2597,9 @@ async function regelweg(
     }
   }
 
+  const saetze = await trainingAusSatz(nachricht, actions, false);
+  if (saetze) return saetze;
+
   // Zurücknehmen steht vor allem, was einträgt. "Das hab ich nicht gegessen"
   // enthält "gegessen" und landete sonst auf dem Erfassen, also genau auf dem
   // Gegenteil dessen, was gemeint war.
@@ -2565,7 +2662,7 @@ async function regelweg(
     const antwort = await actions.terminSprache(terminsatz);
     // Null: diesen Termin gibt es nicht. "Verschieb die Steuer" meint dann die Aufgabe.
     if (antwort) {
-      const schreibt = ["eintragen", "verschieben", "loeschen"].includes(terminsatz.aktion) && terminsatz.suche !== "alle" && !antwort.startsWith(NICHT_GESPEICHERT);
+      const schreibt = ["eintragen", "ganztags", "verschieben", "loeschen"].includes(terminsatz.aktion) && terminsatz.suche !== "alle" && !antwort.startsWith(NICHT_GESPEICHERT);
       return { text: antwort, ausgeführt: schreibt ? ["Kalender geändert"] : [], source: "offline" };
     }
   }
@@ -3413,7 +3510,7 @@ async function regelweg(
 
   if (/\b\d+(?:[.,]\d+)?\s*(kg|kilo)\b/.test(text) && /\b(\d+\s*(x|mal|wdh|wiederholung\w*)|gehoben|gedrueckt|gezogen|bankdruecken|kniebeuge\w*|kreuzheben)\b/.test(text) && !/\?/.test(text)) {
     if (grundAus(nachricht) === "andere") return { text: "Stark, das darfst du gern weitergeben. Für dich trage ich nichts ein.", ausgeführt, source: "offline" };
-    return { text: "Stark. Gewichte und Wiederholungen trägst du im Training bei der Übung ein. Hier habe ich nichts eingetragen.", ausgeführt, source: "offline" };
+    return { text: "Eingetragen habe ich nichts, ich erkenne die Übung nicht. Nimm den Namen, der unter Training, Übungen steht, zum Beispiel: Bankdrücken 3x8 mit 80 kg.", ausgeführt, source: "offline" };
   }
 
   // "Passt noch ein Eis rein", "kann ich 200 g Skyr essen": die Zahlen dazu, ohne Eintrag.

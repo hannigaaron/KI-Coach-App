@@ -27,8 +27,13 @@ const alle = () => store.getKalender().termine || [];
 const wannText = (t) => {
   const w = tagWort(iso(t.von), todayIso());
   const tag = /^(heute|morgen)$/.test(w) ? w : tagLang(iso(t.von));
+  if (t.ganztags) {
+    const letzter = iso(t.bis - 1000);
+    return letzter > iso(t.von) ? `${tagKurz(iso(t.von))} bis ${tagKurz(letzter)}, ganztägig` : `${tag}, ganztägig`;
+  }
   return `${tag}, ${uhr(t.von)} bis ${uhr(t.bis)}`;
 };
+const tagKurz = (tag) => new Date(`${tag}T12:00:00`).toLocaleDateString("de-DE", { weekday: "short", day: "numeric", month: "long" });
 
 /* Der Termin, um den es im Gespräch gerade ging. Nur für "den Termin" und "ihn". */
 let zuletzt = null;
@@ -37,7 +42,9 @@ export function terminGedaechtnisLeeren() { zuletzt = null; rueckweg = null; }
 
 /** Findet einen Termin nach Namen. Mehrere Treffer: der nächste ab jetzt, sonst der jüngste vergangene. */
 export function terminSuchen({ suche, tag, uhrzeit } = {}, jetzt = Date.now()) {
-  const kandidaten = alle().filter((t) => !t.ganztags && (!tag || iso(t.von) === tag) && (!uhrzeit || uhr(t.von) === uhrzeit));
+  // Ein ganzer Tag wird nur beim Namen gefunden. "Den Termin" meint immer einen mit Uhrzeit.
+  const mitNamen = suche && suche !== "letzter";
+  const kandidaten = alle().filter((t) => (!t.ganztags || (mitNamen && !uhrzeit)) && (!tag || iso(t.von) === tag || (t.ganztags && t.von <= beginn(tag, "12:00") && t.bis > beginn(tag, "12:00"))) && (!uhrzeit || uhr(t.von) === uhrzeit));
   if (uhrzeit && (!suche || suche === "letzter")) return { treffer: kandidaten.filter((t) => t.bis >= jetzt).sort((a, b) => a.von - b.von) };
   if (!suche || suche === "letzter") {
     const da = zuletzt && alle().find((t) => t.von === zuletzt.von && t.titel === zuletzt.titel);
@@ -86,20 +93,38 @@ async function eintragen(a, jetzt) {
     + SCHREIBT();
 }
 
+async function ganztags(a) {
+  if (!a.titel) return `${NICHT} Was soll drinstehen? Zum Beispiel: trag Samstag ganztägig Messe ein.`;
+  if (!a.tag) return `${NICHT} An welchem Tag ist „${a.titel}“?`;
+  const letzter = a.bisTag && a.bisTag > a.tag ? a.bisTag : a.tag;
+  if (letzter < todayIso()) return `${NICHT} Der Tag ist schon vorbei.`;
+  const von = beginn(a.tag, "00:00"), bis = beginn(tagVerschieben(letzter, 1), "00:00");
+  const doppelt = alle().find((t) => t.ganztags && falte(t.titel) === falte(a.titel) && t.von < bis && t.bis > von);
+  if (doppelt) { zuletzt = doppelt; return `${NICHT} „${doppelt.titel}“ steht schon da: ${wannText(doppelt)}.`; }
+  const r = await terminAnlegen({ titel: a.titel, von, bis, ganztags: true });
+  if (!r.ok) return `${NICHT} ${r.text}`;
+  zuletzt = { titel: a.titel, von, bis, ganztags: true };
+  rueckweg = r.undo ? { undo: r.undo, text: `„${a.titel}“ ist wieder raus.` } : null;
+  // Ein ganzer Tag blockiert keine Uhrzeit. Was dort schon liegt, bleibt, und das soll er wissen.
+  const drin = alle().filter((t) => !t.ganztags && t.von >= von && t.von < bis).length;
+  return `Termin steht: ${a.titel}, ${wannText(zuletzt)}.${drin ? ` ${drin} ${drin === 1 ? "Termin liegt" : "Termine liegen"} in der Zeit, ${drin === 1 ? "er bleibt" : "sie bleiben"} stehen.` : ""}${SCHREIBT()}`;
+}
+
 async function verschieben(a, jetzt) {
   const { treffer, unklar } = terminSuchen(a, jetzt);
   if (unklar && treffer.length > 1) return `${NICHT} Welchen meinst du? ${treffer.slice(0, 4).map((t) => `„${t.titel}“ um ${uhr(t.von)}`).join(", ")}.`;
   const t = treffer[0];
   if (!t) return null;
   const tag = a.zielTag || iso(t.von);
+  if (t.ganztags && a.zielUhrzeit) return `${NICHT} „${t.titel}“ gilt den ganzen Tag. Auf welchen Tag soll es?`;
   const von = beginn(tag, a.zielUhrzeit || uhr(t.von));
   const bis = von + (a.minuten ? a.minuten * 60000 : t.bis - t.von);
-  if (von < jetzt) return `${NICHT} ${wannText({ von, bis })} liegt in der Vergangenheit.`;
+  if (t.ganztags ? bis < jetzt : von < jetzt) return `${NICHT} ${wannText({ von, bis, ganztags: t.ganztags })} liegt in der Vergangenheit.`;
   const alt = { ...t };
-  const stoert = konflikt(von, bis, t);
+  const stoert = t.ganztags ? "" : konflikt(von, bis, t);
   const r = await terminAendern(t, { von, bis });
   if (!r.ok) return `${NICHT} ${r.text}`;
-  zuletzt = { titel: t.titel, von, bis };
+  zuletzt = { titel: t.titel, von, bis, ...(t.ganztags ? { ganztags: true } : {}) };
   rueckweg = r.undo ? { undo: r.undo, text: `„${t.titel}“ steht wieder: ${wannText(alt)}.` } : null;
   return `Termin verschoben: ${t.titel}, jetzt ${wannText(zuletzt)}.${stoert}`;
 }
@@ -188,7 +213,7 @@ export async function terminAusfuehren(a, { jetzt = Date.now() } = {}) {
       return treffer[0] ? `${treffer[0].titel}: ${wannText(treffer[0])}.` : `Einen Termin „${a.suche}“ finde ich nicht im Kalender.`;
     }
     case "zeitfehlt": return `Um wie viel Uhr${a.titel ? ` ist „${a.titel}“` : ""}? Eingetragen habe ich noch nichts.`;
-    case "ganztags": return `Ganztägige Einträge wie „${a.titel || "Urlaub"}“ gehen nur in deinem Kalender. Eingetragen habe ich nichts.`;
+    case "ganztags": return ganztags(a);
     default: return null;
   }
 }

@@ -27,6 +27,8 @@ export interface TerminSatz {
   minuten?: number;
   /** Ob die Dauer im Satz stand. Sonst nennt die Antwort die Annahme. */
   dauerGenannt?: boolean;
+  /** Der letzte Tag eines ganztägigen Eintrags, eingeschlossen. */
+  bisTag?: string;
   zielTag?: string;
   zielUhrzeit?: string;
   /** Der zweite Tag, für "am Wochenende". */
@@ -157,6 +159,24 @@ const EINTRAG = /\b(trag\w*|eintragen|eintrag|notier\w*|blockier\w*|reservier\w*
 /** Ein Fokus aus dem Kraftraum: das ist eine Einheit mit Übungen und kein bloßer Termin. */
 const KRAFT = /\b(push|pull|beine|unterkoerper|oberkoerper|ganzkoerper|ruecken|brust|bizeps|trizeps|schultern?|krafttraining|training|trainieren|gym|workout|einheit|leg day)\b/;
 const VORBEI = /\b(gegessen|getrunken|hatte|war|waren|gab|gemacht|gelaufen|gespielt|trainiert|geschlafen|gewesen|gefahren|gestern|vorgestern|gerade|eben|fertig|erledigt|geschafft)\b/;
+const GANZER_TAG = /\b(ganztaegig\w*|ganztags|(?:den|einen) ganzen tag|ganzer tag)\b/;
+const TAGAUS = `(?:${WT}|\\d{1,2}\\.\\s?(?:\\d{1,2}\\.(?:\\s?\\d{2,4})?|${MON}(?:\\s+\\d{4})?)?|heute|morgen|übermorgen|uebermorgen)`;
+const SPANNE = new RegExp(`(?<![\\wäöüß])(?:(?:vom|von|ab)\\s+)?(${TAGAUS})\\s*(?:bis|-|–)\\s*(?:zum\\s+|einschließlich\\s+)?(?:nächsten\\s+)?(${TAGAUS})(?![\\wäöüß])`, "i");
+
+/** "Vom 20. bis 27. Dezember", "Montag bis Freitag": erster und letzter Tag, und der Satz ohne die Spanne. */
+function spanneAus(roh: string, heute: string, nacht?: boolean): { von: string; bis: string; ohne: string } | null {
+  const m = SPANNE.exec(roh);
+  if (!m) return null;
+  // Der Monat steht oft nur hinten: "20. bis 27. Dezember".
+  const monat = new RegExp(`(?:${MON}|\\.\\s?\\d{1,2}\\.)(?:\\s?\\d{2,4})?$`, "i").exec(m[2]!)?.[0] ?? "";
+  const vonText = /^\d{1,2}\.\s?$/.test(m[1]!.trim()) && monat ? `${m[1]!.trim()}${monat.startsWith(".") ? monat.slice(1) : ` ${monat}`}` : m[1]!;
+  const von = terminTag(vonText, heute, nacht);
+  let bis = terminTag(m[2]!, heute, nacht);
+  if (!von || !bis) return null;
+  // "Freitag bis Sonntag" über das Wochenende hinaus: der letzte Tag liegt nach dem ersten.
+  while (bis < von && new RegExp(WT, "i").test(m[2]!)) bis = tagVerschieben(bis, 7);
+  return bis >= von ? { von, bis, ohne: roh.replace(m[0], " ").replace(/\s+/g, " ").trim() } : null;
+}
 const GANZTAGS = /\b(urlaub|geburtstag|ferien|feiertag|frei)\b/;
 
 /**
@@ -245,6 +265,17 @@ export function terminAusSatz(satz: string, heute: string, opt: { nacht?: boolea
   const nurTraining = !klar && /\b(training|gym|trainiere|krafttraining|workout)\b/.test(t) && !/\b(push|pull|beine|unterkoerper|oberkoerper|ganzkoerper|ruecken|brust|bizeps|trizeps|schultern?|leg day|faellt|statt|ab jetzt|jede\w*|verschieb\w*|schaff\w*|minuten)\b|\w+tags\b/.test(t) && zeitAusSatz(roh) !== null && Boolean(tag);
   if (KRAFT.test(t) && !/\b(termin|kalender)\b/.test(t) && !nurTraining) return null;
   const serie = /\bjede[nrs]?\b|\b(montags|dienstags|mittwochs|donnerstags|freitags|samstags|sonntags|woechentlich|taeglich)\b/.test(t);
+  // Ganze Tage: "Trag Samstag ganztägig Messe ein", "Urlaub vom 20. bis 27. Dezember".
+  const ganzerTag = GANZER_TAG.test(t);
+  if ((ganzerTag || (GANZTAGS.test(t) && !/\btermin\b/.test(t))) && (ganzerTag || klar || !/\b(bin|hab|habe|bald|endlich|brauch\w*|will|moechte)\b/.test(t))) {
+    const spanne = spanneAus(roh, heute, opt.nacht);
+    const von = spanne?.von ?? tag;
+    if (spanne || von && !zeitAusSatz(roh) || klar && !zeitAusSatz(roh)) {
+      const titel = titelAus((spanne?.ohne ?? roh).replace(/(?<![\wäöüß])(?:ganztägig\w*|ganztaegig\w*|ganztags|(?:für\s+)?(?:den|einen)\s+ganzen\s+tag|ganzer tag)(?![\wäöüß])/gi, " ").replace(/[:]/g, " ").replace(/\s+/g, " "))
+        .replace(/^termin\s+/i, "").replace(/^hat\s+(.+?)\s+geburtstag$/i, "Geburtstag $1").replace(/^(.+?)\s+(?:hat\s+)?geburtstag$/i, "Geburtstag $1").replace(/^frei$/i, "Frei");
+      if (titel && titel.length <= 60 && (klar || titel.split(" ").length <= 5)) return { aktion: "ganztags", titel, ...(von ? { tag: von } : {}), ...(spanne && spanne.bis > spanne.von ? { bisTag: spanne.bis } : {}) };
+    }
+  }
   const z = zeitAusSatz(roh);
   const dauer = dauerAus(t);
   // "Bis morgen 15 Uhr das Angebot": eine Frist ist eine Aufgabe und kein Termin.
@@ -255,7 +286,6 @@ export function terminAusSatz(satz: string, heute: string, opt: { nacht?: boolea
     if (!klar && !(tag && /\b(termin|treffen|date|meeting|call|geburtstag|urlaub)\b/.test(t))) return null;
     // "Bin ab morgen im Urlaub" erzählt etwas und will nichts eingetragen haben.
     if (!klar && /\burlaub\b/.test(t)) return null;
-    if (GANZTAGS.test(t) && !/\btermin\b/.test(t)) return { aktion: "ganztags", titel: titelAus(roh.replace(/(?<![\wäöüß])(?:vom|von)\s.*?\bbis\b.*$/i, " ")), ...(tag ? { tag } : {}) };
     // "Trag 60 Minuten Volleyball ein" ist ein Training von heute, kein Termin.
     if (!tag && !/\b(termin|kalender)\b/.test(t)) return null;
     let ohne = roh;

@@ -4606,6 +4606,14 @@ export function buildActions({ onChange, anhaenge = [], anbieter = provider() } 
       };
     },
 
+    /** Sätze ins Protokoll, Übungen im Plan ändern, siehe satz-sprache.js. */
+    uebungKennen: (name) => uebungKennen(name),
+    async trainingSprache(auftrag) {
+      const { trainingsSatzAusfuehren } = await import("./satz-sprache.js");
+      const text = trainingsSatzAusfuehren(auftrag);
+      if (text) changed();
+      return text;
+    },
     async terminSprache(auftrag) {
       const { terminAusfuehren } = await import("./termin-sprache.js");
       const text = await terminAusfuehren(auftrag);
@@ -5267,10 +5275,12 @@ export function buildActions({ onChange, anhaenge = [], anbieter = provider() } 
       }
       // Welche Einheit des gültigen Plans dran ist, dieselbe wie unter Mein
       // Plan "Als Nächstes". In einer stressigen Woche ist das der Kurzplan.
-      const einheit = heute.some((s) => s.type === "strength") ? planEinheitFuer(store.getSettings(), store.getProfile(), tag, todayIso()) : null;
+      // Eine Einheit, die er für diesen Tag bestellt oder geändert hat, geht vor.
+      const bestellt = heute.some((s) => s.type === "strength") ? bestellteEinheit(store.getSettings(), tag)?.einheit : null;
+      const einheit = bestellt ?? (heute.some((s) => s.type === "strength") ? planEinheitFuer(store.getSettings(), store.getProfile(), tag, todayIso()) : null);
       if (einheit) {
-        if (aktiverPlan(store.getSettings(), tag) === store.getSettings().planKurz) zeilen.push("Diese Woche gilt dein Kurzplan.");
-        zeilen.push(`Aus deinem Plan: ${einheit.titel}, ${einheit.fokus}, etwa ${einheit.dauerMin} Minuten.`);
+        if (!bestellt && aktiverPlan(store.getSettings(), tag) === store.getSettings().planKurz) zeilen.push("Diese Woche gilt dein Kurzplan.");
+        zeilen.push(`${bestellt ? "Deine Einheit für den Tag" : "Aus deinem Plan"}: ${einheit.titel}, ${einheit.fokus}, etwa ${einheit.dauerMin} Minuten.`);
         // Der Vorschlag für heute steht dabei, gerechnet aus dem Protokoll.
         // Sonst rät der Coach ein Gewicht, und eine Zahl aus dem Modell ist
         // in dieser App der eine Fehler, der nicht passieren darf.
@@ -5419,8 +5429,17 @@ export function buildActions({ onChange, anhaenge = [], anbieter = provider() } 
       const gleich = !nochmal && zuletztTrainiert?.tag === day && Date.now() - zuletztTrainiert.um < 2 * 3600000
         && (store.getDay(day).trainings || []).find((x) => x.id === zuletztTrainiert.id && x.type === art && x.minutes === minuten);
       if (gleich) return `${NICHT_GESPEICHERT} ${TYP_LABEL[art] || art}, ${minuten} Minuten steht schon drin. War das ein zweites Training?`;
-      const id = newId();
       const spaeter = day !== todayIso();
+      // Aus den Sätzen im Chat steht schon ein Krafttraining da, die Dauer war
+      // nur gerechnet. Jetzt ist sie gesagt, und es bleibt ein Training.
+      const ausSaetzen = art === "strength" && !nochmal ? (store.getDay(day).trainings || []).find((x) => x.ausChat && !x.gesagt) : null;
+      if (ausSaetzen) {
+        store.setDay(day, { ...store.getDay(day), trainings: store.getDay(day).trainings.map((x) => (x === ausSaetzen || x.id === ausSaetzen.id ? { ...x, minutes: minuten, gesagt: true } : x)) });
+        zuletztTrainiert = { tag: day, id: ausSaetzen.id, um: Date.now() };
+        changed();
+        return `${TYP_LABEL[art] || art}, ${minuten} Minuten eingetragen. Die Sätze von ${spaeter ? tagWort(day, todayIso()) : "heute"} gehören dazu.`;
+      }
+      const id = newId();
       store.addTraining(day, { id, type: art, minutes: minuten, at: spaeter ? "12:00" : nowTime(), note: notiz || "" });
       zuletztTrainiert = { tag: day, id, um: Date.now() };
       changed();
@@ -6096,6 +6115,65 @@ export function ernaehrungsplanImportieren(mahlzeiten) {
   return zeilen.join("\n");
 }
 
+/**
+ * Das laufende Training im Trainingsmodus. Die App meldet ihren Weg an, damit
+ * ein offenes Blatt neu zeichnet. Ohne sie, etwa in den Tests, geht die
+ * Änderung direkt in den Speicher.
+ */
+let trainingFuehren = null;
+export function laufendesTrainingAnmelden(fn) { trainingFuehren = fn; }
+export function laufendesTraining(fuehren) {
+  if (trainingFuehren) return trainingFuehren(fuehren);
+  store.setSettings({ ...store.getSettings(), trainingEntwurf: fuehren(store.getSettings().trainingEntwurf ?? null) });
+}
+
+/**
+ * Ob ein Name sicher eine Übung ist. `uebungZuName` nimmt die ähnlichste und
+ * findet damit fast immer etwas. Hier muss jedes gesagte Wort in Name, Alias
+ * oder englischem Namen stehen, sonst würde aus "2 Sätze Vokabeln" ein Training.
+ */
+/** Kurze Namen, die im Studio jeder sagt, und was damit meist gemeint ist. Vorher wurde "Rudern" zum invertierten Rudern am Körpergewicht. */
+const KURZNAMEN = {
+  rudern: "rudern-kabel", kniebeuge: "kniebeuge-langhantel", squat: "kniebeuge-langhantel", curl: "kurzhantel-curl", bizepscurl: "kurzhantel-curl", "bizeps curl": "kurzhantel-curl",
+  schulterdrucken: "schulterdruecken-kurzhantel", beinbeugen: "liegendes-beinbeugen", beinbeuger: "liegendes-beinbeugen", wadenheben: "wadenheben-stehend",
+  schragbank: "schraegbankdruecken", trizepsdrucken: "trizeps-druecken-kabel", pushdown: "trizeps-druecken-kabel", butterfly: "butterfly-maschine", fliegende: "fliegende-kurzhantel", crossover: "cable-crossover",
+  "bench press": "bankdruecken", "incline bench": "schraegbankdruecken", "schragbank kurzhantel": "kurzhantel-schraegbankdruecken", "military press": "schulterdruecken-langhantel",
+  "schulterdrucken maschine": "schulterdruecken-multipresse", lunge: "ausfallschritt", deadlift: "kreuzheben", rdl: "rumaenisches-kreuzheben", "leg curl": "liegendes-beinbeugen",
+  "leg extension": "beinstrecker", "push up": "liegestuetz", liegestutz: "liegestuetz", liegestutze: "liegestuetz", "pull up": "klimmzug", "chin up": "klimmzug-untergriff", "assisted pull up": "klimmzug-breit-maschine",
+  kabelrudern: "rudern-kabel", langhantelrudern: "rudern-langhantel", kurzhantelrudern: "rudern-kurzhantel", rudermaschine: "rudern-maschine-eng", "skull crusher": "french-press", nackenheben: "kurzhantel-shrug",
+  "seitheben am kabelturm": "seitheben-kabel", hackenschmidt: "hackenschmidt-kniebeuge", "beinpresse 45 grad": "beinpresse", "hip abduktion": "abduktorenmaschine", "box jump": "box-jump", "dead bug": "dead-bug",
+  "dips am barr": "dips", "good morning": "good-morning", "glute bridge": "glute-bridge", hyperextension: "rueckenstrecker-hyperextension", "sz curl": "langhantel-curl",
+};
+/**
+ * Woran man eine Übung am Wort erkennt. Ohne diese Liste war jedes Wort aus
+ * einem Beinamen eine Übung: "nach", "zwei", "Kopf" und "Bananen", gemessen
+ * an 8500 Wörtern aus den Testsätzen.
+ */
+const UEBUNGSWORT = /(drucken|heben|beugen?|beuger|strecker|strecken|ziehen|klimmzuge?n?|latzug|rudern|rudermaschine|curls?|dips?|presse?|press|planks?|stutz|stutze|crunches|crunch|squats?|lunges?|flys?|flyes|butterfly|fliegende|shrugs?|kickbacks?|pushdowns?|pulldowns?|pullover|thrusts?|bridge|raises?|ausfallschritte?n?|ups?|twists?|swings?|holds?|rows?|walk|clean|pulls?|hyperextension|woodchop|abduktoren\w*|adduktoren\w*)$/;
+/** Als einzelnes Wort zu allgemein: "drücken", "heben", "sitzen". */
+const NUR_VERB = /^(drucken|heben|beugen?|beuger|strecken|ziehen|presse|press|stutze?|ups?|pulls?|holds?|walk|clean|bridge|twists?|swings?|rows?|raises?|strecker|flys?)$/;
+const kurzname = (q) => KURZNAMEN[q] ?? KURZNAMEN[q.replace(/(en|n|s)$/, "")] ?? null;
+
+export function uebungKennen(name) {
+  const f = (t) => foldUmlauts(String(t ?? "").toLowerCase()).replace(/ae/g, "a").replace(/oe/g, "o").replace(/ue/g, "u").replace(/[^a-z0-9 ]/g, " ").replace(/\s+/g, " ").trim();
+  const q = f(name);
+  if (q.length < 3 || q.split(" ").length > 7) return null;
+  // Partien und Geräte allein sind keine Übung: "Brust trainiert", "Push gemacht".
+  if (/^(push|pull|press|legs?|beine?|brust|rucken|schultern?|arme?|bizeps|trizeps|bauch|core|po|cardio|training|kabel|kurzhanteln?|langhantel|row|raise|hold|box|bar|band|ball|reverse|side|dead|good|hip|step|face)$/.test(q)) return null;
+  if (kurzname(q)) return kurzname(q);
+  const u = uebungZuName(name, store.getSettings().plan?.wunsch ?? {});
+  if (!u) return null;
+  const namen = [u.name, u.nameEn, ...(u.alias ?? [])].map(f);
+  if (namen.some((n) => n === q || n.replace(/ /g, "") === q.replace(/ /g, ""))) return u.id;
+  const worte = q.split(" ").filter((w) => w.length > 1 && !/^(am|an|der|die|das|mit|im|auf|dem|den|und|von|zum|zur|fur|beim|einer?|seil|stange|griff|sz|kh|lh|kabel|kabelzug|seilzug|turm|maschine|gerat|multipresse|kurzhanteln?|langhantel|hanteln?|korpergewicht|einarmig\w*|beidarmig\w*|einbeinig\w*|sitzend\w*|stehend\w*|liegend\w*|eng\w*|breit\w*|schrag\w*|flach\w*)$/.test(w));
+  if (!worte.length || !worte.some((w) => UEBUNGSWORT.test(w)) || (q.split(" ").length === 1 && NUR_VERB.test(q))) return null;
+  const alle = namen.join(" ").split(" ");
+  const GLEICH = { latziehen: "latzug", flys: "fly", flyes: "fly" };
+  // "Curls" und "Curl", "Klimmzüge" und "Klimmzug", "Beinhebens" und "Beinheben".
+  const stamm = (w) => (w.length > 4 ? w.replace(/(en|n|s|e)$/, "") : w);
+  return worte.map((w) => GLEICH[w] ?? w).every((w) => alle.some((n) => stamm(n) === stamm(w) || (Math.min(n.length, w.length) >= 5 && (n.startsWith(w) || w.startsWith(n)) && Math.abs(n.length - w.length) <= 2) || (w.length >= 6 && n.includes(w)))) ? u.id : null;
+}
+
 export function uebungZuName(name, wunsch = {}) {
   // Umlaute fallen ganz auf den Vokal, nicht auf ae, oe, ue: sonst ist
   // "Klimmzüge" ("klimmzuege") kein Plural von "Klimmzug" mehr.
@@ -6106,6 +6184,8 @@ export function uebungZuName(name, wunsch = {}) {
   const erlaubt = (u) => uebungErlaubt(u, { ort: wunsch.ort, beschwerden: wunsch.beschwerden, meiden: wunsch.meiden });
   const namen = (u) => [u.name, u.nameEn, ...(u.alias ?? [])].map(f);
   const ohneLeer = (t) => t.replace(/ /g, "");
+  const kurz = kurzname(q);
+  if (kurz) return UEBUNGEN.find((u) => u.id === kurz) ?? null;
   const gleich = UEBUNGEN.filter((u) => namen(u).some((n) => n === q || ohneLeer(n) === ohneLeer(q)));
   if (gleich.length) return gleich.find(erlaubt) ?? gleich[0];
   // Das Gerät steht im Satz, aber oft nicht im Namen: "Seitheben am
@@ -6140,7 +6220,8 @@ export function uebungZuName(name, wunsch = {}) {
     let treffer = 0;
     let wert = 0;
     for (const w of kern) {
-      const p = nameW.some((n) => passt(w, n)) ? 10 : weitere.some((n) => passt(w, n)) ? 6 : muskeln.some((n) => passt(w, n)) ? 4 : 0;
+      // Das ganze Wort zählt etwas mehr: "Kniebeuge" ist nicht die Frontkniebeuge.
+      const p = nameW.includes(w) ? 11 : nameW.some((n) => passt(w, n)) ? 10 : weitere.some((n) => passt(w, n)) ? 6 : muskeln.some((n) => passt(w, n)) ? 4 : 0;
       if (p >= 6) treffer++;
       wert += p;
     }

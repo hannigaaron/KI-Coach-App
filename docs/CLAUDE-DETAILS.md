@@ -33,6 +33,39 @@ für ihn ist.
 auch solche, bei denen Eintragen der Fehler wäre ("vielleicht", "ich überlege").
 Wer am Regelweg etwas ändert, ergänzt dort den Satz, der ihn dazu gebracht hat.
 
+## Sätze, Übungen und ganze Tage im Chat
+
+Auftrag: der Chat soll auch ohne KI Sätze mit Gewicht eintragen, einzelne
+Übungen im Plan ändern und ganztägige Termine anlegen. Gelesen wird in
+`packages/core/src/satzsprache.ts`, ausgeführt in `apps/pwa/js/satz-sprache.js`,
+für Regelweg und KI (`saetze_eintragen`, `trainingsplan_uebung_aendern`) auf
+demselben Weg.
+
+- "Bankdrücken 3x8 80 kg" landet im selben Protokoll wie der Trainingsmodus,
+  Kurve, Muskelkarte und Steigerung lesen dort. Läuft gerade ein Training,
+  werden die Sätze dort abgehakt, sonst stünden sie nach Beenden zweimal da.
+- **Fehlt eine Zahl, wird sie nie geraten.** Der Satz steht mit `offen` und
+  `wdh` 0 im Protokoll, zählt für den Muskel und nicht für die Kurve, und die
+  Antwort fragt danach. "12 mit 10 kg" oder "wie letztes Mal" füllt ihn.
+- "Nur Bankdrücken und Rudern aus dem Plan, stattdessen 2 Sätze Seitheben"
+  ändert den Plan nicht. Die Antwort nennt, was ausgelassen ist. Am Plan
+  ändert nur, was eine Änderung ist: tausch, ersetz, nimm raus, füg hinzu,
+  auf 4x6. Mit "heute" gilt es nur für die Einheit des Tages, die den Titel
+  aus dem Plan behält, damit er danach weiterrückt.
+- "rückgängig" direkt danach stellt den Stand davor her. "Nein, das war Rudern
+  mit der Langhantel" hängt die Sätze an die richtige Übung.
+- Der Eintrag im Tag trägt `ausChat`, einer je Tag, die Minuten kommen aus den
+  Sätzen, bis er eine Dauer nennt. Ein vorhandenes Krafttraining bleibt.
+- `uebungKennen` entscheidet, ob ein Wort eine Übung ist, und ist streng: ein
+  Übungswort muss darin stehen (`UEBUNGSWORT`), und ein Lebensmittel geht vor.
+  Ohne das waren "nach", "zwei" und "2 Bananen" Übungen. Welche gemeint ist:
+  Einheit, dann Protokoll, dann `KURZNAMEN`. Beim Eintragen zählen ganze
+  Wörter, 80 kg Bankdrücken sind keine 80 kg Schrägbankdrücken.
+- Ohne "gemacht" gilt eine Liste ohne Gewicht weiter als bestellte Einheit.
+- Ganze Tage: "Urlaub vom 20. bis 27. Dezember", "Samstag ganztägig Messe".
+  Auf dem iPhone mit `isAllDay`, das Ende liegt eine Sekunde vor Mitternacht,
+  weil EventKit den Tag des Endes mitzählt.
+
 ## Der Kalender bestimmt den Abend
 
 Regel des Nutzers: keine Standardfloskel, die dem Kalender widerspricht. Bei
@@ -7450,7 +7483,7 @@ Umbau vom 23. Dezember 2026, Auftrag "mach daraus eine 10 von 10":
 - Eine Stufe statt Plus und Pro, 3 Tage statt 7, Fragen, Leiste mit Knopf auf dem Handy.
 - Was nur die iPhone App kann, trägt die Marke "in Vorbereitung".
 
-Die Zahlen (63 Werkzeuge, 165 Übungen, 77 Rezepte, 30 Fragen) stehen fest im HTML.
+Die Zahlen (64 Werkzeuge, 165 Übungen, 77 Rezepte, 30 Fragen) stehen fest im HTML.
 Wer Preis oder Testphase ändert, ändert sie auch dort. Ein Test in `kauf.test.js`
 vergleicht die Testtage.
 

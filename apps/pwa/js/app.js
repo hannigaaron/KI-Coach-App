@@ -64,6 +64,7 @@ import {
   verlaufTag, wochenschnittFuer, gemessenerVerbrauch,
   signalTage,
   phaseFuerSignale,
+  laufendesTrainingAnmelden,
 } from "./assistant.js";
 import { zyklusAnsicht, zyklusSichtbar } from "./zyklus-ui.js";
 import { entwurfMitUhr, uhrAufgaben, uhrEreignisseAnwenden, uhrMeldung, uhrPaket, uhrTermine } from "./uhr.js";
@@ -975,7 +976,7 @@ function showView(name) {
   $("menu").hidden = true;
   // Eine offene Detailseite samt Animation endet mit dem Verlassen der Ansicht.
   if (name !== "uebungen") uebungen?.schliessen();
-  if (name === "uebungen") uebungen?.modus(aufPlaene ? "plaene" : "uebungen");
+  if (name === "uebungen") { plaene.abgleichen(); uebungen?.modus(aufPlaene ? "plaene" : "uebungen"); }
   if (aufPlaene) setTimeout(blockVielleicht, 320);
   if (name === "heute") renderToday();
   if (name === "essen") { $("fridgeInput").value = store.getFridge().join(", "); renderVerlauf(); renderRestDesTages(); }
@@ -4052,6 +4053,7 @@ const training = trainingStarten({
   korrigiert: () => { plaene.verlaufNeu(); refreshAll(); },
   abschluss: (datum, einheit) => plaeneAbschluss(datum, einheit),
 });
+laufendesTrainingAnmelden((fuehren) => training.vonAussen(fuehren));
 const plaene = plaeneStarten({
   speicher: planSpeicher,
   // Krafttage und Dauer aus dem Profil. Wer den Fragebogen vor dem Plan

@@ -322,7 +322,7 @@ test("Befinden und Smalltalk bekommen eine passende Antwort", async () => {
     ["mir geht's nicht gut", /leid/], ["ich bin krank", /Gute Besserung/], ["ich hab Kopfschmerzen", /Glas Wasser/], ["bin satt", /Hunger/],
     ["hab nur 4 Stunden geschlafen", /wenig/], ["Rückenschmerzen seit gestern", /Rücken/], ["hab Schmerzen in der Brust beim Laufen", /Arzt/],
     ["ich krieg keine Luft", /112/], ["hatte einen schlechten Tag", /anstrengend/], ["heute lief alles super", /freut/], ["wer bist du", /daevo/],
-    ["ok", /Alles klar/], ["Bankdrücken 80 kg 8 Wiederholungen", /im Training/], ["hat Skyr viel Protein?", /g Protein/], ["passt noch ein Eis rein?", /105 kcal/],
+    ["ok", /Alles klar/], ["Bankdrücken 80 kg 8 Wiederholungen", /^Im Protokoll:\n- Bankdrücken: 1 x 8, 80 kg/], ["hat Skyr viel Protein?", /g Protein/], ["passt noch ein Eis rein?", /105 kcal/],
     ["warum soll ich so viel Protein essen", /brauche ich die KI/], ["hab die Rechnung an Müller geschickt", /Aufgabe/],
   ]) {
     const r = await sag(satz);
