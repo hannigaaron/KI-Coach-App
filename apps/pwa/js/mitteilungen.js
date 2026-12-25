@@ -14,7 +14,7 @@
  * Kein `document`, kein `window`: das Modul läuft auch in den Tests.
  */
 import { katerFrageDran } from "./regeneration-daten.js";
-import { ABEND_VORLAUF_MIN, CHECKIN_BOEGEN, abendplan, stundenText, LUECKE_UHRZEIT, nachfrageUhrzeit, erinnerungAmTag, erinnerungUhrzeit, impulseFuerTag, impulsNoetig, erledigteImpulse, waterTargetMl, morgenUhrzeit, rueckblickArt, nachfrageNoetig, schlafenszeitAusKalender, tagesrandFuer, wochentagVon, supplementsNachZeit, supplementsBereinigen, gruppeText, ERFASSEN_UHRZEIT, ZIEL_UHRZEIT, ZIEL_TAGE_OHNE, ZIEL_ABSTAND_TAGE, erfassenAmWochentag, erfassenAnstoss, zielAnstoss, warumAusNotizen } from "@daevo/core";
+import { letzterAbendtermin, CHECKIN_BOEGEN, abendplan, stundenText, LUECKE_UHRZEIT, nachfrageUhrzeit, erinnerungAmTag, erinnerungUhrzeit, impulseFuerTag, impulsNoetig, erledigteImpulse, waterTargetMl, morgenUhrzeit, rueckblickArt, nachfrageNoetig, schlafenszeitAusKalender, tagesrandFuer, wochentagVon, supplementsNachZeit, supplementsBereinigen, gruppeText, ERFASSEN_UHRZEIT, ZIEL_UHRZEIT, ZIEL_TAGE_OHNE, ZIEL_ABSTAND_TAGE, erfassenAmWochentag, erfassenAnstoss, zielAnstoss, warumAusNotizen } from "@daevo/core";
 
 /**
  * Aufsteh und Schlafenszeit eines Tages für die Mitteilungen. Was der Nutzer
@@ -31,6 +31,27 @@ export function randMitKalender(profil, tag, termine = []) {
   if (profil.randModus === "wochentag" && wt !== null && profil.wochenraender?.[String(wt)]?.sleepTime) return rand;
   const ausKalender = schlafenszeitAusKalender(termine, tag);
   return ausKalender ? { ...rand, sleepTime: ausKalender } : rand;
+}
+
+const TRAINING_TITEL = /training|gym|studio|workout|volleyball|fu(ss|ß)ball|tennis|laufen|joggen|crossfit|push|pull|ganzk/i;
+
+/**
+ * Der letzte Termin eines Abends für Feierabend, Abendroutine und ihre
+ * Mitteilung, aus Kalender und festen Trainingstagen. Eine Quelle für alle
+ * drei: sonst sagt die Mitteilung "Handy weg", während das Briefing das
+ * Training bis 22 Uhr kennt.
+ */
+export function spaeterTerminFuer(profil, tag, termine = []) {
+  const basis = new Date(`${tag}T00:00:00`).getTime();
+  const { sleepTime } = randMitKalender(profil, tag, termine);
+  const bett = basis + (minuten(sleepTime) + (minuten(sleepTime) < 720 ? 1440 : 0)) * 60000;
+  const amTag = termine.filter((t) => t.von >= basis + 12 * 3600000 && t.von < bett);
+  const wochentag = new Date(`${tag}T12:00:00`).getDay();
+  const trainingDa = termine.some((t) => !t.ganztags && t.von >= basis && t.von < basis + 86400000 && TRAINING_TITEL.test(t.titel || ""));
+  const ausProfil = trainingDa ? [] : (profil.sessions || []).filter((s) => Number(s.weekday) === wochentag && /^\d{1,2}:\d{2}$/.test(String(s.startsAt || "")))
+    .map((s) => { const von = basis + minuten(s.startsAt) * 60000; return { von, bis: von + (Number(s.minutes) || 60) * 60000, titel: "Training" }; });
+  const t = letzterAbendtermin([...amTag, ...ausProfil], basis + 17 * 3600000, bett);
+  return t ? { titel: String(t.titel).trim(), ende: Math.round((t.bis - basis) / 60000), training: TRAINING_TITEL.test(t.titel) } : null;
 }
 import { mitteilungErlaubt } from "./mitteilungs-bereiche.js";
 import { lueckeAusSpeicher, lueckeFuerTag, lueckeGefragtMerken, ruhephase, trainingsTageAusQuellen } from "./luecke.js";
@@ -274,20 +295,21 @@ export function mitteilungsPlan({ store, jetzt, luecke = null, ziel = null, vora
       // Blatt mit dem Ablauf, siehe abend.js. Vorher kamen 45 Minuten vorher
       // nur zwei Sätze, und für Lüften, Supplements und Lesen war es da zu spät.
       const { sleepTime } = randMitKalender(profil, tag, termine);
-      const p = abendplan(sleepTime, randMitKalender(profil, tagPlus(tag, 1), termine).wakeTime);
+      const p = abendplan(sleepTime, randMitKalender(profil, tagPlus(tag, 1), termine).wakeTime, spaeterTerminFuer(profil, tag, termine));
       // Liegt die Schlafenszeit nach Mitternacht (kleiner als die Aufstehzeit),
       // gehört der Abend noch zu diesem Tag und die Mitteilung kann auf den
       // nächsten Kalendertag fallen: 01:30 Schlafen, 90 Minuten davor, ist 00:00.
       const wakeMin = minuten(randMitKalender(profil, tag, termine).wakeTime);
-      let abs = minuten(sleepTime) - ABEND_VORLAUF_MIN;
-      if (minuten(sleepTime) <= wakeMin) abs += 1440;
+      let abs = minuten(p.start);
+      // Der Abend beginnt nie vor Mittag: eine frühere Uhrzeit liegt nach Mitternacht.
+      if (abs <= wakeMin || abs < 720) abs += 1440;
       const rollt = abs >= 1440;
       plan.push({
         id: `runterfahren-${tag}`,
         tag: rollt ? tagPlus(tag, 1) : tag,
         uhrzeit: uhrzeitAus(rollt ? abs - 1440 : abs),
         titel: "Dein Abend",
-        text: `Um ${p.schritte[0].uhrzeit} Handy weg, um ${sleepTime} schlafen. Das sind ${stundenText(p.schlafMinuten)} bis zu deinem Wecker.`,
+        text: `Um ${(p.schritte.find((s) => s.id === "handy") ?? p.schritte[0]).uhrzeit} Handy weg, um ${p.schlafenszeit} schlafen. Das sind ${stundenText(p.schlafMinuten)} bis zu deinem Wecker.`,
         art: "runterfahren",
       });
     }

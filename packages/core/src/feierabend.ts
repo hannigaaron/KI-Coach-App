@@ -49,6 +49,32 @@ export function feierabendFuerTag(wachVon: number, wachBis: number): number {
   return Math.max(wachVon, Math.min(einundzwanzig.getTime(), abendroutineBeginn(wachBis)));
 }
 
+/** Ein Termin am Abend, so weit er für den Feierabend zählt. */
+export interface AbendTermin { von: number; bis: number; titel: string; ganztags?: boolean; frei?: boolean }
+
+// Was daevo selbst für Essen und Schlaf in den Kalender legt, ist kein Termin,
+// der einen Abend verlängert.
+const KEIN_ABENDTERMIN = /^(fruehstueck|mittag\w*|abendessen|snack|mahlzeit|sleep|schlaf\w*|bett\w*|abendroutine)\b/;
+
+/**
+ * Der Termin, der den Abend beendet: der letzte, der vor der Schlafenszeit
+ * beginnt. Der Nutzer trainiert dienstags und freitags von 20 bis 22 Uhr, und
+ * im Briefing stand "Feierabend ab 21:00". Ein fester Satz gegen den eigenen
+ * Kalender macht jeden anderen Satz daneben unglaubwürdig.
+ */
+export function letzterAbendtermin(termine: AbendTermin[], ab: number, wachBis: number): AbendTermin | null {
+  const zaehlt = termine.filter((t) => !t.ganztags && !t.frei && t.bis > ab && t.von < wachBis
+    && t.bis - t.von < 12 * STUNDE && !KEIN_ABENDTERMIN.test(falte(t.titel).trim()));
+  return zaehlt.reduce<AbendTermin | null>((x, y) => (!x || y.bis > x.bis ? y : x), null);
+}
+
+/** Feierabend, wie er dem Nutzer gesagt wird: nie vor dem Ende des letzten Termins. */
+export function feierabendMitKalender(wachVon: number, wachBis: number, termine: AbendTermin[]): { um: number; nach?: string } {
+  const regel = feierabendFuerTag(wachVon, wachBis);
+  const letzter = letzterAbendtermin(termine, regel, wachBis);
+  return letzter ? { um: letzter.bis, nach: letzter.titel.trim() } : { um: regel };
+}
+
 /** Ab hier gilt die Abendroutine, nichts Neues beginnt mehr. */
 export function abendroutineBeginn(wachBis: number): number {
   return wachBis - ABENDROUTINE_VOR_SCHLAF_MIN * 60000;

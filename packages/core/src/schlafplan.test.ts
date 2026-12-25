@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { abendplan, schlafDauer, schlafWoche, spaeterAls, stundenText, type Nacht } from "./schlafplan.js";
+import { abendplan, nachTerminText, schlafDauer, schlafWoche, spaeterAls, stundenText, type Nacht } from "./schlafplan.js";
 
 test("Die Mitteilung kommt 90 Minuten vor der Schlafenszeit", () => {
   const p = abendplan("23:00", "06:30");
@@ -76,4 +76,20 @@ test("Schlafbedarf: Belastung und Zeit im Bett", () => {
   // Schlaf aus der App ist Zeit im Bett und zählt nicht als Defizit.
   assert.equal(schlafbedarf([messNacht(300, "app"), messNacht(300, "app"), messNacht(300, "app")], 480, "06:30").schuldMin, 0);
   assert.equal(schlafbedarf([], 300, "06:30").basisMin, 420);
+});
+
+test("Training bis 22 Uhr: die Abendroutine rückt dahinter, statt mitten hinein", () => {
+  const p = abendplan("23:00", "07:00", { titel: "Training", ende: 22 * 60, training: true });
+  assert.equal(p.start, "22:05");
+  assert.equal(p.schlafenszeit, "23:00");
+  for (const s of p.schritte) assert.ok(s.uhrzeit >= "22:15" && s.uhrzeit <= "23:00", `${s.titel} ${s.uhrzeit}`);
+  assert.match(nachTerminText(p), /„Training“ geht bis 22:00, danach die kurze Routine/);
+  // Reicht die Zeit nicht, wird die ehrliche Zeit genannt.
+  const spaet = abendplan("22:30", "06:30", { titel: "Training", ende: 22 * 60, training: true });
+  assert.equal(spaet.schlafenszeit, "23:00");
+  assert.equal(spaet.schlafMinuten, 450);
+  assert.match(nachTerminText(spaet), /heute erst um 23:00 ins Bett/);
+  // Ein früher Termin ändert nichts.
+  const normal = abendplan("23:00", "07:00", { titel: "Call", ende: 19 * 60, training: false });
+  assert.deepEqual(normal, abendplan("23:00", "07:00"));
 });

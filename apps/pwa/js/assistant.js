@@ -97,7 +97,7 @@ import {
   berichtText,
   zeitplan,
   feierabendFuerTag,
-  feierabendZeitpunkt,
+  nachTerminText,
   darfNachFeierabend,
   abendplan,
   stundenText,
@@ -135,7 +135,7 @@ import { naechteAusSpeicher, ursachenText } from "./schlafursachen.js";
 import { LAST_EINHEITEN, MENGE_EINHEITEN, masseAus } from "./masse.js";
 const LAST_NAME = Object.fromEntries(Object.entries(LAST_EINHEITEN).map(([k, v]) => [k, v.name]));
 const MENGE_NAME = Object.fromEntries(Object.entries(MENGE_EINHEITEN).map(([k, v]) => [k, v.name]));
-import { randMitKalender } from "./mitteilungen.js";
+import { randMitKalender, spaeterTerminFuer } from "./mitteilungen.js";
 
 const WEEKDAYS = ["Sonntag", "Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag"];
 
@@ -1713,7 +1713,7 @@ export function tagesplan(jetzt = Date.now()) {
     if (k.art === "angelegt" && k.aufgabeId && k.nachher && ortsTag(k.nachher.von) === tag) fest.set(k.aufgabeId, k.nachher);
   }
   // Nach Feierabend kommt nichts mehr auf den Plan, ausser es darf nicht warten.
-  const grenze = { spaetestens: feierabendZeitpunkt(ablauf.wachVon, ablauf.wachBis), ausnahme: darfNachFeierabend };
+  const grenze = { spaetestens: feierabendFuerTag(ablauf.wachVon, ablauf.wachBis), ausnahme: darfNachFeierabend };
   if (!fest.size) return { plan, zeiten: zeitplan({ aufgaben: plan.heute, luecken, ab: jetzt, ...grenze }) };
   const z = zeitplan({ aufgaben: plan.heute.filter((a) => !fest.has(a.id)), luecken, ab: jetzt, ...grenze });
   const gesetzt = plan.heute.filter((a) => fest.has(a.id)).map((a) => ({ aufgabe: a, von: fest.get(a.id).von, bis: fest.get(a.id).bis }));
@@ -2521,20 +2521,18 @@ function abendroutineFuer(heute, morgenIso, jetzt) {
   const termine = store.getKalender().termine || [];
   const randHeute = randMitKalender(profil, heute, termine);
   const randMorgen = randMitKalender(profil, morgenIso, termine);
-  const plan = abendplan(randHeute.sleepTime, randMorgen.wakeTime);
-  const wt = new Date(`${heute}T12:00:00`).getDay();
+  const spaet = spaeterTerminFuer(profil, heute, termine);
+  const plan = abendplan(randHeute.sleepTime, randMorgen.wakeTime, spaet);
   const min = (u) => { const [h = 0, m = 0] = String(u).split(":").map(Number); return h * 60 + m; };
-  let feierabend = "21:00";
-  {
-    // Dieselbe Rechnung wie im Briefing, `feierabendFuerTag`: Minuten ab Mitternacht.
-    const von = min(randHeute.wakeTime);
-    const bis = min(randHeute.sleepTime) <= von ? min(randHeute.sleepTime) + 1440 : min(randHeute.sleepTime);
-    const basis = new Date(`${heute}T00:00:00`).getTime();
-    const f = Math.round((feierabendFuerTag(basis + von * 60000, basis + bis * 60000) - basis) / 60000);
-    feierabend = `${String(Math.floor((f % 1440) / 60)).padStart(2, "0")}:${String(f % 60).padStart(2, "0")}`;
-  }
-  // Feierabend nie nach dem Beginn der Abendroutine.
-  if (min(feierabend) > min(plan.start) && min(plan.start) > 12 * 60) feierabend = plan.start;
+  const hhmm = (f) => `${String(Math.floor((f % 1440) / 60)).padStart(2, "0")}:${String(f % 60).padStart(2, "0")}`;
+  // Dieselbe Rechnung wie im Briefing: die Regel, und nie vor dem Ende des
+  // letzten Termins.
+  const von = min(randHeute.wakeTime);
+  const bis = min(randHeute.sleepTime) <= von ? min(randHeute.sleepTime) + 1440 : min(randHeute.sleepTime);
+  const basis = new Date(`${heute}T00:00:00`).getTime();
+  const regel = Math.round((feierabendFuerTag(basis + von * 60000, basis + bis * 60000) - basis) / 60000);
+  const nach = spaet && spaet.ende > regel ? spaet : null;
+  const feierabend = hhmm(nach ? nach.ende : regel);
   let wichtig = [];
   let wartet = 0;
   try {
@@ -2547,7 +2545,7 @@ function abendroutineFuer(heute, morgenIso, jetzt) {
     }
   } catch { /* ohne Aufgaben steht nur der Feierabend da */ }
   return {
-    feierabend, wichtig, wartet,
+    feierabend, ...(nach ? { nach: nach.titel } : {}), ...(plan.nachTermin ? { spaeter: nachTerminText(plan) } : {}), wichtig, wartet,
     schritte: plan.schritte, schlafenszeit: plan.schlafenszeit, wecker: plan.wecker, dauer: stundenText(plan.schlafMinuten),
   };
 }

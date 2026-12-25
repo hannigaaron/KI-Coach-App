@@ -229,7 +229,7 @@ export function folieHtml(f) {
       innen = `
         <p class="bs-etikett" ${rein(0)}>${zeichen("mond")} Feierabend</p>
         <p class="bs-grosszahl" ${rein(1)}><span>ab</span><b>${esc(f.um)}</b></p>
-        <p class="bs-zahl-unter" ${rein(2)}>Den hast du dir verdient. Ab jetzt zählt Erholung.</p>
+        <p class="bs-zahl-unter" ${rein(2)}>${f.nach ? `Nach „${esc(f.nach)}“ ist Schluss für heute.` : "Den hast du dir verdient. Ab jetzt zählt Erholung."}</p>
         <p class="bs-satz" ${rein(3)}>${f.wartet ? `${f.wartet} ${f.wartet === 1 ? "Aufgabe wartet" : "Aufgaben warten"} bis morgen, und das ist in Ordnung.` : "Für heute ist nichts mehr offen."}${wichtig ? " Nur das hier noch:" : ""}</p>
         ${wichtig ? `<ul class="bs-hinweise">${wichtig}</ul>` : ""}`;
       break;
@@ -246,7 +246,8 @@ export function folieHtml(f) {
       innen = `
         <p class="bs-etikett" ${rein(0)}>${zeichen("mond")} Ruhig runterfahren</p>
         <p class="bs-grosszahl" ${rein(1)}><b>${esc(f.schlafen)}</b><span>ins Bett</span></p>
-        <p class="bs-unter" ${rein(2)}>${esc(f.dauer)} Schlaf, Wecker ${esc(f.wecker)}</p>
+        <p class="bs-unter" ${rein(2)}>${esc(f.dauer)} Schlaf, Wecker ${esc(f.wecker)}</p>${f.spaeter ? `
+        <p class="bs-unter" ${rein(2)}>${esc(f.spaeter)}</p>` : ""}
         ${handy ? `<p class="bs-satz" ${rein(3)}>Ab ${esc(handy.um)} Handy weg. Danach nur, was dir guttut.</p>` : ""}
         ${woerter ? `<p class="bs-woerter" ${rein(4)}>${woerter}</p>` : ""}
         <p class="bs-leise" ${rein(5)}>${zeichen("sonne")} ${esc(f.morgenLicht)}</p>`;

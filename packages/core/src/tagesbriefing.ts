@@ -1,4 +1,4 @@
-import { abendroutineBeginn, darfNachFeierabend, feierabendFuerTag } from "./feierabend.js";
+import { darfNachFeierabend, feierabendFuerTag, feierabendMitKalender } from "./feierabend.js";
 import { uhrzeit } from "./ical.js";
 import type { SortierGruppe, SortierPunkt, SortierStufe } from "./sortierung.js";
 import type { Tagesablauf } from "./tagesablauf.js";
@@ -75,8 +75,8 @@ export type BriefingFolie =
   | { art: "achtung"; titel: string; punkte: Array<{ art: string; kurz: string; tun: string }> }
   | { art: "essen"; zielKcal: number; zielProteinG: number; mahlzeiten: Array<{ art: string; um: string; name: string; gericht: string; kcal: number; proteinG: number; rolle: string; gewaehlt?: boolean; rezeptId?: string; foto?: boolean }> }
   | { art: "untergrenze"; punkte: Array<{ titel: string; stand: string }>; geburtstage: string[] }
-  | { art: "feierabend"; um: string; heuteWichtig: string[]; wartet: number }
-  | { art: "abend"; schritte: Array<{ um: string; titel: string; kurz?: string; text: string }>; schlafen: string; wecker: string; dauer: string; morgenLicht: string }
+  | { art: "feierabend"; um: string; nach?: string; heuteWichtig: string[]; wartet: number }
+  | { art: "abend"; spaeter?: string; schritte: Array<{ um: string; titel: string; kurz?: string; text: string }>; schlafen: string; wecker: string; dauer: string; morgenLicht: string }
   | { art: "ende"; morgens: boolean; satz: string };
 
 export interface BriefingPunkt {
@@ -131,29 +131,40 @@ export interface BriefingEingaben {
    * Aufgaben von heute, die nicht bis morgen warten dürfen, `wartet` die
    * Zahl der übrigen offenen.
    */
-  abendroutine?: { feierabend: string; wichtig: string[]; wartet: number; schritte: Array<{ uhrzeit: string; titel: string; kurz?: string; text: string }>; schlafenszeit: string; wecker: string; dauer: string };
+  abendroutine?: { feierabend: string; nach?: string; spaeter?: string; wichtig: string[]; wartet: number; schritte: Array<{ uhrzeit: string; titel: string; kurz?: string; text: string }>; schlafenszeit: string; wecker: string; dauer: string };
 }
 
 const MAX_TERMINE = 6;
 
 /**
- * Was im Briefing steht, nach Feierabend gerechnet. Ein Termin, der erst
- * beginnt, wenn die Abendroutine läuft, steht nicht mehr da: um 22 Uhr sagt
- * daevo "Handy weg", und um 23 Uhr steht im Briefing noch ein Termin. Eine
- * Aufgabe nach Feierabend nur, wenn sie nicht warten darf.
+ * Was im Briefing steht, nach Feierabend gerechnet. Jeder echte Termin vor der
+ * Schlafenszeit steht da, und Feierabend ist nie vor dem Ende des letzten.
+ * Vorher verschwanden Termine nach Beginn der Abendroutine, und darüber stand
+ * "danach kein Termin mehr". Eine Aufgabe kommt weiter nur bis zum Feierabend
+ * nach der Regel auf den Plan: ein Training bis 22 Uhr ist kein Grund, davor
+ * oder danach noch zu arbeiten.
  */
-function begrenzt(e: BriefingEingaben): { termine: Tagesablauf["termine"]; aufgaben: BriefingEingaben["aufgaben"]; feierabend: number | null } {
+function begrenzt(e: BriefingEingaben): { termine: Tagesablauf["termine"]; aufgaben: BriefingEingaben["aufgaben"]; feierabend: number | null; nach?: string } {
   const a = e.ablauf;
   if (!a) return { termine: [], aufgaben: e.aufgaben, feierabend: null };
   const feierabend = feierabendFuerTag(a.wachVon, a.wachBis);
-  const abend = abendroutineBeginn(a.wachBis);
+  const ende = feierabendMitKalender(a.wachVon, a.wachBis, abendTermineVon(e));
   const tag = a.tag;
   const aufgaben = e.aufgaben.filter((x) => {
     if (!x.um || !/^\d{1,2}:\d{2}$/.test(x.um)) return true;
     const um = new Date(`${tag}T00:00:00`).getTime() + (Number(x.um.slice(0, 2)) * 60 + Number(x.um.slice(3))) * 60000;
     return um < feierabend || darfNachFeierabend({ text: x.text, wichtigkeit: x.wichtig ? 3 : 1 });
   });
-  return { termine: a.termine.filter((t) => t.von < abend), aufgaben, feierabend };
+  return { termine: a.termine.filter((t) => t.von < a.wachBis), aufgaben, feierabend: ende.um, ...(ende.nach ? { nach: ende.nach } : {}) };
+}
+
+/** Termine aus dem Kalender und das Training aus dem Profil, das dort nicht steht. */
+function abendTermineVon(e: BriefingEingaben): Array<{ von: number; bis: number; titel: string; frei?: boolean }> {
+  const a = e.ablauf;
+  if (!a) return [];
+  const tr = e.training && !e.training.gestrichen && e.training.um ? amTag(a.tag, e.training.um) : null;
+  const schonDa = tr !== null && a.termine.some((t) => t.von <= tr && t.bis > tr);
+  return [...a.termine, ...(tr !== null && !schonDa ? [{ von: tr, bis: tr + (e.training!.minuten ?? 60) * 60000, titel: e.training!.titel }] : [])];
 }
 
 /** Ganztägige Einträge ohne Dubletten: "Allerheiligen" steckt in "Allerheiligen (Feiertag)". */
@@ -291,9 +302,9 @@ function briefingFolien(e: BriefingEingaben, g: { tagWort: string; feierabend: n
   // sondern wissen, was jetzt für den Schlaf zu tun ist.
   const r = e.abendroutine;
   if (!morgens && r) {
-    folien.push({ art: "feierabend", um: r.feierabend, heuteWichtig: r.wichtig.slice(0, 3), wartet: r.wartet });
+    folien.push({ art: "feierabend", um: r.feierabend, ...(r.nach ? { nach: r.nach } : {}), heuteWichtig: r.wichtig.slice(0, 3), wartet: r.wartet });
     folien.push({
-      art: "abend", schlafen: r.schlafenszeit, wecker: r.wecker, dauer: r.dauer,
+      art: "abend", ...(r.spaeter ? { spaeter: r.spaeter } : {}), schlafen: r.schlafenszeit, wecker: r.wecker, dauer: r.dauer,
       schritte: r.schritte.map((s) => ({ um: s.uhrzeit, titel: s.titel, kurz: s.kurz, text: s.text })),
       // Tageslicht am Morgen: Blume, Garbazza und Spitschan, Somnologie 2019.
       // Tageslichtlampe mit 10.000 Lux: Golden und andere, Am J Psychiatry 2005.
@@ -426,7 +437,9 @@ export function tagesbriefing(roh: BriefingEingaben): TagesBriefing {
     tun.push(`${stufeVon(a) === 1 ? "Zuerst" : "Danach"}: ${a.um ? `${a.um} ` : ""}${a.text}${a.grund ? ` (${a.grund})` : ""}`);
   }
   if (sortiert.length > 3) tun.push(`und ${sortiert.length - 3} weitere unter Dein Tag`);
-  if (grenze.feierabend !== null) tun.push(`Ab ${uhrzeit(grenze.feierabend)} ist Feierabend. Danach kein Termin und keine Aufgabe mehr, ausser es brennt.`);
+  if (grenze.feierabend !== null) tun.push(grenze.nach
+    ? `Feierabend ist um ${uhrzeit(grenze.feierabend)}, nach „${grenze.nach}“. Danach nichts mehr.`
+    : `Ab ${uhrzeit(grenze.feierabend)} ist Feierabend. Danach steht nichts mehr im Kalender.`);
   if (tun.length) abschnitte.push({ titel: "Zu tun", zeilen: tun });
   const warten = e.warten ?? [];
   if (warten.length) {
@@ -498,8 +511,8 @@ export function briefingPunkte(e: BriefingEingaben): BriefingPunkt[] {
   const tag = e.ablauf?.tag ?? (e.essen?.mahlzeiten[0] ? new Date(e.essen.mahlzeiten[0].um).toISOString().slice(0, 10) : "");
   const punkte: BriefingPunkt[] = [];
   if (e.ablauf) {
-    const fa = feierabendFuerTag(e.ablauf.wachVon, e.ablauf.wachBis);
-    punkte.push({ art: "feierabend", um: fa, titel: "Feierabend", unter: "Ab jetzt kein Termin und keine Aufgabe mehr" });
+    const fa = feierabendMitKalender(e.ablauf.wachVon, e.ablauf.wachBis, abendTermineVon(e));
+    punkte.push({ art: "feierabend", um: fa.um, titel: "Feierabend", unter: fa.nach ? `Nach „${fa.nach}“ ist Schluss für heute` : "Ab jetzt steht nichts mehr an" });
   }
   for (const t of e.ablauf?.termine ?? []) {
     punkte.push({ art: "termin", um: t.von, bis: t.bis, titel: ohneEigeneUhrzeit(t.titel, uhrzeit(t.von)), unter: `Termin bis ${uhrzeit(t.bis)}` });

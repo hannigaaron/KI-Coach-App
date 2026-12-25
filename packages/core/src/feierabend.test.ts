@@ -52,7 +52,7 @@ test("der Zeitplan legt nichts nach Feierabend, ausser es darf nicht warten", ()
   assert.deepEqual(spaet.passtNicht.map((a) => a.text), ["Reel schneiden"]);
 });
 
-test("im Briefing steht nach der Abendroutine kein Termin, nach Feierabend nur Wichtiges", () => {
+test("im Briefing endet der Tag mit dem letzten Termin, Aufgaben enden früher", () => {
   const termine = [termin("Kunde", h(9), h(10)), termin("Essen mit Freunden", h(20), h(21.5)), termin("Call Übersee", h(23), h(23.5))];
   const ablauf = tagesablauf({ tag: TAG, termine, profile: PROFIL, ziele: ZIELE });
   const b = tagesbriefing({
@@ -72,7 +72,22 @@ test("im Briefing steht nach der Abendroutine kein Termin, nach Feierabend nur W
   assert.match(text, /Angebot senden/);
   assert.match(text, /Steuer zahlen/);
   assert.match(text, /Mails/);
-  assert.match(text, /Ab 21:00 ist Feierabend/);
-  assert.ok(b.punkte.some((p) => p.art === "feierabend" && uhrzeit(p.um!) === "21:00"));
+  assert.match(text, /Feierabend ist um 21:30, nach „Essen mit Freunden“/);
+  assert.ok(b.punkte.some((p) => p.art === "feierabend" && uhrzeit(p.um!) === "21:30"));
   assert.ok(!b.punkte.some((p) => p.titel === "Call Übersee"));
+});
+
+test("Training von 20 bis 22 Uhr: nirgends steht Feierabend um 21 Uhr", () => {
+  const bau = (termine: ReturnType<typeof termin>[], training: unknown = null) => tagesbriefing({
+    art: "morgen", datum: "Dienstag", ablauf: tagesablauf({ tag: TAG, termine, profile: PROFIL, ziele: ZIELE }), essen: null, vorausblick: null, training,
+    aufgaben: [], ziele: { kcal: 3000, proteinG: 180 }, standards: [],
+  } as never);
+  const b = bau([termin("Training", h(20), h(22))]);
+  assert.match(b.text, /Feierabend ist um 22:00, nach „Training“/);
+  assert.doesNotMatch(b.text, /21:00/);
+  assert.equal((b.folien.find((f) => f.art === "tag") as { termine: unknown[] }).termine.length, 1);
+  // Steht es nur als fester Trainingstag im Profil, gilt dasselbe.
+  assert.match(bau([], { titel: "Krafttraining", um: "20:00", minuten: 120 }).text, /Feierabend ist um 22:00, nach „Krafttraining“/);
+  // Ohne Abendtermin bleibt die Regel, Essen und Schlaf im Kalender verlängern nichts.
+  assert.match(bau([termin("Abendessen", h(20.75), h(21.25))]).text, /Ab 21:00 ist Feierabend/);
 });
