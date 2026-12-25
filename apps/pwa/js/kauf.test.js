@@ -55,3 +55,14 @@ test("die Testphase ist in App, Server und Bedingungen dieselbe", async () => {
   assert.ok(seite.includes(`${TESTTAGE} Tage kostenlos testen`), "die Website nennt andere Testtage");
   assert.doesNotMatch(seite, TESTTAGE === 7 ? /3 Tage kostenlos/ : /7 Tage kostenlos/);
 });
+
+test("die Website verlinkt keine Demo und trägt dieselben Rechtstexte wie die App", async () => {
+  const { readFileSync, readdirSync } = await import("node:fs");
+  const lesen = (p) => readFileSync(new URL(p, import.meta.url), "utf8");
+  for (const seite of ["index.html", "liste/index.html"]) assert.doesNotMatch(lesen(`../../../landing/${seite}`), /pages\.dev/);
+  // Kopien, weil die Website ohne Bauschritt hochgeladen wird. Nach einer Änderung:
+  // cp apps/pwa/rechtliches/* landing/rechtliches/
+  for (const datei of readdirSync(new URL("../rechtliches/", import.meta.url))) {
+    assert.equal(lesen(`../../../landing/rechtliches/${datei}`), lesen(`../rechtliches/${datei}`), datei);
+  }
+});
