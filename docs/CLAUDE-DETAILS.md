@@ -2993,6 +2993,14 @@ im Browser.
 Ausgabe und greift nur im Zusammenhang: "Sitze" wird nur nach einer Zahl zu
 "Sätze", "Umzüge" nur nach "breite" oder "enge" zu Klimmzügen.
 
+Beim Essen kommt `autokorrektur.js` dazu, Auftrag vom 25. Dezember 2026: "Bisopf",
+"Riffchen" und "Schokolade von Lind" darf es nicht mehr geben. Ein unbekanntes Wort
+bekommt das Wort aus Tabelle, Marken oder eigenen Lebensmitteln, das fast gleich
+klingt (`klangAbstand`: p und f, d und t, c und k sind billig). Nur in Sätzen über
+Essen, nur bei klarem Abstand zum zweitbesten, nie bei Wörtern aus
+`autokorrektur-nachbarn.js`. Diese Liste erzeugt `scripts/autokorrektur-nachbarn.mjs`
+aus einer Häufigkeitsliste. Fehlt eine Marke, gehört sie in `MARKEN`.
+
 Ungeprüft: der Swift Teil ist hier nicht kompiliert, es gibt kein Xcode. Der
 Weg über iOS 26 steht hinter `#if compiler(>=6.2)` und braucht Xcode 26. Ob
 Deutsch dort angeboten wird, fragt das Plugin bei iOS ab.

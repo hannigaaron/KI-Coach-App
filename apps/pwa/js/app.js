@@ -1,3 +1,4 @@
+import { eigeneWoerter } from "./autokorrektur.js";
 import "./nativ.js";
 import { chatHtml, chatSprechbar, essenskarteHtml, ohneTagesliste, optionenAus, textOhneKarte } from "./chat-format.js";
 import { briefingZeigen } from "./briefing-show.js";
@@ -4734,6 +4735,7 @@ function diktatInFeld(feldId, { trenner = " ", onStand = () => {}, onPegel = () 
       if (!listener?.supported) { onStand("fehler", "Dieser Browser kann nicht diktieren. Tipp es ein."); return; }
       vorlesenAus();
       gewollt = false;
+      eigeneWoerter(eigeneLebensmittel(store.getSettings()).map((l) => l.name));
       const vorher = feld.value.trim();
       const naht = !vorher || /[,.;:!?]$/.test(vorher) ? " " : trenner;
       const zeigen = (t) => {
