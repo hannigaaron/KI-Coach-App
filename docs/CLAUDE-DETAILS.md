@@ -2885,13 +2885,44 @@ den Startbildschirm. Der Weg aus Siri läuft über das Postfach.
 
 `?sag=` bleibt ebenfalls, in Safari und auf dem Rechner funktioniert es.
 
-## Essen sprechen: Fertig hält an, Eintragen trägt ein
+## Essen ist erst ein Vorschlag
+
+`apps/pwa/js/entwurf.js`, dazu `packages/core/src/mahlzeitart.ts`. Im Betrieb
+standen zwei Clear Whey um 20:11 und 20:12 im Tag, ein ganzer Tag lag unter
+Abendessen, und eine Mahlzeit kam erst beim zweiten Sagen und dann doppelt. Der
+Nutzer will: zusammenfassen, "Welche Mahlzeit war das?" mit Vorauswahl, "Soll ich
+das so eintragen?", und erst dann eintragen.
+
+**Kein Weg über Chat, Sprache, Foto oder Produktsuche ruft `store.addMeal`.** Mit
+einem Sammler (`entwurfSammler`, geht als `entwurf` in `buildActions`) legen die
+Werkzeuge einen Entwurf in `settings.entwuerfe` an, die Chatnachricht trägt in
+`entwuerfe` nur die Kennungen. Eingetragen wird allein über
+`vorschlagBestaetigen`, und zwar einmal: ein zweiter Tipp gibt dieselbe Mahlzeit
+zurück. Ohne Sammler trägt `buildActions` direkt ein, das nutzen Tests und Stellen,
+an denen schon ein Tipp vorausging.
+
+- Derselbe Posten kommt je Nachricht nur einmal auf eine Karte, egal über wie
+  viele Werkzeuge. Wird er noch einmal gesagt, bevor das Ja kam, löst der neue
+  Entwurf den alten ab. Steht er schon im Tag, fragt die Karte "Ja, nochmal".
+- Die Mahlzeit: erst das Wort im Satz, sonst die Uhrzeit, und unter 250 kcal nach
+  einer schon eingetragenen Hauptmahlzeit ein Snack. Mehrere Mahlzeiten in einem
+  Satz werden mehrere Karten. Die Wahl geht überall vor die Uhrzeit, `artVon`,
+  und die Uhrzeit rückt zur Wahl, `zeitZurArt`.
+- "Ja", "nein" und "Mittagessen" liest `antwortLesen` ohne Modell, nur direkt
+  unter der offenen Karte. "Nee, 150 g" und "lösch das" ändern den Entwurf.
+- Die Frage stellt die App. `textOhneEintrag` nimmt Sätze des Modells heraus, die
+  behaupten, es sei schon eingetragen. Vorlesen und Uhr bekommen `sprich`.
+- Offene Entwürfe der letzten 24 Stunden stehen auf der Seite Ernährung.
+- `sicherEingetragen` erkennt jetzt auch "erfasst" aus der Produktsuche. Vorher
+  lief der Satz danach ein zweites Mal, das kann das zweite Clear Whey erklären.
+
+## Essen sprechen: Fertig hält an, Weiter zeigt den Vorschlag
 
 Ein eigenes Blatt, `sprechBlatt`, für Sprechen und für "Lieber tippen". Das
 Mikrofon geht **nie von selbst** an, auch nicht beim Öffnen: der Nutzer tippt
 auf Diktieren. Danach heisst der Knopf Fertig, der Text steht live im Feld.
-Nach Fertig gibt es "Weiter diktieren" und "Eintragen", und der Text lässt sich
-ändern. Ein Tipp in den Text hält ebenfalls an, solange zugehört wird ist das
+Nach Fertig gibt es "Weiter diktieren" und "Weiter", und der Text lässt sich
+ändern. "Weiter" zeigt im selben Blatt die Karte, erst deren Eintragen trägt ein. Ein Tipp in den Text hält ebenfalls an, solange zugehört wird ist das
 Feld gesperrt, sonst überschreibt das nächste Wort die Korrektur. Erkennt
 daevo keine Mahlzeit, bleibt das Blatt mit dem Text offen. Eine Fassung davor
 trug sofort ein, und im Betrieb stand "Lufka" statt Yufka da.
@@ -7317,8 +7348,8 @@ ein Wort ab fünf Zeichen auch im zusammengesetzten Namen, "waffel" findet
 
 ## Was im Chat eingetragen wird, steht sofort da
 
-Essen: sagt der Nutzer "trag ein" und nennt Essen, steht es danach im Tag,
-auch wenn das Modell `mahlzeit_erfassen` nicht gerufen hat,
+Essen: sagt der Nutzer "trag ein" und nennt Essen, steht danach die Karte zum
+Bestätigen da (siehe "Essen ist erst ein Vorschlag"), auch wenn das Modell `mahlzeit_erfassen` nicht gerufen hat,
 `mahlzeitAuftrag` und `sicherEingetragen` in `agent.ts`. Im Betrieb kam
 "trag ein, dass ich zum Mittagessen ... esse" als Plan an, und in Ernährung
 stand fünf Stunden später nichts. Nicht für morgen, Kalender, Aufgaben,

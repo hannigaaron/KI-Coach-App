@@ -118,10 +118,10 @@ const BAUSTEINE = {
 
 const MAHLZEITEN = [
   ["fruehstueck", "07:15", "fruehstueck"],
-  ["mittag", "12:30", "mittag"],
+  ["mittag", "12:30", "mittagessen"],
   ["snack", "16:00", "snack"],
   ["abend", "19:30", "abendessen"],
-  ["spaet", "21:00", "spaet"],
+  ["spaet", "21:00", "snack"],
 ];
 
 /**

@@ -6293,3 +6293,43 @@ button.kz-haken::after { content: ""; position: absolute; inset: -12px; }
 .mb-fertig { margin-top: var(--s-5); }
 #mittagInhalt.fertig > :not(#mittagBefund) { display: none; }
 #mittagInhalt.fertig .mb { margin-top: 0; }
+
+/* Vorschlag vor dem Eintragen, `entwurfKarteHtml` in entwurf.js. */
+.msg.assistant > .msg-text:has(.ew) { align-self: stretch; }
+.ew { white-space: normal; display: grid; gap: 14px; margin-top: 12px; font-size: 16px; line-height: 1.4; font-variant-numeric: tabular-nums; }
+.msg-text > .ew:first-child { margin-top: 0; }
+.ew + .ew { margin-top: 26px; }
+.ew-stapel { display: grid; gap: 12px; }
+.ew-stapel:empty { display: none; }
+.ew-stapel .ew { margin: 0; padding: 16px; border-radius: 22px; background: var(--kachel); box-shadow: inset 0 0 0 1px var(--border); }
+#evOffen { margin-bottom: 16px; }
+#evOffen:empty { margin: 0; }
+.ew p { margin: 0; }
+.ew-frage { font-weight: 600; }
+.ew-arten { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: -6px; }
+button.ew-art { min-height: 44px; padding: 0 6px; border: 0; border-radius: 14px; background: transparent; box-shadow: inset 0 0 0 1px var(--border); color: var(--text); font: inherit; font-size: 15px; font-weight: 500; white-space: nowrap; cursor: pointer; }
+button.ew-art.an { background: var(--brand); box-shadow: none; color: #07131a; font-weight: 600; }
+.ew-posten { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.ew-posten li { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+.ew-posten li > span:first-child { min-width: 0; overflow-wrap: break-word; }
+.ew-posten b { display: block; font-weight: 600; }
+.ew-posten small { color: var(--muted); font-size: 14px; }
+.ew-zahl { flex: none; white-space: nowrap; }
+.ew-summe { padding-top: 12px; border-top: 1px solid var(--border); }
+.ew-summe b { display: block; font-size: 20px; font-weight: 600; }
+.ew-summe span, .ew-hinweis, .ew-doppelt { color: var(--muted); font-size: 14px; }
+.ew-doppelt { display: grid; justify-items: start; }
+.ew-doppelt .text-knopf { min-height: 44px; padding: 0; }
+.ew-knoepfe { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.ew-knoepfe button { min-height: 48px; margin: 0; white-space: nowrap; }
+.ew-knoepfe .text-knopf { grid-column: 1 / -1; min-height: 44px; }
+.ew-zu .ew-knoepfe { grid-template-columns: auto; justify-content: start; }
+.ew-zu .ew-knoepfe .text-knopf { padding: 0; }
+.ew-stand { color: var(--accent-text); font-weight: 700; }
+/* Alle vier Mahlzeiten auf einen Blick. In einer Zeile neben der Uhrzeit lag Abendessen ausserhalb. */
+.me-blatt .me-kopf { flex-wrap: wrap; }
+.me-blatt .me-kopf #meArten { flex: 1 1 100%; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; overflow: visible; }
+.me-blatt .me-kopf #meArten button { min-height: 44px; padding: 0 6px; margin: 0; width: auto; white-space: nowrap; }
+.me-blatt .me-kopf #meZeit { min-height: 44px; }
+/* Auf hellem Grund ist Logoblau als Schrift nicht lesbar. */
+.toast-aktion { color: var(--accent-text); min-height: 44px; }

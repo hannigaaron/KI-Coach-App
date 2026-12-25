@@ -13,6 +13,7 @@
  */
 
 import type { MahlzeitArt } from "./verteilung.js";
+import { artVon } from "./mahlzeitart.js";
 
 export type Makro = "kcal" | "proteinG" | "fatG" | "carbsG";
 
@@ -28,6 +29,8 @@ export interface HerkunftPosten {
 export interface HerkunftMahlzeit {
   id?: string;
   at?: string;
+  /** Die gewählte Mahlzeit. Ohne sie gilt die Uhrzeit. */
+  art?: unknown;
   text?: string;
   entries: HerkunftPosten[];
 }
@@ -103,7 +106,7 @@ export function makroHerkunft(mahlzeiten: HerkunftMahlzeit[], makro: Makro, maxL
       return {
         id: m.id,
         at: String(m.at || ""),
-        art: artZurUhrzeit(m.at),
+        art: artVon(m),
         titel: posten.length ? posten.join(", ") : String(m.text || "Mahlzeit"),
         ...summe,
         anteil: anteil(summe[makro]),

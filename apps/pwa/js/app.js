@@ -17,7 +17,8 @@ import { INTENSITAETEN, verbrauchSchaetzen,
   spanneKurz,
   restText,
   makroHerkunft,
-  artZurUhrzeit,
+  artVon,
+  zeitZurArt,
   MAX_EIGENE,
   erinnerungZeile,
   istEinmalig,
@@ -66,7 +67,9 @@ import {
   signalTage,
   phaseFuerSignale,
   laufendesTrainingAnmelden,
+  vorschlagBestaetigen,
 } from "./assistant.js";
+import { ART_WORT, entwurfAendern, entwurfArt, entwurfKarteHtml, entwurfNach, entwurfSammler, entwurfTrotzdem, entwurfVerwerfen, offeneEntwuerfe } from "./entwurf.js";
 import { zyklusAnsicht, zyklusSichtbar } from "./zyklus-ui.js";
 import { entwurfMitUhr, uhrAufgaben, uhrEreignisseAnwenden, uhrMeldung, uhrPaket, uhrTermine } from "./uhr.js";
 import { brain } from "./brain.js";
@@ -374,6 +377,9 @@ function renderTranscript() {
   const letzterRueckblick = chat.slice(-40).map((m) => m.role !== "user" && /Dein (Wochenrückblick|Zwischenstand zur Wochenmitte)/.test(m.text || "")).lastIndexOf(true);
   const kopfDa = Boolean(kopfLetzter());
   const letzterKopf = kopfDa ? chat.slice(-40).map((m) => m.role !== "user" && (m.ausgeführt || []).some((a) => /Kopf geleert|Aufgaben angelegt/.test(a))).lastIndexOf(true) : -1;
+  // Dieselbe Karte steht nur unter der jüngsten Antwort, die sie nennt. Zweimal
+  // zu sehen hiesse, zweimal bestätigen zu können.
+  const karteBei = new Map(chat.slice(-40).flatMap((m, i) => (m.entwuerfe || []).map((id) => [id, i])));
   let sortierung = "";
   if (letzteSortierung >= 0) {
     try { sortierung = (() => { const bb = tagesbriefingFuer("morgen"); return sortiertHtml(bb.reihenfolge, { schluessel: "chat", mitHaken: false, hinweis: bb.musterHinweis }); })(); } catch (e) { console.error(e); }
@@ -382,7 +388,7 @@ function renderTranscript() {
     .slice(-40)
     .map((m, idx) => {
       // Die Karte sagt schon, dass die Mahlzeit eingetragen ist.
-      const getan = (m.ausgeführt || []).filter((a) => !(m.essen && a === "Mahlzeit eingetragen") && !(sortierung && idx === letzteSortierung && a === "Tag sortiert"));
+      const getan = (m.ausgeführt || []).filter((a) => !((m.essen || m.entwuerfe) && a === "Mahlzeit eingetragen") && !(sortierung && idx === letzteSortierung && a === "Tag sortiert"));
       const done = getan.length ? `<span class="msg-done">${escapeHtml(getan.join(" und "))}</span>` : "";
       const bilder = m.bilder?.length
         ? `<div class="msg-bilder">${m.bilder.map((b) => `<img src="${b}" alt="Mitgeschicktes Bild">`).join("")}</div>`
@@ -418,12 +424,13 @@ function renderTranscript() {
       // Entscheidungen als Knöpfe, nur unter der letzten Nachricht: eine
       // ältere Frage ist beantwortet oder überholt.
       const letzte = idx === Math.min(chat.length, 40) - 1;
-      const opt = letzte ? (m.optionen?.length ? m.optionen : m.uebungenFrage ? [] : optionenAus(m.text).optionen) : [];
+      const karten = (m.entwuerfe || []).filter((id) => karteBei.get(id) === idx).map(entwurfKarteHtml).join("");
+      const opt = letzte && !m.entwuerfe?.length ? (m.optionen?.length ? m.optionen : m.uebungenFrage ? [] : optionenAus(m.text).optionen) : [];
       const optionen = opt.length
         ? `<div class="msg-aktionen msg-optionen">${opt.map((o, i) => `<button type="button" class="${i === 0 ? "primary" : "ghost"}" data-option="${escapeHtml(o.text)}">${escapeHtml(o.label)}</button>`).join("")}</div>`
         : "";
       return `<div class="msg assistant">${markeSvg()}` +
-        `<div class="msg-text">${bilder}${dateien}${m.essen ? m.essen.map(essenskarteHtml).join("") + chatHtml(m.essen.reduce(textOhneKarte, m.text)) : chatHtml(sortierung && idx === letzteSortierung ? ohneTagesliste(m.text) : m.text)}${m.trainingskarte ? trainingskarteHtml(m.trainingskarte) : ""}${done}${idx === letzteSortierung ? sortierung : ""}${optionen}${knopf}</div></div>`;
+        `<div class="msg-text">${bilder}${dateien}${m.essen ? m.essen.map(essenskarteHtml).join("") + chatHtml(m.essen.reduce(textOhneKarte, m.text)) : chatHtml(sortierung && idx === letzteSortierung ? ohneTagesliste(m.text) : karten ? m.text.replace(/\s*Soll ich (das|das Essen) so eintragen\?$/, "") : m.text)}${karten}${m.trainingskarte ? trainingskarteHtml(m.trainingskarte) : ""}${done}${idx === letzteSortierung ? sortierung : ""}${optionen}${knopf}</div></div>`;
     })
     .join("");
   sortiertGezeigt(el);
@@ -477,6 +484,8 @@ function appendPending(text) {
 
 async function send(text, { vonUhr = false } = {}) {
   const nachricht = text.trim();
+  // Die Meldung von eben läge sonst über den Knöpfen der nächsten Karte.
+  $("toast").hidden = true;
 
   // Die Antwort auf die Energiefrage aus der Benachrichtigung. Eine blosse
   // Zahl von 1 bis 10 wird hier gerechnet und geht nicht an das Modell: die
@@ -619,7 +628,7 @@ async function send(text, { vonUhr = false } = {}) {
       orb.setState("speaking");
       setStatus("spricht");
       const stimmEinst = store.getSettings();
-      speak(reply.text, {
+      speak(reply.sprich || reply.text, {
         enabled: options.speak,
         stimme: stimmEinst.stimme,
         tempo: stimmEinst.sprechtempo,
@@ -2223,9 +2232,9 @@ function renderMeals(targetId, tag = day) {
         const items = meal.source === "health" ? meal.text : meal.entries.map((e) => `${e.quantity} ${e.name}`).join(", ");
         // Antippbar, weil Korrigieren der häufigste Handgriff beim Tracken
         // ist. Ohne Hinweis darauf findet ihn niemand.
-        return `<li data-meal="${meal.id}" class="tippbar mahlzeit-karte" style="--c:${ART_TON[artZurUhrzeit(meal.at)] || "var(--muted)"}"><div class="li-main">` +
+        return `<li data-meal="${meal.id}" class="tippbar mahlzeit-karte" style="--c:${ART_TON[artVon(meal)] || "var(--muted)"}"><div class="li-main">` +
           `<div class="li-title">${escapeHtml(items || meal.text)}</div>` +
-          `<div class="li-sub">${meal.at} Uhr, ${protein} g Protein` +
+          `<div class="li-sub">${ART_WORT[artVon(meal)] ? `${ART_WORT[artVon(meal)]}, ` : ""}${meal.at} Uhr, ${protein} g Protein` +
           (meal.feeling ? `, danach ${escapeHtml(meal.feeling)}` : "") +
           (meal.source === "offline" ? ", Tabellenwert" : "") +
           (meal.source === "health" && meal.text !== `Mahlzeit aus ${meal.quelle}` ? `, aus ${escapeHtml(meal.quelle || "Apple Health")}` : "") +
@@ -2372,6 +2381,9 @@ function renderVerlauf() {
   $("evTagHinweis").textContent = evTag !== heute && tagStand(t) === "unvollstaendig"
     ? "Unvollständig, zählt nicht in den Wochenschnitt."
     : "";
+  // Vorschläge, die im Gespräch noch auf ein Ja warten. Ein neues Gespräch
+  // fängt leer an, und ohne diesen Platz wäre das Essen von vorhin still weg.
+  $("evOffen").innerHTML = offeneEntwuerfe().filter((e) => evTag === heute || e.tag === evTag).map((e) => entwurfKarteHtml(e.id)).join("");
   renderMeals("mealList2", evTag);
   $("evNachtragen").hidden = evTag === heute;
 
@@ -4232,6 +4244,64 @@ $("kalZiel").addEventListener("change", (ev) => {
   toast(`daevo trägt ab jetzt in ${ev.target.selectedOptions[0]?.textContent || "diesen Kalender"} ein.`);
 });
 
+/* ---------- Die Karte "Soll ich das so eintragen?" ---------- */
+
+/** Zeichnet eine Karte überall neu, wo sie gerade steht, ohne den Verlauf zu verschieben. */
+function kartenNeu(id) {
+  for (const el of document.querySelectorAll(`[data-entwurf="${CSS.escape(id)}"]`)) {
+    if (el.closest("#spKarten, #evOffen")) continue;
+    el.outerHTML = entwurfKarteHtml(id);
+  }
+}
+
+function entwurfTat(id, was) {
+  const e = entwurfNach(id);
+  if (!e) return;
+  if (was === "eintragen") {
+    const r = vorschlagBestaetigen(id);
+    if (!r) return;
+    lastMealId = r.id;
+    spueren("erfolg");
+    if (!r.schon) toastAktion(["Eingetragen.", r.rest].filter(Boolean).join(" "), "Rückgängig", () => mahlzeitLoeschen(r.tag, r.id), 6000);
+  } else if (was === "verwerfen") entwurfVerwerfen(id);
+  else if (was === "trotzdem") {
+    const nurDoppelt = !e.entries.length;
+    entwurfTrotzdem(id);
+    if (nurDoppelt) { entwurfTat(id, "eintragen"); return; }
+  }
+  else if (was === "oeffnen") { mahlzeitOeffnen(e.mahlzeitId, e.tag); return; }
+  else if (was === "aendern") {
+    wahlEditorOeffnen({
+      tag: e.tag, art: e.art, um: zeitZurArt(e.art, e.at, e.tag === todayIso() ? nowTime() : undefined), posten: e.entries,
+      titel: "Vorschlag ändern", loeschText: "Verwerfen",
+      uebernehmen: (neu) => { if (neu) entwurfAendern(id, { ...neu, korrigiert: true }); else entwurfVerwerfen(id); entwurfZeigen(id); },
+    });
+    return;
+  }
+  entwurfZeigen(id);
+}
+
+function entwurfZeigen(id) {
+  kartenNeu(id);
+  if (!$("sprechBlatt").hidden) {
+    const vorher = spIds.length;
+    sprechKarten();
+    if (vorher && !spIds.length && (entwurfNach(id)?.stand === "eingetragen" || !$("spText").value.trim())) { $("spText").value = ""; sprechSchliessen(); }
+    else sprechKnoepfe();
+  }
+  refreshAll();
+}
+
+document.addEventListener("click", (ev) => {
+  const karte = ev.target.closest?.("[data-entwurf]");
+  if (!karte) return;
+  const id = karte.dataset.entwurf;
+  const art = ev.target.closest("[data-ew-art]");
+  if (art) { entwurfArt(id, art.dataset.ewArt); entwurfZeigen(id); return; }
+  const knopf = ev.target.closest("[data-ew]");
+  if (knopf) entwurfTat(id, knopf.dataset.ew);
+});
+
 $("transcript").addEventListener("click", (ev) => {
   // "Neue Übungen" geht als Satz an den Coach, damit es im Gespräch steht
   // und derselbe Weg rechnet wie beim Tippen.
@@ -4444,7 +4514,8 @@ $("fbAuswerten").addEventListener("click", async () => {
     }
 
     fotoSchritt(1);
-    const aktionen = buildActions({ onChange: refreshAll, anhaenge: [anhang] });
+    const sammler = entwurfSammler(hinweis);
+    const aktionen = buildActions({ onChange: refreshAll, anhaenge: [anhang], entwurf: sammler });
     const uhrzeit = /^\d{2}:\d{2}$/.test($("fbUhrzeit").value) ? $("fbUhrzeit").value : undefined;
     const text = await aktionen.fotoAlsMahlzeit({ ...(hinweis ? { hinweis } : {}), tag: fotoTag, uhrzeit });
 
@@ -4453,7 +4524,9 @@ $("fbAuswerten").addEventListener("click", async () => {
     // die Zählung nicht bei 2 von 3 stehen bleibt.
     fotoSchritt(2);
     fotoBlattSchliessen();
-    zeigeFeedback("mealFeedback", text);
+    // Ein Foto ist eine Schätzung. Die Karte fragt, bevor sie im Tag steht.
+    if (sammler.ids.length) { $("spText").value = ""; sprechOeffnen(); sprechKarten(sammler.ids); }
+    else zeigeFeedback("mealFeedback", text);
     renderVerlauf();
     refreshAll();
   } catch (error) {
@@ -4848,11 +4921,25 @@ function sprechKnoepfe() {
   $("spDiktat").textContent = hoert ? "Fertig" : text ? "Weiter diktieren" : "Diktieren";
   $("spDiktat").className = text && !hoert ? "ghost" : "primary";
   $("spSenden").hidden = hoert || !text;
-  $("spSenden").textContent = spSendet ? "Rechne" : "Eintragen";
+  $("spSenden").textContent = spSendet ? "Rechne" : "Weiter";
   $("spDiktat").disabled = $("spSenden").disabled = $("spText").disabled = spSendet;
 }
 
+/** Zeigt die Vorschläge im Blatt statt des Textfelds. Ohne offene Vorschläge steht wieder das Feld da. */
+let spIds = [];
+function sprechKarten(ids = spIds) {
+  spIds = ids.filter((id) => entwurfNach(id)?.stand === "offen");
+  const da = spIds.length > 0;
+  $("spKarten").innerHTML = spIds.map(entwurfKarteHtml).join("");
+  $("spKarten").hidden = !da;
+  $("spFeld").hidden = da;
+  $("spKnoepfe").hidden = da;
+  $("spStand").hidden = da;
+  $("spTitel").textContent = da ? "Dein Essen" : "Was hast du gegessen?";
+}
+
 function sprechOeffnen() {
+  sprechKarten([]);
   $("spStand").textContent = "";
   $("sprechBlatt").hidden = false;
   document.body.classList.add("blatt-offen");
@@ -4881,27 +4968,12 @@ $("spSenden").addEventListener("click", async () => {
   $("spStand").textContent = "Ich rechne das gerade durch.";
   sprechKnoepfe();
   try {
-    // Nach Mitternacht geht Essen noch in den Vortag, `day` wäre dann leer.
-    const tag = essensTag();
-    const davor = store.getDay(tag).meals.length;
-    const antwort = await buildActions({ onChange: refreshAll }).mahlzeitErfassen(text);
-    const meals = store.getDay(tag).meals;
-    if (meals.length > davor) {
-      const id = lastMealId = meals[meals.length - 1].id;
-      $("spText").value = "";
-      $("spStand").textContent = "";
-      sprechSchliessen();
-      $("mealFeedback").hidden = false;
-      $("mealFeedback").className = "feedback ok";
-      $("mealFeedback").textContent = antwort;
-      // Die Mengen sind eine Schätzung. Ein Tipp öffnet die Mahlzeit, dort
-      // lässt sich jede ändern.
-      setTimeout(() => toastAktion("Eingetragen. Mengen prüfen?", "Ändern", () => mahlzeitOeffnen(id, tag), 8000), 50);
-    } else {
-      // Nichts eingetragen: das Blatt bleibt offen, der Text auch.
-      $("spStand").textContent = antwort;
-    }
-    refreshAll();
+    const sammler = entwurfSammler(text);
+    const antwort = await buildActions({ onChange: refreshAll, entwurf: sammler }).mahlzeitErfassen(text);
+    // Nichts erkannt: das Blatt bleibt offen, der Text auch. Sonst kommt die
+    // Karte, und erst ein Tipp auf Eintragen schreibt etwas in den Tag.
+    $("spStand").textContent = sammler.ids.length ? "" : antwort;
+    sprechKarten(sammler.ids);
   } catch (error) {
     $("spStand").classList.add("fehler");
     $("spStand").textContent = `Das hat nicht geklappt: ${error.message}`;
@@ -6894,7 +6966,8 @@ function mahlzeitOeffnen(id, tag = day) {
   meNeu = false;
   // Tiefe Kopie, damit Abbrechen wirklich abbricht.
   mePosten = (mahlzeit.entries || []).map((e) => einheitenAnwenden(store.getSettings(), { ...e }));
-  meArt = mahlzeit.art || "";
+  // Die vermutete Mahlzeit ist vorgewählt, ein Tipp ändert sie.
+  meArt = artVon(mahlzeit) || "";
   $("meZeit").value = mahlzeit.at || nowTime();
   $("meSuche").value = "";
   $("meTreffer").hidden = true;
@@ -6926,7 +6999,8 @@ function mahlzeitSchliessen() {
   if (wahl) setTimeout(() => wahl.fertig?.(wahl.gespeichert), 0);
   meNeu = false;
   $("mahlzeitEditor").hidden = true;
-  document.body.classList.remove("blatt-offen");
+  // Über dem Sprechblatt geöffnet: das Blatt darunter bleibt offen.
+  if ($("sprechBlatt").hidden) document.body.classList.remove("blatt-offen");
   meScanStoppen();
   meMahlzeit = null;
   mePosten = [];
@@ -6966,8 +7040,8 @@ function mahlzeitLoeschen(tag, id) {
   });
 }
 
-function wahlEditorOeffnen({ tag, art, um, posten = [], titel, fokus, fertig }) {
-  meWahl = { tag, art, fertig, gespeichert: false };
+function wahlEditorOeffnen({ tag, art, um, posten = [], titel, fokus, fertig, uebernehmen, loeschText }) {
+  meWahl = { tag, art, fertig, uebernehmen, gespeichert: false };
   meTag = tag;
   meMahlzeit = { id: "wahl", at: um || "12:00", entries: [] };
   meNeu = false;
@@ -6981,7 +7055,7 @@ function wahlEditorOeffnen({ tag, art, um, posten = [], titel, fokus, fertig }) 
   $("meRezeptForm").hidden = true;
   $("meRezeptHinweis").textContent = "";
   $("meTitel").textContent = titel || "Mahlzeit ändern";
-  $("meLoeschen").textContent = "Wieder den Vorschlag nehmen";
+  $("meLoeschen").textContent = loeschText || "Wieder den Vorschlag nehmen";
   meArtenZeichnen();
   mePostenZeichnen();
   meBibliothekZeichnen();
@@ -7194,7 +7268,8 @@ function meArtenZeichnen() {
 
 function mePostenZeichnen() {
   const liste = $("mePosten");
-  $("meAktionen").hidden = mePosten.length === 0;
+  // Ein Vorschlag steht noch nicht im Tag, Kopieren und Teilen kommen danach.
+  $("meAktionen").hidden = mePosten.length === 0 || Boolean(meWahl?.uebernehmen);
   if (mePosten.length === 0) {
     // Zwei Lagen, zwei Sätze. Eine frisch angelegte Mahlzeit war nie voll,
     // und "kein Posten mehr drin" liest sich dort wie ein Fehler.
@@ -7743,6 +7818,9 @@ $("meArten").addEventListener("click", (event) => {
   if (!knopf) return;
   // Nochmal auf dieselbe Art tippen hebt die Zuordnung auf.
   meArt = meArt === knopf.dataset.art ? "" : knopf.dataset.art;
+  // Ein Mittagessen um 20:11 gibt es nicht. Die Uhrzeit geht sichtbar mit und
+  // lässt sich danach noch ändern.
+  if (meArt) $("meZeit").value = zeitZurArt(meArt, $("meZeit").value || nowTime(), meTag === todayIso() ? nowTime() : undefined);
   meArtenZeichnen();
 });
 
@@ -7946,6 +8024,12 @@ $("meTeilen").addEventListener("click", async () => {
 
 $("meLoeschen").addEventListener("click", () => {
   if (!meMahlzeit) return;
+  if (meWahl?.uebernehmen) {
+    meWahl.uebernehmen(null);
+    meWahl.gespeichert = true;
+    mahlzeitSchliessen();
+    return;
+  }
   if (meWahl) {
     essenWahlSetzen(meWahl.tag, meWahl.art, null);
     meWahl.gespeichert = true;
@@ -7963,6 +8047,12 @@ $("meLoeschen").addEventListener("click", () => {
 
 $("meSpeichern").addEventListener("click", () => {
   if (!meMahlzeit) return;
+  if (meWahl?.uebernehmen) {
+    meWahl.uebernehmen(mePosten.length ? { entries: mePosten, at: $("meZeit").value, art: meArt || meWahl.art } : null);
+    meWahl.gespeichert = true;
+    mahlzeitSchliessen();
+    return;
+  }
   if (meWahl) {
     // Leer heisst: wieder der Vorschlag.
     essenWahlSetzen(meWahl.tag, meWahl.art, mePosten.length
@@ -9947,7 +10037,7 @@ globalThis.daevoUhrFrage = async (id, text) => {
     const vorher = store.getChat().length;
     await send(String(text || ""), { vonUhr: true });
     const neu = store.getChat().slice(vorher).filter((m) => m.role === "assistant").pop();
-    await antworten(neu?.text ? { antwort: neu.text } : { fehler: "leer" });
+    await antworten(neu?.text ? { antwort: neu.sprich || neu.text } : { fehler: "leer" });
   } catch (e) {
     await antworten({ fehler: String(e?.message || e) });
   }

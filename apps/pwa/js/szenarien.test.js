@@ -19,7 +19,9 @@ class Speicher {
 globalThis.localStorage = new Speicher();
 globalThis.fetch = async () => { throw new TypeError("kein Netz"); };
 const { store } = await import("./storage.js");
-const A = await import("./assistant.js");
+const echt = await import("./assistant.js");
+/** Wie echt, nur bestätigt es jeden Vorschlag sofort, wie ein Tipp auf Eintragen. */
+const A = { ...echt, ask: async (s, o) => { const r = await echt.ask(s, o); for (const id of r.entwuerfe || []) echt.vorschlagEintragen(id); return r; } };
 const { ausTerminHeraus } = await import("./mitteilungen.js");
 const { terminGedaechtnisLeeren } = await import("./termin-sprache.js");
 
@@ -37,7 +39,7 @@ async function sag(gespraech) {
   frisch();
   let r;
   for (const satz of gespraech.split(" >> ")) r = await A.ask(satz);
-  return r.text;
+  return r.sprich || r.text;
 }
 
 const ZAHN = "Trag morgen um 15 Uhr Zahnarzt ein";
@@ -135,7 +137,7 @@ const SZENARIEN = {
     ["Jeden Montag um 18 Uhr Volleyball", /Montag 18:00 Mannschaftssport/],
   ],
   Gemischt: [
-    ["Hab 3 Eier gegessen und morgen um 15 Uhr Zahnarzt", /174 g Ei[\s\S]*Termin steht: Zahnarzt, morgen/],
+    ["Hab 3 Eier gegessen und morgen um 15 Uhr Zahnarzt", /Termin steht: Zahnarzt, morgen[\s\S]*Soll ich das Essen so eintragen/],
     ["Morgen um 10 Kunde Müller und ich muss noch das Angebot schreiben", /Kunde Müller, morgen, 10:00[\s\S]*Liste: Angebot schreiben/],
     ["500 ml Wasser getrunken und 45 Minuten Gym und ich muss noch einkaufen", /500 ml[\s\S]*Kraft, 45[\s\S]*Einkaufen/],
     ["Morgen 14 Uhr Push und um 18 Uhr Essen mit Max", /Donnerstag, 15\. Oktober um 14:00 steht: Brust[\s\S]*Essen mit Max, morgen, 18:00/],

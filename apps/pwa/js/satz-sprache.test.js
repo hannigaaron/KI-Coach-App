@@ -16,7 +16,9 @@ globalThis.localStorage = new Speicher();
 globalThis.fetch = async () => { throw new TypeError("kein Netz im Test"); };
 
 const { store, todayIso } = await import("./storage.js");
-const A = await import("./assistant.js");
+const echt = await import("./assistant.js");
+/** Wie echt, nur bestätigt es jeden Vorschlag sofort, wie ein Tipp auf Eintragen. */
+const A = { ...echt, ask: async (s, o) => { const r = await echt.ask(s, o); for (const id of r.entwuerfe || []) echt.vorschlagEintragen(id); return r; } };
 const { entwurfNeu } = await import("./training.js");
 const { STANDARD_WUNSCH, einheitHtml, verlaufHtml } = await import("./plaene.js");
 
@@ -133,7 +135,8 @@ test("was kein eigener Satz ist, bleibt draußen", async () => {
 test("Essen und Sätze in einer Nachricht", async () => {
   frisch();
   const t = await sag("200 g Reis gegessen, 3x8 Bankdrücken mit 80 kg und danach 500 ml Wasser getrunken");
-  assert.match(t, /200 g Reis[\s\S]*Bankdrücken: 3 x 8, 80 kg[\s\S]*500 ml/);
+  assert.match(t, /Bankdrücken: 3 x 8, 80 kg[\s\S]*500 ml[\s\S]*Soll ich das Essen so eintragen\?$/);
+  assert.deepEqual(store.getDay(todayIso()).meals.flatMap((m) => m.entries.map((e) => `${e.quantity} ${e.name}`)), ["200 g Reis"]);
   assert.equal(store.getDay(todayIso()).waterMl, 500);
 });
 

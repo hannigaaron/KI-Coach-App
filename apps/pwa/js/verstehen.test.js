@@ -24,7 +24,10 @@ globalThis.localStorage = new SpeicherAttrappe();
 globalThis.fetch = async () => { throw new TypeError("fetch failed"); };
 
 const { store } = await import("./storage.js");
-const { ask, aufgabeAnlegen } = await import("./assistant.js");
+const { ask: fragen, aufgabeAnlegen, vorschlagEintragen } = await import("./assistant.js");
+/** Fragt und bestätigt jeden Vorschlag, wie ein Tipp auf Eintragen. */
+const ask = async (s) => { const r = await fragen(s); if (bestaetigen) for (const id of r.entwuerfe || []) vorschlagEintragen(id); return r; };
+let bestaetigen = true;
 
 const HEUTE = "2026-10-14";
 const GESTERN = "2026-10-13";
@@ -195,7 +198,7 @@ test("jedes Anliegen in einem Satz kommt an", async () => {
   assert.deepEqual([sport(), essen(), wasser()], [["strength 60"], ["300 g Skyr"], 500]);
   const r = await sag("ich hab 2 Eier gegessen, was fehlt mir noch an Protein");
   assert.deepEqual(essen(), ["116 g Ei"]);
-  assert.match(r.text, /Protein 15 von/);
+  assert.match(r.text, /Protein 0 von 139 g[\s\S]*Karte ist noch nicht mitgerechnet/);
   await sag("200 g Reis gegessen und erinnere mich um 20 Uhr ans Dehnen");
   assert.deepEqual([essen(), store.getSettings().eigeneErinnerungen.length], [["200 g Reis"], 1]);
   await sag("heute früh 3 Eier, mittags Reis mit Hähnchen");
