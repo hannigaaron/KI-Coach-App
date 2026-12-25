@@ -23,7 +23,7 @@ const orte = { orbs: [], block: null };
     const ctx = await b.newContext({ viewport: { width: 390, height: hoehe }, deviceScaleFactor: 3, serviceWorkers: "block", colorScheme: "dark", hasTouch: true, isMobile: true, timezoneId: "Europe/Berlin", locale: "de-DE" });
     await ctx.route((u) => !u.href.startsWith("http://localhost"), (r) => r.abort());
     const p = await ctx.newPage();
-    await p.clock.install({ time: new Date(`2026-12-22T${uhr}:00+01:00`) });
+    await p.clock.install({ time: new Date(`${process.env.DATUM || "2026-12-22"}T${uhr}:00+01:00`) });
     await p.goto(basis); await p.clock.runFor(3500);
     const klick = (muster) => p.evaluate((m) => { const alle = [...document.querySelectorAll("button")].filter((x) => new RegExp(m).test(x.textContent)); (alle.find((x) => x.offsetParent) ?? alle[0])?.click(); }, muster);
     await klick("Einführung beenden"); await p.clock.runFor(500);
@@ -35,7 +35,7 @@ const orte = { orbs: [], block: null };
       geh: async (v, t = 2500) => {
         // Unter Last ging der erste Klick manchmal verloren, und das Bild zeigte die falsche Seite
         const offen = () => p.evaluate((v) => { const r = document.querySelector(`[data-view="${v}"]`)?.getBoundingClientRect(); return Boolean(r && r.height > 0); }, v);
-        for (let i = 0; i < 5; i++) { await p.evaluate((v) => document.querySelector(`[data-go="${v}"]`).click(), v); await p.clock.runFor(t); if (await offen()) return; }
+        for (let i = 0; i < 5; i++) { await p.evaluate((v) => { let k = document.querySelector(`[data-go="${v}"]`); if (!k) { k = document.createElement("button"); k.dataset.go = v; k.hidden = true; document.body.append(k); } k.click(); }, v); await p.clock.runFor(t); if (await offen()) return; }
         throw new Error(`Seite ${v} ging nicht auf`);
       },
     };
@@ -109,7 +109,7 @@ const orte = { orbs: [], block: null };
   };
   const lang = async () => {
     const { bild, geh } = await neu("12:20", 1400);
-    for (const v of ["rezepte", "uebungen", "standards", "checkin"]) { await geh(v, 3500); await bild(`lang-${v}`); }
+    for (const v of ["rezepte", "uebungen", "checkin"]) { await geh(v, 3500); await bild(`lang-${v}`); }
   };
   const morgens = async () => {
     const { p, klick, bild, geh } = await neu("06:40");
@@ -166,6 +166,26 @@ const orte = { orbs: [], block: null };
       console.log(await p.textContent("#rzRest"), "|", await p.textContent("#rzKarte h2")); await ruhe(p, 1200); await bild("neu-rezepte");
     })(),
   ]);
+
+  // Runde 4: der Chat versteht Termine, Aufgaben und Fragen, dazu der Feiertag. Jeder Name ist ein Gespräch.
+  const GESPRAECHE = {
+    termin: ["-Trag Sonntag um 10 Uhr Friseur ein", "Morgen um 17 Uhr Zahnarzt"], aufgaben: ["Ich muss heute noch einkaufen, die Wäsche machen und Mama anrufen"],
+    frei: ["Trag morgen um 15 Uhr Zahnarzt ein", "Bin ich morgen um 15:30 frei?"], kaffee: ["Bis wann darf ich heute noch Kaffee trinken?"], schlaf: ["-Trag Sonntag um 10 Uhr Friseur ein", "Trag heute 20 bis 22:30 Uhr Volleyball ein", "Wann soll ich heute ins Bett?"],
+    schulter: ["Meine Schulter zwickt, was soll ich trainieren?"], kreatin: ["Ist Kreatin sinnvoll?", "Woher weißt du das?"], gemischt: ["3 Eier gegessen, 60 Minuten trainiert und ich muss noch einkaufen"],
+    eiweiss: ["Wie viel Protein pro Mahlzeit?"], bauch: ["Wie nehme ich am Bauch ab?"],
+  };
+  const runde4 = () => Promise.all([...Object.entries(GESPRAECHE).map(async ([n, saetze]) => {
+    const { p, klick, bild } = await neu("12:20", 844);
+    // Ein Satz mit Minus davor ist nur Vorlauf und steht nicht im Bild
+    for (const [k, roh] of saetze.entries()) { const f = roh.replace(/^-/, ""); if (k && saetze[k - 1][0] === "-") await p.evaluate(() => document.querySelectorAll("#transcript > *").forEach((e) => { e.dataset.vor = "1"; }));
+      await p.fill("#chatInput", f); await p.press("#chatInput", "Enter"); await p.clock.runFor(500); await klick("Ohne KI weiter"); for (let i = 0; i < 4; i++) { await p.clock.runFor(1500); await p.waitForTimeout(80); } }
+    if (saetze[0][0] === "-") await p.addStyleTag({ content: "#transcript > *:nth-child(-n+2){display:none!important}" });
+    await p.waitForTimeout(100); await bild(`chat-${n}`);
+    console.log(n, "|", (await p.evaluate(() => [...document.querySelectorAll("#transcript > *")].map((e) => e.innerText).join(" >> "))).replace(/\s+/g, " ").slice(0, 420));
+  })]);
+  // DATUM=2026-12-25 node tools/spot/aufnehmen.cjs feiertag
+  if (process.argv[2] === "feiertag") { const { bild, geh, p } = await neu("10:35", 844); await geh("tag"); await p.waitForTimeout(1500); await bild("feiertag"); await b.close(); server.close(); return; }
+  if (process.argv[2] === "runde4") { await runde4(); await b.close(); server.close(); return; }
 
   // Ein Name hinter dem Befehl nimmt nur diesen Teil neu auf
   if (process.argv[2] === "runde3") { await runde3(); await b.close(); server.close(); return; }

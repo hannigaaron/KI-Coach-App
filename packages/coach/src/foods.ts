@@ -200,7 +200,7 @@ export const FOODS: FoodRef[] = [
   // Zusammengesetzt aus BLS 4.0: 50 g B271000, 10 g Q611000. Mengen sind eine Annahme der App
   { key: "butterbrot", label: "Butterbrot", aliases: ["butterbrot", "butterbrote", "stulle"], per100: { kcal: 306, proteinG: 6.3, fatG: 14.5, carbsG: 35.1 }, pieceG: 60 },
   // Zusammengesetzt aus BLS 4.0: 55 g B511000, 100 g Y026022. Mengen sind eine Annahme der App
-  { key: "leberkaesebroetchen", label: "Leberkäsebrötchen", aliases: ["leberkäsebrötchen", "leberkässemmel", "leberkäswecken", "fleischkäsebrötchen"], per100: { kcal: 311, proteinG: 11.7, fatG: 20.5, carbsG: 19.3 }, pieceG: 155 },
+  { key: "leberkaesebroetchen", label: "Leberkäsebrötchen", aliases: ["leberkäsebrötchen", "leberkäsbrötchen", "lkw mit senf", "leberkässemmel", "leberkäswecken", "fleischkäsebrötchen"], per100: { kcal: 311, proteinG: 11.7, fatG: 20.5, carbsG: 19.3 }, pieceG: 155 },
   // Alltagsessen, Süsses, Obst, Gemüse und Getränke, die im Betrieb fehlten:
   // "Waffel" fand im November 2026 nichts, ebenso Pfannkuchen, Maultaschen und
   // Spätzle. Die Werte sind gerundete Richtwerte aus gängigen Nährwerttabellen

@@ -77,10 +77,10 @@ test("Eintragen: feste Uhrzeit nur wenn frei, sonst Vorschlag", async () => {
   assert.equal(aufrufe.find((a) => a.methode === "anlegen").daten.von, morgen("07:30"));
 });
 
-test("im Browser wird nur vorgeschlagen", async () => {
+test("im Browser steht das Training in daevo selbst", async () => {
   lage([], { nativ: false });
   const text = await kalenderTermin({ aktion: "eintragen", titel: "Training" });
-  assert.match(text, /^Noch nicht gespeichert\. Frei wäre .*iPhone App/);
+  assert.match(text, /^Eingetragen: Training, /);
 });
 
 test("Kunde auf Freitag 14 Uhr: die Bitte ist das Ja, das Training dort wandert mit, ein Satz nimmt beides zurück", async () => {

@@ -221,6 +221,12 @@ public class KalenderPlugin: CAPPlugin, CAPBridgedPlugin {
         e.title = titel
         e.startDate = Date(timeIntervalSince1970: von / 1000)
         e.endDate = Date(timeIntervalSince1970: bis / 1000)
+        // Ganze Tage: EventKit zählt den Tag mit, in dem das Ende liegt.
+        // Mitternacht des Folgetags wäre ein Tag zu viel, deshalb eine Sekunde davor.
+        if call.getBool("ganztags") == true {
+            e.isAllDay = true
+            e.endDate = Date(timeIntervalSince1970: bis / 1000 - 1)
+        }
         e.notes = call.getString("notiz") ?? "Eingetragen von daevo."
         if let ort = call.getString("ort"), !ort.isEmpty { e.location = ort }
         e.url = KalenderPlugin.markierung

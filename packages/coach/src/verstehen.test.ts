@@ -73,7 +73,7 @@ test("eine Bitte um einen Termin geht mit Titel und Uhrzeit an den Kalender", as
   const aktionen = new Proxy({}, { get: (_z, n) => (n === "then" ? undefined : async (i: unknown) => { if (n === "standardAusSatz") return null; log.push([n, i]); return "ok"; }) }) as AgentActions;
   await runOffline("trag morgen um 15 Uhr einen Termin mit Lisa ein", aktionen);
   const [name, auftrag] = log[0] as [string, { titel: string; uhrzeit: string }];
-  assert.deepEqual([name, auftrag.titel, auftrag.uhrzeit], ["kalenderTermin", "Termin mit Lisa", "15:00"]);
+  assert.deepEqual([name, auftrag.titel, auftrag.uhrzeit], ["terminSprache", "Termin mit Lisa", "15:00"]);
 });
 
 test("gesprochene Mengen: Stückzahl, Nachsatz und Komma", () => {

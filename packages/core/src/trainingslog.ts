@@ -27,6 +27,8 @@ export interface SatzEintrag {
   menge?: number;
   /** Stufe, Tempo, Strecke oder Watt, wenn die erste Spalte nicht Kilo ist. */
   last?: number;
+  /** Im Chat gesagt, aber noch ohne Gewicht oder Wiederholungen. Steht hier etwas, ist `wdh` 0 und der Satz zählt nicht für die Kurve. */
+  offen?: { kg?: number; wdh?: number };
 }
 
 export interface LogEintrag {

@@ -293,7 +293,14 @@ export async function kalenderTermin(auftrag = {}, { jetzt = Date.now() } = {}) 
   }
 
   if (aktion === "vorschlagen") return `Frei wäre ${platzText(platz)}.${uebernommen} Soll ich es eintragen?`;
-  if (!kannSchreiben()) return `${NICHT_GESPEICHERT} Frei wäre ${platzText(platz)}. ${NUR_IPHONE}`;
+  // Ohne iPhone Kalender steht das Training in daevo selbst. Vorher hieß es
+  // hier "geht nur in der iPhone App", obwohl daevo eigene Termine führt.
+  if (!kannSchreiben()) {
+    const { terminAnlegen, terminAendern } = await import("./kalender-bearbeiten.js");
+    const eigen = alt && aktion === "verschieben" ? await terminAendern(alt, { von: platz.von, bis: platz.bis }) : await terminAnlegen({ titel, von: platz.von, bis: platz.bis });
+    if (!eigen.ok) return `${NICHT_GESPEICHERT} ${eigen.text}`;
+    return `${aktion === "verschieben" ? "Verschoben" : "Eingetragen"}: ${titel}, ${platzText(platz)}.`;
+  }
 
   if (alt && aktion === "verschieben") {
     const pruefung = darfVerschieben(alt, auftrag);

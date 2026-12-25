@@ -44,7 +44,7 @@ import { ruhephase,
 } from "./luecke.js";
 import { healthDateiLesen, healthSchreiben, kurzbefehlSchreiben, schreibBericht } from "./gesundheit.js";
 import {
-  ablaufFuer, ask, aufgabeAnlegenEingestuft, aufgabeLoeschen, aufgabeUmstufen, aufgabeVerschieben, aufgabenPlan,
+  ablaufFuer, ask, aufgabeAnlegenEingestuft, aufgabeLoeschen, aufgabeUmstufen, aufgabeVerschieben, aufgabenPlan, feiertagVerschieben,
   balanceFuer, balanceRat, briefing,
   buildActions, begruessung, dayNumbers, einkaufslisteText, ensureStandards, kalenderNotizAufraeumen, aufgabenAufraeumen,
   aktuelleLage, frischesGespraech, gegesseneArten, gespraechBegonnen, gespraecheMitInhalt, gespraechLoeschen, gespraechNachziehen,
@@ -64,6 +64,7 @@ import {
   verlaufTag, wochenschnittFuer, gemessenerVerbrauch,
   signalTage,
   phaseFuerSignale,
+  laufendesTrainingAnmelden,
 } from "./assistant.js";
 import { zyklusAnsicht, zyklusSichtbar } from "./zyklus-ui.js";
 import { entwurfMitUhr, uhrAufgaben, uhrEreignisseAnwenden, uhrMeldung, uhrPaket, uhrTermine } from "./uhr.js";
@@ -118,7 +119,7 @@ import { gruppieren, profilUnter, profilZeilen, uebersichtHtml } from "./profil-
 import { tageLeisteHtml, tagZeile, zeitleisteHtml } from "./kalender-zeitleiste.js";
 import { kalenderUiStarten } from "./kalender-ui.js";
 import { todoistOeffnen } from "./kalender-bearbeiten.js";
-import { bewegungStarten, menueWischen, wischenZumLoeschen, zahlenZaehlen, zeileRaus } from "./bewegung.js";
+import { bewegungStarten, menueWischen, zurueckWischen, wischenZumLoeschen, zahlenZaehlen, zeileRaus } from "./bewegung.js";
 import { einwilligungOffen, einwilligungSetzen, einwilligungText, kiErlaubt } from "./einwilligung.js";
 import { ABO_STUFEN, ABO_TAKTE, aboPreis, ersparnisProzent, aboAnlass, aboAnlassLeer, aboLeiste, aboLink, kontoLoeschen, kontoSicherstellen, kontoStand, kontoText, sperreFuer } from "./konto.js";
 
@@ -975,7 +976,7 @@ function showView(name) {
   $("menu").hidden = true;
   // Eine offene Detailseite samt Animation endet mit dem Verlassen der Ansicht.
   if (name !== "uebungen") uebungen?.schliessen();
-  if (name === "uebungen") uebungen?.modus(aufPlaene ? "plaene" : "uebungen");
+  if (name === "uebungen") { plaene.abgleichen(); uebungen?.modus(aufPlaene ? "plaene" : "uebungen"); }
   if (aufPlaene) setTimeout(blockVielleicht, 320);
   if (name === "heute") renderToday();
   if (name === "essen") { $("fridgeInput").value = store.getFridge().join(", "); renderVerlauf(); renderRestDesTages(); }
@@ -3932,6 +3933,24 @@ menueWischen({
   flaeche: $("assistant"), menue: $("menu"), schliessen: menuSchliessen,
   oeffnen: () => { document.activeElement?.blur?.(); menuOeffnen(); },
 });
+const sichtbar = (e) => e.getClientRects().length > 0;
+zurueckWischen({
+  start: $("assistant"),
+  // Liegt etwas darüber, ein Blatt oder das Menü, wischt niemand die Seite darunter weg.
+  seite: () => ($("menu").hidden ? [...document.querySelectorAll(".view:not([hidden])")].find((v) => v !== $("assistant")) ?? null : null),
+  knopf: (v) => [...v.querySelectorAll(".back, [data-back], [data-zurueck]")].find(sichtbar) ?? null,
+  verlaesst: (k) => k.matches("[data-back]") && !k.closest('[data-view="profil"]')?.dataset.pfOffen,
+});
+// In einer Gruppe des Menüs führt dieselbe Geste zurück auf dessen Startseite.
+{
+  let ab = null;
+  $("menu").addEventListener("touchstart", (e) => { const t = e.touches[0]; ab = e.touches.length === 1 && t.clientX <= 36 ? t : null; }, { passive: true });
+  $("menu").addEventListener("touchend", (e) => {
+    const t = e.changedTouches[0], k = [...$("menu").querySelectorAll("[data-menu-zurueck]")].find(sichtbar);
+    if (ab && k && t.clientX - ab.clientX > 60 && Math.abs(t.clientY - ab.clientY) < 50) k.click();
+    ab = null;
+  });
+}
 // Ausserhalb des Menüs führt `data-go` ebenso in eine Ansicht, etwa die
 // Schlafkarte auf Heute oder der Knopf zum Schlaf unter Bereitschaft.
 document.addEventListener("click", (event) => {
@@ -4034,6 +4053,7 @@ const training = trainingStarten({
   korrigiert: () => { plaene.verlaufNeu(); refreshAll(); },
   abschluss: (datum, einheit) => plaeneAbschluss(datum, einheit),
 });
+laufendesTrainingAnmelden((fuehren) => training.vonAussen(fuehren));
 const plaene = plaeneStarten({
   speicher: planSpeicher,
   // Krafttage und Dauer aus dem Profil. Wer den Fragebogen vor dem Plan
@@ -5142,16 +5162,36 @@ $("kalRing").addEventListener("click", (e) => {
 });
 $("kalRing").addEventListener("keydown", (e) => { if ((e.key === "Enter" || e.key === " ") && e.target.closest("[data-tr]")) { e.preventDefault(); e.target.closest("[data-tr]").dispatchEvent(new MouseEvent("click", { bubbles: true })); } });
 
+$("btnFeiertagRest").addEventListener("click", () => {
+  const r = feiertagVerschieben();
+  if (!r) return;
+  renderTag();
+  toastAktion(`${r.zahl} ${r.zahl === 1 ? "Aufgabe" : "Aufgaben"} auf freie Tage verteilt`, "Rückgängig", () => { r.zurueck(); renderTag(); });
+});
+$("btnFeiertagLassen").addEventListener("click", () => {
+  store.setSettings({ ...store.getSettings(), feiertagVoll: todayIso() });
+  renderTag();
+});
+
 function renderTag() {
   const plan = aufgabenPlan();
   try { tagesbandZeichnen(); } catch (e) { console.error(e); $("tagesband").hidden = true; }
   renderTodos();
 
-  fuelleAufgaben("aufgabenHeute", plan.heute, "Heute steht nichts mehr an.", { heute: true });
+  const frei = plan.feiertag;
+  $("feiertagKarte").hidden = !frei;
+  if (frei) {
+    $("feiertagName").textContent = `Feiertag: ${frei.name}`;
+    $("feiertagText").textContent = frei.text.replace(`Heute ist Feiertag: ${frei.name}. `, "");
+    $("btnFeiertagRest").hidden = !frei.schiebbar.length;
+    $("btnFeiertagLassen").hidden = !frei.plan.rest.length;
+  }
+  fuelleAufgaben("aufgabenHeute", plan.heute, frei ? "Heute muss nichts sein." : "Heute steht nichts mehr an.", { heute: true });
   const warten = [...plan.morgen, ...plan.spaeter];
   fuelleAufgaben("aufgabenMorgen", warten, "Nichts, was warten müsste.");
   const summe = plan.heute.reduce((n, a) => n + (Number(a.minuten) || 0), 0);
   $("aufgabenKopf").textContent = plan.heute.length ? `Aufgaben · ${plan.heute.length} offen, ${minutenKurz(summe)}` : "Aufgaben";
+  $("aufgabenMorgenKopf").textContent = frei ? "Kann warten" : "Kann bis morgen warten";
   $("aufgabenMorgenKopf").hidden = warten.length === 0;
   $("aufgabenMorgen").hidden = warten.length === 0;
   $("aufgabenGrund").textContent = plan.begruendung.join(" ");

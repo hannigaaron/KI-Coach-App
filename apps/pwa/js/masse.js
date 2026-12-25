@@ -74,6 +74,8 @@ const zahlKurz = (n) => String(Math.round(Number(n) * 10) / 10).replace(".", ","
 
 /** Ein Satz als kurzer Text, in den Massen seiner Übung. Für das letzte Mal, den Verlauf und den Abschluss. */
 export function satzText(s, masse = STANDARD_MASSE) {
+  // Aus dem Chat, bevor alle Zahlen gesagt sind. "0 Wdh" wäre gelogen.
+  if (s?.offen) return [s.offen.wdh ? `${s.offen.wdh} Wdh` : "", s.offen.kg !== undefined ? `${String(s.offen.kg).replace(".", ",")} kg` : "", "Zahlen offen"].filter(Boolean).join(" · ");
   const m = { last: masse?.last ?? "kg", menge: masse?.menge ?? "wdh" };
   const menge = m.menge === "wdh" ? s.wdh : s.menge;
   const mengeText = menge === null || menge === undefined || menge === "" ? ""

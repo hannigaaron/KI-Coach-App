@@ -468,8 +468,8 @@ export const AGENT_TOOLS: ToolDefinition[] = [
       "nicht ins Training, plan um'), wenn ein Training eingetragen werden soll, oder um eine Änderung " +
       "zurückzunehmen. Den freien Platz rechnet die App aus Kalender, Wachzeit und Luft um Termine, " +
       "nenn nie selbst eine Uhrzeit als frei. Termine, die daevo selbst eingetragen hat, verschiebt " +
-      "oder löscht die App ohne Rückfrage, frag dafür nie nach. aktion loeschen nimmt so einen Termin aus dem " +
-      "Kalender, fremde Termine löscht sie nie. Fremde Termine (Kunden, Familie, Meetings) nur mit bestaetigt true. " +
+      "oder löscht die App ohne Rückfrage, frag dafür nie nach. aktion loeschen nimmt einen Termin aus dem " +
+      "Kalender, einen fremden nur, wenn der Nutzer genau darum bittet (suche mit dem Namen, bestaetigt true). Fremde Termine (Kunden, Familie, Meetings) nur mit bestaetigt true. " +
       "Bittet der Nutzer selbst darum, einen bestimmten Termin zu verschieben ('verschieb den Termin mit " +
       "Kunde Müller auf Freitag 14 Uhr'), ist das sein Ja: bestaetigt true, zielTag und zielUhrzeit setzen, " +
       "nicht nachfragen. Liegt am Ziel ein Training, verlegt die App es selbst und sagt wohin. Nachfragen " +
@@ -494,6 +494,8 @@ export const AGENT_TOOLS: ToolDefinition[] = [
         minuten: { type: "number", description: "Dauer. Ohne Angabe die des alten Termins oder der Einheit im Profil." },
         zielTag: { type: "string", description: "JJJJ-MM-TT, wohin verschoben wird, wenn der Nutzer es nennt." },
         zielUhrzeit: { type: "string", description: "HH:MM, wohin verschoben wird, wenn der Nutzer es nennt." },
+        ganztaegig: { type: "boolean", description: "true für einen Eintrag über den ganzen Tag, etwa Urlaub, Messe oder Geburtstag. Dann tag und bei mehreren Tagen bisTag, keine Uhrzeit." },
+        bisTag: { type: "string", description: "JJJJ-MM-TT, der letzte Tag eines ganztägigen Eintrags." },
         bestaetigt: {
           type: "boolean",
           description: "true, wenn der Nutzer diesen fremden Termin selbst verschieben lassen will oder ja gesagt hat.",
@@ -786,6 +788,40 @@ export const AGENT_TOOLS: ToolDefinition[] = [
     },
   },
   {
+    name: "saetze_eintragen",
+    description:
+      "Schreibt gemachte Sätze mit Gewicht und Wiederholungen ins Trainingsprotokoll, dort lesen Kurve, Muskelkarte und " +
+      "Steigerung. Nehmen, sobald der Nutzer Übungen nennt, die er gemacht hat: \"Bankdrücken 3x8 80 kg\", \"nur Bankdrücken " +
+      "und Rudern aus dem Plan, dafür 2 Sätze Seitheben am Kabel\". plan nur: genau die genannten Übungen, der Rest gilt als " +
+      "ausgelassen. plan ganz: die ganze Einheit bis auf weggelassen. Der Plan selbst bleibt unverändert. Zahlen, die er nicht " +
+      "nennt, lässt du weg, die App fragt danach. Rate nie ein Gewicht. Das Training im Tag legt die App selbst an, " +
+      "training_eintragen rufst du dafür nicht zusätzlich auf.",
+    input_schema: {
+      type: "object",
+      properties: {
+        uebungen: {
+          type: "array",
+          items: {
+            type: "object",
+            properties: {
+              name: { type: "string", description: "Name, wie der Nutzer ihn sagt." },
+              anzahl: { type: "number", description: "Zahl der Sätze, wenn er keine Werte nennt." },
+              saetze: { type: "array", description: "Je Satz ein Eintrag.", items: { type: "object", properties: { kg: { type: "number" }, wdh: { type: "number" }, sekunden: { type: "number" } } } },
+              reserve: { type: "number", description: "Wiederholungen in Reserve, wenn genannt." },
+            },
+            required: ["name"],
+          },
+        },
+        plan: { type: "string", enum: ["nur", "ganz"] },
+        weggelassen: { type: "array", items: { type: "string" }, description: "Übungen aus dem Plan, die er nicht gemacht hat." },
+        wieLetztesMal: { type: "boolean", description: "true, wenn er sagt, die Zahlen waren wie beim letzten Mal." },
+        minuten: { type: "number", description: "Dauer, nur wenn er sie nennt." },
+        tag: { type: "string", description: "JJJJ-MM-TT, nur für einen früheren Tag." },
+      },
+      required: ["uebungen"],
+    },
+  },
+  {
     name: "profil_aendern",
     description:
       "Ändert dauerhafte Angaben im Profil. Nehmen, wenn sich etwas wirklich geändert hat: " +
@@ -978,11 +1014,15 @@ export const AGENT_TOOLS: ToolDefinition[] = [
       "\"bei den Klimmzügen 2 Minuten Pause\", \"Rudern nur 90 Sekunden\", \"mach überall 3 Sätze\". " +
       "uebung ist der Name, wie der Nutzer ihn sagt, oder \"alle\" für jede Übung. einheit nur, wenn die Änderung nur in " +
       "einer Einheit gelten soll. Nicht nach Erlaubnis fragen, speichern und sagen, was jetzt gilt. Für die Einheit " +
-      "von heute allein gibt es training_heute mit pause an der Übung. Sag nie, dass du eine Pause nicht hinterlegen kannst.",
+      "von heute allein gibt es training_heute mit pause an der Übung. Sag nie, dass du eine Pause nicht hinterlegen kannst. " +
+      "Mit aktion tauscht (neu), entfernt oder ergänzt es eine Übung im Plan, mit nurHeute nur in der Einheit von heute.",
     input_schema: {
       type: "object",
       properties: {
         uebung: { type: "string", description: "Name der Übung oder \"alle\"." },
+        aktion: { type: "string", enum: ["werte", "tauschen", "entfernen", "hinzufuegen"], description: "Ohne Angabe werte." },
+        neu: { type: "string", description: "Beim Tauschen die neue Übung." },
+        nurHeute: { type: "boolean", description: "true, wenn es nur heute gilt." },
         einheit: { type: "string", description: "Titel der Einheit, etwa \"Oberkörper 1\". Ohne Angabe in allen Einheiten." },
         pause: { type: "number", description: "Pause in Sekunden, 15 bis 600." },
         saetze: { type: "number", description: "Sätze, 1 bis 10." },

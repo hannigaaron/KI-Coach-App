@@ -89,11 +89,21 @@ export function parseMealOffline(roh: string): { entries: FoodEntry[]; unresolve
   // das trennt das "mit" unten den Satz, und Hähnchen fällt als offener
   // Posten ohne Menge heraus.
   const chunks = text
+    // "Subway Sandwich 30 cm" trug dreißig Sandwiches ein, 15180 kcal.
+    .replace(/\b(?:30\s*cm)\s+(sub|sandwich|subway)/gi, "2 $1").replace(/((?:subway\s+)?(?:sandwich|sub)|subway)[a-zäöüß\s]*?\b30\s*cm\b/gi, "2 $1")
+    .replace(/\b\d+\s*cm\b/gi, " ")
+    // "Ein paar Nüsse" war eine einzige Mandel.
+    .replace(/(?<![\wäöüß])(?:ein\s+)?paar\s+(?=(?:nüsse|mandeln|cashews|walnüsse|erdnüsse|haselnüsse|beeren|himbeeren|erdbeeren|heidelbeeren|blaubeeren|trauben|weintrauben|chips|gummibärchen|kirschen)\b)/gi, "eine Handvoll ")
+    .replace(/(?<![\wäöüß])ein\s+paar\s+(?=[a-zäöüß]{4,})/gi, "3 ")
+    // Der Belag ist ein eigener Posten: "Avocado auf zwei Scheiben Brot".
+    .replace(/\s+auf\s+(?=(?:\d+|einer?|einem|zwei|drei|vier)\s+(?:scheiben?\s+)?[a-zäöüß]*(?:brot|toast|brötchen|knäcke|reiswaffel))/gi, ", ")
+    .replace(/\b(currywurst|schnitzel|burger|nuggets|döner|bratwurst|cheeseburger)\s+(pommes|kartoffelsalat|reis)\b/gi, "$1, $2")
     .replace(/d(ö|oe)ner mit (hähnchen|haehnchen|hühnchen|huehnchen|huhn|chicken|geflügel|gefluegel|pute)/gi, "Hähnchendöner")
     // "Sushi, so 12 Stück": die Zahl gehört zu dem, was davor steht.
     .replace(/([a-zäöüß]{3,})\s*,\s*(?:so |etwa |ca\.? |circa |ungefähr |vielleicht )*(\d+|zwei|drei|vier|fünf|sechs|acht|zehn|zwölf)\s*(stück|stücke|scheiben)(?=\s*(?:[,.!]|$))/gi, "$2 $3 $1")
     // "250 g Nudeln mit Bolognese": die Soße, nicht noch ein ganzer Teller Spaghetti Bolognese.
     .replace(/(\d+\s*(?:g|gramm)\s+(?:nudeln|spaghetti|pasta|penne)) mit bolognese\b/gi, "$1 mit Bolognesesoße")
+    .replace(/\b(?:(einen?|ein|ne|nen|zwei|\d+)\s+)?(?:(teller|portion(?:en)?|schüssel)\s+)?(?:nudeln|spaghetti|pasta|penne)\s+(?:mit\s+)?bolognese(?!\w|ß)/gi, (_m, n: string | undefined, e: string | undefined) => `${n ?? ""} ${e ?? ""} Spaghetti Bolognese`)
     .replace(/\braclette\b(?=.*\bkäse\b)/gi, " ")
     // Der Belag steckt schon in den Werten des belegten Brötchens.
     .replace(/\bbelegte[sn]? (brötchen|semmeln?) mit [a-zäöüß]+/gi, "belegtes $1")
@@ -169,12 +179,31 @@ function ohneKommas(chunk: string): string[] {
   const zahl = "(?:\\d+(?:[.,]\\d+)?|eine[nr]?|ein|zwei|drei|vier|fünf|sechs|sieben|acht|neun|zehn)";
   const vorn = new RegExp(`\\s+(?=${zahl}\\s)|\\s+(?=\\d+(?:[.,]\\d+)?(?:g|ml|kg|l)\\b)`, "i");
   const beginnt = new RegExp(`^${zahl}(?:\\s|g\\b|ml\\b|kg\\b|l\\b)`, "i");
+  // "Zum Frühstück drei Eier zwei Scheiben Brot" und "Mittag 250 g Hähnchen
+  // 200 g Reis": was vor der ersten Menge steht und kein Lebensmittel ist,
+  // verhinderte die Trennung, und Eier oder Reis fielen ohne ein Wort weg.
+  const erste = chunk.search(new RegExp(`(?:^|\\s)${zahl}(?:\\s|g\\b|ml\\b|kg\\b|l\\b)`, "i"));
+  if (erste > 0) {
+    const davor = chunk.slice(0, erste).trim();
+    const rest = chunk.slice(erste).trim();
+    const geteilt = ohneKommas(rest);
+    if (!findFood(davor)) { if (geteilt.length > 1) return geteilt; }
+    // "Käse ein Joghurt eine Banane": der erste Posten steht ohne Menge da.
+    else if (!/\d/.test(davor) && geteilt.every((t) => /\p{L}{3,}/u.test(t.replace(new RegExp(`^${zahl}\\s`, "i"), "")) && findFood(t) && findFood(t)!.key !== findFood(davor)!.key)
+      && !/^\S+\s*(?:g|gramm|ml|kg|l|stück|stücke|scheiben?)\b/i.test(rest)) return [davor, ...geteilt];
+  }
   const teile = beginnt.test(chunk)
     ? chunk.split(vorn)
     // "Haferflocken 80 g Milch 250 ml": die Menge steht hinten.
     : chunk.split(/(?<=\d\s?(?:g|gramm|ml|kg|l))\s+/i);
-  if (teile.length < 2 || !teile.every((t) => /\d|\p{L}+\s/u.test(t) && findFood(t))) return [chunk];
-  return teile.map((t) => t.trim());
+  if (teile.length < 2) return [chunk];
+  const essbar = (t: string) => /\d|\p{L}+\s/u.test(t) && Boolean(findFood(t));
+  if (teile.every(essbar)) return teile.map((t) => t.trim());
+  // Ein unbekannter Posten zwischen bekannten: "200 g Reis 50 g Xylit 100 g
+  // Skyr". Die bekannten zählen, der unbekannte wird gefragt. Vorher blieb
+  // vom ganzen Stück ein einziger übrig.
+  const eigen = (t: string) => /\d\s*(?:g|gramm|ml|milliliter|kg|kilo|l|liter)\s+\p{L}{3,}/iu.test(t);
+  return teile.filter(essbar).length >= 2 && teile.every((t) => essbar(t) || eigen(t)) ? teile.map((t) => t.trim()) : [chunk];
 }
 
 // Wörter, die eine Bitte tragen und kein Lebensmittel. "Makros und
@@ -286,6 +315,8 @@ export function extractGrams(chunk: string, pieceG?: number, handvollG?: number,
   const groesse = /\b(gross|riesig)(?:e[rsnm]?)?\b/.test(text) ? 1.2 : /\bklein(?:e[rsnm]?)?\b/.test(text) ? 0.8 : 1;
   // Eine Stückzahl ohne Einheit gilt nicht als ausdrückliche Menge. "Einen
   // Shake" ist der Becher, das Pulver darin steht mit Gramm daneben.
+  // "200 Reis", "250 Hähnchen": niemand isst 250 Stück, gemeint sind Gramm.
+  if (amount >= 30 && amount * pieceG > 3000) return { grams: Math.min(amount, 3000), explizit: true };
   return { grams: amount * pieceG * groesse, explizit: false };
 }
 

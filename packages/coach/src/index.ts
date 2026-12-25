@@ -22,3 +22,4 @@ export * from "./todoist.js";
 export * from "./links.js";
 export * from "./websuche.js";
 export * from "./vorratsplan.js";
+export * from "./wissen.js";

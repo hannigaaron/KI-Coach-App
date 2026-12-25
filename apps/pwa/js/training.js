@@ -435,7 +435,7 @@ export function entwurfAusLog(log, datum, einheit, wunsch = STANDARD_WUNSCH) {
       ...(e.notiz ? { notiz: e.notiz } : {}),
       ziel: { saetze: e.saetze.length, wdh: p.wdh, reserve: p.reserve, pauseSek: p.pauseSek },
       saetze: e.saetze.map((x) => {
-        const satz = { kg: x.kg ?? null, wdh: x.wdh || null, rir: x.rir ?? null, fertig: true };
+        const satz = x.offen ? { kg: x.offen.kg ?? null, wdh: x.offen.wdh ?? null, rir: null, fertig: true } : { kg: x.kg ?? null, wdh: x.wdh || null, rir: x.rir ?? null, fertig: true };
         if (x.menge !== undefined) satz.menge = x.menge;
         if (x.last !== undefined) satz.last = x.last;
         return satz;

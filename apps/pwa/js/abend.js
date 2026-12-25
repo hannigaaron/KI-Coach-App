@@ -15,8 +15,8 @@
  * Bis `abendStarten` fasst das Modul weder `document` noch `window` an.
  */
 import { himmelHtml } from "./himmel.js";
-import { abendplan, belastung, schlafbedarf, schlafDauer, schlafWoche, schlafZiel, spaeterAls, stundenText } from "@daevo/core";
-import { randMitKalender } from "./mitteilungen.js";
+import { abendplan, belastung, nachTerminText, schlafbedarf, schlafDauer, schlafWoche, schlafZiel, spaeterAls, stundenText } from "@daevo/core";
+import { randMitKalender, spaeterTerminFuer } from "./mitteilungen.js";
 import { spueren } from "./haptik.js";
 
 const esc = (text) => String(text ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
@@ -36,7 +36,7 @@ export function abendplanFuer(store, tag) {
   const termine = termineVon(store);
   const heute = randMitKalender(profil, tag, termine);
   const morgen = randMitKalender(profil, tagPlus(tag, 1), termine);
-  return abendplan(heute.sleepTime, morgen.wakeTime);
+  return abendplan(heute.sleepTime, morgen.wakeTime, spaeterTerminFuer(profil, tag, termine));
 }
 
 export function abendStand(store, tag) {
@@ -113,6 +113,8 @@ export function abendHtml(plan, stand) {
   return `<div class="ab-kopf ab-himmel">${himmelHtml("nacht")}
       <span class="ab-vor">Ins Bett um ${esc(plan.schlafen ?? plan.schritte.at(-1)?.uhrzeit ?? "")}</span>
       <b class="ab-stunden">${esc(stundenText(plan.schlafMinuten))}</b>
+${plan.nachTermin ? `
+      <span class="ab-unter">${esc(nachTerminText(plan))}</span>` : ""}
       <span class="ab-unter">Schlaf bis zu deinem Wecker um ${esc(plan.wecker)}</span>
     </div>
     <ul class="ab-liste">${plan.schritte.map((s) => `<li>

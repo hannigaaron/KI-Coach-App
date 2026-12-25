@@ -2,9 +2,98 @@
 
 Aus `CLAUDE.md` ausgelagert, Wortlaut unverändert. Gelten genauso wie dort. Vor der Arbeit an einem Bereich den Abschnitt lesen: `grep -n "^## " docs/CLAUDE-DETAILS.md`, dann nur diesen Bereich mit `sed -n 'A,Bp'` oder Read mit Offset.
 
+## Termine, Aufgaben und Fachfragen ohne KI
+
+Der Regelweg versteht die drei Dinge jetzt an der Form des Satzes, nicht an
+einer Liste fester Verben. Reihenfolge in `regelweg()`: Termin, Fachfrage,
+Aufgabe, dann alles andere. Jeder Leser gibt `null` zurück, wenn der Satz nicht
+für ihn ist.
+
+- `packages/core/src/terminsprache.ts` liest eintragen, verschieben, absagen,
+  frei, wann, Woche. Ausgeführt in `apps/pwa/js/termin-sprache.js`, in der
+  iPhone App im echten Kalender, sonst in daevo. Die KI geht über denselben Weg
+  (`kalenderTermin`). Eine Stunde von 1 bis 6 ohne "früh" ist nachmittags.
+  Fehlt die Uhrzeit, wird gefragt. Jede Antwort nennt Tag, Beginn und Ende.
+  Gibt es den Termin nicht, steht das da, statt "nicht verstanden".
+- `packages/core/src/aufgabensprache.ts` liest anlegen, abhaken, streichen,
+  einstufen, alle verschieben. Titel ohne Frist, Artikel und Füllwörter. Mehrere
+  Vorhaben in einem Satz werden mehrere Aufgaben. Abhaken und Streichen nur,
+  wenn jedes genannte Wort passt, bei zwei Treffern wird gefragt.
+- `packages/coach/src/wissen.ts` hat die festen Antworten auf typische Fragen.
+  Höchstens drei kurze Sätze, erst die Antwort. Zahlen und Bettzeit kommen aus
+  `wissenKontext()`, also aus Rechenkern und Kalender. `quelle` ist Pflicht und
+  kommt auf "Woher weisst du das". Neue Einträge nur mit Quelle, die es gibt,
+  und nie mit Ja oder Nein beginnen, wenn die Frage auch umgekehrt gestellt
+  werden kann ("Machen Kohlenhydrate dick" und "Darf ich Kohlenhydrate essen").
+- `glaetten()` macht aus "Kannst du mir ... eintragen" den Auftrag "trag ... ein".
+- Erzähltes Training braucht eine Dauer, "2 Stunden Volleyball" und "von 20 bis
+  22 Uhr" reichen. Im Wochenplan zählt bei "20 bis 22 Uhr" der Beginn.
+
+`apps/pwa/js/szenarien.test.js` hält 128 Sätze mit der richtigen Antwort fest,
+auch solche, bei denen Eintragen der Fehler wäre ("vielleicht", "ich überlege").
+Wer am Regelweg etwas ändert, ergänzt dort den Satz, der ihn dazu gebracht hat.
+
+## Sätze, Übungen und ganze Tage im Chat
+
+Auftrag: der Chat soll auch ohne KI Sätze mit Gewicht eintragen, einzelne
+Übungen im Plan ändern und ganztägige Termine anlegen. Gelesen wird in
+`packages/core/src/satzsprache.ts`, ausgeführt in `apps/pwa/js/satz-sprache.js`,
+für Regelweg und KI (`saetze_eintragen`, `trainingsplan_uebung_aendern`) auf
+demselben Weg.
+
+- "Bankdrücken 3x8 80 kg" landet im selben Protokoll wie der Trainingsmodus,
+  Kurve, Muskelkarte und Steigerung lesen dort. Läuft gerade ein Training,
+  werden die Sätze dort abgehakt, sonst stünden sie nach Beenden zweimal da.
+- **Fehlt eine Zahl, wird sie nie geraten.** Der Satz steht mit `offen` und
+  `wdh` 0 im Protokoll, zählt für den Muskel und nicht für die Kurve, und die
+  Antwort fragt danach. "12 mit 10 kg" oder "wie letztes Mal" füllt ihn.
+- "Nur Bankdrücken und Rudern aus dem Plan, stattdessen 2 Sätze Seitheben"
+  ändert den Plan nicht. Die Antwort nennt, was ausgelassen ist. Am Plan
+  ändert nur, was eine Änderung ist: tausch, ersetz, nimm raus, füg hinzu,
+  auf 4x6. Mit "heute" gilt es nur für die Einheit des Tages, die den Titel
+  aus dem Plan behält, damit er danach weiterrückt.
+- "rückgängig" direkt danach stellt den Stand davor her. "Nein, das war Rudern
+  mit der Langhantel" hängt die Sätze an die richtige Übung.
+- Der Eintrag im Tag trägt `ausChat`, einer je Tag, die Minuten kommen aus den
+  Sätzen, bis er eine Dauer nennt. Ein vorhandenes Krafttraining bleibt.
+- `uebungKennen` entscheidet, ob ein Wort eine Übung ist, und ist streng: ein
+  Übungswort muss darin stehen (`UEBUNGSWORT`), und ein Lebensmittel geht vor.
+  Ohne das waren "nach", "zwei" und "2 Bananen" Übungen. Welche gemeint ist:
+  Einheit, dann Protokoll, dann `KURZNAMEN`. Beim Eintragen zählen ganze
+  Wörter, 80 kg Bankdrücken sind keine 80 kg Schrägbankdrücken.
+- Ohne "gemacht" gilt eine Liste ohne Gewicht weiter als bestellte Einheit.
+- Ganze Tage: "Urlaub vom 20. bis 27. Dezember", "Samstag ganztägig Messe".
+  Auf dem iPhone mit `isAllDay`, das Ende liegt eine Sekunde vor Mitternacht,
+  weil EventKit den Tag des Endes mitzählt.
+
+## Der Kalender bestimmt den Abend
+
+Regel des Nutzers: keine Standardfloskel, die dem Kalender widerspricht. Bei
+Training von 20 bis 22 Uhr stand "ab 21 Uhr Feierabend". `feierabend.ts` legt den
+Feierabend nie vor das Ende des letzten Termins, `abendplan` rückt die Routine
+hinter ihn, und `ausTerminHeraus` in `mitteilungen.js` hält Fragen und Impulse
+bis zehn Minuten nach dem Termin zurück. Zu nah am Schlafen entfallen sie.
+Blöcke über drei Stunden gelten als Arbeit und verschieben nichts. Eigene
+Erinnerungen und Supplements kommen immer zur gewählten Zeit.
+
+## Am Feiertag nur das Nötigste
+
+Wunsch des Nutzers, Stichwort Work-Life-Balance. `packages/core/src/feiertage.ts`
+rechnet die neun bundesweiten Feiertage, regionale zählen, wenn sie ganztägig im
+Kalender stehen (nach dem Bundesland fragt daevo nicht). An so einem Tag steht auf
+Dein Tag nur, was heute fällig ist, oder Wichtiges, das überfällig ist oder vor
+dem nächsten Werktag fällig wird. Alles andere steht unter "Kann warten".
+"Rest verschieben" (oder im Chat "verschieb den Rest") verteilt es auf freie
+Werktage: höchstens drei Aufgaben und zwei Stunden je Tag, nie auf Feiertag oder
+Sonntag, nie hinter die Frist. Nie still, immer mit Rückgängig. Aufgaben aus
+Todoist bleiben, wo sie sind. "Alles zeigen" gilt für diesen einen Tag
+(`settings.feiertagVoll`). Der Hinweis steht auch im Briefing, in der
+Mitteilung am Morgen und im Kontext der KI. Stehen drei Tage davor und danach
+zusammen zehn Termine oder mehr, sagt er das dazu.
+
 ## Wie gut der Regelweg Essen erkennt
 
-`tools/messung/essen-saetze.txt` hält 108 Sätze aus dem Alltag, `npx tsx
+`tools/messung/essen-saetze.txt` hält 120 Sätze aus dem Alltag, `npx tsx
 tools/messung/essen-messen.ts --offen` zählt, wie viele ganz ohne KI
 durchgehen. Erster Stand 69 Prozent, nach `foods-mehr.ts` 97 Prozent. Der Rest
 sind Marken (Proteinriegel, Flexpresso), die über Open Food Facts laufen.
@@ -6590,6 +6679,15 @@ wird über denselben Weg mit Rückgängig.
 Weniger Bewegung in den Bedienungshilfen schaltet alles davon ab, die Werte
 stimmen trotzdem.
 
+### Vom linken Rand wischen
+
+Auf jeder Seite führt Wischen vom linken Rand zurück, auf dem Startbildschirm
+öffnet es das Menü, in einer Gruppe des Menüs geht es auf dessen Startseite.
+`zurueckWischen` in `bewegung.js` drückt am Ende den Zurück Knopf der Seite: es
+gibt nur einen Weg zurück, die Geste ruft ihn auf. Bei einer Unterseite (ein
+Abschnitt im Profil) rückt die Seite nur ein Stück mit. Blätter und das Menü
+darüber sperren die Geste.
+
 ## Der Wechsel zwischen Ansichten
 
 Vorher schnitt die App hart um. Ein Schnitt ohne Übergang nimmt dem Nutzer die
@@ -7385,7 +7483,7 @@ Umbau vom 23. Dezember 2026, Auftrag "mach daraus eine 10 von 10":
 - Eine Stufe statt Plus und Pro, 3 Tage statt 7, Fragen, Leiste mit Knopf auf dem Handy.
 - Was nur die iPhone App kann, trägt die Marke "in Vorbereitung".
 
-Die Zahlen (63 Werkzeuge, 165 Übungen, 77 Rezepte, 30 Fragen) stehen fest im HTML.
+Die Zahlen (64 Werkzeuge, 165 Übungen, 77 Rezepte, 30 Fragen) stehen fest im HTML.
 Wer Preis oder Testphase ändert, ändert sie auch dort. Ein Test in `kauf.test.js`
 vergleicht die Testtage.
 
@@ -7433,3 +7531,22 @@ war. Musik für beide in `stuecke4.mjs`.
 `vorstart.sh` und `CTA="Jetzt folgen" node bilder.cjs` machen Fassungen für die Zeit
 vor dem Start im App Store, nach `aus/vorstart`: gleicher Film, anderer Knopf. Mit
 "3 Tage kostenlos testen" darf nichts raus, solange es die Testphase nicht gibt.
+
+### Zwanzig Reels aus einem Drehbuch, zwanzig Plakate
+
+`tools/spot/drehbuch.js` beschreibt `epischa` bis `epischt` in Szenen und Schlägen,
+`episch.js` macht daraus das Bild, `stuecke5.mjs` den Ton. Ein neuer Film ist ein
+neuer Eintrag im Drehbuch. Rechnen: `FPS=30 ARTEN=hoch sh tools/spot/bauen.sh epischa`.
+Die Plakate liegen in `bilder3.html`, `node tools/spot/bilder3.cjs` schreibt sie und
+meldet Zeilen, die zu breit sind. Gezeigt werden nur echte Aufnahmen aus
+`aufnehmen.cjs` (`runde4` für den Chat, `DATUM=2026-12-25 ... feiertag`).
+
+**Plakate mit echten Geräten** (`plakate4.cjs`, `geraet.py`, `bilder4.html`,
+`bilder4.cjs`). Die flachen Plakate aus `bilder3` gefielen dem Betreiber nicht,
+seine Vorlage: plastische iPhones, Lichtbögen oder seidiges Hellblau, das d aus
+Partikeln, Symbole, breiter Knopf. Die Geräte rechnet Blender als Python Paket
+(`uv venv -p 3.13`, `bpy pillow fonttools brotli`), der Rest ist HTML. Ablauf:
+`node plakate4.cjs > szenen.json`, `python geraet.py szenen.json aus/geraete`,
+`node bilder4.cjs`. Vorschau mit `FEIN=.4 PROBEN=10`, fertig mit `FEIN=1.5
+PROBEN=40`. Satoshi kommt aus `scripts/schrift-holen.mjs`. Nur echte Aufnahmen aus
+`app/`, keine erfundenen Werte, nichts mit kostenlosen Tagen vor dem Abo.

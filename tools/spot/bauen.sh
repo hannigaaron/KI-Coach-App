@@ -10,11 +10,12 @@ if [ "$f" = satz ]; then
   [ -f aus/ton-satz.wav ] || node ton.mjs
   ton="treble=g=2.5:f=5000,loudnorm=I=-15.2:TP=-1.2:LRA=9"
 else
+  case $f in episch*) [ -f "aus/ton-$f.wav" ] || node stuecke5.mjs "$f";; esac
   [ -f "aus/ton-$f.wav" ] || { grep -q "^  $f[:(]" stuecke4.mjs && node stuecke4.mjs "$f"; } || { grep -q "^  $f:" stuecke3.mjs && node stuecke3.mjs "$f"; } || { grep -q "^  $f()" stuecke2.mjs && node stuecke2.mjs "$f" || node stuecke.mjs "$f"; }
   # Auf -14 LUFS mit fester Verstärkung: ein regelnder Pegel würde den Unterschied vor und nach dem Einsatz wegbügeln
   hell="treble=g=3:f=4500"
   ist=$(ffmpeg -hide_banner -nostats -i "aus/ton-$f.wav" -af "$hell,ebur128" -f null - 2>&1 | awk '/I:/{v=$2} END{print v}')
-  ton="$hell,volume=$(node -p "(-14 - ($ist)).toFixed(2)")dB,alimiter=limit=0.86:level=false:attack=2:release=60"
+  ton="$hell,volume=$(node -p "(-14 - ($ist)).toFixed(2)")dB,aresample=192000,alimiter=limit=0.7:level=false:attack=2:release=60,aresample=48000"
 fi
 for art in ${ARTEN:-quer hoch}; do
   node rechnen.cjs "$f" $art

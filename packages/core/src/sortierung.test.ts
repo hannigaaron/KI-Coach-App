@@ -22,7 +22,7 @@ test("Umsatz, Geld und Frist heute sind Stufe 1, wichtig ohne Frist Stufe 2, der
   assert.equal(aufgabeStufe({ text: "Mails sortieren", wichtigkeit: 1, faellig: "2026-11-20" }, TAG).grund, "überfällig");
 });
 
-test("das Briefing sortiert: Stufe 1 vor 2, Wartendes getrennt, Abendtermine nach Feierabend extra", () => {
+test("das Briefing sortiert: Stufe 1 vor 2, Wartendes getrennt, der Abendtermin steht im Tag", () => {
   const termine = [termin("Kunde", h(9), h(10)), termin("Essen mit Freunden", h(21.25), h(22))];
   const ablauf = tagesablauf({ tag: TAG, termine, profile: PROFIL, ziele: ZIELE });
   const b = tagesbriefing({
@@ -36,14 +36,13 @@ test("das Briefing sortiert: Stufe 1 vor 2, Wartendes getrennt, Abendtermine nac
     ziele: { kcal: 3000, proteinG: 180 }, standards: [],
   } as never);
   const ids = b.reihenfolge.map((g) => g.id);
-  assert.deepEqual(ids, ["zuerst", "danach", "dazwischen", "warten", "abends"]);
+  assert.deepEqual(ids, ["zuerst", "danach", "dazwischen", "warten"]);
   assert.equal(b.reihenfolge[0]!.punkte[0]!.titel, "Angebot senden");
   assert.equal(b.reihenfolge[0]!.punkte[0]!.grund, "Umsatz");
   assert.deepEqual(b.reihenfolge[3]!.punkte.map((p) => p.titel), ["Mails", "Ablage"]);
-  // Ein Termin nach Feierabend steht unter Abends und nicht im Tag.
-  assert.deepEqual(b.reihenfolge[4]!.punkte.map((p) => p.titel), ["Essen mit Freunden"]);
-  assert.ok(!b.reihenfolge[2]!.punkte.some((p) => p.titel === "Essen mit Freunden"));
-  assert.match(b.text, /Abends, nach Feierabend/);
+  // Der Tag endet mit dem letzten Termin, nicht vor ihm.
+  assert.ok(b.reihenfolge[2]!.punkte.some((p) => p.titel === "Essen mit Freunden"));
+  assert.match(b.text, /Feierabend ist um 22:00, nach „Essen mit Freunden“/);
   assert.match(b.text, /Zuerst: 10:30 Angebot senden \(Umsatz\)/);
 });
 

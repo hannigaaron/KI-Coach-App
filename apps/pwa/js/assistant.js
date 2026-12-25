@@ -97,11 +97,11 @@ import {
   berichtText,
   zeitplan,
   feierabendFuerTag,
-  feierabendZeitpunkt,
+  nachTerminText,
   darfNachFeierabend,
   abendplan,
   stundenText,
-  zeitplanText,
+  zeitplanText, feiertag, feiertagsplan, feiertagText,
   lueckenOhne,
   wochenplan,
   wochenplanText,
@@ -135,7 +135,7 @@ import { naechteAusSpeicher, ursachenText } from "./schlafursachen.js";
 import { LAST_EINHEITEN, MENGE_EINHEITEN, masseAus } from "./masse.js";
 const LAST_NAME = Object.fromEntries(Object.entries(LAST_EINHEITEN).map(([k, v]) => [k, v.name]));
 const MENGE_NAME = Object.fromEntries(Object.entries(MENGE_EINHEITEN).map(([k, v]) => [k, v.name]));
-import { randMitKalender } from "./mitteilungen.js";
+import { randMitKalender, spaeterTerminFuer } from "./mitteilungen.js";
 
 const WEEKDAYS = ["Sonntag", "Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag"];
 
@@ -1660,6 +1660,18 @@ export function aufgabenPlan(jetzt = Date.now()) {
     freieMinuten: budget.freieMinuten,
     bereitsGearbeitet: budget.bereitsGearbeitet,
   });
+  // Am Feiertag steht nur das Nötige auf heute, alles andere darunter.
+  const frei = store.getSettings().feiertagVoll === todayIso() ? null : feiertagLage();
+  if (frei?.offen) {
+    const noetig = new Set(frei.plan.noetig.map((a) => a.id));
+    const alle = [...plan.heute, ...plan.morgen, ...plan.spaeter];
+    plan.spaeter = [...plan.heute, ...plan.spaeter].filter((a) => !noetig.has(a.id));
+    plan.morgen = plan.morgen.filter((a) => !noetig.has(a.id));
+    plan.heute = alle.filter((a) => noetig.has(a.id));
+    plan.geplanteMinuten = plan.heute.reduce((s, a) => s + (Number(a.minuten) || 0), 0);
+    plan.begruendung = [];
+    plan.feiertag = frei;
+  }
   if (!budget.hatKalender) {
     plan.begruendung.push(
       "Kein Kalender verbunden, deshalb ohne deine Termine.",
@@ -1698,6 +1710,44 @@ function belegtAusserKalender(tagIso, ablauf) {
   return belegt;
 }
 
+/**
+ * Feiertag heute oder morgen: Name, was nötig ist, wohin der Rest passt und
+ * der Hinweis. Null an jedem anderen Tag. Regionale Feiertage kommen aus den
+ * ganztägigen Einträgen im Kalender.
+ */
+export function feiertagLage(tag = todayIso()) {
+  const termine = store.getKalender().termine || [];
+  const ganz = (t) => { const von = new Date(`${t}T12:00:00`).getTime(); return termine.filter((x) => x.ganztags && x.von <= von && x.bis > von).map((x) => String(x.titel || "")); };
+  const name = feiertag(tag, ganz(tag));
+  if (!name) return null;
+  const tage = Array.from({ length: 8 }, (_, i) => tagPlusIso(tag, i + 1)).map((t) => {
+    const a = ablaufFuer(t);
+    const luecken = lueckenOhne(a.luecken, belegtAusserKalender(t, a));
+    return { tag: t, feiertag: Boolean(feiertag(t, ganz(t))), termine: a.termine.length, freieMinuten: Math.round(luecken.reduce((s, l) => s + Math.max(0, l.bis - l.von), 0) / 60000) };
+  });
+  const plan = feiertagsplan(alleAufgaben(), tag, tage);
+  // Drei Tage davor und danach: so voll ist es rund um den Feiertag.
+  const von = new Date(`${tagPlusIso(tag, -3)}T00:00:00`).getTime(), bis = new Date(`${tagPlusIso(tag, 4)}T00:00:00`).getTime();
+  const rundherum = termine.filter((t) => !t.ganztags && !t.frei && t.von >= von && t.von < bis).length;
+  const offen = plan.noetig.length + plan.rest.length;
+  return { name, plan, offen, text: feiertagText(name, plan, rundherum, tag === todayIso() ? "heute" : "morgen"), schiebbar: plan.rest.filter((r) => !todoistIdVon(r.aufgabe.id)) };
+}
+
+/** Verteilt den Rest auf die nächsten freien Tage. Gibt zurück, was sich geändert hat, und den Weg zurück. */
+export function feiertagVerschieben() {
+  const lage = feiertagLage();
+  if (!lage?.schiebbar.length) return null;
+  const vorher = store.getAufgaben().map((a) => ({ ...a }));
+  for (const { aufgabe, tag } of lage.schiebbar) aufgabeVerschieben(aufgabe.id, tag);
+  const jeTag = new Map();
+  for (const { aufgabe, tag } of lage.schiebbar) jeTag.set(tag, [...(jeTag.get(tag) || []), aufgabe.text]);
+  return {
+    zahl: lage.schiebbar.length,
+    zeilen: [...jeTag].sort(([a], [b]) => a.localeCompare(b)).map(([tag, texte]) => `- ${tagLang(tag).replace(/,.*/, "")}: ${texte.join(", ")}`),
+    zurueck: () => store.setAufgaben(vorher),
+  };
+}
+
 /** Der Tag mit Uhrzeiten: Reihenfolge aus `aufgabenPlan`, Zeiten aus dem Kalender. */
 export function tagesplan(jetzt = Date.now()) {
   const plan = aufgabenPlan(jetzt);
@@ -1713,7 +1763,7 @@ export function tagesplan(jetzt = Date.now()) {
     if (k.art === "angelegt" && k.aufgabeId && k.nachher && ortsTag(k.nachher.von) === tag) fest.set(k.aufgabeId, k.nachher);
   }
   // Nach Feierabend kommt nichts mehr auf den Plan, ausser es darf nicht warten.
-  const grenze = { spaetestens: feierabendZeitpunkt(ablauf.wachVon, ablauf.wachBis), ausnahme: darfNachFeierabend };
+  const grenze = { spaetestens: feierabendFuerTag(ablauf.wachVon, ablauf.wachBis), ausnahme: darfNachFeierabend };
   if (!fest.size) return { plan, zeiten: zeitplan({ aufgaben: plan.heute, luecken, ab: jetzt, ...grenze }) };
   const z = zeitplan({ aufgaben: plan.heute.filter((a) => !fest.has(a.id)), luecken, ab: jetzt, ...grenze });
   const gesetzt = plan.heute.filter((a) => fest.has(a.id)).map((a) => ({ aufgabe: a, von: fest.get(a.id).von, bis: fest.get(a.id).bis }));
@@ -1722,6 +1772,10 @@ export function tagesplan(jetzt = Date.now()) {
 
 export function tagesplanText(jetzt = Date.now()) {
   const { plan, zeiten } = tagesplan(jetzt);
+  if (plan.feiertag) {
+    const rest = plan.feiertag.schiebbar.length;
+    return [plan.feiertag.text, ...plan.heute.map((a) => `- ${a.text}`), rest ? `Den Rest lege ich dir auf freie Tage. Sag: verschieb den Rest.` : ""].filter(Boolean).join("\n");
+  }
   const zeilen = [zeitplanText(zeiten)];
   if (plan.morgen.length) zeilen.push(`Kann bis morgen warten: ${plan.morgen.map((a) => a.text).join(", ")}.`);
   if (plan.spaeter.length) zeilen.push(`Kann warten: ${plan.spaeter.map((a) => a.text).join(", ")}.`);
@@ -2521,20 +2575,18 @@ function abendroutineFuer(heute, morgenIso, jetzt) {
   const termine = store.getKalender().termine || [];
   const randHeute = randMitKalender(profil, heute, termine);
   const randMorgen = randMitKalender(profil, morgenIso, termine);
-  const plan = abendplan(randHeute.sleepTime, randMorgen.wakeTime);
-  const wt = new Date(`${heute}T12:00:00`).getDay();
+  const spaet = spaeterTerminFuer(profil, heute, termine);
+  const plan = abendplan(randHeute.sleepTime, randMorgen.wakeTime, spaet);
   const min = (u) => { const [h = 0, m = 0] = String(u).split(":").map(Number); return h * 60 + m; };
-  let feierabend = "21:00";
-  {
-    // Dieselbe Rechnung wie im Briefing, `feierabendFuerTag`: Minuten ab Mitternacht.
-    const von = min(randHeute.wakeTime);
-    const bis = min(randHeute.sleepTime) <= von ? min(randHeute.sleepTime) + 1440 : min(randHeute.sleepTime);
-    const basis = new Date(`${heute}T00:00:00`).getTime();
-    const f = Math.round((feierabendFuerTag(basis + von * 60000, basis + bis * 60000) - basis) / 60000);
-    feierabend = `${String(Math.floor((f % 1440) / 60)).padStart(2, "0")}:${String(f % 60).padStart(2, "0")}`;
-  }
-  // Feierabend nie nach dem Beginn der Abendroutine.
-  if (min(feierabend) > min(plan.start) && min(plan.start) > 12 * 60) feierabend = plan.start;
+  const hhmm = (f) => `${String(Math.floor((f % 1440) / 60)).padStart(2, "0")}:${String(f % 60).padStart(2, "0")}`;
+  // Dieselbe Rechnung wie im Briefing: die Regel, und nie vor dem Ende des
+  // letzten Termins.
+  const von = min(randHeute.wakeTime);
+  const bis = min(randHeute.sleepTime) <= von ? min(randHeute.sleepTime) + 1440 : min(randHeute.sleepTime);
+  const basis = new Date(`${heute}T00:00:00`).getTime();
+  const regel = Math.round((feierabendFuerTag(basis + von * 60000, basis + bis * 60000) - basis) / 60000);
+  const nach = spaet && spaet.ende > regel ? spaet : null;
+  const feierabend = hhmm(nach ? nach.ende : regel);
   let wichtig = [];
   let wartet = 0;
   try {
@@ -2547,7 +2599,7 @@ function abendroutineFuer(heute, morgenIso, jetzt) {
     }
   } catch { /* ohne Aufgaben steht nur der Feierabend da */ }
   return {
-    feierabend, wichtig, wartet,
+    feierabend, ...(nach ? { nach: nach.titel } : {}), ...(plan.nachTermin ? { spaeter: nachTerminText(plan) } : {}), wichtig, wartet,
     schritte: plan.schritte, schlafenszeit: plan.schlafenszeit, wecker: plan.wecker, dauer: stundenText(plan.schlafMinuten),
   };
 }
@@ -2561,6 +2613,12 @@ function abendroutineFuer(heute, morgenIso, jetzt) {
  * Nutzer der Vortag noch: "morgen" ist der Tag, der gleich anbricht. Der Tag
  * danach heisst beim Wochentag, sonst klingt "morgen früh" nach dem falschen Tag.
  */
+/** Für das Modell: am Feiertag plant es nichts drauf, sondern nimmt weg. */
+function feiertagHinweis() {
+  const f = feiertagLage();
+  return f ? ` Heute ist Feiertag: ${f.name}. Rate nur zum Nötigsten, biete an, den Rest auf freie Tage zu legen, und halte Platz für Ruhe frei.` : "";
+}
+
 export function nachtHinweis(now = new Date()) {
   if (!istNacht(now)) return "";
   const tag = (diff) => WEEKDAYS[(now.getDay() + diff + 7) % 7];
@@ -2657,7 +2715,9 @@ export function tagesbriefingFuer(artVorgabe = "morgen", jetzt = Date.now(), fue
     training: trainingFuerBriefing(tag),
     aufgaben,
     warten,
-    musterHinweis: luecken.length
+    // Der Feiertag geht vor: an ihm soll nichts aufgeholt werden.
+    feiertag: feiertagLage(tag)?.text ?? null,
+    musterHinweis: feiertagLage(tag) ? feiertagLage(tag).text : luecken.length
       ? `${luecken.map((l) => l.name).join(" und ")} ${luecken.length > 1 ? "kamen" : "kam"} in den letzten sieben Tagen zu kurz. Passende Aufgaben stehen deshalb weiter vorn.`
       : null,
     ziele: { kcal: n.targets.kcal, proteinG: n.targets.proteinG },
@@ -4451,6 +4511,20 @@ export function buildActions({ onChange, anhaenge = [], anbieter = provider() } 
       // importiert diese Datei. Ein Kreis beim Laden lässt eine Seite leer.
       const { kalenderTermin, kalenderAenderungen } = await import("./kalender-schreiben.js");
       let a = { ...auftrag };
+      // Ein Termin, um den der Nutzer bittet, und alles, was kein Training
+      // ist, geht über denselben Weg wie ohne KI. Hier galt für den Zahnarzt
+      // die Dauer des Krafttrainings, ohne iPhone Kalender ging gar nichts.
+      const { terminAusfuehren, terminSuchen } = await import("./termin-sprache.js");
+      const istTraining = (s) => /training|trainieren|gym|krafttraining|einheit|push|pull|beine|ganzk/i.test(String(s || ""));
+      if (a.aktion === "eintragen" && a.erbeten === true && a.titel && !a.aufgabeId && !istTraining(a.titel) && a.uhrzeit) {
+        const text = await terminAusfuehren({ aktion: "eintragen", titel: a.titel, tag: a.tag || todayIso(), uhrzeit: a.uhrzeit.padStart(5, "0"), minuten: a.minuten || 60, dauerGenannt: Boolean(a.minuten) });
+        changed();
+        return text;
+      }
+      if (["verschieben", "loeschen"].includes(a.aktion) && a.suche && !istTraining(a.suche) && (a.aktion === "loeschen" ? a.bestaetigt === true || a.erbeten === true : a.zielTag || a.zielUhrzeit) && terminSuchen(a).treffer.length) {
+        const text = await terminAusfuehren(a);
+        if (text) { changed(); return text; }
+      }
       // Eine Aufgabe aus Todoist darf daevo von sich aus in den Kalender legen,
       // aber nur eine dringende: heute fällig oder überfällig und wichtig. Der
       // Titel ist die Aufgabe selbst, nie eine Liste. Höchstens drei am Tag,
@@ -4471,6 +4545,79 @@ export function buildActions({ onChange, anhaenge = [], anbieter = provider() } 
       }
       const text = await kalenderTermin(a);
       changed();
+      return text;
+    },
+    /** Abhaken, streichen, einstufen. Strenger als `aufgabeFinden`: jedes genannte Wort muss passen. */
+    async aufgabeSprache({ aktion, suche, wichtigkeit, tag } = {}) {
+      if (aktion === "restverschieben") {
+        const r = feiertagVerschieben();
+        if (!r) return null;
+        changed();
+        return [`${r.zahl} ${r.zahl === 1 ? "Aufgabe" : "Aufgaben"} verschoben, heute bleibt nur das Nötigste.`, ...r.zeilen].join("\n");
+      }
+      if (aktion === "alleverschieben") {
+        const eigene = alleAufgaben().filter((a) => !a.erledigt && !todoistIdVon(a.id) && !(a.ab && a.ab > todayIso()));
+        if (!eigene.length) return "Es ist keine Aufgabe offen, die ich verschieben könnte.";
+        for (const a of eigene) aufgabeVerschieben(a.id, tag);
+        changed();
+        return `Verschoben auf ${tagWort(tag, todayIso())}: ${eigene.map((a) => a.text).join(", ")}.`;
+      }
+      const worte = foldUm(suche).split(/[^a-z0-9]+/).filter((w) => w.length > 2 && !FUELLWOERTER.has(w));
+      if (!worte.length) return null;
+      const passt = alleAufgaben().filter((a) => !a.erledigt && worte.every((w) => foldUm(a.text).includes(w)));
+      if (!passt.length) return null;
+      if (passt.length > 1) return `Welche meinst du? ${passt.slice(0, 4).map((a) => `„${a.text}“`).join(", ")}. Geändert habe ich noch nichts.`;
+      const a = passt[0];
+      if (aktion === "abhaken") {
+        const r = await aufgabeErledigen(a.id);
+        if (r.ok) changed();
+        return r.text;
+      }
+      if (todoistIdVon(a.id)) return `„${a.text}“ liegt in Todoist, das änderst du dort. Hier habe ich nichts geändert.`;
+      if (aktion === "verschieben") {
+        const neu = aufgabeVerschieben(a.id, tag);
+        changed();
+        return `Verschoben: ${neu.text}, jetzt ${tagWort(tag, todayIso())}.`;
+      }
+      if (aktion === "loeschen") store.setAufgaben(store.getAufgaben().filter((x) => x.id !== a.id));
+      else store.setAufgaben(store.getAufgaben().map((x) => (x.id === a.id ? { ...x, wichtigkeit, warum: "von dir gesetzt" } : x)));
+      changed();
+      return aktion === "loeschen" ? `Gelöscht: ${a.text}.` : `Eingestuft: ${a.text} ist jetzt ${["nebensächlich", "normal", "wichtig"][wichtigkeit - 1]}.`;
+    },
+
+    /** Zahlen und Abend für die Wissensantworten, mit dem Kalender abgeglichen. */
+    wissenKontext() {
+      const profil = store.getProfile();
+      if (!profil) return {};
+      const heute = todayIso();
+      const n = dayNumbers();
+      const abend = abendroutineFuer(heute, tagPlusIso(heute, 1), Date.now());
+      const spaet = spaeterTerminFuer(profil, heute, store.getKalender().termine || []);
+      const t = (store.getKalender().termine || []).filter((x) => !x.ganztags && new Date(x.von).toDateString() === new Date().toDateString())
+        .sort((x, y) => x.von - y.von).find((x) => /training|gym|volleyball|workout|push|pull|beine/i.test(x.titel || "") && !/kund|probe|athletik/i.test(x.titel || ""));
+      const uhr = (ms) => new Date(ms).toTimeString().slice(0, 5);
+      const s = t ? null : (profil.sessions || []).find((x) => Number(x.weekday) === new Date().getDay() && /^\d{2}:\d{2}$/.test(x.startsAt || ""));
+      const plus = (u, m) => { const g = Number(u.slice(0, 2)) * 60 + Number(u.slice(3)) + m; return `${String(Math.floor(g / 60) % 24).padStart(2, "0")}:${String(g % 60).padStart(2, "0")}`; };
+      return {
+        gewichtKg: profil.weightKg, ziel: profil.goal, kcal: n.targets.kcal, proteinG: n.targets.proteinG, fettG: n.targets.fatG,
+        kohlenhydrateG: n.targets.carbsG, wasserMl: n.targets.waterMl, jetzt: nowTime(),
+        ...(abend ? { schlafenszeit: abend.schlafenszeit, wecker: abend.wecker, schlafDauer: abend.dauer, ...(abend.spaeter && spaet ? { spaet: spaet.titel } : {}) } : {}),
+        ...(t ? { training: { titel: t.titel, von: uhr(t.von), bis: uhr(t.bis) } } : s ? { training: { titel: "Training", von: s.startsAt, bis: plus(s.startsAt, Number(s.minutes) || 60) } } : {}),
+      };
+    },
+
+    /** Sätze ins Protokoll, Übungen im Plan ändern, siehe satz-sprache.js. */
+    uebungKennen: (name) => uebungKennen(name),
+    async trainingSprache(auftrag) {
+      const { trainingsSatzAusfuehren } = await import("./satz-sprache.js");
+      const text = trainingsSatzAusfuehren(auftrag);
+      if (text) changed();
+      return text;
+    },
+    async terminSprache(auftrag) {
+      const { terminAusfuehren } = await import("./termin-sprache.js");
+      const text = await terminAusfuehren(auftrag);
+      if (text) changed();
       return text;
     },
     async erinnerungAnlegen({ text, uhrzeit, bezug, versatz, tage = [], datum } = {}) {
@@ -4517,7 +4664,7 @@ export function buildActions({ onChange, anhaenge = [], anbieter = provider() } 
       // gerade wenn es um ein Medikament geht.
       const hinweis = istNativ()
         ? " Du siehst und löschst sie im Profil unter Benachrichtigungen."
-        : " Mitteilungen dafür kommen nur in der iPhone App, hier im Browser erinnere ich dich nicht.";
+        : " Die Mitteilung kommt nur in der iPhone App, nicht im Browser.";
       const vorher = alt ? ` Die bisherige (${erinnerungZeile(alt, jetzt.tag)}) ist ersetzt.` : "";
       return `Erinnerung angelegt: ${eintrag.text}, ${wann}.${vorher}${imKalender}${hinweis}`;
     },
@@ -5128,10 +5275,12 @@ export function buildActions({ onChange, anhaenge = [], anbieter = provider() } 
       }
       // Welche Einheit des gültigen Plans dran ist, dieselbe wie unter Mein
       // Plan "Als Nächstes". In einer stressigen Woche ist das der Kurzplan.
-      const einheit = heute.some((s) => s.type === "strength") ? planEinheitFuer(store.getSettings(), store.getProfile(), tag, todayIso()) : null;
+      // Eine Einheit, die er für diesen Tag bestellt oder geändert hat, geht vor.
+      const bestellt = heute.some((s) => s.type === "strength") ? bestellteEinheit(store.getSettings(), tag)?.einheit : null;
+      const einheit = bestellt ?? (heute.some((s) => s.type === "strength") ? planEinheitFuer(store.getSettings(), store.getProfile(), tag, todayIso()) : null);
       if (einheit) {
-        if (aktiverPlan(store.getSettings(), tag) === store.getSettings().planKurz) zeilen.push("Diese Woche gilt dein Kurzplan.");
-        zeilen.push(`Aus deinem Plan: ${einheit.titel}, ${einheit.fokus}, etwa ${einheit.dauerMin} Minuten.`);
+        if (!bestellt && aktiverPlan(store.getSettings(), tag) === store.getSettings().planKurz) zeilen.push("Diese Woche gilt dein Kurzplan.");
+        zeilen.push(`${bestellt ? "Deine Einheit für den Tag" : "Aus deinem Plan"}: ${einheit.titel}, ${einheit.fokus}, etwa ${einheit.dauerMin} Minuten.`);
         // Der Vorschlag für heute steht dabei, gerechnet aus dem Protokoll.
         // Sonst rät der Coach ein Gewicht, und eine Zahl aus dem Modell ist
         // in dieser App der eine Fehler, der nicht passieren darf.
@@ -5280,8 +5429,17 @@ export function buildActions({ onChange, anhaenge = [], anbieter = provider() } 
       const gleich = !nochmal && zuletztTrainiert?.tag === day && Date.now() - zuletztTrainiert.um < 2 * 3600000
         && (store.getDay(day).trainings || []).find((x) => x.id === zuletztTrainiert.id && x.type === art && x.minutes === minuten);
       if (gleich) return `${NICHT_GESPEICHERT} ${TYP_LABEL[art] || art}, ${minuten} Minuten steht schon drin. War das ein zweites Training?`;
-      const id = newId();
       const spaeter = day !== todayIso();
+      // Aus den Sätzen im Chat steht schon ein Krafttraining da, die Dauer war
+      // nur gerechnet. Jetzt ist sie gesagt, und es bleibt ein Training.
+      const ausSaetzen = art === "strength" && !nochmal ? (store.getDay(day).trainings || []).find((x) => x.ausChat && !x.gesagt) : null;
+      if (ausSaetzen) {
+        store.setDay(day, { ...store.getDay(day), trainings: store.getDay(day).trainings.map((x) => (x === ausSaetzen || x.id === ausSaetzen.id ? { ...x, minutes: minuten, gesagt: true } : x)) });
+        zuletztTrainiert = { tag: day, id: ausSaetzen.id, um: Date.now() };
+        changed();
+        return `${TYP_LABEL[art] || art}, ${minuten} Minuten eingetragen. Die Sätze von ${spaeter ? tagWort(day, todayIso()) : "heute"} gehören dazu.`;
+      }
+      const id = newId();
       store.addTraining(day, { id, type: art, minutes: minuten, at: spaeter ? "12:00" : nowTime(), note: notiz || "" });
       zuletztTrainiert = { tag: day, id, um: Date.now() };
       changed();
@@ -5525,7 +5683,7 @@ export async function ask(nachricht, { onChange, anhaenge = [], onStrom } = {}) 
       profil: knapp ? profilKurz(n.profile) : profileText(n.profile),
       tag: knapp ? daySummaryText(n) : `${daySummaryText(n)}\n\n${lageText()}`,
       gedächtnis: brain.contextFor(nachricht, knapp ? 3 : 10),
-      zeit: `${WEEKDAYS[now.getDay()]}, ${now.getDate()}. ${now.toLocaleString("de-DE", { month: "long" })} ${now.getFullYear()}, ${nowTime()} Uhr.${nachtHinweis(now)}`,
+      zeit: `${WEEKDAYS[now.getDay()]}, ${now.getDate()}. ${now.toLocaleString("de-DE", { month: "long" })} ${now.getFullYear()}, ${nowTime()} Uhr.${nachtHinweis(now)}${feiertagHinweis()}`,
       eigeneAnweisungen: store.getSettings().anweisungen || "",
     },
     aktionen: buildActions({ onChange, anhaenge, anbieter }),
@@ -5957,6 +6115,65 @@ export function ernaehrungsplanImportieren(mahlzeiten) {
   return zeilen.join("\n");
 }
 
+/**
+ * Das laufende Training im Trainingsmodus. Die App meldet ihren Weg an, damit
+ * ein offenes Blatt neu zeichnet. Ohne sie, etwa in den Tests, geht die
+ * Änderung direkt in den Speicher.
+ */
+let trainingFuehren = null;
+export function laufendesTrainingAnmelden(fn) { trainingFuehren = fn; }
+export function laufendesTraining(fuehren) {
+  if (trainingFuehren) return trainingFuehren(fuehren);
+  store.setSettings({ ...store.getSettings(), trainingEntwurf: fuehren(store.getSettings().trainingEntwurf ?? null) });
+}
+
+/**
+ * Ob ein Name sicher eine Übung ist. `uebungZuName` nimmt die ähnlichste und
+ * findet damit fast immer etwas. Hier muss jedes gesagte Wort in Name, Alias
+ * oder englischem Namen stehen, sonst würde aus "2 Sätze Vokabeln" ein Training.
+ */
+/** Kurze Namen, die im Studio jeder sagt, und was damit meist gemeint ist. Vorher wurde "Rudern" zum invertierten Rudern am Körpergewicht. */
+const KURZNAMEN = {
+  rudern: "rudern-kabel", kniebeuge: "kniebeuge-langhantel", squat: "kniebeuge-langhantel", curl: "kurzhantel-curl", bizepscurl: "kurzhantel-curl", "bizeps curl": "kurzhantel-curl",
+  schulterdrucken: "schulterdruecken-kurzhantel", beinbeugen: "liegendes-beinbeugen", beinbeuger: "liegendes-beinbeugen", wadenheben: "wadenheben-stehend",
+  schragbank: "schraegbankdruecken", trizepsdrucken: "trizeps-druecken-kabel", pushdown: "trizeps-druecken-kabel", butterfly: "butterfly-maschine", fliegende: "fliegende-kurzhantel", crossover: "cable-crossover",
+  "bench press": "bankdruecken", "incline bench": "schraegbankdruecken", "schragbank kurzhantel": "kurzhantel-schraegbankdruecken", "military press": "schulterdruecken-langhantel",
+  "schulterdrucken maschine": "schulterdruecken-multipresse", lunge: "ausfallschritt", deadlift: "kreuzheben", rdl: "rumaenisches-kreuzheben", "leg curl": "liegendes-beinbeugen",
+  "leg extension": "beinstrecker", "push up": "liegestuetz", liegestutz: "liegestuetz", liegestutze: "liegestuetz", "pull up": "klimmzug", "chin up": "klimmzug-untergriff", "assisted pull up": "klimmzug-breit-maschine",
+  kabelrudern: "rudern-kabel", langhantelrudern: "rudern-langhantel", kurzhantelrudern: "rudern-kurzhantel", rudermaschine: "rudern-maschine-eng", "skull crusher": "french-press", nackenheben: "kurzhantel-shrug",
+  "seitheben am kabelturm": "seitheben-kabel", hackenschmidt: "hackenschmidt-kniebeuge", "beinpresse 45 grad": "beinpresse", "hip abduktion": "abduktorenmaschine", "box jump": "box-jump", "dead bug": "dead-bug",
+  "dips am barr": "dips", "good morning": "good-morning", "glute bridge": "glute-bridge", hyperextension: "rueckenstrecker-hyperextension", "sz curl": "langhantel-curl",
+};
+/**
+ * Woran man eine Übung am Wort erkennt. Ohne diese Liste war jedes Wort aus
+ * einem Beinamen eine Übung: "nach", "zwei", "Kopf" und "Bananen", gemessen
+ * an 8500 Wörtern aus den Testsätzen.
+ */
+const UEBUNGSWORT = /(drucken|heben|beugen?|beuger|strecker|strecken|ziehen|klimmzuge?n?|latzug|rudern|rudermaschine|curls?|dips?|presse?|press|planks?|stutz|stutze|crunches|crunch|squats?|lunges?|flys?|flyes|butterfly|fliegende|shrugs?|kickbacks?|pushdowns?|pulldowns?|pullover|thrusts?|bridge|raises?|ausfallschritte?n?|ups?|twists?|swings?|holds?|rows?|walk|clean|pulls?|hyperextension|woodchop|abduktoren\w*|adduktoren\w*)$/;
+/** Als einzelnes Wort zu allgemein: "drücken", "heben", "sitzen". */
+const NUR_VERB = /^(drucken|heben|beugen?|beuger|strecken|ziehen|presse|press|stutze?|ups?|pulls?|holds?|walk|clean|bridge|twists?|swings?|rows?|raises?|strecker|flys?)$/;
+const kurzname = (q) => KURZNAMEN[q] ?? KURZNAMEN[q.replace(/(en|n|s)$/, "")] ?? null;
+
+export function uebungKennen(name) {
+  const f = (t) => foldUmlauts(String(t ?? "").toLowerCase()).replace(/ae/g, "a").replace(/oe/g, "o").replace(/ue/g, "u").replace(/[^a-z0-9 ]/g, " ").replace(/\s+/g, " ").trim();
+  const q = f(name);
+  if (q.length < 3 || q.split(" ").length > 7) return null;
+  // Partien und Geräte allein sind keine Übung: "Brust trainiert", "Push gemacht".
+  if (/^(push|pull|press|legs?|beine?|brust|rucken|schultern?|arme?|bizeps|trizeps|bauch|core|po|cardio|training|kabel|kurzhanteln?|langhantel|row|raise|hold|box|bar|band|ball|reverse|side|dead|good|hip|step|face)$/.test(q)) return null;
+  if (kurzname(q)) return kurzname(q);
+  const u = uebungZuName(name, store.getSettings().plan?.wunsch ?? {});
+  if (!u) return null;
+  const namen = [u.name, u.nameEn, ...(u.alias ?? [])].map(f);
+  if (namen.some((n) => n === q || n.replace(/ /g, "") === q.replace(/ /g, ""))) return u.id;
+  const worte = q.split(" ").filter((w) => w.length > 1 && !/^(am|an|der|die|das|mit|im|auf|dem|den|und|von|zum|zur|fur|beim|einer?|seil|stange|griff|sz|kh|lh|kabel|kabelzug|seilzug|turm|maschine|gerat|multipresse|kurzhanteln?|langhantel|hanteln?|korpergewicht|einarmig\w*|beidarmig\w*|einbeinig\w*|sitzend\w*|stehend\w*|liegend\w*|eng\w*|breit\w*|schrag\w*|flach\w*)$/.test(w));
+  if (!worte.length || !worte.some((w) => UEBUNGSWORT.test(w)) || (q.split(" ").length === 1 && NUR_VERB.test(q))) return null;
+  const alle = namen.join(" ").split(" ");
+  const GLEICH = { latziehen: "latzug", flys: "fly", flyes: "fly" };
+  // "Curls" und "Curl", "Klimmzüge" und "Klimmzug", "Beinhebens" und "Beinheben".
+  const stamm = (w) => (w.length > 4 ? w.replace(/(en|n|s|e)$/, "") : w);
+  return worte.map((w) => GLEICH[w] ?? w).every((w) => alle.some((n) => stamm(n) === stamm(w) || (Math.min(n.length, w.length) >= 5 && (n.startsWith(w) || w.startsWith(n)) && Math.abs(n.length - w.length) <= 2) || (w.length >= 6 && n.includes(w)))) ? u.id : null;
+}
+
 export function uebungZuName(name, wunsch = {}) {
   // Umlaute fallen ganz auf den Vokal, nicht auf ae, oe, ue: sonst ist
   // "Klimmzüge" ("klimmzuege") kein Plural von "Klimmzug" mehr.
@@ -5967,6 +6184,8 @@ export function uebungZuName(name, wunsch = {}) {
   const erlaubt = (u) => uebungErlaubt(u, { ort: wunsch.ort, beschwerden: wunsch.beschwerden, meiden: wunsch.meiden });
   const namen = (u) => [u.name, u.nameEn, ...(u.alias ?? [])].map(f);
   const ohneLeer = (t) => t.replace(/ /g, "");
+  const kurz = kurzname(q);
+  if (kurz) return UEBUNGEN.find((u) => u.id === kurz) ?? null;
   const gleich = UEBUNGEN.filter((u) => namen(u).some((n) => n === q || ohneLeer(n) === ohneLeer(q)));
   if (gleich.length) return gleich.find(erlaubt) ?? gleich[0];
   // Das Gerät steht im Satz, aber oft nicht im Namen: "Seitheben am
@@ -6001,7 +6220,8 @@ export function uebungZuName(name, wunsch = {}) {
     let treffer = 0;
     let wert = 0;
     for (const w of kern) {
-      const p = nameW.some((n) => passt(w, n)) ? 10 : weitere.some((n) => passt(w, n)) ? 6 : muskeln.some((n) => passt(w, n)) ? 4 : 0;
+      // Das ganze Wort zählt etwas mehr: "Kniebeuge" ist nicht die Frontkniebeuge.
+      const p = nameW.includes(w) ? 11 : nameW.some((n) => passt(w, n)) ? 10 : weitere.some((n) => passt(w, n)) ? 6 : muskeln.some((n) => passt(w, n)) ? 4 : 0;
       if (p >= 6) treffer++;
       wert += p;
     }

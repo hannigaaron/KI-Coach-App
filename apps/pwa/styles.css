@@ -2355,6 +2355,13 @@ body.blatt-offen { overflow: hidden; }
 .karten::-webkit-scrollbar { display: none; }
 .karten:focus-visible { outline: 2px solid var(--brand-deep); outline-offset: -2px; border-radius: var(--r-lg); }
 
+/* Feiertag auf Dein Tag: ein Satz und zwei Knöpfe, darunter nur das Nötige. */
+.frei-karte { margin: var(--s-4) 0; padding: var(--s-5); border-radius: var(--r-lg); background: var(--panel); border: 1px solid var(--accent); box-shadow: var(--schatten-1); }
+.frei-karte b { font-size: var(--t-md); font-weight: 600; }
+.frei-karte p { margin: var(--s-2) 0 0; color: var(--muted); line-height: 1.45; }
+.frei-knoepfe { display: flex; flex-wrap: wrap; gap: var(--s-3); margin-top: var(--s-4); }
+.frei-knoepfe button { white-space: nowrap; }
+
 .karte {
   scroll-snap-align: center;
   flex: 0 0 min(272px, 76vw);

@@ -113,6 +113,17 @@ export function tagAusText(text: string, heute: string, nacht = false): Tagwahl 
     }
   }
 
+  // "am 20. Oktober": so spricht man ein Datum, und so schreibt es die Erkennung.
+  const lang = new RegExp(`\\b(\\d{1,2})\\.?\\s+(${MONATE.map((m) => foldUmlauts(m.toLowerCase())).join("|")})\\b(?:\\s+(\\d{4}))?`).exec(t);
+  if (lang) {
+    const mon = MONATE.findIndex((m) => foldUmlauts(m.toLowerCase()) === lang[2]) + 1;
+    const mach = (j: number): string => `${j}-${String(mon).padStart(2, "0")}-${lang[1]!.padStart(2, "0")}`;
+    let tag = mach(lang[3] ? Number(lang[3]) : Number(heute.slice(0, 4)));
+    if (!lang[3] && tag < heute) tag = mach(Number(heute.slice(0, 4)) + 1);
+    const d = new Date(`${tag}T00:00:00Z`);
+    if (!Number.isNaN(d.getTime()) && d.getUTCMonth() + 1 === mon) return { tag, wort: tagWort(tag, heute) };
+  }
+
   // "am 25.11." oder "am 25.11.2026". Ohne Jahr das nächste Vorkommen.
   const dm = t.match(/\b(\d{1,2})\.\s?(\d{1,2})\.(?:\s?(\d{2,4}))?/);
   if (dm) {

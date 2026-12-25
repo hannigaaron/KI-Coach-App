@@ -35,7 +35,19 @@ export interface Abendplan {
   /** Minuten von der Schlafenszeit bis zum Wecker am Morgen danach. */
   schlafMinuten: number;
   schritte: AbendSchritt[];
+  /** Nur gesetzt, wenn ein später Termin den Ablauf verschiebt. */
+  nachTermin?: { titel: string; ende: string; schlafSpaeter: boolean };
 }
+
+/** Der letzte Termin des Abends. `ende` in Minuten ab Mitternacht des Tages, auch über 1440. */
+export interface SpaeterTermin { titel: string; ende: number; training: boolean }
+
+/** Bis hierhin nach dem Training runterkommen: Stutz und andere, Sports Medicine 2019. */
+const NACH_TRAINING_MIN = 60;
+/** Nach jedem anderen Termin, für Heimweg und Umziehen. Regel der App. */
+const NACH_TERMIN_MIN = 45;
+/** So lange nach dem Ende beginnt der erste Schritt. */
+const ANKOMMEN_MIN = 15;
 
 const minuten = (u: string): number => {
   const [h = 0, m = 0] = u.split(":").map(Number);
@@ -66,23 +78,44 @@ export function stundenText(min: number): string {
  * die Aufstehzeit des nächsten Tages: wer freitags spät ins Bett geht,
  * steht samstags anders auf als donnerstags.
  */
-export function abendplan(schlafenszeit: string, wecker: string): Abendplan {
-  const s = minuten(schlafenszeit);
+export function abendplan(schlafenszeitSoll: string, wecker: string, spaet?: SpaeterTermin | null): Abendplan {
+  // Schlafen nach Mitternacht gehört noch zu diesem Abend.
+  const soll = minuten(schlafenszeitSoll) + (minuten(schlafenszeitSoll) < 12 * 60 ? 1440 : 0);
+  // Um 22 Uhr vom Training und um 22 Uhr "Handy weg": der Ablauf rückt hinter
+  // den Termin und wird kürzer. Reicht die Zeit nicht, wird es später, und das
+  // steht dann auch so da, statt eine Zeit zu versprechen, die niemand hält.
+  const s = spaet ? Math.max(soll, spaet.ende + (spaet.training ? NACH_TRAINING_MIN : NACH_TERMIN_MIN)) : soll;
+  const erster = spaet ? Math.max(s - 75, spaet.ende + ANKOMMEN_MIN) : s - 75;
+  const enger = (s - erster) / 75;
+  const vor = (min: number): string => uhrzeit(enger < 1 ? Math.round((s - min * enger) / 5) * 5 : s - min);
+  const schlafenszeit = uhrzeit(s);
+  const start = spaet ? Math.max(s - ABEND_VORLAUF_MIN, spaet.ende + 5) : s - ABEND_VORLAUF_MIN;
+  const verschoben = Boolean(spaet) && (s > soll || enger < 1);
   return {
-    start: uhrzeit(s - ABEND_VORLAUF_MIN),
+    ...(spaet && verschoben ? { nachTermin: { titel: spaet.titel, ende: uhrzeit(spaet.ende), schlafSpaeter: s > soll } } : {}),
+    start: uhrzeit(start),
     schlafenszeit,
     wecker,
     schlafMinuten: schlafDauer(schlafenszeit, wecker),
     schritte: [
-      { id: "fruehstueck", kurz: "Frühstück hinrichten", uhrzeit: uhrzeit(s - 75), titel: "Frühstück für morgen hinrichten", text: "Was morgens schon dasteht, wird gegessen, statt übersprungen." },
-      { id: "handy", kurz: "Handy weg", uhrzeit: uhrzeit(s - 60), titel: "Handy weg, Blaulicht runter", text: "Das Handy lädt außerhalb vom Bett." },
-      { id: "supplements", kurz: "Supplements", uhrzeit: uhrzeit(s - 55), titel: "Supplements nehmen", text: "Deine abendlichen Supplements." },
-      { id: "lueften", kurz: "Lüften", uhrzeit: uhrzeit(s - 50), titel: "Zimmer lüften", text: "Fenster auf, kühl schläft es sich leichter ein." },
-      { id: "licht", kurz: "Licht dimmen", uhrzeit: uhrzeit(s - 45), titel: "Licht dimmen", text: "Nur noch warmes, gedimmtes Licht." },
-      { id: "ruhe", kurz: "Lesen oder Journal", uhrzeit: uhrzeit(s - 40), titel: "Lesen, Journal oder Meditation", text: "Was dich runterbringt, ohne Bildschirm." },
+      { id: "fruehstueck", kurz: "Frühstück hinrichten", uhrzeit: vor(75), titel: "Frühstück für morgen hinrichten", text: "Was morgens schon dasteht, wird gegessen, statt übersprungen." },
+      { id: "handy", kurz: "Handy weg", uhrzeit: vor(60), titel: "Handy weg, Blaulicht runter", text: "Das Handy lädt außerhalb vom Bett." },
+      { id: "supplements", kurz: "Supplements", uhrzeit: vor(55), titel: "Supplements nehmen", text: "Deine abendlichen Supplements." },
+      { id: "lueften", kurz: "Lüften", uhrzeit: vor(50), titel: "Zimmer lüften", text: "Fenster auf, kühl schläft es sich leichter ein." },
+      { id: "licht", kurz: "Licht dimmen", uhrzeit: vor(45), titel: "Licht dimmen", text: "Nur noch warmes, gedimmtes Licht." },
+      { id: "ruhe", kurz: "Lesen oder Journal", uhrzeit: vor(40), titel: "Lesen, Journal oder Meditation", text: "Was dich runterbringt, ohne Bildschirm." },
       { id: "schlafen", kurz: "Schlafen", uhrzeit: schlafenszeit, titel: "Schlafen", text: `Wecker auf ${wecker}.` },
     ],
   };
+}
+
+/** Warum der Abend anders läuft, ein Satz mit dem Termin aus dem Kalender. Leer an normalen Abenden. */
+export function nachTerminText(plan: Pick<Abendplan, "nachTermin" | "schlafenszeit">): string {
+  const n = plan.nachTermin;
+  if (!n) return "";
+  return n.schlafSpaeter
+    ? `„${n.titel}“ geht bis ${n.ende}, deshalb heute erst um ${plan.schlafenszeit} ins Bett.`
+    : `„${n.titel}“ geht bis ${n.ende}, danach die kurze Routine.`;
 }
 
 /** Eine Nacht: geplant aus dem Profil, tatsächlich aus Apple Health oder dem Zubettgehen in der App. */

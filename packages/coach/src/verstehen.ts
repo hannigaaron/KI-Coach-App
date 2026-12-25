@@ -94,6 +94,30 @@ export function zahlenGlaetten(satz: string): string {
 }
 
 /** Der Satz ohne Anrede und Fülllaute, Zahlen als Ziffern. */
+/**
+ * "Hey, kannst du mir für Dienstag um 9 den Steuerberater eintragen" wird
+ * "trag für Dienstag um 9 den Steuerberater ein". Die Bitte landete sonst im
+ * Titel des Termins.
+ */
+const AUFTRAG: Record<string, [string, string]> = {
+  eintragen: ["trag", "ein"], blocken: ["trag", "ein"], blockieren: ["trag", "ein"], reservieren: ["trag", "ein"], einplanen: ["trag", "ein"],
+  "löschen": ["lösch", ""], streichen: ["streich", ""], entfernen: ["entfern", ""], verschieben: ["verschieb", ""], verlegen: ["verleg", ""],
+  aufschreiben: ["schreib auf", ""], notieren: ["notier", ""], absagen: ["sag", "ab"], abhaken: ["hak", "ab"], erinnern: ["erinner", ""],
+};
+function hoeflichZuAuftrag(satz: string): string {
+  const s = satz.replace(/^\s*(?:hey|hi|hallo|ok|okay|so|also|na|du|bitte|ach|achso|oh)[ ,]+(?=(?:kannst|könntest|kannste|würdest|trag|schreib|lösch|verschieb|erinner|ich)(?![\wäöüß]))/i, "");
+  const m = /^\s*(?:kannst|könntest|kannste|würdest)\s+(?:du\s+)?(?:(?:mir|mal|bitte|eben|kurz|noch|vielleicht)\s+)*(.+?)\s*[.?!]*$/i.exec(s);
+  if (!m) return s;
+  const verben = Object.keys(AUFTRAG).join("|");
+  const inhalt = m[1]!;
+  const vorn = new RegExp(`^(${verben}),?\\s+(dass .+)$`, "i").exec(inhalt);
+  if (vorn) return `${AUFTRAG[vorn[1]!.toLowerCase()]![0]} ${vorn[2]}`;
+  const hinten = new RegExp(`^(.+?)\\s+(${verben})$`, "i").exec(inhalt);
+  if (!hinten) return s;
+  const [a, b] = AUFTRAG[hinten[2]!.toLowerCase()]!;
+  return `${a} ${hinten[1]!.replace(/^Zeit für\s+/i, "")}${b ? ` ${b}` : ""}`;
+}
+
 export function glaetten(satz: string): string {
   const roh = String(satz ?? "");
   let s = roh
@@ -111,6 +135,7 @@ export function glaetten(satz: string): string {
     .replace(/\bnicht ganz (?=\d|ein|zwei|drei)/gi, "fast ")
     // Die Erkennung hört "hat", wenn jemand "hab" sagt. Ohne Subjekt ist er selbst gemeint.
     .replace(/^\s*hat (?=(?:heute |gestern |gerade |eben |vorhin )*(?:\d|ein|zwei|drei|vier|fünf)[^?]*\b(?:gegessen|getrunken|trainiert|gemacht)\b[^?]*$)/i, "hab ");
+  s = hoeflichZuAuftrag(s);
   s = zahlenGlaetten(s).replace(/[ \t]{2,}/g, " ").trim();
   return s || roh;
 }
