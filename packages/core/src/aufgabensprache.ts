@@ -81,7 +81,9 @@ function punkt(roh: string, ganz: string, heute: string): AufgabenPunkt | null {
   const t = klein(roh);
   const titel = aufgabenTitel(roh);
   if (titel.length < 3 || titel.length > 90) return null;
-  const faellig = aufgabenFrist(roh, heute) ?? aufgabenFrist(ganz, heute);
+  const faellig = aufgabenFrist(roh, heute)
+    // "Heute noch einkaufen und Mama anrufen" gilt für beide, "bis Freitag das Angebot" nur fürs Angebot.
+    ?? (/\bbis\b/.test(klein(ganz)) ? undefined : aufgabenFrist(ganz, heute));
   // "Bis morgen 15 Uhr": die Frist kennt nur den Tag, also steht die Uhrzeit im Titel.
   const uhr = /\bbis\b/.test(t) ? zeitAusSatz(roh) : null;
   const zeit = uhr && uhr.bis === undefined ? ` (bis ${String(Math.floor(uhr.von / 60)).padStart(2, "0")}:${String(uhr.von % 60).padStart(2, "0")})` : "";
@@ -89,7 +91,7 @@ function punkt(roh: string, ganz: string, heute: string): AufgabenPunkt | null {
   return {
     text: titel + zeit,
     ...(faellig ? { faellig } : {}), ...(minuten ? { minuten } : {}),
-    ...(/\b(dringend|unbedingt|wichtig|asap)\b/.test(klein(ganz)) ? { wichtigkeit: 3 } : {}),
+    ...(/\b(dringend|unbedingt|wichtig|asap)\b/.test(t) ? { wichtigkeit: 3 } : {}),
   };
 }
 

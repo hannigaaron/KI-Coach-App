@@ -4583,7 +4583,7 @@ export function buildActions({ onChange, anhaenge = [], anbieter = provider() } 
       // gerade wenn es um ein Medikament geht.
       const hinweis = istNativ()
         ? " Du siehst und löschst sie im Profil unter Benachrichtigungen."
-        : " Mitteilungen dafür kommen nur in der iPhone App, hier im Browser erinnere ich dich nicht.";
+        : " Die Mitteilung kommt nur in der iPhone App, nicht im Browser.";
       const vorher = alt ? ` Die bisherige (${erinnerungZeile(alt, jetzt.tag)}) ist ersetzt.` : "";
       return `Erinnerung angelegt: ${eintrag.text}, ${wann}.${vorher}${imKalender}${hinweis}`;
     },

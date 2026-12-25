@@ -165,7 +165,9 @@ const GANZTAGS = /\b(urlaub|geburtstag|ferien|feiertag|frei)\b/;
  * steht, das weiss nur die Tabelle im Coach.
  */
 export function terminAusSatz(satz: string, heute: string, opt: { nacht?: boolean; essen?: boolean } = {}): TerminSatz | null {
-  const roh = String(satz ?? "").trim().replace(/\s+/g, " ");
+  const roh = String(satz ?? "").trim().replace(/\s+/g, " ")
+    // "Um 20 Uhr Volleyball bis 22 Uhr": der Name steht zwischen Beginn und Ende.
+    .replace(/(?<![\wäöüß])(?:um|ab|von)\s+(\d{1,2}(?::\d{2})?)(?:\s*uhr)?\s+((?!uhr|bis)[^\d,]{2,40}?)\s+bis\s+(\d{1,2}(?::\d{2})?)\s*uhr/i, "von $1 bis $3 Uhr $2");
   const t = foldUmlauts(roh.toLowerCase());
   if (!roh || t.split(" ").length > 26) return null;
   if (/\berinner\w*\b|\bwecker\b|\baufgabe\b|\btodo\b|\beinkaufsliste\b|\bab (jetzt|sofort)\b|\bstandard\w*\b/.test(t)) return null;

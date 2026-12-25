@@ -2167,7 +2167,7 @@ export async function runOffline(
         antworten.push(r.text);
         ausgeführt.push(...r.ausgeführt);
       }
-      return { text: antworten.join("\n"), ausgeführt, source: "offline" };
+      return { text: antworten.join("\n"), ausgeführt: [...new Set(ausgeführt)], source: "offline" };
     }
   }
 
@@ -2237,7 +2237,7 @@ async function folgeAus(satz: string, verlauf: ChatMessage[], actions: AgentActi
   // "Woher weisst du das" nach einer Wissensantwort.
   if (frage && /\b(woher|quelle\w*|studie\w*|beleg\w*|wer sagt das)\b/.test(t)) {
     const quelle = wissenQuelle(frage);
-    if (quelle) return fertig(`Quelle: ${quelle}.`);
+    if (quelle) return fertig(`Das stammt aus: ${quelle}.`);
   }
 
   // Antworten auf eine Rückfrage. Sie tragen allein keinen Sinn.
@@ -2398,7 +2398,10 @@ async function folgeAus(satz: string, verlauf: ChatMessage[], actions: AgentActi
 async function aufgabenAnlegen(punkte: { text: string; faellig?: string; minuten?: number; wichtigkeit?: number }[], actions: AgentActions): Promise<AgentReply> {
   const zeilen: string[] = [];
   for (const p of punkte) zeilen.push(await actions.aufgabeAnlegen(p));
-  return { text: zeilen.join("\n"), ausgeführt: zeilen.map(() => "Aufgabe angelegt"), source: "offline" };
+  if (zeilen.length === 1) return { text: zeilen[0]!, ausgeführt: ["Aufgabe angelegt"], source: "offline" };
+  // Mehrere kurz untereinander: dreimal "Steht auf der Liste" liest niemand.
+  const kurz = zeilen.map((z) => `- ${z.replace(/^Steht (?:auf der Liste|in Todoist): /, "").replace(/ Minuten\b/, " Min.").replace(/, normal\b/, "").replace(/(?<!\b(?:Jan|Feb|Apr|Aug|Sep|Okt|Nov|Dez))\.$/, "").replace(/ Min$/, " Min.")}`);
+  return { text: ["Auf deiner Liste:", ...kurz].join("\n"), ausgeführt: [`${zeilen.length} Aufgaben notiert`], source: "offline" };
 }
 
 async function regelweg(
