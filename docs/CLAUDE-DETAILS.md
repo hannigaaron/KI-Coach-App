@@ -7510,6 +7510,10 @@ Verlauf von Git.
 - Ohne Skript und bei reduzierter Bewegung stehen die Lagen gefüllt untereinander.
 - Die Bewegung ist an neuewache.de angelehnt, der Code ist eigener und ohne Bibliothek.
 - Was nur die iPhone App kann, steht in den Fragen als "in Vorbereitung".
+- **Kein Verweis auf die Web App oder eine Demo**, Entscheidung des Betreibers. Alle Knöpfe
+  (`data-store`) führen zur Vormerkliste. Zum Start kommt der Link in `APP_STORE` oben im
+  Skript, dann zeigen alle Knöpfe in den App Store.
+- Die Rechtstexte liegen als Kopie in `landing/rechtliches`, ein Test vergleicht sie mit der App.
 
 Die Seite für die E-Mail-Liste ist `landing/liste/index.html`, siehe `docs/WARTELISTE.md`.
 
