@@ -14,12 +14,13 @@
  * die einen richtigen Satz verdirbt, ist schlimmer als keine.
  */
 import { UEBUNGEN } from "./uebungen-daten.js";
+import { autokorrektur } from "./autokorrektur.js";
 
 const FEST = [
   "Sätze", "Satz", "Wiederholungen", "RIR", "Reps in Reserve", "Klimmzüge", "enge Klimmzüge", "breite Klimmzüge",
   "Seal Row", "Kabelrudern", "Seitheben", "Latzug", "Bankdrücken", "Kreuzheben", "Rumänisches Kreuzheben",
   "Hip Thrust", "Beinpresse", "Face Pull", "Magerquark", "Skyr", "Whey", "Proteinpulver", "Haferflocken",
-  "Erdnussbutter", "Hafermilch", "Flexpresso", "daevo",
+  "Erdnussbutter", "Hafermilch", "Flexpresso", "daevo", "Lindt", "Lotus Biscoff", "Rippchen", "Barebells",
 ];
 
 const MAX_WOERTER = 100;
@@ -156,9 +157,9 @@ function istAufzaehlung(text) {
   return text.split(/[.!?]\s+/).filter(Boolean).every((x) => x.trim().split(/\s+/).length <= 5);
 }
 
-/** Korrigiert, was die Erkennung regelmässig falsch schreibt, nimmt Selbstkorrekturen und glättet Punkte. */
+/** Korrigiert, was die Erkennung regelmässig falsch schreibt, nimmt Selbstkorrekturen und glättet Punkte. Unbekannte Wörter beim Essen: autokorrektur.js. */
 export function diktatKorrektur(text) {
   let t = selbstkorrektur(satzzeichenGlaetten(String(text ?? "")));
   for (const [muster, ersatz] of KORREKTUREN) t = t.replace(muster, ersatz);
-  return t;
+  return autokorrektur(t);
 }

@@ -2837,12 +2837,12 @@ den Startbildschirm. Der Weg aus Siri läuft über das Postfach.
 
 `?sag=` bleibt ebenfalls, in Safari und auf dem Rechner funktioniert es.
 
-## Essen sprechen: Fertig hält an, Erfassen trägt ein
+## Essen sprechen: Fertig hält an, Eintragen trägt ein
 
 Ein eigenes Blatt, `sprechBlatt`, für Sprechen und für "Lieber tippen". Das
 Mikrofon geht **nie von selbst** an, auch nicht beim Öffnen: der Nutzer tippt
 auf Diktieren. Danach heisst der Knopf Fertig, der Text steht live im Feld.
-Nach Fertig gibt es "Weiter diktieren" und "Absenden", und der Text lässt sich
+Nach Fertig gibt es "Weiter diktieren" und "Eintragen", und der Text lässt sich
 ändern. Ein Tipp in den Text hält ebenfalls an, solange zugehört wird ist das
 Feld gesperrt, sonst überschreibt das nächste Wort die Korrektur. Erkennt
 daevo keine Mahlzeit, bleibt das Blatt mit dem Text offen. Eine Fassung davor
@@ -2911,6 +2911,11 @@ auf dem echten Pegel, den das Plugin aus den Puffern des Mikrofons misst,
 logarithmisch und geglättet, im Browser auf iOS auf der erzeugten Welle. Die
 Knöpfe Diktieren bei Essen und Kopf leeren hören genauso bis zum zweiten
 Druck und heissen solange "Fertig", `diktatKnopf`.
+
+Das Band mit den Balken heisst `wellenBand` und läuft überall, wo diktiert wird:
+Chat, Essen sprechen, Kopf leeren, Briefing ändern. Der Nutzer will sehen, dass
+zugehört wird, wie bei ChatGPT und Claude. Wer ein neues Feld mit Diktat baut,
+nimmt `diktatKnopf`, dann ist das Band dabei.
 
 Die Erklärung "Sprich in Ruhe, Pausen sind in Ordnung" steht nur beim
 allerersten Diktat, `diktatErklaert` in den Einstellungen. Ein Satz, der bei
@@ -2987,6 +2992,20 @@ im Browser.
 `diktatKorrektur` läuft auf jedem Weg. Jede Zeile stammt aus einer echten
 Ausgabe und greift nur im Zusammenhang: "Sitze" wird nur nach einer Zahl zu
 "Sätze", "Umzüge" nur nach "breite" oder "enge" zu Klimmzügen.
+
+Danach kommt `autokorrektur.js`, Auftrag vom 25. Dezember 2026: "Bisopf", "Riffchen"
+und "Schokolade von Lind" darf es nicht mehr geben, auch nicht bei Training, Aufgaben
+und Alltag. Ein unbekanntes Wort bekommt das bekannte Wort, das fast gleich klingt
+(`klangAbstand`: p und f, d und t, c und k sind billig). Drei Bereiche: Essen nur in
+Sätzen über Essen, Training nur in Sätzen über Training, Alltag immer, aber mit engerer
+Grenze. Getrennte Wörter wie "Steuer Erklärung" werden zusammengesetzt. Dazu kommen
+eigene Lebensmittel und Kalendertitel, `korrekturWoerter` in `app.js`.
+
+Namen sind die Gefahr. Nach Frau, Herr, Doktor und Familie wird nie korrigiert, und
+`autokorrektur-nachbarn.js` hält 2500 übliche Wörter und Namen fest, die ähnlich klingen.
+Fehlt ein Wort, gehört es in `autokorrektur-woerter.js`, danach
+`scripts/autokorrektur-nachbarn.mjs` laufen lassen. Ein echtes, aber falsches Wort
+("Umzüge" für Klimmzüge) erkennt der Vergleich nicht, das bleibt bei `KORREKTUREN`.
 
 Ungeprüft: der Swift Teil ist hier nicht kompiliert, es gibt kein Xcode. Der
 Weg über iOS 26 steht hinter `#if compiler(>=6.2)` und braucht Xcode 26. Ob
@@ -7472,32 +7491,29 @@ noch, sie gelten nicht mehr.
 der ganze Ordner `landing`, nicht nur `index.html`: Bilder, Schriften und Film
 liegen daneben. Die Schriften kommen vom eigenen Server, keine Anfrage an Google.
 
-Umbau vom 23. Dezember 2026, Auftrag "mach daraus eine 10 von 10":
+Neu aufgebaut am 25. Dezember 2026, Auftrag: kürzer, weniger Wiederholung, alles im Stil
+der Szene "Morgen". Vorher 26 Bildschirmhöhen, jetzt rund 11. Die frühere Fassung steht im
+Verlauf von Git.
 
-- **Keine Bühne hält den Besucher fest.** Vorher sperrte jede Bühne, die von
-  selbst lief, das Scrollen, das Telefon über acht Sekunden lang. Nur der erste
-  Wisch im Einstieg spielt noch einen festen Ablauf, das hat der Betreiber so gewollt.
-- Der Einstieg sagt den Nutzen ("Sag es einfach. daevo macht es."), die Wortmarke
-  bleibt groß darüber.
-- Film und vier echte Bildschirme direkt nach dem Einstieg.
-- Eine Stufe statt Plus und Pro, 3 Tage statt 7, Fragen, Leiste mit Knopf auf dem Handy.
-- Was nur die iPhone App kann, trägt die Marke "in Vorbereitung".
+1. **Die Reise** (`.reise`): eine festgehaltene Fläche mit fünf Lagen, Dein Tag, Essen,
+   Training, Kopf frei, Schlaf. Ein Riesenwort füllt sich beim Scrollen, ein iPhone steigt
+   davor auf, dann deckt ein Kreis aus der Ecke die nächste Lage auf. Die Zeitrechnung läuft
+   in Lagen: `weg` ist 0 bei der ersten, 1 bei der zweiten. Wer eine Lage ergänzt, passt
+   `.bewegt .reise { height }` an und misst `--g`, die Schriftgröße je Wort, damit es fast
+   den Rand erreicht.
+2. Film, Klartext mit drei Zahlen, Preis, Fragen, "Los geht's".
 
-Bewegung vom 25. Dezember 2026, angelehnt an neuewache.de, eigener Code ohne Bibliothek:
-
-- **Schaustück** (`schau`): 40 Bilder eines iPhones, das sich beim Scrollen eindreht,
-  dahinter läuft der Satz "Dein Tag. Eine App." durch. Die Bilder rechnet
-  `tools/spot/web4.cjs` mit `geraet.py` nach `aus/web`, als WebP liegen sie in
-  `landing/img/dreh`. Geladen werden sie erst, wenn die Bühne näher kommt.
-- **Morgen und Abend** (`wechsel`): das Wort füllt sich, ein Kreis aus der Ecke macht Nacht.
-- Überschriften ausserhalb der Bühnen steigen Wort für Wort auf (`.worte`), der Satz bei den
-  Zahlen leuchtet auf (`.leuchtet`), der Film öffnet sich wie ein Fenster, die blauen Knöpfe
-  füllen sich vom Zeiger aus.
-- Bei reduzierter Bewegung steht alles still und vollständig da.
+- **Nichts hält den Besucher fest.** Es gibt keinen gesperrten Einstieg mehr, alles hängt am Scrollen.
+- Der Kopf nimmt die Farbe der Fläche darunter an (`data-ton`).
+- Das erste iPhone dreht sich in 26 Bildern ein, gerechnet mit `tools/spot/web4.cjs` und
+  `geraet.py` nach `aus/web`, als WebP in `landing/img`.
+- Ohne Skript und bei reduzierter Bewegung stehen die Lagen gefüllt untereinander.
+- Die Bewegung ist an neuewache.de angelehnt, der Code ist eigener und ohne Bibliothek.
+- Was nur die iPhone App kann, steht in den Fragen als "in Vorbereitung".
 
 Die Seite für die E-Mail-Liste ist `landing/liste/index.html`, siehe `docs/WARTELISTE.md`.
 
-Die Zahlen (64 Werkzeuge, 165 Übungen, 77 Rezepte, 30 Fragen) stehen fest im HTML.
+Die Zahlen (165 Übungen, 77 Rezepte, 250 Nachrichten) stehen fest im HTML.
 Wer Preis oder Testphase ändert, ändert sie auch dort. Ein Test in `kauf.test.js`
 vergleicht die Testtage.
 
