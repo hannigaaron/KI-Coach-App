@@ -197,7 +197,7 @@ für den Nutzer einsehbar und löschbar.
 
 ```bash
 npm install
-npm test           # 1953 Tests
+npm test           # 1957 Tests
 npm run serve:pwa  # Web App auf http://localhost:8080
 npm run dev        # API auf http://localhost:8787
 npm run build:pwa  # statische Ausgabe nach dist-pages
@@ -233,6 +233,7 @@ Abschnitte dort:
 
 - Termine, Aufgaben und Fachfragen ohne KI
 - Der Kalender bestimmt den Abend
+- Am Feiertag nur das Nötigste
 - Wie gut der Regelweg Essen erkennt
 - Die Eingabe
 - Übungen

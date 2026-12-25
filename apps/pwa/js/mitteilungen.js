@@ -14,7 +14,7 @@
  * Kein `document`, kein `window`: das Modul läuft auch in den Tests.
  */
 import { katerFrageDran } from "./regeneration-daten.js";
-import { letzterAbendtermin, CHECKIN_BOEGEN, abendplan, stundenText, LUECKE_UHRZEIT, nachfrageUhrzeit, erinnerungAmTag, erinnerungUhrzeit, impulseFuerTag, impulsNoetig, erledigteImpulse, waterTargetMl, morgenUhrzeit, rueckblickArt, nachfrageNoetig, schlafenszeitAusKalender, tagesrandFuer, wochentagVon, supplementsNachZeit, supplementsBereinigen, gruppeText, ERFASSEN_UHRZEIT, ZIEL_UHRZEIT, ZIEL_TAGE_OHNE, ZIEL_ABSTAND_TAGE, erfassenAmWochentag, erfassenAnstoss, zielAnstoss, warumAusNotizen } from "@daevo/core";
+import { feiertag, letzterAbendtermin, CHECKIN_BOEGEN, abendplan, stundenText, LUECKE_UHRZEIT, nachfrageUhrzeit, erinnerungAmTag, erinnerungUhrzeit, impulseFuerTag, impulsNoetig, erledigteImpulse, waterTargetMl, morgenUhrzeit, rueckblickArt, nachfrageNoetig, schlafenszeitAusKalender, tagesrandFuer, wochentagVon, supplementsNachZeit, supplementsBereinigen, gruppeText, ERFASSEN_UHRZEIT, ZIEL_UHRZEIT, ZIEL_TAGE_OHNE, ZIEL_ABSTAND_TAGE, erfassenAmWochentag, erfassenAnstoss, zielAnstoss, warumAusNotizen } from "@daevo/core";
 
 /**
  * Aufsteh und Schlafenszeit eines Tages für die Mitteilungen. Was der Nutzer
@@ -283,10 +283,13 @@ export function mitteilungsPlan({ store, jetzt, luecke = null, ziel = null, vora
           titel: "Wie geht es dir jetzt?", text: "Davon hängt ab, ob heute Training dran ist. Eine Zahl reicht.", art: "nachfrage",
         });
       }
+      const mittag = new Date(`${tag}T12:00:00`).getTime();
+      const frei = feiertag(tag, termine.filter((t) => t.ganztags && t.von <= mittag && t.bis > mittag).map((t) => String(t.titel || "")));
       if (!gemacht) {
         plan.push({
           id: `morgen-${tag}`, tag, uhrzeit: morgenUhrzeit(tagesrandFuer(profil, tag).wakeTime),
-          titel: "Guten Morgen", text: "Wie hast du geschlafen? Vier Fragen, dann plant daevo deinen Tag.", art: "morgen",
+          titel: frei ? `Heute ist ${frei}` : "Guten Morgen",
+          text: frei ? "Feiertag. Mach nur das Nötigste, der Rest kann auf freie Tage." : "Wie hast du geschlafen? Vier Fragen, dann plant daevo deinen Tag.", art: "morgen",
         });
       }
     }

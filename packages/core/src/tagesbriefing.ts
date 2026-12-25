@@ -113,6 +113,8 @@ export interface BriefingEingaben {
   /** Aufgaben für diesen Tag, wichtigste zuerst, mit Uhrzeit, wenn sie einen Platz hat. */
   aufgaben: Array<{ id?: string; text: string; um?: string; wichtig?: boolean; stufe?: SortierStufe; grund?: string }>;
   musterHinweis?: string | null;
+  /** Der Hinweis am Feiertag, steht im Tag ganz oben und in der Mitteilung. */
+  feiertag?: string | null;
   /** Wie der Tag heisst: heute, morgen, übermorgen oder Wochentag mit Datum. Ohne Angabe folgt es aus art. */
   tagWort?: string;
   /** Stunde, zu der gefragt wird. Nach 11 Uhr heisst das Briefing von heute nicht mehr "Guten Morgen". */
@@ -281,7 +283,7 @@ function briefingFolien(e: BriefingEingaben, g: { tagWort: string; feierabend: n
   const achtung: Extract<BriefingFolie, { art: "achtung" }>["punkte"] = (e.vorausblick?.punkte ?? [])
     .filter((p) => p.kurz)
     .map((p) => ({ art: p.art, kurz: p.kurz!, tun: p.tun ?? "" }));
-  if (e.musterHinweis) achtung.push({ art: "muster", kurz: "Zu kurz gekommen", tun: e.musterHinweis.replace(/ Passende Aufgaben.*$/, "") });
+  if (e.musterHinweis) achtung.push({ art: "muster", kurz: e.feiertag ? "Feiertag" : "Zu kurz gekommen", tun: e.musterHinweis.replace(/ Passende Aufgaben.*$/, "") });
   if (achtung.length) folien.push({ art: "achtung", titel: morgens ? "Darauf achten" : "Heute Abend vorbereiten", punkte: achtung.slice(0, 4) });
 
   const mahlzeiten = (e.essen?.mahlzeiten ?? []).map((m) => ({
@@ -381,6 +383,7 @@ export function tagesbriefing(roh: BriefingEingaben): TagesBriefing {
   // Der Tag: Termine knapp, mit freier Zeit.
   const tag: string[] = [];
   let kopf = "";
+  if (e.feiertag) tag.push(e.feiertag);
   const feierabendMs = grenze.feierabend;
   const tagTermine = (e.ablauf?.termine ?? []).filter((t) => feierabendMs === null || t.von < feierabendMs);
   const abendTermine = (e.ablauf?.termine ?? []).filter((t) => feierabendMs !== null && t.von >= feierabendMs);
@@ -477,7 +480,7 @@ export function tagesbriefing(roh: BriefingEingaben): TagesBriefing {
   const gebSatz = !morgens && geb.length
     ? `Morgen hat ${geb.length === 1 ? geb[0] : `${geb.slice(0, -1).join(", ")} und ${geb[geb.length - 1]}`} Geburtstag.`
     : null;
-  const kurz = morgens
+  const kurz = e.feiertag ? e.feiertag : morgens
     ? [kopf || null, fokusSatz].filter(Boolean).join(" ")
     : (achtung[0] ?? gebSatz ?? [kopf || null, `Fokus: ${fokusSatz}`].filter(Boolean).join(" "));
   // Hat der Abend überhaupt etwas zu sagen? Ohne Termine, ohne Vorbereitung

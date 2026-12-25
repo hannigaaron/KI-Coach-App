@@ -2556,7 +2556,7 @@ async function regelweg(
   if (aufgabe?.aktion === "anlegen") return aufgabenAnlegen(aufgabe.punkte, actions);
   if (aufgabe && actions.aufgabeSprache) {
     const antwort = await actions.aufgabeSprache(aufgabe);
-    if (antwort) return { text: antwort, ausgeführt: [aufgabe.aktion === "abhaken" ? "Aufgabe abgehakt" : aufgabe.aktion === "loeschen" ? "Aufgabe gelöscht" : aufgabe.aktion === "alleverschieben" ? "Aufgaben verschoben" : "Aufgabe eingestuft"], source: "offline" };
+    if (antwort) return { text: antwort, ausgeführt: [aufgabe.aktion === "abhaken" ? "Aufgabe abgehakt" : aufgabe.aktion === "loeschen" ? "Aufgabe gelöscht" : /verschieben$/.test(aufgabe.aktion) ? "Aufgaben verschoben" : "Aufgabe eingestuft"], source: "offline" };
   }
 
   const tagesfrage = tagesfrageAus(nachricht, heuteIsoLokal(), istNacht());

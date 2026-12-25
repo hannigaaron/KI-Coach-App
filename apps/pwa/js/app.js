@@ -44,7 +44,7 @@ import { ruhephase,
 } from "./luecke.js";
 import { healthDateiLesen, healthSchreiben, kurzbefehlSchreiben, schreibBericht } from "./gesundheit.js";
 import {
-  ablaufFuer, ask, aufgabeAnlegenEingestuft, aufgabeLoeschen, aufgabeUmstufen, aufgabeVerschieben, aufgabenPlan,
+  ablaufFuer, ask, aufgabeAnlegenEingestuft, aufgabeLoeschen, aufgabeUmstufen, aufgabeVerschieben, aufgabenPlan, feiertagVerschieben,
   balanceFuer, balanceRat, briefing,
   buildActions, begruessung, dayNumbers, einkaufslisteText, ensureStandards, kalenderNotizAufraeumen, aufgabenAufraeumen,
   aktuelleLage, frischesGespraech, gegesseneArten, gespraechBegonnen, gespraecheMitInhalt, gespraechLoeschen, gespraechNachziehen,
@@ -5142,16 +5142,36 @@ $("kalRing").addEventListener("click", (e) => {
 });
 $("kalRing").addEventListener("keydown", (e) => { if ((e.key === "Enter" || e.key === " ") && e.target.closest("[data-tr]")) { e.preventDefault(); e.target.closest("[data-tr]").dispatchEvent(new MouseEvent("click", { bubbles: true })); } });
 
+$("btnFeiertagRest").addEventListener("click", () => {
+  const r = feiertagVerschieben();
+  if (!r) return;
+  renderTag();
+  toastAktion(`${r.zahl} ${r.zahl === 1 ? "Aufgabe" : "Aufgaben"} auf freie Tage verteilt`, "Rückgängig", () => { r.zurueck(); renderTag(); });
+});
+$("btnFeiertagLassen").addEventListener("click", () => {
+  store.setSettings({ ...store.getSettings(), feiertagVoll: todayIso() });
+  renderTag();
+});
+
 function renderTag() {
   const plan = aufgabenPlan();
   try { tagesbandZeichnen(); } catch (e) { console.error(e); $("tagesband").hidden = true; }
   renderTodos();
 
-  fuelleAufgaben("aufgabenHeute", plan.heute, "Heute steht nichts mehr an.", { heute: true });
+  const frei = plan.feiertag;
+  $("feiertagKarte").hidden = !frei;
+  if (frei) {
+    $("feiertagName").textContent = `Feiertag: ${frei.name}`;
+    $("feiertagText").textContent = frei.text.replace(`Heute ist Feiertag: ${frei.name}. `, "");
+    $("btnFeiertagRest").hidden = !frei.schiebbar.length;
+    $("btnFeiertagLassen").hidden = !frei.plan.rest.length;
+  }
+  fuelleAufgaben("aufgabenHeute", plan.heute, frei ? "Heute muss nichts sein." : "Heute steht nichts mehr an.", { heute: true });
   const warten = [...plan.morgen, ...plan.spaeter];
   fuelleAufgaben("aufgabenMorgen", warten, "Nichts, was warten müsste.");
   const summe = plan.heute.reduce((n, a) => n + (Number(a.minuten) || 0), 0);
   $("aufgabenKopf").textContent = plan.heute.length ? `Aufgaben · ${plan.heute.length} offen, ${minutenKurz(summe)}` : "Aufgaben";
+  $("aufgabenMorgenKopf").textContent = frei ? "Kann warten" : "Kann bis morgen warten";
   $("aufgabenMorgenKopf").hidden = warten.length === 0;
   $("aufgabenMorgen").hidden = warten.length === 0;
   $("aufgabenGrund").textContent = plan.begruendung.join(" ");

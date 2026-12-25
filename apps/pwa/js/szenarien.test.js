@@ -190,3 +190,20 @@ test("eine Mitteilung kommt nicht mitten im Termin", () => {
   assert.equal(ausTerminHeraus({ ...pause, art: "eigene" }, training, profil, bis2300).uhrzeit, "21:00", "eigene Erinnerungen bleiben");
   assert.equal(ausTerminHeraus(pause, [{ titel: "Schicht", von: am("14:00"), bis: am("22:00") }], profil, bis2300).uhrzeit, "21:00");
 });
+
+test("am Feiertag bleibt nur das Nötigste, der Rest geht auf freie Tage und kommt zurück", async () => {
+  mock.timers.setTime(new Date(2026, 11, 25, 10, 0, 0).getTime());
+  frisch();
+  store.setAufgaben(store.getAufgaben().map((a, i) => (i === 0 ? { ...a, faellig: "2026-12-25" } : a)));
+  const plan = A.aufgabenPlan();
+  assert.deepEqual(plan.heute.map((a) => a.text), ["Steuer machen"]);
+  assert.match(plan.feiertag.text, /^Heute ist Feiertag: 1\. Weihnachtstag\. Mach nur das Nötigste, das ist eine Aufgabe\./);
+  assert.match(A.tagesbriefingFuer("morgen").text, /Heute ist Feiertag: 1\. Weihnachtstag/);
+  assert.match((await A.ask("Was muss ich heute machen")).text, /Heute ist Feiertag[\s\S]*Steuer machen[\s\S]*verschieb den Rest/);
+  assert.match((await A.ask("verschieb den Rest")).text, /^2 Aufgaben verschoben, heute bleibt nur das Nötigste\.\n- Montag: Zahnarzt anrufen, Angebot schreiben$|^2 Aufgaben verschoben[\s\S]*- Montag: /);
+  assert.ok(store.getAufgaben().slice(1).every((a) => a.ab >= "2026-12-28"), "nie auf den 26. oder den Sonntag");
+  frisch();
+  store.setSettings({ ...store.getSettings(), feiertagVoll: "2026-12-25" });
+  assert.equal(A.aufgabenPlan().feiertag, undefined, "wer alles sehen will, sieht alles");
+  mock.timers.setTime(new Date(2026, 9, 14, 14, 0, 0).getTime());
+});

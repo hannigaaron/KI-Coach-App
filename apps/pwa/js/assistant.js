@@ -101,7 +101,7 @@ import {
   darfNachFeierabend,
   abendplan,
   stundenText,
-  zeitplanText,
+  zeitplanText, feiertag, feiertagsplan, feiertagText,
   lueckenOhne,
   wochenplan,
   wochenplanText,
@@ -1660,6 +1660,18 @@ export function aufgabenPlan(jetzt = Date.now()) {
     freieMinuten: budget.freieMinuten,
     bereitsGearbeitet: budget.bereitsGearbeitet,
   });
+  // Am Feiertag steht nur das Nötige auf heute, alles andere darunter.
+  const frei = store.getSettings().feiertagVoll === todayIso() ? null : feiertagLage();
+  if (frei?.offen) {
+    const noetig = new Set(frei.plan.noetig.map((a) => a.id));
+    const alle = [...plan.heute, ...plan.morgen, ...plan.spaeter];
+    plan.spaeter = [...plan.heute, ...plan.spaeter].filter((a) => !noetig.has(a.id));
+    plan.morgen = plan.morgen.filter((a) => !noetig.has(a.id));
+    plan.heute = alle.filter((a) => noetig.has(a.id));
+    plan.geplanteMinuten = plan.heute.reduce((s, a) => s + (Number(a.minuten) || 0), 0);
+    plan.begruendung = [];
+    plan.feiertag = frei;
+  }
   if (!budget.hatKalender) {
     plan.begruendung.push(
       "Kein Kalender verbunden, deshalb ohne deine Termine.",
@@ -1698,6 +1710,44 @@ function belegtAusserKalender(tagIso, ablauf) {
   return belegt;
 }
 
+/**
+ * Feiertag heute oder morgen: Name, was nötig ist, wohin der Rest passt und
+ * der Hinweis. Null an jedem anderen Tag. Regionale Feiertage kommen aus den
+ * ganztägigen Einträgen im Kalender.
+ */
+export function feiertagLage(tag = todayIso()) {
+  const termine = store.getKalender().termine || [];
+  const ganz = (t) => { const von = new Date(`${t}T12:00:00`).getTime(); return termine.filter((x) => x.ganztags && x.von <= von && x.bis > von).map((x) => String(x.titel || "")); };
+  const name = feiertag(tag, ganz(tag));
+  if (!name) return null;
+  const tage = Array.from({ length: 8 }, (_, i) => tagPlusIso(tag, i + 1)).map((t) => {
+    const a = ablaufFuer(t);
+    const luecken = lueckenOhne(a.luecken, belegtAusserKalender(t, a));
+    return { tag: t, feiertag: Boolean(feiertag(t, ganz(t))), termine: a.termine.length, freieMinuten: Math.round(luecken.reduce((s, l) => s + Math.max(0, l.bis - l.von), 0) / 60000) };
+  });
+  const plan = feiertagsplan(alleAufgaben(), tag, tage);
+  // Drei Tage davor und danach: so voll ist es rund um den Feiertag.
+  const von = new Date(`${tagPlusIso(tag, -3)}T00:00:00`).getTime(), bis = new Date(`${tagPlusIso(tag, 4)}T00:00:00`).getTime();
+  const rundherum = termine.filter((t) => !t.ganztags && !t.frei && t.von >= von && t.von < bis).length;
+  const offen = plan.noetig.length + plan.rest.length;
+  return { name, plan, offen, text: feiertagText(name, plan, rundherum, tag === todayIso() ? "heute" : "morgen"), schiebbar: plan.rest.filter((r) => !todoistIdVon(r.aufgabe.id)) };
+}
+
+/** Verteilt den Rest auf die nächsten freien Tage. Gibt zurück, was sich geändert hat, und den Weg zurück. */
+export function feiertagVerschieben() {
+  const lage = feiertagLage();
+  if (!lage?.schiebbar.length) return null;
+  const vorher = store.getAufgaben().map((a) => ({ ...a }));
+  for (const { aufgabe, tag } of lage.schiebbar) aufgabeVerschieben(aufgabe.id, tag);
+  const jeTag = new Map();
+  for (const { aufgabe, tag } of lage.schiebbar) jeTag.set(tag, [...(jeTag.get(tag) || []), aufgabe.text]);
+  return {
+    zahl: lage.schiebbar.length,
+    zeilen: [...jeTag].sort(([a], [b]) => a.localeCompare(b)).map(([tag, texte]) => `- ${tagLang(tag).replace(/,.*/, "")}: ${texte.join(", ")}`),
+    zurueck: () => store.setAufgaben(vorher),
+  };
+}
+
 /** Der Tag mit Uhrzeiten: Reihenfolge aus `aufgabenPlan`, Zeiten aus dem Kalender. */
 export function tagesplan(jetzt = Date.now()) {
   const plan = aufgabenPlan(jetzt);
@@ -1722,6 +1772,10 @@ export function tagesplan(jetzt = Date.now()) {
 
 export function tagesplanText(jetzt = Date.now()) {
   const { plan, zeiten } = tagesplan(jetzt);
+  if (plan.feiertag) {
+    const rest = plan.feiertag.schiebbar.length;
+    return [plan.feiertag.text, ...plan.heute.map((a) => `- ${a.text}`), rest ? `Den Rest lege ich dir auf freie Tage. Sag: verschieb den Rest.` : ""].filter(Boolean).join("\n");
+  }
   const zeilen = [zeitplanText(zeiten)];
   if (plan.morgen.length) zeilen.push(`Kann bis morgen warten: ${plan.morgen.map((a) => a.text).join(", ")}.`);
   if (plan.spaeter.length) zeilen.push(`Kann warten: ${plan.spaeter.map((a) => a.text).join(", ")}.`);
@@ -2559,6 +2613,12 @@ function abendroutineFuer(heute, morgenIso, jetzt) {
  * Nutzer der Vortag noch: "morgen" ist der Tag, der gleich anbricht. Der Tag
  * danach heisst beim Wochentag, sonst klingt "morgen früh" nach dem falschen Tag.
  */
+/** Für das Modell: am Feiertag plant es nichts drauf, sondern nimmt weg. */
+function feiertagHinweis() {
+  const f = feiertagLage();
+  return f ? ` Heute ist Feiertag: ${f.name}. Rate nur zum Nötigsten, biete an, den Rest auf freie Tage zu legen, und halte Platz für Ruhe frei.` : "";
+}
+
 export function nachtHinweis(now = new Date()) {
   if (!istNacht(now)) return "";
   const tag = (diff) => WEEKDAYS[(now.getDay() + diff + 7) % 7];
@@ -2655,7 +2715,9 @@ export function tagesbriefingFuer(artVorgabe = "morgen", jetzt = Date.now(), fue
     training: trainingFuerBriefing(tag),
     aufgaben,
     warten,
-    musterHinweis: luecken.length
+    // Der Feiertag geht vor: an ihm soll nichts aufgeholt werden.
+    feiertag: feiertagLage(tag)?.text ?? null,
+    musterHinweis: feiertagLage(tag) ? feiertagLage(tag).text : luecken.length
       ? `${luecken.map((l) => l.name).join(" und ")} ${luecken.length > 1 ? "kamen" : "kam"} in den letzten sieben Tagen zu kurz. Passende Aufgaben stehen deshalb weiter vorn.`
       : null,
     ziele: { kcal: n.targets.kcal, proteinG: n.targets.proteinG },
@@ -4487,6 +4549,12 @@ export function buildActions({ onChange, anhaenge = [], anbieter = provider() } 
     },
     /** Abhaken, streichen, einstufen. Strenger als `aufgabeFinden`: jedes genannte Wort muss passen. */
     async aufgabeSprache({ aktion, suche, wichtigkeit, tag } = {}) {
+      if (aktion === "restverschieben") {
+        const r = feiertagVerschieben();
+        if (!r) return null;
+        changed();
+        return [`${r.zahl} ${r.zahl === 1 ? "Aufgabe" : "Aufgaben"} verschoben, heute bleibt nur das Nötigste.`, ...r.zeilen].join("\n");
+      }
       if (aktion === "alleverschieben") {
         const eigene = alleAufgaben().filter((a) => !a.erledigt && !todoistIdVon(a.id) && !(a.ab && a.ab > todayIso()));
         if (!eigene.length) return "Es ist keine Aufgabe offen, die ich verschieben könnte.";
@@ -5591,7 +5659,7 @@ export async function ask(nachricht, { onChange, anhaenge = [], onStrom } = {}) 
       profil: knapp ? profilKurz(n.profile) : profileText(n.profile),
       tag: knapp ? daySummaryText(n) : `${daySummaryText(n)}\n\n${lageText()}`,
       gedächtnis: brain.contextFor(nachricht, knapp ? 3 : 10),
-      zeit: `${WEEKDAYS[now.getDay()]}, ${now.getDate()}. ${now.toLocaleString("de-DE", { month: "long" })} ${now.getFullYear()}, ${nowTime()} Uhr.${nachtHinweis(now)}`,
+      zeit: `${WEEKDAYS[now.getDay()]}, ${now.getDate()}. ${now.toLocaleString("de-DE", { month: "long" })} ${now.getFullYear()}, ${nowTime()} Uhr.${nachtHinweis(now)}${feiertagHinweis()}`,
       eigeneAnweisungen: store.getSettings().anweisungen || "",
     },
     aktionen: buildActions({ onChange, anhaenge, anbieter }),

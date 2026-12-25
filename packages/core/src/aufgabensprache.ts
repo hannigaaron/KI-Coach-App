@@ -20,6 +20,7 @@ export type AufgabenSatz =
   | { aktion: "abhaken" | "loeschen"; suche: string }
   | { aktion: "einstufen"; suche: string; wichtigkeit: 1 | 2 | 3 }
   | { aktion: "alleverschieben"; tag: string }
+  | { aktion: "restverschieben" }
   | { aktion: "liste" };
 
 /** Was nach "ich muss" steht und trotzdem nichts für eine Liste ist. */
@@ -111,6 +112,7 @@ export function aufgabeAusSatz(satz: string, heute: string, opt: { essen?: boole
   if (/\?\s*$/.test(roh) || /^(?:was|wie|wann|warum|wieso|wo|wer|welche\w*|soll|sollte ich|muss ich|kann|darf ich|ist|sind)\b/.test(t)) return null;
   if (opt.essen || /\berinner\w*\b|\bweck\w*\b/.test(t)) return null;
 
+  if (/^(?:ja,? )?(?:bitte )?(?:verschieb|schieb|verteil|verleg)\w*\b.*\b(?:rest|uebrige\w*|unwichtige\w*)\b/.test(t)) return { aktion: "restverschieben" };
   if (/^(?:bitte )?(?:verschieb|schieb|verleg)\w*\b.*\balle(?:s)?\b/.test(t) && !/\b(termine?|training\w*)\b/.test(t)) {
     const tag = aufgabenFrist(roh, heute);
     if (tag) return { aktion: "alleverschieben", tag };

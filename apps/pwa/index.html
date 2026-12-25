@@ -1402,6 +1402,11 @@ try {
       <!-- Die Aufgaben stehen oben: das ist der Grund, warum jemand diese Seite
            öffnet. Kopf leeren ist ein Werkzeug für einen bestimmten Moment und
            steht deshalb unten. -->
+      <div class="frei-karte" id="feiertagKarte" hidden>
+        <b id="feiertagName"></b>
+        <p id="feiertagText"></p>
+        <div class="frei-knoepfe"><button type="button" class="primary" id="btnFeiertagRest">Rest verschieben</button><button type="button" class="ghost" id="btnFeiertagLassen">Alles zeigen</button></div>
+      </div>
       <div class="tag-kopf-zeile"><h2 class="section-title tag-kopf" id="aufgabenKopf">Aufgaben</h2><button type="button" class="ghost kr-mini" data-go="todos">Nur der nächste Schritt</button><button type="button" class="ghost kr-mini" id="btnTodoistTag">In Todoist öffnen</button></div>
       <ul class="list tag-aufgaben" id="aufgabenHeute"></ul>
       <h2 class="section-title tag-kopf" id="aufgabenMorgenKopf">Kann bis morgen warten</h2>

@@ -42,6 +42,21 @@ bis zehn Minuten nach dem Termin zurück. Zu nah am Schlafen entfallen sie.
 Blöcke über drei Stunden gelten als Arbeit und verschieben nichts. Eigene
 Erinnerungen und Supplements kommen immer zur gewählten Zeit.
 
+## Am Feiertag nur das Nötigste
+
+Wunsch des Nutzers, Stichwort Work-Life-Balance. `packages/core/src/feiertage.ts`
+rechnet die neun bundesweiten Feiertage, regionale zählen, wenn sie ganztägig im
+Kalender stehen (nach dem Bundesland fragt daevo nicht). An so einem Tag steht auf
+Dein Tag nur, was heute fällig ist, oder Wichtiges, das überfällig ist oder vor
+dem nächsten Werktag fällig wird. Alles andere steht unter "Kann warten".
+"Rest verschieben" (oder im Chat "verschieb den Rest") verteilt es auf freie
+Werktage: höchstens drei Aufgaben und zwei Stunden je Tag, nie auf Feiertag oder
+Sonntag, nie hinter die Frist. Nie still, immer mit Rückgängig. Aufgaben aus
+Todoist bleiben, wo sie sind. "Alles zeigen" gilt für diesen einen Tag
+(`settings.feiertagVoll`). Der Hinweis steht auch im Briefing, in der
+Mitteilung am Morgen und im Kontext der KI. Stehen drei Tage davor und danach
+zusammen zehn Termine oder mehr, sagt er das dazu.
+
 ## Wie gut der Regelweg Essen erkennt
 
 `tools/messung/essen-saetze.txt` hält 108 Sätze aus dem Alltag, `npx tsx
