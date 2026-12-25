@@ -324,6 +324,16 @@ Strichfiguren, keine Clip Art, keine Karten mit Rahmen um Text.
   Noch ohne Foto: `ohneFoto: true` zeigt in Listen eine neutrale Kachel und
   lässt das Bild auf der Detailseite weg. Mit dem Foto fällt das Feld raus,
   ein Test erinnert daran.
+- Erste Bilder zu beiden Maschinen verworfen, Dezember 2026. Geprüft waren nur
+  Hände, Finger und Gesamteindruck, die Fehler sah der Nutzer. Brustpresse
+  liegend: der rechte Griff hing am Standrahmen statt am Hebelarm. Dip
+  Maschine: Hände auf Brusthöhe und Unterarme waagerecht, obwohl die Kraft
+  nach unten geht, und der linke Griff war ein T, der rechte ein L. Deshalb
+  vor jedem "passt", vergrößert und neben dem Foto des echten Geräts:
+  1. jeden Griff einzeln vom Finger bis zum Drehpunkt verfolgen, links und
+     rechts, ohne Lücke und ohne Rahmenteil dazwischen,
+  2. linker und rechter Griff sind gleich gebaut und gespiegelt,
+  3. der Unterarm steht in Druckrichtung, bei Dips also senkrecht.
 - Bauch am Boden: Crunch, Sit-up, Russian Twist, Bicycle Crunch und
   Hüftheben am Boden (Reverse Crunch, langsam abrollen). Russian Twist und
   Bicycle tragen `core_rotation`. Ihre Videos sind über die Vorschaubilder
