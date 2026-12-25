@@ -898,6 +898,56 @@ footer { border-top: 1px dashed var(--linie); padding-block: 36px 48px; color: v
 /* Mehr Kontrast für Fliesstext, vorher lag er bei vielen Absätzen auf dem blassen Grau */
 .saetze p, .gewohnheit-kopf p, .preise-kopf p, .schritt p, .balance-punkte li, .zahlen-text p small, .zahlen-raster dt, .tag-fuss, .preis-fuss { color: #aab7c4; }
 
+/* ---------- Schaustück: Telefon vor laufendem Satz ---------- */
+.schau .buehne { background: var(--blau); color: var(--tinte); display: grid; place-items: center; gap: 24px; }
+.schau h2 { margin: 0; padding-inline: 24px; font-size: clamp(64px, 14vw, 220px); line-height: .95; text-align: center; color: var(--tinte); }
+.schau-tel { position: relative; width: min(76vw, 420px); aspect-ratio: 760 / 1000; }
+.schau-tel canvas, .schau-tel img { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.schau-tel canvas { display: none; }
+.bewegt .schau .buehne { display: block; }
+.bewegt .schau h2 { position: absolute; left: 0; top: 50%; padding: 0; white-space: nowrap; font-size: min(74svh, 62vw); line-height: 1; will-change: transform; transform: translate3d(100vw, -50%, 0); }
+.bewegt .schau h2 br { display: none; }
+.bewegt .schau-tel { position: absolute; left: 50%; top: 50%; height: min(96svh, 150vw); width: auto; translate: -50% -50%; filter: drop-shadow(0 40px 50px rgba(9, 47, 66, .38)); }
+.schau-tel.bereit canvas { display: block; } .schau-tel.bereit img { display: none; }
+
+/* ---------- Vom Morgen in den Abend ---------- */
+.wechsel .buehne { padding: 0; display: grid; }
+.lage { position: relative; display: grid; align-content: center; justify-items: center; gap: 8px; padding: 72px 20px; overflow: hidden; isolation: isolate; }
+.lage.morgen { background: radial-gradient(70% 90% at 82% 12%, #fff 0%, transparent 60%), linear-gradient(160deg, #d9f3fd, #96d8f0); color: var(--tinte); }
+.lage.abend { background: radial-gradient(70% 90% at 18% 88%, #3b3f7c 0%, transparent 62%), #0d0f1c; color: #dfe3ff; }
+.lage h2 { margin: 0; line-height: 1; font-size: clamp(88px, 27vw, 480px); color: currentColor; }
+.lage p { position: relative; z-index: 2; margin: 0; font-family: var(--etikett); font-weight: 500; font-size: clamp(18px, 1.9vw, 27px); line-height: 1.3; letter-spacing: -.02em; }
+.lage img { display: block; width: auto; height: min(58svh, 460px); max-width: none; margin-top: -9vw; position: relative; z-index: 1; will-change: transform; filter: drop-shadow(0 30px 36px rgba(6, 12, 30, .34)); }
+.bewegt .lage { position: absolute; inset: 0; padding: 0; display: block; }
+.bewegt .lage h2 {
+  position: absolute; left: 50%; top: 40%; translate: -50% -50%; white-space: nowrap; font-size: min(27.5vw, 80svh); padding-block: .1em;
+  -webkit-text-stroke: max(1.5px, .006em) currentColor; -webkit-text-fill-color: transparent;
+  background: linear-gradient(90deg, currentColor calc(var(--voll, 0) * 1%), transparent calc(var(--voll, 0) * 1%)); -webkit-background-clip: text; background-clip: text;
+}
+.bewegt .lage.abend h2 { font-size: min(34vw, 80svh); }
+.bewegt .lage img { position: absolute; left: 50%; top: 80%; height: min(88svh, 128vw); translate: -50% -50%; margin: 0; }
+.bewegt .lage p { position: absolute; left: max(40px, 4vw); bottom: 6svh; }
+.bewegt .lage.abend { clip-path: circle(var(--kreis, 0%) at 100% 100%); }
+@media (max-width: 719px) {
+  .bewegt .schau h2 { top: 27%; font-size: 74vw; } .bewegt .schau-tel { top: 57%; height: min(74svh, 134vw); }
+  .bewegt .lage h2 { top: calc(76px + 17vw); font-size: 27.5vw; } .bewegt .lage.abend h2 { font-size: 34vw; }
+  .bewegt .lage img { top: 50%; height: min(56svh, 118vw); } .bewegt .lage p { left: 20px; right: 20px; bottom: calc(92px + env(safe-area-inset-bottom, 0px)); text-align: center; }
+}
+
+/* ---------- Überschriften steigen Wort für Wort auf ---------- */
+.w { display: inline-block; clip-path: inset(-.17em -.04em -.05em); }
+.w > span { display: inline-block; transition: transform 1s var(--kurve); transition-delay: calc(var(--i) * 80ms); transform-origin: 0 100%; }
+.worte:not(.da) .w > span { transform: translate3d(0, 125%, 0) rotate(7deg); }
+.js .worte.auf:not(.da) { opacity: 1; transform: none; }
+/* Der Satz leuchtet beim Scrollen auf */
+.leuchtet .lw { opacity: calc(.16 + .84 * var(--an, 0)); }
+/* Die Farbe läuft vom Zeiger aus in den Knopf */
+@media (hover: hover) {
+  .knopf-blau { position: relative; isolation: isolate; overflow: hidden; }
+  .knopf-blau::before { content: ""; position: absolute; z-index: -1; left: var(--x, 50%); top: var(--y, 50%); width: 240%; aspect-ratio: 1; border-radius: 50%; background: #fff; transform: translate(-50%, -50%) scale(0); transition: transform .6s var(--kurve); }
+  .knopf-blau:hover::before { transform: translate(-50%, -50%) scale(1); }
+}
+
 /* Einblenden */
 .auf { transition: opacity .9s var(--kurve), transform .9s var(--kurve); }
 .js .auf:not(.da) { opacity: .001; transform: translateY(36px); }
@@ -1028,6 +1078,14 @@ footer { border-top: 1px dashed var(--linie); padding-block: 36px 48px; color: v
         <figure><div class="shot-tel"><img src="img/app-bereitschaft.jpg" loading="lazy" decoding="async" data-gross alt="Bereitschaft: 69 von 100 aus Schlaf, Energie und Belastung" width="780" height="1600"></div><figcaption><b>Tagesform</b>Wie viel heute drin ist.</figcaption></figure>
         <figure><div class="shot-tel"><img src="img/app-uebungen.jpg" loading="lazy" decoding="async" data-gross alt="Übungen mit Foto, nach Muskel und Gerät gefiltert" width="780" height="1600"></div><figcaption><b>Training</b>165 Übungen mit Anleitung.</figcaption></figure>
       </div>
+    </div>
+  </section>
+
+  <!-- Das Telefon dreht sich ein, der Satz läuft dahinter durch -->
+  <section class="szene schau" data-szene="schau" style="--laenge: 260vh">
+    <div class="buehne">
+      <h2 class="display" id="schauSatz">Dein Tag.<br> Eine App.</h2>
+      <div class="schau-tel" id="schauTel"><canvas aria-hidden="true"></canvas><img src="img/dreh/39.webp" loading="lazy" decoding="async" width="760" height="1000" alt="daevo auf dem iPhone"></div>
     </div>
   </section>
 
@@ -1353,6 +1411,14 @@ footer { border-top: 1px dashed var(--linie); padding-block: 36px 48px; color: v
     </div>
   </section>
 
+  <!-- Ein Kreis aus der Ecke macht aus dem Morgen den Abend -->
+  <section class="szene wechsel" data-szene="wechsel" style="--laenge: 280vh">
+    <div class="buehne" id="wechsel">
+      <div class="lage morgen"><h2 class="display">Morgen.</h2><img src="img/morgen.webp" loading="lazy" decoding="async" width="760" height="1000" alt="Der Check-in am Morgen in daevo"><p>Kurzer Check-in. Dein Tag steht.</p></div>
+      <div class="lage abend"><h2 class="display">Abend.</h2><img src="img/abend.webp" loading="lazy" decoding="async" width="760" height="1000" alt="Die Abendroutine in daevo"><p>Handy weg. Rechtzeitig ins Bett.</p></div>
+    </div>
+  </section>
+
   <section class="gewohnheit" id="gewohnheiten">
     <div class="innen">
       <span class="augenbraue auf">Gewohnheiten</span>
@@ -1519,7 +1585,20 @@ const breit = () => innerWidth >= 900;
 
 /* ---------- Einblenden ---------- */
 (() => {
-  const els = document.querySelectorAll(".auf, #schlussTitel, .strich");
+  // Überschriften in Worte teilen. Bühnen, die ihre Überschrift selbst bewegen, bleiben aus.
+  if (!ruhig && "IntersectionObserver" in window) for (const h of document.querySelectorAll("section:not(.szene) h2.display:not(#schlussTitel)")) {
+    if (h.querySelector(".zeile")) continue;
+    const lauf = document.createTreeWalker(h, NodeFilter.SHOW_TEXT), texte = [];
+    while (lauf.nextNode()) texte.push(lauf.currentNode);
+    let i = 0;
+    for (const t of texte) t.replaceWith(...t.data.split(/(\s+)/).filter(Boolean).map((wort) => {
+      if (!wort.trim()) return wort;
+      const w = document.createElement("span"), innen = document.createElement("span");
+      w.className = "w"; innen.textContent = wort; innen.style.setProperty("--i", i++); w.append(innen); return w;
+    }));
+    h.classList.add("worte");
+  }
+  const els = document.querySelectorAll(".auf, .worte, #schlussTitel, .strich");
   if (!("IntersectionObserver" in window) || ruhig) { els.forEach((e) => e.classList.add("da")); return; }
   // Zählt von null auf den echten Wert. Der Wert steht im HTML, ohne Skript bleibt er stehen.
   const zaehlen = (dd) => {
@@ -1537,6 +1616,34 @@ const breit = () => innerWidth >= 900;
     }
   }, { rootMargin: "0px 0px -10% 0px", threshold: 0.1 });
   els.forEach((e) => io.observe(e));
+})();
+
+/* ---------- Film öffnet sich, Satz leuchtet auf, Knopf füllt sich ---------- */
+(() => {
+  document.querySelectorAll(".knopf-blau").forEach((k) => k.addEventListener("pointerenter", (e) => {
+    const r = k.getBoundingClientRect();
+    k.style.setProperty("--x", `${e.clientX - r.left}px`); k.style.setProperty("--y", `${e.clientY - r.top}px`);
+  }));
+  if (ruhig) return;
+  const film = document.getElementById("filmRahmen"), satz = document.querySelector(".zahlen-text .leicht"), worte = [];
+  const teilen = (k) => { for (const n of [...k.childNodes]) {
+    if (n.nodeType === 3) n.replaceWith(...n.data.split(/(\s+)/).filter(Boolean).map((wort) => {
+      if (!wort.trim()) return wort;
+      const w = document.createElement("span"); w.className = "lw"; w.textContent = wort; worte.push(w); return w; }));
+    else if (n.nodeName !== "SMALL") teilen(n);
+  } };
+  teilen(satz); satz.classList.add("leuchtet");
+  const klemmen = (x) => Math.min(1, Math.max(0, x));
+  let wartet = false;
+  const stellen = () => {
+    wartet = false;
+    const f = film.getBoundingClientRect(), a = 1 - Math.pow(1 - klemmen((innerHeight - f.top) / (innerHeight * .75)), 2);
+    film.style.clipPath = a >= 1 ? "" : `inset(${(1 - a) * 22}% ${(1 - a) * 20}% round 36px)`;
+    const s = satz.getBoundingClientRect(), k = klemmen((innerHeight * .88 - s.top) / (innerHeight * .5));
+    worte.forEach((w, i) => w.style.setProperty("--an", klemmen(k * (worte.length + 2) - i).toFixed(2)));
+  };
+  const melden = () => { if (!wartet) { wartet = true; requestAnimationFrame(stellen); } };
+  addEventListener("scroll", melden, { passive: true }); addEventListener("resize", melden); stellen();
 })();
 
 /* Der Kreis aus der App, apps/pwa/js/orb.js. Eine Abweichung, siehe resize(). */
@@ -2259,8 +2366,53 @@ class Orb {
     punkte.forEach((li, i) => li.classList.toggle("an", p > .1 + i * .15));
   }
 
+  // Schaustück: 40 gerechnete Bilder einer Drehung. Geladen wird erst, wenn die
+  // Bühne näher kommt, bis dahin steht das fertige Telefon da.
+  const DREH = 40, schauTel = document.getElementById("schauTel"), schauSatz = document.getElementById("schauSatz");
+  const schauCv = schauTel.querySelector("canvas"), schauCtx = schauCv.getContext("2d"), drehung = [];
+  let schauZuletzt = -1;
+  function drehungLaden() {
+    if (drehung.length || navigator.connection?.saveData) return;
+    schauCv.width = 760; schauCv.height = 1000;
+    let da = 0;
+    // Umgeschaltet wird nur ausserhalb des Bildes, sonst springt das Telefon vor den Augen
+    const umschalten = () => {
+      const r = schauTel.getBoundingClientRect();
+      if (r.top < innerHeight && r.bottom > 0) { setTimeout(umschalten, 300); return; }
+      schauZuletzt = -1; schauTel.classList.add("bereit");
+    };
+    for (let i = 0; i < DREH; i++) {
+      const b = new Image(); b.decoding = "async"; drehung[i] = b;
+      b.src = `img/dreh/${String(i).padStart(2, "0")}.webp`;
+      b.decode().then(() => { if (++da === DREH) umschalten(); }, () => {});
+    }
+  }
+  if (!ruhig) new IntersectionObserver(([e], io) => { if (e.isIntersecting) { io.disconnect(); drehungLaden(); } }, { rootMargin: "150% 0px" }).observe(schauTel);
+  function schau(p) {
+    if (ruhig) return;
+    const n = Math.round(teil(p, 0, .72) * (DREH - 1));
+    if (n !== schauZuletzt && schauTel.classList.contains("bereit")) {
+      schauCtx.clearRect(0, 0, 760, 1000); schauCtx.drawImage(drehung[n], 0, 0); schauZuletzt = n;
+    }
+    const weg = innerWidth * .62 - (schauSatz.offsetWidth + innerWidth * .32) * p;
+    schauSatz.style.transform = `translate3d(${weg}px, -50%, 0)`;
+  }
+
+  // Vom Morgen in den Abend
+  const wechselEl = document.getElementById("wechsel"), lAbend = wechselEl.querySelector(".abend");
+  const [mWort, aWort] = wechselEl.querySelectorAll("h2"), [mBild, aBild] = wechselEl.querySelectorAll("img");
+  function wechsel(p) {
+    if (ruhig) return;
+    const kreis = sanft(teil(p, .36, .66));
+    mWort.style.setProperty("--voll", (teil(p, 0, .3) * 100).toFixed(1));
+    aWort.style.setProperty("--voll", (teil(p, .54, .86) * 100).toFixed(1));
+    lAbend.style.setProperty("--kreis", `${(kreis * 150).toFixed(1)}%`);
+    mBild.style.transform = `translate3d(0, ${(1 - sanft(teil(p, 0, .3))) * 16 - kreis * 8}%, 0) rotate(${(1 - teil(p, 0, .5)) * 7}deg)`;
+    aBild.style.transform = `translate3d(0, ${(1 - sanft(teil(p, .4, .8))) * 18}%, 0) rotate(${(1 - teil(p, .4, .85)) * -8}deg)`;
+  }
+
   const szenen = [...document.querySelectorAll("[data-szene]")].map((el) => ({
-    el, fn: { eroeffnung, kopf, telefon: tel, koerper, tag }[el.dataset.szene], p: 0, ziel: 0,
+    el, fn: { eroeffnung, kopf, telefon: tel, koerper, tag, schau, wechsel }[el.dataset.szene], p: 0, ziel: 0,
     buehne: el.querySelector(".buehne"), oben: 0, netz: el.classList.contains("mit-netz"),
     auto: el.dataset.auto ? { dauer: Number(el.dataset.auto), zustand: "wartet", beginn: 0, oben: 0 } : null, erste: el.dataset.szene === "eroeffnung",
   }));
@@ -2290,6 +2442,7 @@ class Orb {
   }
 
   if (ruhig) {
+    kopfLeiste.classList.add("unten");
     // Ohne Bewegung: jede Bühne zeigt ihren Endzustand
     for (const s of szenen) { if (s.fn !== eroeffnung && s.fn !== koerper) s.fn(1); }
     gedanken.forEach((g) => (g.style.transform = "none"));
