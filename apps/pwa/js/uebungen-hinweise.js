@@ -36,6 +36,8 @@ export const ACHTUNG = {
   "kurzhantel-bankdruecken": "Die Hanteln kontrolliert ablassen, die Handgelenke bleiben gerade über den Ellbogen.",
   "kurzhantel-schraegbankdruecken": "Die Ellbogen nicht zu weit ausstellen, die Schulterblätter bleiben hinten und unten.",
   "brustpresse": "Der Sitz so hoch, dass die Griffe auf Brusthöhe liegen, die Schultern bleiben hinten am Polster.",
+  "brustpresse-liegend-maschine": "Die Schulterblätter bleiben hinten auf der Bank, der untere Rücken hebt nicht hoch ab.",
+  "dip-maschine": "Die Schultern bleiben tief und wandern nicht zu den Ohren, nur so weit zurück, wie es schmerzfrei geht.",
   "liegestuetz": "Der Körper bleibt eine gerade Linie, die Hüfte hängt nicht durch, die Ellbogen nah am Körper.",
   "dips": "Nur so tief, wie die Schultern schmerzfrei bleiben, die Schultern nicht zu den Ohren ziehen.",
   "fliegende-kurzhantel": "Die Ellbogen bleiben leicht gebeugt, nur so weit öffnen, wie es in der Schulter angenehm bleibt.",

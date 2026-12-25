@@ -125,10 +125,10 @@ const BELASTET: Record<Beschwerde, (e: PlanUebung) => boolean> = {
     || ["kniebeuge-langhantel", "frontkniebeuge", "kniebeuge-multipresse", "rudern-langhantel", "t-bar-rudern", "good-morning"].includes(e.id),
   schulter: (e) =>
     e.pattern === "vertical_push"
-    || ["dips", "bankdruecken", "schraegbankdruecken", "bankdruecken-multipresse", "schraegbankdruecken-multipresse",
+    || ["dips", "dip-maschine", "bankdruecken", "schraegbankdruecken", "bankdruecken-multipresse", "schraegbankdruecken-multipresse",
       "fliegende-kurzhantel", "butterfly-schraegbank-kurzhantel", "klimmzug-breit", "seitheben"].includes(e.id),
   ellbogen: (e) =>
-    e.pattern === "elbow_flexion" || e.pattern === "elbow_extension" || ["dips", "enges-bankdruecken"].includes(e.id),
+    e.pattern === "elbow_flexion" || e.pattern === "elbow_extension" || ["dips", "dip-maschine", "enges-bankdruecken"].includes(e.id),
   handgelenk: (e) =>
     ["liegestuetz", "dips", "bankdruecken", "schraegbankdruecken", "enges-bankdruecken", "schulterdruecken-langhantel",
       "frontkniebeuge", "langhantel-curl", "french-press", "bankdruecken-multipresse", "schraegbankdruecken-multipresse",

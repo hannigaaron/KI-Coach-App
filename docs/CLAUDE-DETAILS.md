@@ -320,6 +320,10 @@ Strichfiguren, keine Clip Art, keine Karten mit Rahmen um Text.
   Reverse Butterfly an der Maschine und Trizepsstrecken über Kopf liegend
   mit Kurzhanteln. Der Curl auf der Schrägbank ist beidarmig gleichzeitig,
   Schritte und Foto zeigen das.
+- Brustpresse liegend (Maschine) und Dip Maschine, vom Nutzer gewünscht.
+  Noch ohne Foto: `ohneFoto: true` zeigt in Listen eine neutrale Kachel und
+  lässt das Bild auf der Detailseite weg. Mit dem Foto fällt das Feld raus,
+  ein Test erinnert daran.
 - Bauch am Boden: Crunch, Sit-up, Russian Twist, Bicycle Crunch und
   Hüftheben am Boden (Reverse Crunch, langsam abrollen). Russian Twist und
   Bicycle tragen `core_rotation`. Ihre Videos sind über die Vorschaubilder

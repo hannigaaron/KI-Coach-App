@@ -3388,7 +3388,9 @@ export const UEBUNGEN = [
   },
   "alias": [
    "Cable Fly sitzend",
-   "Fliegende Kabel"
+   "Fliegende Kabel",
+   "Butterfly am Kabelzug sitzend auf der Bank",
+   "Butterfly Kabelzug Bank"
   ]
  },
  {
@@ -5310,5 +5312,79 @@ export const UEBUNGEN = [
    "Kniebeuge mit Sprung"
   ],
   video: { id: "wrshXD7e0iw", titel: "How to: Jump Squats richtig ausführen", kanal: "Akademie für Sport und Gesundheit", dauer: "1:39" }
+ },
+ {
+  "id": "brustpresse-liegend-maschine",
+  "name": "Brustpresse liegend (Maschine)",
+  "nameEn": "Lying Chest Press Machine",
+  "pattern": "horizontal_push",
+  "primaryMuscles": [
+   "Brust"
+  ],
+  "secondaryMuscles": [
+   "Trizeps",
+   "vordere Schulter"
+  ],
+  "equipment": "machine",
+  "level": "beginner",
+  "mechanics": "compound",
+  "repRange": "8-12",
+  "ohneFoto": true,
+  "steps": [
+   "Flach auf die Bank legen, die Griffe auf Höhe der unteren Brust, Füße fest am Boden",
+   "Schulterblätter nach hinten unten ziehen, Handgelenke gerade",
+   "Griffe nach oben drücken, ohne die Ellbogen ganz durchzustrecken",
+   "Kontrolliert absenken, bis die Brust gedehnt ist"
+  ],
+  "gruppe": "brust",
+  "video": {
+   "id": "T66YINQ7rKE",
+   "titel": "Brustpresse liegend (Nr. 14)",
+   "kanal": "balance Flensburg",
+   "dauer": ""
+  },
+  "alias": [
+   "Bankdrücken Maschine liegend",
+   "Liegende Brustpresse",
+   "Bankdrückmaschine",
+   "Lying Chest Press"
+  ]
+ },
+ {
+  "id": "dip-maschine",
+  "name": "Dip Maschine",
+  "nameEn": "Seated Dip Machine",
+  "pattern": "horizontal_push",
+  "primaryMuscles": [
+   "Trizeps",
+   "Brust"
+  ],
+  "secondaryMuscles": [
+   "vordere Schulter"
+  ],
+  "equipment": "machine",
+  "level": "beginner",
+  "mechanics": "compound",
+  "repRange": "8-12",
+  "ohneFoto": true,
+  "steps": [
+   "Sitz so einstellen, dass die Ellbogen in der Startposition etwa 90 Grad gebeugt sind",
+   "Rücken an die Lehne, Schultern tief, Griffe neben dem Körper fassen",
+   "Griffe nach unten drücken, bis die Arme fast gestreckt sind",
+   "Langsam zurück, bis die Ellbogen wieder etwa 90 Grad erreichen"
+  ],
+  "gruppe": "brust",
+  "video": {
+   "id": "6PHqsZa6_Z4",
+   "titel": "Die richtige Haltung der Schultern an der Dipmaschine - Technikcheck",
+   "kanal": "Power & Fitness",
+   "dauer": ""
+  },
+  "alias": [
+   "Dipmaschine",
+   "Dips Maschine",
+   "Dips an der Maschine",
+   "Seated Dip"
+  ]
  }
 ];

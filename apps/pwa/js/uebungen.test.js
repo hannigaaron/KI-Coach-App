@@ -40,7 +40,9 @@ test("Jede Übung hat die Angaben, die die Detailseite zeigt", () => {
 });
 
 test("Zu jeder Übung gibt es ein Foto und eine Vorschau, und beide sind klein genug", () => {
+  assert.ok(existsSync(imPfad(vorschauPfad({ ohneFoto: true }))));
   for (const u of UEBUNGEN) {
+    if (u.ohneFoto) { assert.ok(!existsSync(imPfad(fotoPfad(u))), `${u.id}: Foto ist da, ohneFoto kann weg`); continue; }
     const gross = imPfad(fotoPfad(u));
     const klein = imPfad(vorschauPfad(u));
     assert.ok(existsSync(gross), `Foto fehlt: ${u.id}`);
@@ -85,6 +87,14 @@ test("Die Suche findet nach Name, Muskel und Gerät", () => {
   assert.ok(uebungenFiltern({ text: "quadrizeps" }).every((u) => u.primaryMuscles.concat(u.secondaryMuscles).includes("Quadrizeps")));
   assert.ok(uebungenFiltern({ text: "kurzhantel" }).length >= 5);
   assert.deepEqual(uebungenFiltern({ text: "gibtsnicht" }), []);
+});
+
+test("Butterfly am Kabel auf der Bank, liegende Brustpresse und Dip Maschine stehen bei der Suche oben", () => {
+  const erste = (text) => uebungenFiltern({ text })[0]?.id;
+  for (const t of ["Butterfly am Kabelzug sitzend auf einer Bank", "butterfly kabelzug bank"]) assert.equal(erste(t), "butterfly-kabel-sitzend", t);
+  for (const t of ["Brustpresse liegend", "Brustpresse liegend Maschine", "Bankdrückmaschine"]) assert.equal(erste(t), "brustpresse-liegend-maschine", t);
+  for (const t of ["Dip Maschine", "Dipmaschine", "Dips an der Maschine"]) assert.equal(erste(t), "dip-maschine", t);
+  assert.equal(erste("Dips"), "dips");
 });
 
 test("Die Suche ignoriert Umlaute und Reihenfolge", () => {

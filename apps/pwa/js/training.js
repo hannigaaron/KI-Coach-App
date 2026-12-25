@@ -582,7 +582,7 @@ export function trainingHtml(entwurf, log, { menue = false, vorschlaege = [], pa
     <p class="tr-ziel">${esc(geraet)}${geraet ? " · " : ""}${esc(zielText(u, masse))}</p>${partnerHtml}`;
   // Das Foto trägt die Übung, Name und Ziel stehen darauf. Ohne Foto in der
   // Datenbank bleibt die Zeile ohne Bild, ein leerer Kasten wäre schlimmer.
-  const kopf = info
+  const kopf = info && !info.ohneFoto
     ? `<div class="tr-held"><img src="${esc(fotoPfad(info))}" alt="" decoding="async"><div class="tr-held-text">${titel}</div></div>`
     : titel;
   return `${fortschritt}<div class="tr-leiste">${leiste}</div>
