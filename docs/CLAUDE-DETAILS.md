@@ -334,6 +334,9 @@ Strichfiguren, keine Clip Art, keine Karten mit Rahmen um Text.
      rechts, ohne Lücke und ohne Rahmenteil dazwischen,
   2. linker und rechter Griff sind gleich gebaut und gespiegelt,
   3. der Unterarm steht in Druckrichtung, bei Dips also senkrecht.
+  4. der Griffabstand stimmt: bei der liegenden Brustpresse Hände knapp
+     weiter als die Schultern, bei der Dip Maschine direkt neben der Hüfte.
+     Auf beiden Bildern waren die Griffe viel zu weit auseinander.
 - Bauch am Boden: Crunch, Sit-up, Russian Twist, Bicycle Crunch und
   Hüftheben am Boden (Reverse Crunch, langsam abrollen). Russian Twist und
   Bicycle tragen `core_rotation`. Ihre Videos sind über die Vorschaubilder
