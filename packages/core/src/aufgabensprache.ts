@@ -25,7 +25,7 @@ export type AufgabenSatz =
   | { aktion: "liste" };
 
 /** Was nach "ich muss" steht und trotzdem nichts für eine Liste ist. */
-const KEINE_AUFGABE = /\b(essen|trinken|trainieren|schlafen|abnehmen|zunehmen|laufen|joggen|weinen|kotzen|heulen|lachen|sagen|zugeben|gestehen|sterben|arbeiten|aufstehen|gehen|warten|reden|sein|werden|haben|koennen|denken|ueberlegen|pinkeln|wissen|verstehen|lernen damit|weg|los|raus|ins gym|zum training|aufhoeren|durchhalten|aufpassen|schaffen|dehnen|schwimmen|ruhen|ausruhen|erholen)$/;
+const KEINE_AUFGABE = /\b(essen|trinken|trainieren|schlafen|abnehmen|zunehmen|laufen|joggen|weinen|kotzen|heulen|lachen|sagen|zugeben|gestehen|sterben|arbeiten|aufstehen|gehen|warten|reden|sein|werden|haben|koennen|denken|ueberlegen|pinkeln|wissen|verstehen|lernen damit|weg|los|raus|ins gym|zum training|aufhoeren|durchhalten|aufpassen|schaffen|dehnen|schwimmen|ruhen|ausruhen|erholen|entscheiden|erzaehlen|beichten|zusammenreissen|runterkommen|abschalten|entspannen|kaempfen)$|^(nichts|nix|nicht)\b|^(dir|dich|euch)\b/;
 const VORSILBE = "ab|an|auf|aus|ein|mit|nach|raus|rein|rauf|runter|weg|vor|zurueck|zurück|um|zu|hin|her|los|fertig|frei|durch|weiter|zusammen";
 
 const klein = (s: string): string => foldUmlauts(s.toLowerCase());

@@ -174,6 +174,18 @@ const SZENARIEN = {
   ],
 };
 
+// Sätze, bei denen Eintragen der Fehler ist.
+SZENARIEN["nicht eintragen"] = [
+  ["Ich überlege morgen um 18 Uhr ins Kino zu gehen", /^Noch nicht eingetragen/],
+  ["Vielleicht treffe ich Samstag um 15 Uhr Lisa", /^Noch nicht eingetragen/],
+  ["Kaffee ist lecker", /^(?!Eingetragen:)/],
+  ["Hätte ich mal keine Pizza gegessen", /die Woche zählt/],
+  ["Ich sollte weniger Zucker essen", /^Guter Vorsatz/],
+  ["Ich muss dir was erzählen", /^(?!Steht auf der Liste)/],
+  ["Ich muss nichts mehr machen heute", /^(?!Steht auf der Liste)/],
+  ["Notier dass ich Fisch nicht mag", /^Notiert/],
+];
+
 for (const [bereich, liste] of Object.entries(SZENARIEN)) {
   test(`Szenarien ohne KI, ${bereich}: ${liste.length} Sätze`, async () => {
     for (const [satz, muster] of liste) assert.match(await sag(satz), muster, satz);

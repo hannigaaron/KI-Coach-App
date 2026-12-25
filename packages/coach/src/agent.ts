@@ -1742,6 +1742,9 @@ export function istFrageOderVorhaben(roh: string): boolean {
   if (/\berinner\w*\b/.test(t)) return true;
   // Fragen nach Nährwerten und Rezepten ohne Fragezeichen: "Kalorien von 200 g Reis", "Kcal Pizza", "Rezept mit Hähnchen".
   if (/^(kalorien|kcal|protein|eiweiss)\b/.test(t) || /\b(kalorien|kcal) (von|in|bei|hat|haben)\b/.test(t) || /\brezept\w*\b/.test(t)) return true;
+  // "Kaffee ist lecker" ist eine Meinung. "Lecker, 200 g Reis gegessen" und "Pizza, war lecker" bleiben Einträge.
+  if (/\b(ist|sind|schmeckt|schmecken)\b.*\b(lecker|geil|super|toll|gut|eklig|widerlich|teuer|ungesund|gesund|liebling\w*)\W*$/.test(t) && !/\d/.test(t)
+    && !/\b(gegessen|getrunken|hatte|hab|habe|gab)\b/.test(t)) return true;
   // Eine Verneinung ist kein Eintrag: "keine Pizza gegessen", "Kaffee nicht getrunken", "esse keine Pizza mehr", "mag keinen Frischkaese".
   // Ausnahmen: eine Korrektur ("nicht 200 sondern 300", "und nicht") und "nichts ausser einem Apfel".
   if (/\b(kein|keine|keinen|keinem|keiner|nicht|nichts|nie|kaum)\b/.test(t)
@@ -2554,6 +2557,10 @@ async function regelweg(
   const terminsatz = actions.terminSprache
     ? terminAusSatz(nachricht, heuteIsoLokal(), { nacht: istNacht(), essen: parseMealOffline(nachricht).entries.length > 0 }) : null;
   // Die Frage nach einem ganzen Tag bekommt das Briefing: Termine und Aufgaben, nicht nur die Termine.
+  // Überlegen und vielleicht ist noch kein Termin. Ein Eintrag, den niemand zugesagt hat, blockiert den Abend.
+  if (terminsatz?.aktion === "eintragen" && /\b(ueberlege|ueberlegen|vielleicht|eventuell|evtl)\b/.test(text) && !/\b(trag|eintragen|plan|leg)\b/.test(text)) {
+    return { text: "Noch nicht eingetragen, das klingt offen. Steht es fest, schreib mir nur Tag, Uhrzeit und was, dann kommt es in den Kalender.", ausgeführt, source: "offline" };
+  }
   if (terminsatz && actions.terminSprache && !(terminsatz.aktion === "tag" && tagesfrageAus(nachricht, heuteIsoLokal(), istNacht()))) {
     const antwort = await actions.terminSprache(terminsatz);
     // Null: diesen Termin gibt es nicht. "Verschieb die Steuer" meint dann die Aufgabe.
@@ -2608,8 +2615,8 @@ async function regelweg(
     return { text: await actions.briefingErstellen({ tag }), ausgeführt, source: "offline" };
   }
 
-  if (pattern("merk dir", "merke dir", "denk dran", "nicht vergessen", "behalte").test(text)) {
-    const inhalt = nachricht.replace(/^.*?(merk dir|merke dir|denk dran|nicht vergessen|behalte)\s*,?\s*/i, "");
+  if (pattern("merk dir", "merke dir", "denk dran", "nicht vergessen", "behalte").test(text) || /^(notier\w*|schreib(e)? (dir )?auf)( dir)?( bitte)?,? dass\b/.test(text)) {
+    const inhalt = nachricht.replace(/^.*?(merk dir|merke dir|denk dran|nicht vergessen|behalte|notiere?(?: dir)?|schreibe? (?:dir )?auf)\s*,?\s*(?:bitte\s*,?\s*)?/i, "");
     const antwort = await actions.merken({ text: inhalt || nachricht, art: "fakt", wichtigkeit: 4, schlagworte: [] });
     return { text: `Notiert. ${antwort}`, ausgeführt: ["Gemerkt"], source: "offline" };
   }
@@ -3048,6 +3055,15 @@ async function regelweg(
       ausgeführt: ["Beschwerde gemerkt"],
       source: "offline",
     };
+  }
+
+  // "Hätte ich mal keine Pizza gegessen": Reue, kein Vorhaben. "Guten Appetit" war hier die falsche Antwort.
+  if (/^(ach |boah |mist |oh )?haett\w* ich\b.*\b(kein\w*|nicht|weniger)\b/.test(text)) {
+    return { text: "Eine Mahlzeit entscheidet nichts, die Woche zählt. Nimm die nächste wieder normal, ohne etwas auszugleichen. Hast du sie noch nicht eingetragen, sag mir, was es war.", ausgeführt, source: "offline" };
+  }
+  // "Ich sollte weniger Zucker essen": ein Vorsatz, bei dem es nichts zu essen gibt.
+  if (/\b(sollte|muss|will|moechte)\b.*\b(weniger|gesuender|besser)\b.*\bessen\b/.test(text) && !/\?/.test(text) && !/\d/.test(text)) {
+    return { text: "Guter Vorsatz. Fang mit einer einzigen Sache an, die du täglich machst, und trag heute alles ein. Dann siehst du, wo es herkommt.", ausgeführt, source: "offline" };
   }
 
   // "Ich esse gleich Lachs" ist noch kein Eintrag. Eine Antwort, die das
