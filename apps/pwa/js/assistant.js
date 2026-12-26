@@ -6399,6 +6399,14 @@ export function uebungZuName(name, wunsch = {}) {
       wert += p;
     }
     if (!treffer) continue;
+    // Seltenere Übungen gewinnen nur, wenn jedes Wort passt, und bei Gleichstand
+    // nie gegen die Grundform: "Rudern mit der Langhantel" ist nicht das
+    // Aufrechte Rudern. Ausdauergeräte gelten nur beim genauen Namen, "Fahrrad,
+    // 30 Minuten" ist Cardio und keine Übung mit Sätzen.
+    if (u.nurWahl) {
+      if (u.equipment === "cardio" || treffer < kern.length) continue;
+      wert -= 6;
+    }
     if (geraet) wert += u.equipment === geraet ? 8 : -4;
     // Jedes Wort im Namen, das niemand gesagt hat, kostet etwas: "Hammer
     // Curls" ist der Hammer-Curl und nicht der einarmige am Kabel.

@@ -526,3 +526,12 @@ test("Supersatz verbinden stellt beide hintereinander, lösen und entfernen räu
   assert.equal(q.plan, plan);
   assert.equal(q.entwurf.uebungen.at(-1).superset, "A");
 });
+
+test("Strecke, Zeit und Sekunden kommen aus der Übung und nicht als Wiederholungen", () => {
+  const m = (id) => standardMasse(nachId.get(id), null, nachId.get(id).name);
+  assert.deepEqual(m("ski-ergometer"), { last: "ohne", menge: "m" });
+  assert.deepEqual(m("sandsack-ausfallschritt"), { last: "kg", menge: "m" });
+  assert.deepEqual(m("laufband"), { last: "stufe", menge: "min" });
+  assert.deepEqual(m("battle-rope"), { last: "ohne", menge: "sek" });
+  assert.deepEqual(m("burpees"), { last: "kg", menge: "wdh" });
+});

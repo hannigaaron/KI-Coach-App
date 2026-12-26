@@ -1,7 +1,7 @@
 /**
  * Die Übungsdatenbank.
  *
- * Rund 100 verbreitete Übungen, eigenständig verfasst. Namen und Abläufe sind
+ * Über 200 verbreitete Übungen, eigenständig verfasst. Namen und Abläufe sind
  * allgemeines Trainingswissen. Übernommen wurde nichts aus der Datenbank einer
  * anderen App, weder Text noch Bild. Das Foto je Übung liegt unter
  * `img/uebungen/<id>.jpg` und `img/uebungen/klein/<id>.jpg`. Es ist für daevo
@@ -14,6 +14,10 @@
  * Kanälen. daevo verlinkt sie nur und bettet sie nicht ein. Jede Kennung wurde
  * beim Eintragen über YouTube abgerufen. Ein Video kann später gelöscht
  * werden, deshalb gehört die Prüfung der Links in die Pflege.
+ *
+ * `nurWahl` heisst: steht in Bibliothek, Suche, Tausch und freiem Training,
+ * aber der Plan setzt sie nie von selbst ein. So bleiben gespeicherte und neu
+ * gebaute Pläne gleich, wenn die Bibliothek wächst.
  *
  * Bezeichner (`id`, `pattern`, `gruppe`, `equipment`, `level`) bleiben
  * ASCII, weil sie gespeichert und verglichen werden. Alles, was der Nutzer
@@ -2495,7 +2499,12 @@ export const UEBUNGEN = [
    "titel": "How To Perform Farmer Walks Exercise Tutorial",
    "kanal": "Buff Dudes Workouts",
    "dauer": "1:30"
-  }
+  },
+  "alias": [
+   "HYROX",
+   "Farmers Carry",
+   "Farmers Walk"
+  ]
  },
  {
   "id": "kettlebell-swing",
@@ -5274,6 +5283,7 @@ export const UEBUNGEN = [
    "Nach der Strecke abbremsen und kontrolliert anhalten"
   ],
   "alias": [
+   "HYROX",
    "Sled Push",
    "Prowler Push",
    "Schlittenschieben",
@@ -5384,5 +5394,1921 @@ export const UEBUNGEN = [
    "Dips an der Maschine",
    "Seated Dip"
   ]
+ },
+ {
+  "id": "latzug-einarmig",
+  "name": "Einarmiger Latzug sitzend",
+  "nameEn": "Single Arm Lat Pulldown",
+  "pattern": "vertical_pull",
+  "primaryMuscles": [
+   "Latissimus"
+  ],
+  "secondaryMuscles": [
+   "Bizeps",
+   "mittlerer Rücken"
+  ],
+  "equipment": "cable",
+  "level": "beginner",
+  "mechanics": "compound",
+  "repRange": "8-12 je Arm",
+  "steps": [
+   "Einzelgriff an die obere Rolle, Oberschenkel unter das Polster klemmen",
+   "Arm lang nach oben strecken, die Schulter zuerst nach unten ziehen",
+   "Ellbogen neben dem Körper Richtung Hüfte ziehen",
+   "Langsam lang werden lassen, nach dem Satz Seite wechseln"
+  ],
+  "gruppe": "ruecken",
+  "video": {
+   "id": "M9xUoJYtXtc",
+   "titel": "Exercise Tutorial: Single-Arm Lat Pull-Down",
+   "kanal": "Ben Yanes",
+   "dauer": "1:30"
+  },
+  "alias": [
+   "Einarmiges Latziehen von oben",
+   "Einarmiges Latziehen am Kabelzug",
+   "Latzug einarmig",
+   "Einarmiges Latziehen sitzend"
+  ],
+  "nurWahl": true,
+  "ohneFoto": true
+ },
+ {
+  "id": "trizeps-kickback-kabel",
+  "name": "Trizeps Kickback am Kabel",
+  "nameEn": "Cable Triceps Kickback",
+  "pattern": "elbow_extension",
+  "primaryMuscles": [
+   "Trizeps"
+  ],
+  "secondaryMuscles": [
+   "hintere Schulter"
+  ],
+  "equipment": "cable",
+  "level": "beginner",
+  "mechanics": "isolation",
+  "repRange": "12-15",
+  "steps": [
+   "Rolle unten, Oberkörper vorbeugen, Rücken gerade",
+   "Oberarm am Körper anlegen, Ellbogen etwa 90 Grad",
+   "Unterarm nach hinten strecken, bis der Arm gerade ist",
+   "Kurz halten und langsam zurück, nach dem Satz Seite wechseln"
+  ],
+  "gruppe": "arme",
+  "video": {
+   "id": "Rmi70NbBv24",
+   "titel": "How to PROPERLY Do Cable Tricep Kickbacks (STOP Doing This!)",
+   "kanal": "Colossus Fitness",
+   "dauer": "1:12"
+  },
+  "alias": [
+   "Trizeps Kickbacks Kabelzug",
+   "Triceps Kickback"
+  ],
+  "nurWahl": true,
+  "ohneFoto": true
+ },
+ {
+  "id": "trizeps-kickback-kurzhantel",
+  "name": "Trizeps Kickback mit Kurzhantel",
+  "nameEn": "Dumbbell Triceps Kickback",
+  "pattern": "elbow_extension",
+  "primaryMuscles": [
+   "Trizeps"
+  ],
+  "secondaryMuscles": [
+   "hintere Schulter"
+  ],
+  "equipment": "dumbbell",
+  "level": "beginner",
+  "mechanics": "isolation",
+  "repRange": "12-15",
+  "steps": [
+   "Eine Hand und ein Knie auf der Bank abstützen, Rücken gerade",
+   "Oberarm am Körper anlegen, Ellbogen etwa 90 Grad",
+   "Hantel nach hinten strecken, bis der Arm gerade ist",
+   "Kurz halten und langsam zurück"
+  ],
+  "gruppe": "arme",
+  "video": {
+   "id": "6SS6K3lAwZ8",
+   "titel": "How To: Tricep Kickback (Dumbbell)",
+   "kanal": "ScottHermanFitness",
+   "dauer": "1:30"
+  },
+  "alias": [
+   "Triceps Kickback Kurzhantel",
+   "Trizeps Kickbacks"
+  ],
+  "nurWahl": true,
+  "ohneFoto": true
+ },
+ {
+  "id": "step-up-langhantel",
+  "name": "Step-up mit Langhantel",
+  "nameEn": "Barbell Step-Up",
+  "pattern": "unilateral_legs",
+  "primaryMuscles": [
+   "Quadrizeps",
+   "Gluteus"
+  ],
+  "secondaryMuscles": [
+   "Beinbeuger",
+   "Rumpf"
+  ],
+  "equipment": "barbell",
+  "level": "advanced",
+  "mechanics": "compound",
+  "repRange": "6-10 je Bein",
+  "steps": [
+   "Langhantel auf dem oberen Rücken, stabile Box auf Höhe unter dem Knie",
+   "Ganzen Fuß auf die Box stellen",
+   "Mit dem oberen Bein hochdrücken, bis das Bein gestreckt ist",
+   "Langsam absteigen, nach dem Satz Bein wechseln"
+  ],
+  "gruppe": "beine",
+  "video": {
+   "id": "ngyKpIqdr9c",
+   "titel": "Barbell Step-up (Exercise Library)",
+   "kanal": "Horton Barbell",
+   "dauer": "1:01"
+  },
+  "alias": [
+   "Step Ups Langhantel",
+   "Aufsteiger Langhantel"
+  ],
+  "nurWahl": true,
+  "ohneFoto": true
+ },
+ {
+  "id": "step-up-seitlich",
+  "name": "Seitlicher Step-up",
+  "nameEn": "Lateral Step-Up",
+  "pattern": "unilateral_legs",
+  "primaryMuscles": [
+   "Quadrizeps",
+   "Gluteus medius"
+  ],
+  "secondaryMuscles": [
+   "Gluteus",
+   "Adduktoren"
+  ],
+  "equipment": "bodyweight",
+  "level": "beginner",
+  "mechanics": "compound",
+  "repRange": "8-12 je Bein",
+  "steps": [
+   "Seitlich neben die Box stellen, den nahen Fuß ganz auflegen",
+   "Gewicht auf das obere Bein bringen, Hüfte gerade",
+   "Hochdrücken, bis das Bein gestreckt ist",
+   "Langsam absenken, bis der freie Fuß den Boden berührt"
+  ],
+  "gruppe": "beine",
+  "video": {
+   "id": "BauxalC-ksI",
+   "titel": "Lateral Step Up",
+   "kanal": "Momentum Physical Therapy and Performance Training",
+   "dauer": "2:26"
+  },
+  "alias": [
+   "Lateral Step Ups",
+   "Step Ups seitlich"
+  ],
+  "nurWahl": true,
+  "ohneFoto": true
+ },
+ {
+  "id": "step-up-knieheben",
+  "name": "Step-up mit Knieheben",
+  "nameEn": "Step-Up with Knee Drive",
+  "pattern": "unilateral_legs",
+  "primaryMuscles": [
+   "Quadrizeps",
+   "Gluteus"
+  ],
+  "secondaryMuscles": [
+   "Hüftbeuger",
+   "Rumpf"
+  ],
+  "equipment": "bodyweight",
+  "level": "beginner",
+  "mechanics": "compound",
+  "repRange": "8-12 je Bein",
+  "steps": [
+   "Ganzen Fuß auf die Box stellen, Oberkörper aufrecht",
+   "Hochdrücken und das freie Knie auf Hüfthöhe ziehen",
+   "Oben kurz stabil stehen",
+   "Langsam mit dem freien Bein wieder absteigen"
+  ],
+  "gruppe": "beine",
+  "video": {
+   "id": "PemRK2kC_w8",
+   "titel": "Step Up and Knee Drive Tutorial - Proper Form and Technique",
+   "kanal": "Runna",
+   "dauer": "0:45"
+  },
+  "alias": [
+   "Step Up Knee Drive",
+   "Step Ups ohne Gewicht"
+  ],
+  "nurWahl": true,
+  "ohneFoto": true
+ },
+ {
+  "id": "step-up-multipresse",
+  "name": "Step-up in der Multipresse",
+  "nameEn": "Smith Machine Step-Up",
+  "pattern": "unilateral_legs",
+  "primaryMuscles": [
+   "Quadrizeps",
+   "Gluteus"
+  ],
+  "secondaryMuscles": [
+   "Beinbeuger"
+  ],
+  "equipment": "smith_machine",
+  "level": "intermediate",
+  "mechanics": "compound",
+  "repRange": "8-12 je Bein",
+  "steps": [
+   "Box unter die Schiene stellen, Stange auf dem oberen Rücken",
+   "Ganzen Fuß auf die Box, Knie über dem Fuß",
+   "Hochdrücken, bis das obere Bein gestreckt ist",
+   "Langsam absteigen, nach dem Satz Bein wechseln"
+  ],
+  "gruppe": "beine",
+  "video": {
+   "id": "qYFlvmFu2wE",
+   "titel": "Smith Machine Step Up",
+   "kanal": "Steam Training Fitness",
+   "dauer": "0:26"
+  },
+  "alias": [
+   "Step Ups Multipresse",
+   "Smith Machine Step Ups"
+  ],
+  "nurWahl": true,
+  "ohneFoto": true
+ },
+ {
+  "id": "burpees",
+  "name": "Burpees",
+  "nameEn": "Burpee",
+  "pattern": "plyometric",
+  "primaryMuscles": [
+   "Ganzkörper"
+  ],
+  "secondaryMuscles": [
+   "Brust",
+   "Quadrizeps",
+   "Rumpf"
+  ],
+  "equipment": "bodyweight",
+  "level": "intermediate",
+  "mechanics": "compound",
+  "repRange": "8-15",
+  "steps": [
+   "Aus dem Stand in die Hocke, Hände auf den Boden",
+   "Füße nach hinten springen, Brust kontrolliert zum Boden",
+   "Hochdrücken und die Füße zu den Händen springen",
+   "Aufrichten und mit den Armen über dem Kopf abspringen"
+  ],
+  "gruppe": "ganzkoerper",
+  "video": {
+   "id": "RqyxG8OZsCg",
+   "titel": "Burpees lernen mit Erik Jäger | Bodyweight-Übungen | FITBOOK",
+   "kanal": "FITBOOK",
+   "dauer": "1:33"
+  },
+  "alias": [
+   "Burpee",
+   "Liegestützsprung"
+  ],
+  "nurWahl": true,
+  "ohneFoto": true
+ },
+ {
+  "id": "burpee-weitsprung",
+  "name": "Burpee Broad Jump",
+  "nameEn": "Burpee Broad Jump",
+  "pattern": "plyometric",
+  "primaryMuscles": [
+   "Ganzkörper"
+  ],
+  "secondaryMuscles": [
+   "Brust",
+   "Quadrizeps",
+   "Gluteus"
+  ],
+  "equipment": "bodyweight",
+  "level": "intermediate",
+  "mechanics": "compound",
+  "repRange": "20-80m",
+  "steps": [
+   "Hände nah vor den Füßen aufsetzen, Füße nach hinten",
+   "Brust auf den Boden ablegen",
+   "Füße nach vorn zu den Händen bringen",
+   "Beidbeinig nach vorn springen, weich landen und direkt weiter"
+  ],
+  "gruppe": "ganzkoerper",
+  "video": {
+   "id": "UTO-GzRXF-Q",
+   "titel": "Get The CORRECT Burpee Broad Jump Form for HYROX / Top Pro Tips",
+   "kanal": "Wolverson Fitness",
+   "dauer": "1:19"
+  },
+  "alias": [
+   "HYROX",
+   "Burpee Weitsprung",
+   "Burpee Broad Jumps"
+  ],
+  "nurWahl": true,
+  "ohneFoto": true
+ },
+ {
+  "id": "battle-rope",
+  "name": "Battle Rope Wellen",
+  "nameEn": "Battle Rope Waves",
+  "pattern": "conditioning",
+  "primaryMuscles": [
+   "Schulter",
+   "Rumpf"
+  ],
+  "secondaryMuscles": [
+   "Unterarme",
+   "oberer Rücken",
+   "Quadrizeps"
+  ],
+  "equipment": "rope",
+  "level": "beginner",
+  "mechanics": "compound",
+  "repRange": "20-40s",
+  "steps": [
+   "Seilenden greifen, Knie leicht gebeugt, Rücken gerade",
+   "Arme abwechselnd schnell heben und senken",
+   "Wellen bis zum Anker laufen lassen",
+   "Rumpf fest halten und gleichmäßig atmen"
+  ],
+  "gruppe": "ganzkoerper",
+  "video": {
+   "id": "w-pmdlakDOE",
+   "titel": "How to PROPERLY Use The Battle Ropes (FIX THIS NOW!)",
+   "kanal": "Colossus Fitness",
+   "dauer": "2:12"
+  },
+  "alias": [
+   "Battle Ropes",
+   "Battle Rope",
+   "Seilwellen"
+  ],
+  "nurWahl": true,
+  "ohneFoto": true
+ },
+ {
+  "id": "battle-rope-slams",
+  "name": "Battle Rope Slams",
+  "nameEn": "Battle Rope Slams",
+  "pattern": "conditioning",
+  "primaryMuscles": [
+   "Schulter",
+   "Latissimus"
+  ],
+  "secondaryMuscles": [
+   "Rumpf",
+   "Quadrizeps"
+  ],
+  "equipment": "rope",
+  "level": "intermediate",
+  "mechanics": "compound",
+  "repRange": "20-40s",
+  "steps": [
+   "Seilenden greifen, hüftbreit stehen, Knie gebeugt",
+   "Beide Arme gleichzeitig über den Kopf heben",
+   "Seile kraftvoll auf den Boden schlagen und in die Hüfte sinken",
+   "Sofort wieder aufrichten und wiederholen"
+  ],
+  "gruppe": "ganzkoerper",
+  "video": {
+   "quelle": "suche",
+   "id": "Battle Rope Slams",
+   "kanal": "Suche auf YouTube"
+  },
+  "alias": [
+   "Battle Ropes Slam",
+   "Battle Rope beidarmig"
+  ],
+  "nurWahl": true,
+  "ohneFoto": true
+ },
+ {
+  "id": "ski-ergometer",
+  "name": "SkiErg",
+  "nameEn": "SkiErg",
+  "pattern": "conditioning",
+  "primaryMuscles": [
+   "Latissimus",
+   "Trizeps"
+  ],
+  "secondaryMuscles": [
+   "Bauch",
+   "Schulter",
+   "Gluteus"
+  ],
+  "equipment": "cardio",
+  "level": "beginner",
+  "mechanics": "compound",
+  "repRange": "500-1000m",
+  "steps": [
+   "Hüftbreit stehen, Griffe über Kopfhöhe fassen",
+   "Bauch anspannen und die Hüfte nach hinten beugen",
+   "Griffe mit fast gestreckten Armen bis neben die Oberschenkel ziehen",
+   "Aufrichten und die Arme wieder nach oben führen"
+  ],
+  "gruppe": "ganzkoerper",
+  "video": {
+   "id": "B0lIgT5PHc8",
+   "titel": "SkiErgTechnique | Learn How to Use the SkiErg | Concept2",
+   "kanal": "concept2usa",
+   "dauer": "1:37"
+  },
+  "alias": [
+   "HYROX",
+   "Ski Ergometer",
+   "Ski Erg",
+   "Skiergometer"
+  ],
+  "nurWahl": true,
+  "ohneFoto": true
+ },
+ {
+  "id": "ruder-ergometer",
+  "name": "Ruderergometer",
+  "nameEn": "Rowing Machine",
+  "pattern": "conditioning",
+  "primaryMuscles": [
+   "Quadrizeps",
+   "Latissimus"
+  ],
+  "secondaryMuscles": [
+   "Gluteus",
+   "Beinbeuger",
+   "oberer Rücken",
+   "Bizeps"
+  ],
+  "equipment": "cardio",
+  "level": "beginner",
+  "mechanics": "compound",
+  "repRange": "500-1000m",
+  "steps": [
+   "Füße festschnallen, Arme lang, Schienbeine senkrecht",
+   "Zuerst mit den Beinen drücken",
+   "Dann den Oberkörper leicht zurücklehnen und den Griff zum unteren Rippenbogen ziehen",
+   "Zurück in umgekehrter Folge: Arme, Oberkörper, Beine"
+  ],
+  "gruppe": "ganzkoerper",
+  "video": {
+   "id": "GV5158xPxt8",
+   "titel": "Concept2 - So ruderst Du richtig - Einstieg in das Rudertraining",
+   "kanal": "Concept2 Deutschland",
+   "dauer": "7:16"
+  },
+  "alias": [
+   "HYROX",
+   "Rowing",
+   "Rudergerät",
+   "Rudermaschine Cardio",
+   "RowErg"
+  ],
+  "nurWahl": true,
+  "ohneFoto": true
+ },
+ {
+  "id": "schlitten-ziehen",
+  "name": "Schlitten ziehen",
+  "nameEn": "Sled Pull",
+  "pattern": "carry",
+  "primaryMuscles": [
+   "Latissimus",
+   "oberer Rücken"
+  ],
+  "secondaryMuscles": [
+   "Bizeps",
+   "Gluteus",
+   "Beinbeuger",
+   "Unterarme"
+  ],
+  "equipment": "sled",
+  "level": "intermediate",
+  "mechanics": "compound",
+  "repRange": "10-50m",
+  "steps": [
+   "Seil fassen, Arme lang, Hüfte tief und Gewicht nach hinten",
+   "Mit dem Körpergewicht und kleinen Schritten rückwärts ziehen",
+   "Nachgreifen, ohne dass das Seil locker wird",
+   "Rücken gerade halten, bis der Schlitten ankommt"
+  ],
+  "gruppe": "ganzkoerper",
+  "video": {
+   "id": "K2FhsenkS3U",
+   "titel": "How to MASTER Sled Pulls for HYROX / Top Pro Tips",
+   "kanal": "Wolverson Fitness",
+   "dauer": "1:25"
+  },
+  "alias": [
+   "HYROX",
+   "Sled Pull",
+   "Schlittenziehen"
+  ],
+  "nurWahl": true,
+  "ohneFoto": true
+ },
+ {
+  "id": "sandsack-ausfallschritt",
+  "name": "Sandsack Ausfallschritte",
+  "nameEn": "Sandbag Walking Lunge",
+  "pattern": "unilateral_legs",
+  "primaryMuscles": [
+   "Quadrizeps",
+   "Gluteus"
+  ],
+  "secondaryMuscles": [
+   "Beinbeuger",
+   "Rumpf"
+  ],
+  "equipment": "sandbag",
+  "level": "intermediate",
+  "mechanics": "compound",
+  "repRange": "20-100m",
+  "steps": [
+   "Sandsack quer auf den oberen Rücken legen und festhalten",
+   "Einen großen Schritt nach vorn machen",
+   "Absenken, bis das hintere Knie den Boden leicht berührt",
+   "Hochdrücken und direkt in den nächsten Schritt gehen"
+  ],
+  "gruppe": "ganzkoerper",
+  "video": {
+   "id": "AVSKV8A6BtI",
+   "titel": "Hyrox Sandbag Lunges Tutorial 2026",
+   "kanal": "Jacob Price Hyrox Performance Coach",
+   "dauer": "4:28"
+  },
+  "alias": [
+   "HYROX",
+   "Sandbag Lunges",
+   "Sandsack Lunges"
+  ],
+  "nurWahl": true,
+  "ohneFoto": true
+ },
+ {
+  "id": "wall-balls",
+  "name": "Wall Balls",
+  "nameEn": "Wall Ball Shot",
+  "pattern": "plyometric",
+  "primaryMuscles": [
+   "Quadrizeps",
+   "Gluteus"
+  ],
+  "secondaryMuscles": [
+   "Schulter",
+   "Trizeps",
+   "Rumpf"
+  ],
+  "equipment": "medicine_ball",
+  "level": "intermediate",
+  "mechanics": "compound",
+  "repRange": "10-25",
+  "steps": [
+   "Ball vor der Brust halten, etwa eine Armlänge vor der Wand stehen",
+   "In die tiefe Kniebeuge gehen",
+   "Explosiv aufstehen und den Ball ans Ziel werfen",
+   "Ball weich fangen und direkt in die nächste Kniebeuge"
+  ],
+  "gruppe": "ganzkoerper",
+  "video": {
+   "id": "bm7QLEOx26c",
+   "titel": "HYROX Wall Ball Top Tips W/ George Edwards",
+   "kanal": "Wolverson Fitness",
+   "dauer": "1:20"
+  },
+  "alias": [
+   "HYROX",
+   "Wall Ball",
+   "Medizinball Wandwurf"
+  ],
+  "nurWahl": true,
+  "ohneFoto": true
+ },
+ {
+  "id": "schulterdruecken-maschine",
+  "name": "Schulterdrücken an der Maschine",
+  "nameEn": "Machine Shoulder Press",
+  "pattern": "vertical_push",
+  "primaryMuscles": [
+   "vordere Schulter"
+  ],
+  "secondaryMuscles": [
+   "seitliche Schulter",
+   "Trizeps"
+  ],
+  "equipment": "machine",
+  "level": "beginner",
+  "mechanics": "compound",
+  "repRange": "8-12",
+  "steps": [
+   "Sitz so einstellen, dass die Griffe auf Schulterhöhe sind",
+   "Rücken und Kopf ans Polster, Füße fest am Boden",
+   "Griffe nach oben drücken, bis die Arme fast gestreckt sind",
+   "Langsam zurück bis auf Schulterhöhe"
+  ],
+  "gruppe": "schultern",
+  "video": {
+   "id": "3b3xodJR75U",
+   "titel": "Schulterpresse - Schulterdrücken an der Maschine | Tutorial | Kernfit",
+   "kanal": "Kern-Fit",
+   "dauer": "5:34"
+  },
+  "alias": [
+   "Schulterpresse",
+   "Schulterpresse Maschine",
+   "Shoulder Press Maschine"
+  ],
+  "nurWahl": true,
+  "ohneFoto": true
+ },
+ {
+  "id": "seitheben-maschine",
+  "name": "Seitheben an der Maschine",
+  "nameEn": "Machine Lateral Raise",
+  "pattern": "shoulder_isolation",
+  "primaryMuscles": [
+   "seitliche Schulter"
+  ],
+  "secondaryMuscles": [
+   "Trapez"
+  ],
+  "equipment": "machine",
+  "level": "beginner",
+  "mechanics": "isolation",
+  "repRange": "12-20",
+  "steps": [
+   "Sitz so einstellen, dass die Schultern auf Höhe der Drehachse sind",
+   "Arme an die Polster legen, Schultern tief",
+   "Arme seitlich bis auf Schulterhöhe heben",
+   "Langsam absenken, ohne das Gewicht abzulegen"
+  ],
+  "gruppe": "schultern",
+  "video": {
+   "id": "N7iyBxXATpo",
+   "titel": "How To: Lateral Raise Machine",
+   "kanal": "Fitness Lab",
+   "dauer": "1:15"
+  },
+  "alias": [
+   "Seithebemaschine",
+   "Lateral Raise Maschine"
+  ],
+  "nurWahl": true,
+  "ohneFoto": true
+ },
+ {
+  "id": "rudern-kabel-einarmig",
+  "name": "Einarmiges Rudern am Kabel",
+  "nameEn": "Single Arm Cable Row",
+  "pattern": "horizontal_pull",
+  "primaryMuscles": [
+   "Latissimus",
+   "oberer Rücken"
+  ],
+  "secondaryMuscles": [
+   "Bizeps",
+   "hintere Schulter",
+   "Rumpf"
+  ],
+  "equipment": "cable",
+  "level": "beginner",
+  "mechanics": "compound",
+  "repRange": "8-12 je Arm",
+  "steps": [
+   "Einzelgriff auf Bauchhöhe, stabil sitzen oder im Ausfallschritt stehen",
+   "Arm lang lassen, die Schulter nach vorn gleiten lassen",
+   "Ellbogen dicht am Körper nach hinten ziehen",
+   "Langsam zurück, nach dem Satz Seite wechseln"
+  ],
+  "gruppe": "ruecken",
+  "video": {
+   "id": "_z5NMUxkxxw",
+   "titel": "Standing Single Arm Cable Row - The Proper Lift - BPI Sports",
+   "kanal": "BPI Sports",
+   "dauer": "1:32"
+  },
+  "alias": [
+   "Kabelrudern einarmig",
+   "Single Arm Cable Row"
+  ],
+  "nurWahl": true,
+  "ohneFoto": true
+ },
+ {
+  "id": "beinpresse-einbeinig",
+  "name": "Einbeinige Beinpresse",
+  "nameEn": "Single Leg Press",
+  "pattern": "knee_dominant",
+  "primaryMuscles": [
+   "Quadrizeps"
+  ],
+  "secondaryMuscles": [
+   "Gluteus",
+   "Beinbeuger"
+  ],
+  "equipment": "machine",
+  "level": "intermediate",
+  "mechanics": "compound",
+  "repRange": "8-12 je Bein",
+  "steps": [
+   "Einen Fuß mittig auf die Platte, der andere bleibt daneben",
+   "Rücken und Becken fest ins Polster",
+   "Absenken, bis das Knie etwa 90 Grad gebeugt ist",
+   "Hochdrücken, ohne das Knie durchzustrecken"
+  ],
+  "gruppe": "beine",
+  "video": {
+   "id": "BsOg0iBKs6A",
+   "titel": "Exercise Tutorial - Single leg press (glute bias)",
+   "kanal": "josh cowan",
+   "dauer": "0:33"
+  },
+  "alias": [
+   "Beinpresse einbeinig",
+   "Single Leg Press"
+  ],
+  "nurWahl": true,
+  "ohneFoto": true
+ },
+ {
+  "id": "kniebeuge-guertel",
+  "name": "Belt Squat",
+  "nameEn": "Belt Squat",
+  "pattern": "knee_dominant",
+  "primaryMuscles": [
+   "Quadrizeps",
+   "Gluteus"
+  ],
+  "secondaryMuscles": [
+   "Adduktoren"
+  ],
+  "equipment": "machine",
+  "level": "intermediate",
+  "mechanics": "compound",
+  "repRange": "8-15",
+  "steps": [
+   "Gürtel um das Becken legen und einhängen",
+   "Schulterbreit stehen, Oberkörper aufrecht",
+   "In die tiefe Kniebeuge gehen",
+   "Aus dem ganzen Fuß hochdrücken"
+  ],
+  "gruppe": "beine",
+  "video": {
+   "id": "NLTbFwW6wPg",
+   "titel": "Belt Squat Form Mistakes Destroying Your Gains",
+   "kanal": "Joey Thurman",
+   "dauer": "2:02"
+  },
+  "alias": [
+   "Gürtelkniebeuge",
+   "Belt Squat Maschine"
+  ],
+  "nurWahl": true,
+  "ohneFoto": true
+ },
+ {
+  "id": "wadenheben-beinpresse",
+  "name": "Wadenheben an der Beinpresse",
+  "nameEn": "Leg Press Calf Raise",
+  "pattern": "calves",
+  "primaryMuscles": [
+   "Gastrocnemius"
+  ],
+  "secondaryMuscles": [
+   "Soleus"
+  ],
+  "equipment": "machine",
+  "level": "beginner",
+  "mechanics": "isolation",
+  "repRange": "12-20",
+  "steps": [
+   "Fußballen an die untere Kante der Platte, Fersen frei",
+   "Beine fast gestreckt, Sicherung bleibt eingehängt",
+   "Platte mit den Fußballen wegdrücken",
+   "Langsam zurück, bis die Wade gedehnt ist"
+  ],
+  "gruppe": "beine",
+  "video": {
+   "id": "PYZY00hI43w",
+   "titel": "How to PROPERLY Calf Raise on The Leg Press Machine (FIX THIS!)",
+   "kanal": "Colossus Fitness",
+   "dauer": "1:51"
+  },
+  "alias": [
+   "Wadendrücken Beinpresse",
+   "Calf Press"
+  ],
+  "nurWahl": true,
+  "ohneFoto": true
+ },
+ {
+  "id": "ausfallschritt-gehend",
+  "name": "Ausfallschritte im Gehen",
+  "nameEn": "Walking Lunge",
+  "pattern": "unilateral_legs",
+  "primaryMuscles": [
+   "Quadrizeps",
+   "Gluteus"
+  ],
+  "secondaryMuscles": [
+   "Beinbeuger",
+   "Rumpf"
+  ],
+  "equipment": "dumbbell",
+  "level": "intermediate",
+  "mechanics": "compound",
+  "repRange": "10-20",
+  "steps": [
+   "Hanteln seitlich halten, aufrecht stehen",
+   "Großen Schritt nach vorn, hinteres Knie Richtung Boden",
+   "Mit dem vorderen Bein hochdrücken",
+   "Das hintere Bein direkt in den nächsten Schritt führen"
+  ],
+  "gruppe": "beine",
+  "video": {
+   "id": "F9LdJtsb_38",
+   "titel": "Die beste Ausführung für Walking Lunges für maximale Ergebnisse",
+   "kanal": "OcraMed Health",
+   "dauer": "3:45"
+  },
+  "alias": [
+   "Walking Lunges",
+   "Gehende Ausfallschritte"
+  ],
+  "nurWahl": true,
+  "ohneFoto": true
+ },
+ {
+  "id": "hip-thrust-maschine",
+  "name": "Hip Thrust an der Maschine",
+  "nameEn": "Hip Thrust Machine",
+  "pattern": "hip_dominant",
+  "primaryMuscles": [
+   "Gluteus"
+  ],
+  "secondaryMuscles": [
+   "Beinbeuger"
+  ],
+  "equipment": "machine",
+  "level": "beginner",
+  "mechanics": "compound",
+  "repRange": "8-12",
+  "steps": [
+   "Rücken ans Polster, Gurt oder Polster auf das Becken",
+   "Füße hüftbreit, Schienbeine oben senkrecht",
+   "Becken hochdrücken, bis Knie, Hüfte und Schulter eine Linie bilden",
+   "Oben kurz halten und langsam absenken"
+  ],
+  "gruppe": "beine",
+  "video": {
+   "id": "tztHvSLdXLA",
+   "titel": "How to PROPERLY Machine Hip Thrust (FIX YOUR FORM NOW)",
+   "kanal": "Colossus Fitness",
+   "dauer": "3:12"
+  },
+  "alias": [
+   "Hip Thrust Maschine",
+   "Glute Bridge Maschine",
+   "Gesäßmaschine"
+  ],
+  "nurWahl": true,
+  "ohneFoto": true
+ },
+ {
+  "id": "glute-ham-raise",
+  "name": "Glute Ham Raise",
+  "nameEn": "Glute Ham Raise",
+  "pattern": "knee_flexion",
+  "primaryMuscles": [
+   "Beinbeuger"
+  ],
+  "secondaryMuscles": [
+   "Gluteus",
+   "Rückenstrecker"
+  ],
+  "equipment": "machine",
+  "level": "advanced",
+  "mechanics": "compound",
+  "repRange": "5-10",
+  "steps": [
+   "Füße im Gerät fixieren, Knie knapp hinter dem Polster",
+   "Körper von Knie bis Kopf gerade halten",
+   "Langsam nach vorn ablassen",
+   "Mit den Beinbeugern wieder hochziehen"
+  ],
+  "gruppe": "beine",
+  "video": {
+   "id": "RtwVVDS3vAM",
+   "titel": "How to Do Glute-Ham Raises",
+   "kanal": "Testosterone Nation",
+   "dauer": "2:32"
+  },
+  "alias": [
+   "GHD Raise",
+   "GHR"
+  ],
+  "nurWahl": true,
+  "ohneFoto": true
+ },
+ {
+  "id": "sissy-squat",
+  "name": "Sissy Squat",
+  "nameEn": "Sissy Squat",
+  "pattern": "knee_dominant",
+  "primaryMuscles": [
+   "Quadrizeps"
+  ],
+  "secondaryMuscles": [
+   "Rumpf"
+  ],
+  "equipment": "bodyweight",
+  "level": "advanced",
+  "mechanics": "isolation",
+  "repRange": "8-15",
+  "steps": [
+   "Hüftbreit stehen, an einem festen Gestell festhalten",
+   "Auf die Ballen gehen, Knie nach vorn schieben",
+   "Körper gerade nach hinten lehnen und absenken",
+   "Aus den Oberschenkeln wieder hochdrücken"
+  ],
+  "gruppe": "beine",
+  "video": {
+   "id": "DOxGMy258rM",
+   "titel": "Sissy Squat Correct Form | Gareth Sapstead",
+   "kanal": "Mirafit®",
+   "dauer": "2:59"
+  },
+  "alias": [
+   "Sissy Squats"
+  ],
+  "nurWahl": true,
+  "ohneFoto": true
+ },
+ {
+  "id": "wall-sit",
+  "name": "Wandsitzen",
+  "nameEn": "Wall Sit",
+  "pattern": "knee_dominant",
+  "primaryMuscles": [
+   "Quadrizeps"
+  ],
+  "secondaryMuscles": [
+   "Gluteus"
+  ],
+  "equipment": "bodyweight",
+  "level": "beginner",
+  "mechanics": "isometric",
+  "repRange": "30-60s",
+  "steps": [
+   "Rücken an die Wand lehnen",
+   "Hinunterrutschen, bis die Knie etwa 90 Grad gebeugt sind",
+   "Füße flach, Knie über den Fersen",
+   "Halten und ruhig atmen"
+  ],
+  "gruppe": "beine",
+  "video": {
+   "id": "JaZNYM3zAP0",
+   "titel": "How To Do a Wall Sit | The Right Way | Well+Good",
+   "kanal": "Well+Good",
+   "dauer": "1:40"
+  },
+  "alias": [
+   "Wall Sit",
+   "Wandsitz"
+  ],
+  "nurWahl": true,
+  "ohneFoto": true
+ },
+ {
+  "id": "negativ-bankdruecken",
+  "name": "Negativ-Bankdrücken",
+  "nameEn": "Decline Bench Press",
+  "pattern": "horizontal_push",
+  "primaryMuscles": [
+   "Brust"
+  ],
+  "secondaryMuscles": [
+   "Trizeps",
+   "vordere Schulter"
+  ],
+  "equipment": "barbell",
+  "level": "intermediate",
+  "mechanics": "compound",
+  "repRange": "6-10",
+  "steps": [
+   "Beine auf der Negativbank fixieren",
+   "Stange etwas weiter als schulterbreit fassen",
+   "Kontrolliert zur unteren Brust absenken",
+   "Hochdrücken, bis die Arme gestreckt sind"
+  ],
+  "gruppe": "brust",
+  "video": {
+   "id": "FFyGwcLnDYc",
+   "titel": "How to PROPERLY Decline Bench Press (DO THIS)",
+   "kanal": "Colossus Fitness",
+   "dauer": "2:06"
+  },
+  "alias": [
+   "Decline Bench Press",
+   "Bankdrücken negativ"
+  ],
+  "nurWahl": true,
+  "ohneFoto": true
+ },
+ {
+  "id": "liegestuetz-eng",
+  "name": "Enge Liegestütze",
+  "nameEn": "Diamond Push-Up",
+  "pattern": "horizontal_push",
+  "primaryMuscles": [
+   "Trizeps"
+  ],
+  "secondaryMuscles": [
+   "Brust",
+   "vordere Schulter"
+  ],
+  "equipment": "bodyweight",
+  "level": "intermediate",
+  "mechanics": "compound",
+  "repRange": "8-15",
+  "steps": [
+   "Hände unter der Brust, Daumen und Zeigefinger nah zusammen",
+   "Körper bildet eine gerade Linie",
+   "Absenken, die Ellbogen bleiben nah am Körper",
+   "Hochdrücken, bis die Arme gestreckt sind"
+  ],
+  "gruppe": "arme",
+  "video": {
+   "id": "J0DnG1_S92I",
+   "titel": "How To: Diamond Push-Up",
+   "kanal": "ScottHermanFitness",
+   "dauer": "1:50"
+  },
+  "alias": [
+   "Diamond Push Ups",
+   "Trizeps Liegestütze"
+  ],
+  "nurWahl": true,
+  "ohneFoto": true
+ },
+ {
+  "id": "pike-liegestuetz",
+  "name": "Pike Push-up",
+  "nameEn": "Pike Push-Up",
+  "pattern": "vertical_push",
+  "primaryMuscles": [
+   "vordere Schulter"
+  ],
+  "secondaryMuscles": [
+   "Trizeps",
+   "seitliche Schulter"
+  ],
+  "equipment": "bodyweight",
+  "level": "intermediate",
+  "mechanics": "compound",
+  "repRange": "6-12",
+  "steps": [
+   "In den Stütz gehen und die Hüfte hoch schieben",
+   "Kopf zwischen den Armen, Beine fast gestreckt",
+   "Kopf schräg nach vorn Richtung Boden senken",
+   "Zurück nach oben drücken"
+  ],
+  "gruppe": "schultern",
+  "video": {
+   "id": "226O2XfevJ0",
+   "titel": "How To Do Pike Push Ups",
+   "kanal": "Calixpert",
+   "dauer": "1:50"
+  },
+  "alias": [
+   "Pike Push Ups",
+   "Schulter Liegestütze"
+  ],
+  "nurWahl": true,
+  "ohneFoto": true
+ },
+ {
+  "id": "muscle-up",
+  "name": "Muscle-up",
+  "nameEn": "Muscle-Up",
+  "pattern": "vertical_pull",
+  "primaryMuscles": [
+   "Latissimus",
+   "Brust"
+  ],
+  "secondaryMuscles": [
+   "Trizeps",
+   "Bizeps",
+   "Rumpf"
+  ],
+  "equipment": "bodyweight",
+  "level": "advanced",
+  "mechanics": "compound",
+  "repRange": "1-5",
+  "steps": [
+   "An der Stange hängen, Griff etwas weiter als schulterbreit",
+   "Explosiv zur unteren Brust hochziehen",
+   "Ellbogen schnell über die Stange bringen",
+   "Oben in die Streckung drücken und kontrolliert ablassen"
+  ],
+  "gruppe": "ruecken",
+  "video": {
+   "id": "mUlkFVmOKMw",
+   "titel": "MUSCLE UP Tutorial - Mit dieser Technik schnell Muscle Ups lernen | Richtige Ausführung (deutsch)",
+   "kanal": "Coach Stef",
+   "dauer": "6:21"
+  },
+  "alias": [
+   "Muscle Ups"
+  ],
+  "nurWahl": true,
+  "ohneFoto": true
+ },
+ {
+  "id": "langhantel-shrug",
+  "name": "Shrugs mit Langhantel",
+  "nameEn": "Barbell Shrug",
+  "pattern": "shoulder_isolation",
+  "primaryMuscles": [
+   "Trapez"
+  ],
+  "secondaryMuscles": [
+   "Unterarme"
+  ],
+  "equipment": "barbell",
+  "level": "beginner",
+  "mechanics": "isolation",
+  "repRange": "8-15",
+  "steps": [
+   "Stange schulterbreit fassen, aufrecht stehen",
+   "Schultern gerade nach oben ziehen",
+   "Oben kurz halten",
+   "Langsam absenken"
+  ],
+  "gruppe": "schultern",
+  "video": {
+   "id": "9xGqgGFAtiM",
+   "titel": "Barbell Shrug - Shoulder Exercise - Bodybuilding.com",
+   "kanal": "Bodybuilding.com",
+   "dauer": "0:39"
+  },
+  "alias": [
+   "Schulterheben Langhantel",
+   "Barbell Shrugs"
+  ],
+  "nurWahl": true,
+  "ohneFoto": true
+ },
+ {
+  "id": "aufrechtes-rudern",
+  "name": "Aufrechtes Rudern",
+  "nameEn": "Upright Row",
+  "pattern": "shoulder_isolation",
+  "primaryMuscles": [
+   "seitliche Schulter",
+   "Trapez"
+  ],
+  "secondaryMuscles": [
+   "Bizeps"
+  ],
+  "equipment": "barbell",
+  "level": "intermediate",
+  "mechanics": "compound",
+  "repRange": "10-15",
+  "steps": [
+   "Stange mindestens schulterbreit fassen",
+   "Aufrecht stehen, Stange vor den Oberschenkeln",
+   "Ellbogen nach außen oben ziehen, höchstens bis Schulterhöhe",
+   "Langsam absenken"
+  ],
+  "gruppe": "schultern",
+  "video": {
+   "id": "IzBZ-9NSVVU",
+   "titel": "Wide Grip Barbell Upright Row",
+   "kanal": "Broser Built",
+   "dauer": "1:13"
+  },
+  "alias": [
+   "Upright Row"
+  ],
+  "nurWahl": true,
+  "ohneFoto": true
+ },
+ {
+  "id": "konzentrationscurl",
+  "name": "Konzentrationscurl",
+  "nameEn": "Concentration Curl",
+  "pattern": "elbow_flexion",
+  "primaryMuscles": [
+   "Bizeps"
+  ],
+  "secondaryMuscles": [
+   "Unterarme"
+  ],
+  "equipment": "dumbbell",
+  "level": "beginner",
+  "mechanics": "isolation",
+  "repRange": "10-15 je Arm",
+  "steps": [
+   "Auf die Bank setzen, Beine auseinander",
+   "Oberarm innen am Oberschenkel anlehnen",
+   "Hantel zur Schulter beugen",
+   "Langsam ganz strecken"
+  ],
+  "gruppe": "arme",
+  "video": {
+   "id": "kIiXSnhmqRs",
+   "titel": "Concentration Curls Tutorial",
+   "kanal": "Trainingslab",
+   "dauer": "0:42"
+  },
+  "alias": [
+   "Concentration Curl",
+   "Konzentrationscurls"
+  ],
+  "nurWahl": true,
+  "ohneFoto": true
+ },
+ {
+  "id": "bizeps-maschine",
+  "name": "Bizepsmaschine",
+  "nameEn": "Biceps Curl Machine",
+  "pattern": "elbow_flexion",
+  "primaryMuscles": [
+   "Bizeps"
+  ],
+  "secondaryMuscles": [
+   "Unterarme"
+  ],
+  "equipment": "machine",
+  "level": "beginner",
+  "mechanics": "isolation",
+  "repRange": "10-15",
+  "steps": [
+   "Sitz so einstellen, dass die Oberarme ganz aufliegen",
+   "Ellbogen auf Höhe der Drehachse",
+   "Griffe nach oben beugen",
+   "Langsam fast ganz strecken"
+  ],
+  "gruppe": "arme",
+  "video": {
+   "id": "kfE9Plm8Hks",
+   "titel": "Biceps Curl Machine Tutorial",
+   "kanal": "Anytime Fitness Bright's Grove",
+   "dauer": "0:56"
+  },
+  "alias": [
+   "Bizeps Curl Maschine",
+   "Curlmaschine"
+  ],
+  "nurWahl": true,
+  "ohneFoto": true
+ },
+ {
+  "id": "trizeps-maschine",
+  "name": "Trizepsmaschine",
+  "nameEn": "Triceps Extension Machine",
+  "pattern": "elbow_extension",
+  "primaryMuscles": [
+   "Trizeps"
+  ],
+  "secondaryMuscles": [],
+  "equipment": "machine",
+  "level": "beginner",
+  "mechanics": "isolation",
+  "repRange": "10-15",
+  "steps": [
+   "Sitz so einstellen, dass die Oberarme aufliegen",
+   "Ellbogen auf Höhe der Drehachse",
+   "Griffe wegdrücken, bis die Arme gestreckt sind",
+   "Langsam zurück"
+  ],
+  "gruppe": "arme",
+  "video": {
+   "id": "jZWhrtxrFS0",
+   "titel": "Tricep Extension Machine Tutorial for Gym Beginners",
+   "kanal": "Tim Bullici",
+   "dauer": "2:04"
+  },
+  "alias": [
+   "Trizepsstrecken Maschine",
+   "Trizeps Maschine"
+  ],
+  "nurWahl": true,
+  "ohneFoto": true
+ },
+ {
+  "id": "crunch-maschine",
+  "name": "Bauchmaschine",
+  "nameEn": "Ab Crunch Machine",
+  "pattern": "core_flexion",
+  "primaryMuscles": [
+   "Bauch"
+  ],
+  "secondaryMuscles": [
+   "Hüftbeuger"
+  ],
+  "equipment": "machine",
+  "level": "beginner",
+  "mechanics": "isolation",
+  "repRange": "12-20",
+  "steps": [
+   "Sitz so einstellen, dass das Polster auf Brusthöhe liegt",
+   "Füße fest, Bauch anspannen",
+   "Rippen Richtung Becken einrollen",
+   "Langsam zurück, ohne das Gewicht abzulegen"
+  ],
+  "gruppe": "rumpf",
+  "video": {
+   "id": "fuPFq2EYswE",
+   "titel": "Abdominal Crunch Machine",
+   "kanal": "FitLife Fitness, Aquatics and Physical Therapy",
+   "dauer": "1:06"
+  },
+  "alias": [
+   "Crunch Maschine",
+   "Bauchpresse"
+  ],
+  "nurWahl": true,
+  "ohneFoto": true
+ },
+ {
+  "id": "klappmesser",
+  "name": "Klappmesser",
+  "nameEn": "V-Up",
+  "pattern": "core_flexion",
+  "primaryMuscles": [
+   "Bauch"
+  ],
+  "secondaryMuscles": [
+   "Hüftbeuger"
+  ],
+  "equipment": "bodyweight",
+  "level": "intermediate",
+  "mechanics": "compound",
+  "repRange": "8-15",
+  "steps": [
+   "Auf den Rücken legen, Arme über den Kopf strecken",
+   "Arme und Beine gleichzeitig anheben",
+   "Hände Richtung Füße führen",
+   "Langsam absenken, der untere Rücken bleibt nah am Boden"
+  ],
+  "gruppe": "rumpf",
+  "video": {
+   "id": "nfWQihJo-Mc",
+   "titel": "Do perfect V Ups // 9 Step progression",
+   "kanal": "WeShape",
+   "dauer": "14:49"
+  },
+  "alias": [
+   "V Ups",
+   "V-Ups",
+   "Jackknife"
+  ],
+  "nurWahl": true,
+  "ohneFoto": true
+ },
+ {
+  "id": "mountain-climbers",
+  "name": "Mountain Climbers",
+  "nameEn": "Mountain Climber",
+  "pattern": "core_anti_extension",
+  "primaryMuscles": [
+   "Rumpf"
+  ],
+  "secondaryMuscles": [
+   "Hüftbeuger",
+   "Schulter",
+   "Quadrizeps"
+  ],
+  "equipment": "bodyweight",
+  "level": "beginner",
+  "mechanics": "compound",
+  "repRange": "20-40s",
+  "steps": [
+   "Hoher Stütz, Hände unter den Schultern",
+   "Ein Knie Richtung Brust ziehen",
+   "Beine im schnellen Wechsel bewegen",
+   "Hüfte tief und Rumpf fest halten"
+  ],
+  "gruppe": "rumpf",
+  "video": {
+   "id": "8X71hIywnQI",
+   "titel": "How to: Mountain Climbers: Bergsteiger Übung richtig ausführen",
+   "kanal": "Akademie für Sport und Gesundheit",
+   "dauer": "1:26"
+  },
+  "alias": [
+   "Bergsteiger",
+   "Mountain Climber"
+  ],
+  "nurWahl": true,
+  "ohneFoto": true
+ },
+ {
+  "id": "bear-crawl",
+  "name": "Bear Crawl",
+  "nameEn": "Bear Crawl",
+  "pattern": "core_anti_extension",
+  "primaryMuscles": [
+   "Rumpf"
+  ],
+  "secondaryMuscles": [
+   "Schulter",
+   "Quadrizeps"
+  ],
+  "equipment": "bodyweight",
+  "level": "intermediate",
+  "mechanics": "compound",
+  "repRange": "10-20m",
+  "steps": [
+   "Vierfüßlerstand, Knie knapp über den Boden heben",
+   "Rechte Hand und linker Fuß gehen gleichzeitig vor",
+   "Dann die andere Diagonale",
+   "Kleine Schritte, der Rücken bleibt flach"
+  ],
+  "gruppe": "rumpf",
+  "video": {
+   "id": "Ee1BQNI6zN4",
+   "titel": "Bear Crawl",
+   "kanal": "BSR Physical Therapy",
+   "dauer": "0:41"
+  },
+  "alias": [
+   "Bärengang",
+   "Bear Crawls"
+  ],
+  "nurWahl": true,
+  "ohneFoto": true
+ },
+ {
+  "id": "thruster",
+  "name": "Thruster",
+  "nameEn": "Barbell Thruster",
+  "pattern": "vertical_push",
+  "primaryMuscles": [
+   "Quadrizeps",
+   "vordere Schulter"
+  ],
+  "secondaryMuscles": [
+   "Gluteus",
+   "Trizeps",
+   "Rumpf"
+  ],
+  "equipment": "barbell",
+  "level": "advanced",
+  "mechanics": "compound",
+  "repRange": "6-12",
+  "steps": [
+   "Stange auf den vorderen Schultern, Ellbogen hoch",
+   "In die tiefe Kniebeuge gehen",
+   "Explosiv aufstehen und den Schwung mitnehmen",
+   "Stange über den Kopf drücken und kontrolliert abfangen"
+  ],
+  "gruppe": "ganzkoerper",
+  "video": {
+   "id": "L219ltL15zk",
+   "titel": "The Thruster",
+   "kanal": "CrossFit",
+   "dauer": "1:11"
+  },
+  "alias": [
+   "Thrusters",
+   "Kniebeuge mit Drücken"
+  ],
+  "nurWahl": true,
+  "ohneFoto": true
+ },
+ {
+  "id": "hang-clean",
+  "name": "Hang Clean",
+  "nameEn": "Hang Clean",
+  "pattern": "plyometric",
+  "primaryMuscles": [
+   "Ganzkörper"
+  ],
+  "secondaryMuscles": [
+   "Gluteus",
+   "Beinbeuger",
+   "Trapez",
+   "Quadrizeps"
+  ],
+  "equipment": "barbell",
+  "level": "advanced",
+  "mechanics": "compound",
+  "repRange": "3-5",
+  "steps": [
+   "Stange schulterbreit fassen, bis knapp über die Knie ablassen",
+   "Hüfte explosiv strecken",
+   "Schultern hochziehen und unter die Stange gehen",
+   "Stange auf den Schultern fangen, Ellbogen hoch"
+  ],
+  "gruppe": "ganzkoerper",
+  "video": {
+   "id": "QCQuZITCnPk",
+   "titel": "Hang Clean Technique Explained: Perfect Form in 8 Steps",
+   "kanal": "TOROKHTIY",
+   "dauer": "4:16"
+  },
+  "alias": [
+   "Hang Power Clean",
+   "Umsetzen aus dem Hang"
+  ],
+  "nurWahl": true,
+  "ohneFoto": true
+ },
+ {
+  "id": "kettlebell-clean-press",
+  "name": "Kettlebell Clean and Press",
+  "nameEn": "Kettlebell Clean and Press",
+  "pattern": "vertical_push",
+  "primaryMuscles": [
+   "vordere Schulter",
+   "Gluteus"
+  ],
+  "secondaryMuscles": [
+   "Trizeps",
+   "Beinbeuger",
+   "Rumpf"
+  ],
+  "equipment": "kettlebell",
+  "level": "intermediate",
+  "mechanics": "compound",
+  "repRange": "5-10 je Arm",
+  "steps": [
+   "Kettlebell zwischen den Beinen zurückschwingen",
+   "Hüfte strecken und die Kugel eng am Körper zur Schulter führen",
+   "Rumpf und Po anspannen, über den Kopf drücken",
+   "Zur Schulter absenken und zurückschwingen"
+  ],
+  "gruppe": "ganzkoerper",
+  "video": {
+   "quelle": "suche",
+   "id": "Kettlebell Clean and Press",
+   "kanal": "Suche auf YouTube"
+  },
+  "alias": [
+   "KB Clean and Press",
+   "Clean Press"
+  ],
+  "nurWahl": true,
+  "ohneFoto": true
+ },
+ {
+  "id": "kettlebell-snatch",
+  "name": "Kettlebell Snatch",
+  "nameEn": "Kettlebell Snatch",
+  "pattern": "plyometric",
+  "primaryMuscles": [
+   "Ganzkörper"
+  ],
+  "secondaryMuscles": [
+   "Gluteus",
+   "Beinbeuger",
+   "Schulter"
+  ],
+  "equipment": "kettlebell",
+  "level": "advanced",
+  "mechanics": "compound",
+  "repRange": "5-10 je Arm",
+  "steps": [
+   "Kettlebell zwischen den Beinen zurückschwingen",
+   "Hüfte explosiv strecken",
+   "Kugel nah am Körper in einem Zug über den Kopf führen",
+   "Oben stabil stehen und kontrolliert zurückschwingen"
+  ],
+  "gruppe": "ganzkoerper",
+  "video": {
+   "id": "Pm-b2XFeABA",
+   "titel": "The Kettlebell Snatch",
+   "kanal": "CrossFit",
+   "dauer": "1:06"
+  },
+  "alias": [
+   "KB Snatch",
+   "Kettlebell Reißen"
+  ],
+  "nurWahl": true,
+  "ohneFoto": true
+ },
+ {
+  "id": "turkish-get-up",
+  "name": "Turkish Get-up",
+  "nameEn": "Turkish Get-Up",
+  "pattern": "core_anti_rotation",
+  "primaryMuscles": [
+   "Rumpf",
+   "Schulter"
+  ],
+  "secondaryMuscles": [
+   "Gluteus",
+   "Quadrizeps"
+  ],
+  "equipment": "kettlebell",
+  "level": "advanced",
+  "mechanics": "compound",
+  "repRange": "1-3 je Seite",
+  "steps": [
+   "Auf dem Rücken liegen, Gewicht mit gestrecktem Arm nach oben halten",
+   "Auf den freien Ellbogen und dann auf die Hand aufrichten",
+   "Bein unter dem Körper durchführen in den Halbkniestand",
+   "Aufstehen und den Weg genau zurückgehen"
+  ],
+  "gruppe": "ganzkoerper",
+  "video": {
+   "id": "0bWRPC49-KI",
+   "titel": "Turkish Get-Up Basics",
+   "kanal": "StrongFirst",
+   "dauer": "2:48"
+  },
+  "alias": [
+   "Turkish Get Up",
+   "TGU",
+   "Türkisches Aufstehen"
+  ],
+  "nurWahl": true,
+  "ohneFoto": true
+ },
+ {
+  "id": "seilspringen",
+  "name": "Seilspringen",
+  "nameEn": "Jump Rope",
+  "pattern": "conditioning",
+  "primaryMuscles": [
+   "Waden"
+  ],
+  "secondaryMuscles": [
+   "Schulter",
+   "Unterarme",
+   "Quadrizeps"
+  ],
+  "equipment": "bodyweight",
+  "level": "beginner",
+  "mechanics": "compound",
+  "repRange": "30-60s",
+  "steps": [
+   "Griffe locker neben der Hüfte halten",
+   "Seil aus den Handgelenken drehen",
+   "Flach springen, nur wenige Zentimeter hoch",
+   "Auf den Ballen weich landen"
+  ],
+  "gruppe": "ganzkoerper",
+  "video": {
+   "id": "knPJFWz0YKU",
+   "titel": "Learn to jump rope properly | Fitness & Strength Training | Sport-Thieme",
+   "kanal": "Sport-Thieme",
+   "dauer": "1:19"
+  },
+  "alias": [
+   "Jump Rope",
+   "Springseil",
+   "Double Unders"
+  ],
+  "nurWahl": true,
+  "ohneFoto": true
+ },
+ {
+  "id": "hampelmann",
+  "name": "Hampelmann",
+  "nameEn": "Jumping Jack",
+  "pattern": "conditioning",
+  "primaryMuscles": [
+   "Waden",
+   "Schulter"
+  ],
+  "secondaryMuscles": [
+   "Gluteus medius",
+   "Adduktoren"
+  ],
+  "equipment": "bodyweight",
+  "level": "beginner",
+  "mechanics": "compound",
+  "repRange": "30-60s",
+  "steps": [
+   "Aufrecht stehen, Arme am Körper",
+   "Mit einem Sprung die Beine öffnen und die Arme über den Kopf führen",
+   "Zurück in den Stand springen",
+   "Rhythmisch wiederholen"
+  ],
+  "gruppe": "ganzkoerper",
+  "video": {
+   "id": "XR0xeuK5zBU",
+   "titel": "How to do Jumping Jacks exercise - Best Cardio Exercises video tutorial",
+   "kanal": "P4P WORKOUTS ",
+   "dauer": "1:26"
+  },
+  "alias": [
+   "Jumping Jacks",
+   "Hampelmänner"
+  ],
+  "nurWahl": true,
+  "ohneFoto": true
+ },
+ {
+  "id": "laufband",
+  "name": "Laufband",
+  "nameEn": "Treadmill",
+  "pattern": "conditioning",
+  "primaryMuscles": [
+   "Quadrizeps",
+   "Beinbeuger"
+  ],
+  "secondaryMuscles": [
+   "Waden",
+   "Gluteus"
+  ],
+  "equipment": "cardio",
+  "level": "beginner",
+  "mechanics": "compound",
+  "repRange": "10-30 Min",
+  "steps": [
+   "Langsam starten und das Tempo schrittweise erhöhen",
+   "Aufrecht laufen, Blick nach vorn",
+   "Kurze Schritte, Fuß unter dem Körper aufsetzen",
+   "Zum Schluss zwei bis drei Minuten auslaufen"
+  ],
+  "gruppe": "ganzkoerper",
+  "video": {
+   "quelle": "suche",
+   "id": "Laufband",
+   "kanal": "Suche auf YouTube"
+  },
+  "alias": [
+   "Laufen",
+   "Joggen",
+   "Treadmill",
+   "Incline Walk"
+  ],
+  "nurWahl": true,
+  "ohneFoto": true
+ },
+ {
+  "id": "fahrrad-ergometer",
+  "name": "Fahrrad Ergometer",
+  "nameEn": "Stationary Bike",
+  "pattern": "conditioning",
+  "primaryMuscles": [
+   "Quadrizeps"
+  ],
+  "secondaryMuscles": [
+   "Gluteus",
+   "Beinbeuger",
+   "Waden"
+  ],
+  "equipment": "cardio",
+  "level": "beginner",
+  "mechanics": "compound",
+  "repRange": "10-30 Min",
+  "steps": [
+   "Sattel auf Hüfthöhe einstellen",
+   "Unten bleibt das Knie leicht gebeugt",
+   "Gleichmäßig treten, Schultern locker",
+   "Zum Schluss zwei bis drei Minuten locker ausfahren"
+  ],
+  "gruppe": "ganzkoerper",
+  "video": {
+   "id": "NTgNwK0WmrY",
+   "titel": "Adjust saddle height and handlebar distance for your workout | Adjusting the indoor bike correctl...",
+   "kanal": "Fitshop ",
+   "dauer": "5:16"
+  },
+  "alias": [
+   "Ergometer",
+   "Spinning",
+   "Indoor Bike",
+   "Heimtrainer"
+  ],
+  "nurWahl": true,
+  "ohneFoto": true
+ },
+ {
+  "id": "air-bike",
+  "name": "Assault Bike",
+  "nameEn": "Air Bike",
+  "pattern": "conditioning",
+  "primaryMuscles": [
+   "Quadrizeps",
+   "Schulter"
+  ],
+  "secondaryMuscles": [
+   "Gluteus",
+   "Trizeps",
+   "oberer Rücken"
+  ],
+  "equipment": "cardio",
+  "level": "intermediate",
+  "mechanics": "compound",
+  "repRange": "1-10 Min",
+  "steps": [
+   "Sattel so einstellen, dass das Knie unten leicht gebeugt bleibt",
+   "Beine treten, Arme drücken und ziehen gleichzeitig",
+   "Aufrecht bleiben und gleichmäßig atmen",
+   "Nach dem Intervall locker weitertreten"
+  ],
+  "gruppe": "ganzkoerper",
+  "video": {
+   "id": "KC-ZSfOmXgE",
+   "titel": "HOW TO USE THE AIRBIKE",
+   "kanal": "Nutrition Warehouse",
+   "dauer": "0:55"
+  },
+  "alias": [
+   "Air Bike",
+   "Airbike",
+   "Echo Bike"
+  ],
+  "nurWahl": true,
+  "ohneFoto": true
+ },
+ {
+  "id": "crosstrainer",
+  "name": "Crosstrainer",
+  "nameEn": "Elliptical Trainer",
+  "pattern": "conditioning",
+  "primaryMuscles": [
+   "Quadrizeps",
+   "Gluteus"
+  ],
+  "secondaryMuscles": [
+   "Beinbeuger",
+   "oberer Rücken"
+  ],
+  "equipment": "cardio",
+  "level": "beginner",
+  "mechanics": "compound",
+  "repRange": "10-30 Min",
+  "steps": [
+   "Ganze Füße auf die Pedale, aufrecht stehen",
+   "Beine bewegen, Arme ziehen und drücken mit",
+   "Widerstand so wählen, dass du nicht ins Schwingen kommst",
+   "Zum Schluss locker auslaufen"
+  ],
+  "gruppe": "ganzkoerper",
+  "video": {
+   "id": "wDa0YtWZSoc",
+   "titel": "Getting Started on the Elliptical - TECHNIQUE",
+   "kanal": "Fitshop ",
+   "dauer": "2:04"
+  },
+  "alias": [
+   "Ellipsentrainer",
+   "Elliptical"
+  ],
+  "nurWahl": true,
+  "ohneFoto": true
+ },
+ {
+  "id": "stairmaster",
+  "name": "Treppensteiger",
+  "nameEn": "Stair Climber",
+  "pattern": "conditioning",
+  "primaryMuscles": [
+   "Gluteus",
+   "Quadrizeps"
+  ],
+  "secondaryMuscles": [
+   "Waden",
+   "Beinbeuger"
+  ],
+  "equipment": "cardio",
+  "level": "beginner",
+  "mechanics": "compound",
+  "repRange": "10-20 Min",
+  "steps": [
+   "Aufrecht auf die Stufen stellen, langsam starten",
+   "Ganzen Fuß aufsetzen",
+   "Mit dem oberen Bein hochdrücken",
+   "Hände nur leicht an die Griffe legen"
+  ],
+  "gruppe": "ganzkoerper",
+  "video": {
+   "id": "ww3YV_N6U_U",
+   "titel": "StairMaster Workout and Exercises! How to Use StairMaster with Proper Form",
+   "kanal": "McKinley Health Center",
+   "dauer": "3:19"
+  },
+  "alias": [
+   "Stairmaster",
+   "Stepper",
+   "Stair Climber",
+   "Stepmill"
+  ],
+  "nurWahl": true,
+  "ohneFoto": true
  }
 ];
