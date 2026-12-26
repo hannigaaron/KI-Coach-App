@@ -4,10 +4,12 @@
  *
  * Kein `document`, kein `window`: das Modul läuft auch in den Tests.
  *
- * Kalorien trägt nur der Nutzer ein. Aus Name und Dauer ließe sich ein Wert
- * schätzen, aber eine geschätzte Zahl stünde danach wie eine gemessene im
- * Tag, und die App rechnet mit gemessener Bewegung.
+ * Die Kalorien schlägt `verbrauchSchaetzen` aus dem Kern vor, der Nutzer darf
+ * sie überschreiben, etwa mit dem Wert seiner Uhr. Eine geschätzte Zahl trägt
+ * `kcalGeschaetzt` und steht im Tag mit "ca.", damit sie nicht wie eine
+ * gemessene aussieht.
  */
+import { AKTIVITAETSWERTE, aktivitaetFinden, foldUmlauts } from "@daevo/core";
 
 export const ARTEN = [
   { id: "strength", label: "Kraft" },
@@ -16,34 +18,25 @@ export const ARTEN = [
   { id: "mobility", label: "Mobilität" },
 ];
 
-/** Namen, die man tippt, und die Art, zu der sie gehören. Nur Zuordnung, keine Werte. */
-export const AKTIVITAETEN = {
-  volleyball: "team_sport", fussball: "team_sport", basketball: "team_sport", handball: "team_sport",
-  tennis: "team_sport", badminton: "team_sport", tischtennis: "team_sport",
-  laufen: "cardio", joggen: "cardio", radfahren: "cardio", schwimmen: "cardio", wandern: "cardio",
-  spazieren: "cardio", rudern: "cardio", crosstrainer: "cardio", seilspringen: "cardio", tanzen: "cardio",
-  krafttraining: "strength", klettern: "strength", calisthenics: "strength", zirkeltraining: "strength",
-  yoga: "mobility", pilates: "mobility", dehnen: "mobility", mobility: "mobility", stretching: "mobility",
-};
-
-const norm = (t) => String(t ?? "").toLowerCase().replace(/ä/g, "ae").replace(/ö/g, "oe").replace(/ü/g, "ue").replace(/ß/g, "ss").replace(/\s+/g, " ").trim();
-
 /** Die Art zu einem getippten Namen, oder null, wenn der Name nicht bekannt ist. */
 export function artZuName(name) {
-  const k = norm(name);
-  if (!k) return null;
-  if (Object.hasOwn(AKTIVITAETEN, k)) return AKTIVITAETEN[k];
-  const treffer = Object.keys(AKTIVITAETEN).find((n) => k.startsWith(n));
-  return treffer ? AKTIVITAETEN[treffer] : null;
+  return aktivitaetFinden(name)?.art ?? null;
 }
 
 /** Namen für die Auswahl, nach Anfang des Getippten. */
 export function aktivitaetVorschlaege(begriff, anzahl = 6) {
-  const k = norm(begriff);
-  const namen = Object.keys(AKTIVITAETEN).map((n) => (n === "fussball" ? "fußball" : n)[0].toUpperCase() + (n === "fussball" ? "fußball" : n).slice(1));
-  const liste = namen.map((n) => ({ n, k: norm(n) }));
-  const sicher = (k ? liste.filter((x) => x.k.startsWith(k)) : liste);
-  return sicher.slice(0, anzahl).map((x) => x.n);
+  const k = foldUmlauts(String(begriff ?? "").toLowerCase().trim());
+  return AKTIVITAETSWERTE.map((w) => w.name).filter((n) => foldUmlauts(n.toLowerCase()).startsWith(k)).slice(0, anzahl);
+}
+
+/** Der Satz unter den Kalorien: woher die Zahl kommt. Leer ohne Schätzung. */
+export function schaetzungText(s, { minuten, gewichtKg }) {
+  if (!s) return "";
+  const kg = String(Math.round(gewichtKg * 10) / 10).replace(".", ",");
+  const woher = s.ausTempo ? "Tempo" : "Intensität";
+  return s.name
+    ? `Geschätzt für ${s.name} aus ${minuten} min, ${kg} kg und ${woher}. Mit Uhr trägst du deren Wert ein.`
+    : "Diese Aktivität kenne ich nicht, das ist nur ein grober Wert für die Art.";
 }
 
 const zahl = (v) => {
@@ -88,7 +81,7 @@ export function aktivitaetBauen(eingabe, { id, jetzt = "12:00" } = {}) {
       at,
       ...(name ? { name } : {}),
       ...(notiz ? { note: notiz } : {}),
-      ...(werte.kcal ? { kcal: Math.round(werte.kcal) } : {}),
+      ...(werte.kcal ? { kcal: Math.round(werte.kcal), ...(eingabe.kcalGeschaetzt ? { kcalGeschaetzt: true } : {}) } : {}),
       ...(werte.schritte ? { steps: Math.round(werte.schritte) } : {}),
       ...(werte.km ? { distanceKm: Math.round(werte.km * 100) / 100 } : {}),
       source: "hand",

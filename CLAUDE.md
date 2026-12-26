@@ -197,7 +197,7 @@ für den Nutzer einsehbar und löschbar.
 
 ```bash
 npm install
-npm test           # 1986 Tests
+npm test           # 2009 Tests
 npm run serve:pwa  # Web App auf http://localhost:8080
 npm run dev        # API auf http://localhost:8787
 npm run build:pwa  # statische Ausgabe nach dist-pages
@@ -269,7 +269,8 @@ Abschnitte dort:
 - Sprachausgabe
 - Das Weckwort
 - Der Weg aus einem Siri Kurzbefehl
-- Essen sprechen: Fertig hält an, Eintragen trägt ein
+- Essen ist erst ein Vorschlag
+- Essen sprechen: Fertig hält an, Weiter zeigt den Vorschlag
 - Was offen bleibt, wird nachgeschlagen
 - Kein Posten mit 0 kcal
 - Diktieren bis zum Stopp

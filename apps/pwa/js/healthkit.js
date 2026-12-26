@@ -97,7 +97,7 @@ export function workoutsSchreiben(workouts, { store, heute, neueListe = [] }) {
         const tag = store.getDay(w.tag);
         const passend = kcalFuerTraining(kcal, minuten, Number(doppelt.minutes));
         tag.trainings = (tag.trainings || []).map((t) => (t === doppelt || t.id === doppelt.id
-          ? { ...t, healthId: id, ...passend, ...(puls ? { puls } : {}), ...(pulsMax ? { pulsMax } : {}) }
+          ? { ...t, healthId: id, ...passend, ...(passend.kcal ? { kcalGeschaetzt: false } : {}), ...(puls ? { puls } : {}), ...(pulsMax ? { pulsMax } : {}) }
           : t));
         store.setDay(w.tag, tag);
       }

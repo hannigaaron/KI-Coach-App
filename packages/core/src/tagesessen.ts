@@ -5,6 +5,7 @@ import { postenText, rezeptEmpfehlungen, type Ernaehrung, type Posten } from "./
 import type { Tagesablauf } from "./tagesablauf.js";
 import type { MacroTargets } from "./types.js";
 import { mahlzeitInfo, verteileRest, type MahlzeitArt } from "./verteilung.js";
+import { istMahlzeitArt } from "./mahlzeitart.js";
 
 /**
  * Die Mahlzeiten eines Tages, nach dem Kalender gelegt und mit Rezept.
@@ -157,7 +158,7 @@ export function tagesessen(p: {
   ablauf: Tagesablauf;
   ziele: MacroTargets;
   /** Schon gegessene Mahlzeiten des Tages mit Uhrzeit HH:MM und Summen. */
-  gegessen?: Array<{ at?: string; kcal: number; proteinG: number; fatG: number; carbsG: number }>;
+  gegessen?: Array<{ at?: string; art?: unknown; kcal: number; proteinG: number; fatG: number; carbsG: number }>;
   /** Jetzt, für heute. Ohne Angabe gilt der ganze Tag als offen. */
   jetzt?: number;
   /**
@@ -192,7 +193,7 @@ export function tagesessen(p: {
   const { ablauf: a, ziele } = p;
   const hinweise: string[] = [];
   const gegessen = p.gegessen ?? [];
-  const gegesseneArten = new Set(gegessen.map((m) => artAus(m.at)).filter(Boolean) as MahlzeitArt[]);
+  const gegesseneArten = new Set(gegessen.map((m) => (istMahlzeitArt(m.art) ? m.art : artAus(m.at))).filter(Boolean) as MahlzeitArt[]);
   const gewaehlt = (p.gewaehlt ?? []).filter((w) => !gegesseneArten.has(w.art) && w.posten.length && !p.ausgelassen?.includes(w.art));
   const eigeneZeit = (art: MahlzeitArt): number | null => {
     const m = /^(\d{1,2}):(\d{2})$/.exec(p.zeiten?.[art] ?? "");

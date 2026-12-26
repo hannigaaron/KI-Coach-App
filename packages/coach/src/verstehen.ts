@@ -285,6 +285,8 @@ export function letztesPaar(verlauf: ChatMessage[]): { frage: string; antwort: s
 export function eintragArtAus(antwort: string): EintragArt | null {
   if (/^Steht auf der Liste:/m.test(antwort)) return "aufgabe";
   if (/^Erinnerung angelegt/m.test(antwort)) return "erinnerung";
+  // Die Karte mit dem Vorschlag, wie die App sie in den Verlauf schreibt.
+  if (/^\[Karte [^,]+, (vorgeschlagen|vom Nutzer bestätigt)/m.test(antwort)) return "mahlzeit";
   if (/^(Eingetragen:|Korrigiert:|Verschoben:|Getauscht:)/m.test(antwort) && /kcal/.test(antwort)) return "mahlzeit";
   if (/\d ml (eingetragen|Wasser)/.test(antwort)) return "wasser";
   if (/, \d+ Minuten( eingetragen|\.)/.test(antwort)) return "training";

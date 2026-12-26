@@ -75,20 +75,23 @@ test("eine erfasste Mahlzeit landet mit Menge und Kalorien im Tag", async () => 
   assert.ok(kcalVon(tag) > 0, "die Mahlzeit muss Kalorien tragen");
 });
 
-test("eine im Chat eingetragene Mahlzeit trägt ihre Karte, eine Frage nicht", async () => {
+test("Essen im Chat ist erst ein Vorschlag und steht nach dem Ja genau einmal im Tag", async () => {
   const tag = frischerTag();
   store.setGespraeche([{ id: "g1", titel: "", nachrichten: [], zuletzt: new Date().toISOString() }]);
   store.setAktivesGespraech("g1");
-  await buildActions({}).mahlzeitErfassen("100 g Haferflocken");
   await ask("Ich hatte 200 g Magerquark");
   const antwort = store.getChat().at(-1);
-  assert.equal(antwort.essen?.length, 1, "nur die neue Mahlzeit, nicht die von vorher");
-  const m = store.getDay(tag).meals.at(-1);
-  assert.equal(antwort.essen[0].posten[0].name, "Magerquark");
-  assert.equal(antwort.essen[0].kcal, Math.round(m.entries.reduce((x, e) => x + e.kcal, 0)));
-  assert.match(antwort.essen[0].rest, /Offen sind noch/);
+  assert.equal(antwort.entwuerfe?.length, 1);
+  assert.match(antwort.text, /^Soll ich das so eintragen\?$/);
+  assert.match(antwort.sprich, /200 g Magerquark/, "Vorlesen und Uhr nennen, was gemeint ist");
+  assert.deepEqual(postenVon(tag), [], "ohne Ja steht nichts im Tag");
+  const ja = await ask("ja");
+  assert.match(ja.text, /^Eingetragen\. Offen sind noch/);
+  assert.deepEqual(postenVon(tag), ["200 g Magerquark"]);
+  await ask("ja");
+  assert.deepEqual(postenVon(tag), ["200 g Magerquark"], "ein zweites Ja trägt nichts nach");
   await ask("Wie viel Protein fehlt mir noch?");
-  assert.equal(store.getChat().at(-1).essen, undefined);
+  assert.equal(store.getChat().at(-1).entwuerfe, undefined);
 });
 
 test("gestern Abend landet gestern um 19 Uhr und nicht jetzt", async () => {

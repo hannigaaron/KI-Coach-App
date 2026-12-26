@@ -12,10 +12,10 @@ export const AGENT_TOOLS: ToolDefinition[] = [
   {
     name: "mahlzeit_erfassen",
     description:
-      "Trägt eine gegessene Mahlzeit ein und rechnet Kalorien und Makros aus. " +
+      "Rechnet Kalorien und Makros einer gegessenen Mahlzeit aus und legt sie dem Nutzer als Karte zum Bestätigen vor. " +
       "Nehmen, wenn der Nutzer sagt, dass er etwas gegessen oder getrunken hat, das Kalorien liefert, " +
       "dass er es gerade isst (ich esse zum Mittag ..., gibt gerade ...), oder wenn er ausdrücklich sagt, trag ein. " +
-      "Ein ausdrückliches trag ein gilt immer, sofort, ohne Rückfrage. " +
+      "Ein ausdrückliches trag ein gilt immer, ohne Rückfrage von dir, die stellt die App. " +
       "Nicht nehmen für Pläne für später oder Fragen wie was soll ich essen, nicht für Gedankenspiele (wenn ich eine Pizza esse) " +
       "und nicht für das Essen anderer (meine Schwester hat Pizza gegessen). " +
       "Nur das eintragen, was der Nutzer in DIESER Nachricht neu nennt. " +

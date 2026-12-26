@@ -74,6 +74,8 @@ export interface AgentContext {
 /** Was der Assistent in der App auslösen kann. Die App liefert die Umsetzung. */
 export interface AgentActions {
   mahlzeitErfassen(beschreibung: string, wann?: { tag?: string; uhrzeit?: string }): Promise<string>;
+  /** Ob in dieser Nachricht schon Essen als Karte vorliegt. Fehlt, wo ohne Rückfrage eingetragen wird. */
+  mahlzeitVorgelegt?(): boolean;
   produktNachschlagen(input: { suche: string; gramm?: number; erfassen?: boolean }): Promise<string>;
   tageszeitenSetzen(input: { tag?: string; aufstehen?: string; schlafen?: string }): Promise<string>;
   gespraecheDurchsuchen(input: { suche: string }): Promise<string>;
@@ -375,7 +377,9 @@ export class Agent {
       // Ernährung stand fünf Stunden später nichts.
       const sicherEingetragen = async (r: AgentReply): Promise<AgentReply> => {
         if (!mahlzeitAuftrag(params.nachricht)) return r;
-        if (r.ausgeführt.some((n) => /Mahlzeit|Eintrag|Foto/.test(n))) return r;
+        // Auch "Clear Whey erfasst" aus der Produktsuche ist eingetragen. Vorher
+        // lief derselbe Satz hier ein zweites Mal, und das Whey stand doppelt da.
+        if (params.aktionen.mahlzeitVorgelegt?.() === true || r.ausgeführt.some((n) => /Mahlzeit|Eintrag|Foto|erfasst$/.test(n))) return r;
         const text = await params.aktionen.mahlzeitErfassen(params.nachricht);
         if (!/kcal/.test(text)) return r;
         return { ...r, text: [r.text, text].filter(Boolean).join("\n\n"), ausgeführt: [...r.ausgeführt, "Mahlzeit eingetragen"] };
@@ -790,6 +794,10 @@ function mitVermerk(text: string, notiz: string, gelungen?: RegExp): ToolOutcome
   return { text, notiz };
 }
 
+/** Für das Modell: das Essen liegt als Karte vor, die Frage stellt die App. */
+const VORGELEGT = " (Es steht NICHT im Tag. Die App zeigt es als Karte und fragt selbst, ob es so stimmt und welche Mahlzeit es war. "
+  + "Behaupte nicht, es sei eingetragen, zähle nichts auf und rufe kein weiteres Werkzeug für dasselbe Essen auf.)";
+
 async function execute(
   name: string,
   input: Record<string, unknown>,
@@ -804,6 +812,7 @@ async function execute(
         });
         // Die App zeigt den Eintrag als Karte. Ohne den Hinweis stand dieselbe
         // Liste zweimal untereinander. Die Summe bleibt, für Uhr und Vorlesen.
+        if (/^Vorschlag/.test(text)) return { text: text + VORGELEGT, notiz: "Mahlzeit eingetragen" };
         const karte = /Diese Mahlzeit zusammen/.test(text) ? " (Die App zeigt die Posten als Karte. Zähle sie nicht noch einmal auf, nenne höchstens die Summe.)" : "";
         return mitVermerk(text + karte, "Mahlzeit eingetragen", /^(?!.*Stand unverändert).*kcal/s);
       }
@@ -1017,6 +1026,7 @@ async function execute(
         // Der Vermerk "erfasst" stand im Betrieb unter einem Produkt, das gar
         // nicht gefunden war.
         if (text.startsWith(NICHT_GESPEICHERT)) return { text, fehler: true };
+        if (/^Vorschlag/m.test(text)) return { text: text + VORGELEGT, notiz: "Mahlzeit eingetragen" };
         return { text, notiz: erfassen && text.includes("Eingetragen.") ? `${suche} erfasst` : undefined };
       }
       case "balance_abrufen": {
@@ -1111,6 +1121,7 @@ async function execute(
         const text = await actions.fotoAlsMahlzeit({
           hinweis: typeof input.hinweis === "string" ? input.hinweis : undefined,
         });
+        if (/^Vorschlag/.test(text)) return { text: text + VORGELEGT, notiz: "Mahlzeit eingetragen" };
         return { text, notiz: "Foto ausgewertet und eingetragen" };
       }
       case "foto_als_vorrat_lesen": {
@@ -2295,7 +2306,7 @@ async function folgeAus(satz: string, verlauf: ChatMessage[], actions: AgentActi
   }
 
   // Antworten auf eine Rückfrage. Sie tragen allein keinen Sinn.
-  if (/wirklich zweimal gegessen/.test(antwort)) {
+  if (/wirklich (zweimal|nochmal) gegessen/.test(antwort)) {
     if (/^(ja|jap|jo|genau|doch|wirklich|zweimal|stimmt)\b/.test(t)) return `nochmal ${frage}`;
     if (/^(nein|nee|ne|noe)\b/.test(t)) return fertig("Alles klar, dann bleibt es bei einmal.");
   }
@@ -3745,7 +3756,7 @@ function befindenAntwort(roh: string): { text: string; merken?: boolean; hunger?
   if (/\bschlaf\w* (\w+ ){0,5}(schlecht|kaum|mies|unruhig)\b|\bkann (\w+ ){0,3}nicht (ein|durch)?schlafen\b/.test(text) && !nein) {
     return { text: "Das zehrt. Fang mit einer Sache an: jeden Tag zur gleichen Zeit aufstehen, auch am Wochenende. Hält es länger als vier Wochen an oder belastet dich tagsüber, sprich mit deiner Ärztin oder deinem Arzt.", merken: true };
   }
-  if (/\bich vermiss\w* (sie|ihn|dich|euch|(mein|unser)\w* \w+|jemanden)\b|\b(du fehlst|sie fehlt|er fehlt|fehlt) mir\b|\bliebeskummer\b/.test(text)) {
+  if (/\bich vermiss\w* (sie|ihn|dich|euch|(mein|unser)\w* \w+|jemanden)\b|\b(du fehlst|sie fehlt|er fehlt|fehlt) mir\b|\bliebeskummer\b/.test(text) && !/\b(wie ?viel\w*|protein|eiweiss|kcal|kalorien|kohlenhydrate|fett|wasser)\b/.test(text)) {
     return { text: "Das tut weh, und dass du dabei schlecht denken kannst, ist normal. Nimm dir jetzt nur eine kleine Sache vor. Was fehlt dir gerade am meisten?", merken: true };
   }
   if (/\bkann mich (\w+ ){0,3}nicht konzentrieren\b/.test(text)) return { text: "Leg das Handy in einen anderen Raum und mach 20 Minuten nur eine Sache. Danach fünf Minuten Pause.", merken: true };

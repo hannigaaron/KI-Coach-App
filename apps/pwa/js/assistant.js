@@ -5,7 +5,7 @@ import {
   mahlzeitAusFoto, modellFuerBilder, naehrwerteImNetz, produktPerBarcode, produkteSuchen, summiere, vorratAusFoto,
   todoistAbhaken, todoistAnlegen, todoistAufgaben, todoistIdVon, todoistWiederOeffnen, PERSONA_TEILE, IDEEN_FRAGE, vorratsplanBauen, vorratsplanText,
 } from "@daevo/coach";
-import { ZUTATEN, vorratTrifft, zyklusStand, essenszeitAus, foldUmlauts, schlafwert, schlafZiel, wochenrueckblick, wochenbeginn, wochenschnitt, wochenschnittText, tagKurz, tagStand, rueckblickArt, periodeBeenden, periodeBeginnen, suchWoerter, symptomUmschalten, trefferWerten, zyklusText, SYMPTOME, uebungErlaubt, vorausblick, vorausblickText, vorausblickUhrzeit, tagesessen, tagesessenText, trainingAusProfil, tagesbriefing, freienPlatzFinden, platzText, tagLang, tagWort, tagAufloesen, istNacht, tagVerschieben, tagAusText, aufgabeStufe, vernachlaessigteBereiche, bereichDerAufgabe, familienNamenAus, anheben, einzeltrainingBauen, abdeckungsLuecken, FOKUS_NAME, alternativen, planNachrechnen, positionFuer, regeneration, regenText, koerperlage, koerperlageText,
+import { aktivitaetFinden, verbrauchSchaetzen, artAusSatz, artVon, mahlzeitenTeilen, ZUTATEN, vorratTrifft, zyklusStand, essenszeitAus, foldUmlauts, schlafwert, schlafZiel, wochenrueckblick, wochenbeginn, wochenschnitt, wochenschnittText, tagKurz, tagStand, rueckblickArt, periodeBeenden, periodeBeginnen, suchWoerter, symptomUmschalten, trefferWerten, zyklusText, SYMPTOME, uebungErlaubt, vorausblick, vorausblickText, vorausblickUhrzeit, tagesessen, tagesessenText, trainingAusProfil, tagesbriefing, freienPlatzFinden, platzText, tagLang, tagWort, tagAufloesen, istNacht, tagVerschieben, tagAusText, aufgabeStufe, vernachlaessigteBereiche, bereichDerAufgabe, familienNamenAus, anheben, einzeltrainingBauen, abdeckungsLuecken, FOKUS_NAME, alternativen, planNachrechnen, positionFuer, regeneration, regenText, koerperlage, koerperlageText,
 } from "@daevo/core";
 import { REGIONEN } from "./muskelkarte.js";
 import { katerAusSatz, katerTage, katerUmschalten, regenTrainings, regenAngaben } from "./regeneration-daten.js";
@@ -130,6 +130,7 @@ import { eigeneLebensmittel, eigenerPosten, eigenesIn, lebensmittelSpeichern, re
 import { essensTag, newId, nowTime, store, todayIso } from "./storage.js";
 import { aktiverPlan, bestellteEinheit, planEinheitFuer } from "./vorhaben.js";
 import { sessionsMitAenderung, tagAenderung } from "./tag-aenderung.js";
+import { ART_WORT, antwortLesen, entwurfArt, entwurfTrotzdem, entwuerfeFuersModell, entwuerfeImGespraech, entwurfAendern, entwurfEintragen, entwurfNach, entwurfSammler, entwurfSatz, entwurfVerwerfen } from "./entwurf.js";
 import { gespeicherterPlan, uebungParameterSetzen } from "./plaene.js";
 import { schlafBasis } from "./schlafbasis.js";
 import { naechteAusSpeicher, ursachenText } from "./schlafursachen.js";
@@ -614,6 +615,14 @@ export function dayNumbers(day = todayIso()) {
   };
 }
 
+/** Kalorien für ein Training aus dem Chat, aus dem Kern geschätzt. Leer, wenn sich nichts schätzen lässt. */
+function geschaetzterVerbrauch(art, minuten, notiz) {
+  // Die Notiz zählt nur, wenn sie zur Art passt: "nach dem Laufen gedehnt" ist kein Lauf.
+  const w = aktivitaetFinden(notiz || "");
+  const s = verbrauchSchaetzen({ name: w?.art === art ? w.name : "", art, minuten, gewichtKg: Number(store.getProfile()?.weightKg) });
+  return s ? { kcal: s.kcal, kcalGeschaetzt: true } : {};
+}
+
 /**
  * Was Apple Health für den Tag weiss, als Sätze für den Coach. Ohne das
  * antwortete er auf "wie viel hab ich verbrannt" mit einer Schätzung aus dem
@@ -628,7 +637,7 @@ function gesundheitZeilen(n) {
       + (n.aktivitaet.zuschlagKcal > 0 ? `, ${n.aktivitaet.zuschlagKcal} kcal sind deshalb aufs Ziel gekommen.` : ", das Ziel bleibt."));
   }
   const tr = (n.data.trainings || []).filter((t) => Number(t.kcal) > 0 || Number(t.puls) > 0);
-  for (const t of tr) z.push(`Training ${t.at || ""} ${t.minutes} Minuten${t.kcal ? `, ${t.kcal} kcal aktiv` : ""}${t.puls ? `, Puls im Schnitt ${t.puls}` : ""}.`);
+  for (const t of tr) z.push(`Training ${t.at || ""} ${t.minutes} Minuten${t.kcal ? `, ${t.kcal} kcal ${t.kcalGeschaetzt ? "geschätzt" : "aktiv"}` : ""}${t.puls ? `, Puls im Schnitt ${t.puls}` : ""}.`);
   if (Number.isFinite(g.schlafMinuten)) z.push(`Schlaf letzte Nacht: ${Math.floor(g.schlafMinuten / 60)} h ${g.schlafMinuten % 60} min.`);
   if (Number.isFinite(g.ruhepuls)) z.push(`Ruhepuls ${Math.round(g.ruhepuls)}.`);
   if (Number.isFinite(g.hrv)) z.push(`HRV ${Math.round(g.hrv)} ms.`);
@@ -2471,7 +2480,7 @@ export function tagesessenFuer(tagIso = todayIso(), jetzt = Date.now()) {
   const gegessen = (n.data.meals || []).map((m) => {
     const s = { kcal: 0, proteinG: 0, fatG: 0, carbsG: 0 };
     for (const e of m.entries || []) for (const k of Object.keys(s)) s[k] += Number(e[k]) || 0;
-    return { at: m.at, ...s };
+    return { at: m.at, art: m.art, ...s };
   });
   return tagesessen({
     ablauf: ablaufFuer(tagIso),
@@ -3093,7 +3102,7 @@ export function gegesseneArten(mahlzeiten = []) {
   // Makros benutzt dieselben, sonst hiesse dieselbe Mahlzeit dort Snack und
   // hier Mittagessen.
   for (const m of mahlzeiten) {
-    const art = artZurUhrzeit(m.at);
+    const art = artVon(m);
     if (art) arten.add(art);
   }
   return [...arten];
@@ -3671,7 +3680,23 @@ function letzteEingetragene() {
 
 const gross = (wort) => String(wort || "").replace(/^./, (c) => c.toUpperCase());
 
-export function buildActions({ onChange, anhaenge = [], anbieter = provider() } = {}) {
+/** Wer das sagt, meint wirklich ein zweites Mal. */
+const NOCHMAL = /\b(nochmal|noch mal|noch einmal|zweimal|zum zweiten mal)\b/i;
+
+/** Ein bestätigter Entwurf ist das zuletzt Eingetragene, "lösch das wieder" meint dann ihn. */
+export function vorschlagEintragen(id) {
+  const r = entwurfEintragen(id);
+  if (r && !r.schon) zuletztGegessen = { tag: r.tag, id: r.id };
+  return r;
+}
+
+/**
+ * `entwurf` ist der Sammler aus `entwurf.js`. Mit ihm trägt kein Werkzeug
+ * Essen direkt ein, alles wird ein Vorschlag, den der Nutzer bestätigt. Ohne
+ * ihn trägt es ein wie früher, für die Stellen, an denen schon ein Tipp auf
+ * Eintragen vorausging.
+ */
+export function buildActions({ onChange, anhaenge = [], anbieter = provider(), entwurf = null } = {}) {
   const changed = () => onChange?.();
   const coach = new Coach(anbieter);
   // Der Tag eines Eintrags: ohne Angabe heute, sonst ein vergangener. Null
@@ -3684,8 +3709,34 @@ export function buildActions({ onChange, anhaenge = [], anbieter = provider() } 
   const NICHT_KUENFTIG = `${NICHT_GESPEICHERT} Eintragen kann ich nur, was schon passiert ist.`;
   const bilder = anhaenge.filter((a) => a.mediaType && a.data && !a.fehler);
 
+  const VORSCHLAG = "Vorschlag, noch nicht eingetragen: ";
+  const vorschlagText = (e) => (e ? (e.entries.length ? `${VORSCHLAG}${entwurfSatz(e)}`
+    : `Stand unverändert. Das steht schon im Tag: ${e.doppelt.map((x) => `${x.quantity} ${x.name}`).join(", ")}.`) : "Das liegt schon als Vorschlag da.");
+  /** Der offene Vorschlag unter der letzten Antwort. "Es waren nur 300 g" meint ihn und nicht das Essen von vorhin. */
+  const offenerEntwurf = () => (entwurf ? entwuerfeImGespraech().at(-1) ?? null : null);
+  /** Der Entwurf, dessen Posten gemeint ist, sonst der letzte offene, wenn kein Posten genannt ist. */
+  const entwurfMit = (name) => {
+    if (!entwurf) return null;
+    const offene = entwuerfeImGespraech();
+    if (!name) return offene.at(-1) ?? null;
+    const gemeint = new Set(parseMealOffline(name).entries.map((e) => e.name));
+    return [...offene].reverse().find((e) => e.entries.some((x) => trifftPosten(x.name, name) || gemeint.has(x.name))) ?? null;
+  };
+
   return {
+    /** Ob in dieser Nachricht schon Essen vorgelegt wurde. Dann legt das Sicherheitsnetz nicht noch eins an. */
+    mahlzeitVorgelegt: () => Boolean(entwurf?.ids.length),
+
     async mahlzeitErfassen(beschreibung, { tag, uhrzeit } = {}) {
+      // Mehrere Mahlzeiten in einem Satz: jede für sich, mit ihrer eigenen Zeit.
+      // Vorher zog das erste Zeitwort den ganzen Satz zu einer Mahlzeit.
+      const stuecke = entwurf ? mahlzeitenTeilen(beschreibung) : [];
+      if (stuecke.length > 1) {
+        const wortTag = tag ?? (essenszeitAus(beschreibung)?.tageZurueck ? isoMinus(essensTag(), essenszeitAus(beschreibung).tageZurueck) : undefined);
+        const antworten = [];
+        for (const s of stuecke) antworten.push(await this.mahlzeitErfassen(s, { ...(wortTag ? { tag: wortTag } : {}) }));
+        return antworten.join(" ");
+      }
       // Wann gegessen wurde, steht oft im Satz: "heute Morgen", "gestern
       // Abend", "um 13 Uhr". Vorher bekam jeder Eintrag die Uhrzeit des
       // Eintragens, und das Frühstück stand um 13:48 als Mittagessen da.
@@ -3736,8 +3787,13 @@ export function buildActions({ onChange, anhaenge = [], anbieter = provider() } 
       );
       // Wer "nochmal" oder "zweimal" sagt, meint es so. Bei "noch 200 g" nur mit
       // einem einzigen Posten, sonst schickt das Modell wieder die ganze Liste.
-      const absicht = /\b(nochmal|noch mal|noch einmal|zweimal|zum zweiten mal)\b/i.test(beschreibung)
+      const absicht = NOCHMAL.test(beschreibung)
         || (parsed.entries.length === 1 && /^\s*(und |ich hab(e)? |hab(e)? )?noch (ein|\d)/i.test(beschreibung));
+      if (entwurf) {
+        const frage = [ohneModell, parsed.followUpQuestion, ...parsed.warnings].filter(Boolean).join(" ");
+        const e = entwurf.vorlegen({ tag: day, at: jetzt, satz: beschreibung, text: beschreibung, source: parsed.source, entries: parsed.entries, hinweis: frage, absicht });
+        return [vorschlagText(e), frage].filter(Boolean).join(" ");
+      }
       const { behalten, verworfen } = absicht ? { behalten: parsed.entries, verworfen: [] } : ohneDoppelte(bestehend, parsed.entries, jetzt);
       const schonDa = doppeltText(verworfen);
 
@@ -4038,18 +4094,20 @@ export function buildActions({ onChange, anhaenge = [], anbieter = provider() } 
 
       if (erfassen) {
         const w = naehrwerteFuer(p, menge);
-        store.addMeal(essensTag(), {
-          id: newId(),
-          text: `${p.marke} ${p.name}, ${Math.round(menge)} g`.trim(),
-          at: nowTime(),
-          source: "datenbank",
-          entries: [{
-            name: `${p.marke} ${p.name}`.trim(),
-            quantity: `${Math.round(menge)} g`,
-            ...w,
-          }],
-          feeling: null,
-        });
+        const name = `${p.marke} ${p.name}`.trim();
+        const eintrag = { name, quantity: `${Math.round(menge)} g`, ...w };
+        const text = `${name}, ${Math.round(menge)} g`;
+        const z = nachtragZeit(undefined, essenszeitAus(entwurf?.nachricht || "")?.uhrzeit ?? undefined);
+        if (entwurf) {
+          const e = entwurf.vorlegen({ tag: z.day, at: z.at, text, source: "datenbank", entries: [eintrag], absicht: NOCHMAL.test(entwurf.nachricht) });
+          return [...zeilen, vorschlagText(e)].join("\n");
+        }
+        // Dieser Weg trug lange ohne den Riegel gegen Doppeltes ein. Im Betrieb
+        // stand dadurch ein Clear Whey um 20:11 und um 20:12 im Tag.
+        const da = (store.getDay(essensTag()).meals || []).flatMap((m) => (m.entries || []).map((x) => ({ eintrag: x, at: m.at || nowTime() })));
+        const { verworfen } = ohneDoppelte(da, [eintrag], nowTime());
+        if (verworfen.length) return [...zeilen, `${doppeltText(verworfen)} Stand unverändert.`].join("\n");
+        store.addMeal(essensTag(), { id: newId(), text, at: nowTime(), source: "datenbank", entries: [eintrag], feeling: null });
         changed();
         const n = dayNumbers();
         zeilen.push(`Eingetragen. ${restText(n.rest)}`);
@@ -4126,6 +4184,15 @@ export function buildActions({ onChange, anhaenge = [], anbieter = provider() } 
         return `Gelöscht: ${treffer.text}.`;
       }
 
+      // Ein offener Vorschlag wird verworfen, im Tag steht er ja noch nicht.
+      const eo = !tag && (letzter || !gesucht ? offenerEntwurf() : entwurfMit(gesucht));
+      if (eo) {
+        const rest = letzter || !gesucht ? [] : eo.entries.filter((x) => !trifftPosten(x.name, gesucht));
+        const weg = eo.entries.filter((x) => !rest.includes(x)).map((x) => `${x.quantity} ${x.name}`).join(", ");
+        if (rest.length) { entwurfAendern(eo.id, { entries: rest, korrigiert: true }); entwurf.beruehrt(eo.id); }
+        else entwurfVerwerfen(eo.id);
+        return `Raus aus dem Vorschlag: ${weg}. Eingetragen ist noch nichts.`;
+      }
       const data = store.getDay(day);
       const meals = data.meals || [];
       // "Lösch das Frühstück": die jüngste Mahlzeit dieser Tageszeit, über
@@ -4134,7 +4201,7 @@ export function buildActions({ onChange, anhaenge = [], anbieter = provider() } 
       const treffer = gemeint
         ? meals.find((m) => m.id === gemeint.id)
         : tageszeit
-        ? [...meals].reverse().find((m) => artZurUhrzeit(m.at) === tageszeit)
+        ? [...meals].reverse().find((m) => artVon(m) === tageszeit)
         : gesucht
           ? [...meals].reverse().find((m) => (m.entries || []).some((e) => trifftPosten(e.name, gesucht)))
           : meals[meals.length - 1];
@@ -4174,8 +4241,9 @@ export function buildActions({ onChange, anhaenge = [], anbieter = provider() } 
       const day = tag ? eintragsTag(tag) : essensTag();
       if (!day) return NICHT_KUENFTIG;
       const gesucht = String(posten || "").toLowerCase().trim();
+      const eo = !tag && !id ? entwurfMit(gesucht) : id ? entwuerfeImGespraech().find((x) => x.id === id) : null;
       const data = store.getDay(day);
-      const meals = data.meals || [];
+      const meals = eo ? [eo] : data.meals || [];
 
       // "Das Hähnchen waren nur 150 g" meint die Hähnchenbrust in der Liste. Der
       // Name aus der Tabelle verbindet beide.
@@ -4228,6 +4296,11 @@ export function buildActions({ onChange, anhaenge = [], anbieter = provider() } 
       eintraege[treffer.index] = neu;
       // `korrigiert` sagt dem Coach, dass das keine Schätzung mehr ist. Eine
       // korrigierte Mahlzeit soll er nicht nochmal in Frage stellen.
+      if (eo) {
+        entwurfAendern(eo.id, { entries: eintraege, korrigiert: true });
+        entwurf?.beruehrt(eo.id);
+        return `Korrigiert: ${alt.name} von ${alt.quantity} auf ${neu.quantity}, ${Math.round(alt.kcal)} kcal werden ${Math.round(neu.kcal)}. Eingetragen ist es noch nicht.`;
+      }
       store.updateMeal(day, treffer.meal.id, { entries: eintraege, korrigiert: true });
       changed();
 
@@ -4295,16 +4368,20 @@ export function buildActions({ onChange, anhaenge = [], anbieter = provider() } 
         return `Korrigiert: ${String(kg).replace(".", ",")} kg, ${tagWort(ziel, todayIso())}.`;
       }
 
-      const gemeint = letzteEingetragene();
-      const m = gemeint && store.getDay(gemeint.tag).meals.find((x) => x.id === gemeint.id);
+      const eo = offenerEntwurf();
+      const gemeint = eo ? { tag: eo.tag, id: eo.id } : letzteEingetragene();
+      const speichern = (patch) => {
+        if (eo) { entwurfAendern(eo.id, patch); entwurf.beruehrt(eo.id); } else store.updateMeal(gemeint.tag, gemeint.id, patch);
+        changed();
+      };
+      const m = eo ?? (gemeint && store.getDay(gemeint.tag).meals.find((x) => x.id === gemeint.id));
       if (!m) return FEHLT;
       if (menge) return this.mahlzeitKorrigieren({ neueMenge: menge, mengeText, tag: gemeint.tag, id: m.id, stueck: !mengeText });
       if (statt && durch === "") {
         const name = parseMealOffline(`100 g ${statt}`).entries[0]?.name;
         const weg = m.entries.find((e) => e.name === name || trifftPosten(e.name, statt));
         if (!weg || m.entries.length < 2) return `${NICHT_GESPEICHERT} ${gross(statt)} steht nicht als eigener Posten in der letzten Mahlzeit.`;
-        store.updateMeal(gemeint.tag, m.id, { entries: m.entries.filter((e) => e !== weg), korrigiert: true });
-        changed();
+        speichern({ entries: m.entries.filter((e) => e !== weg), korrigiert: true });
         return `Korrigiert: ${weg.name} ist raus, minus ${Math.round(weg.kcal)} kcal.`;
       }
       if (durch) {
@@ -4313,16 +4390,20 @@ export function buildActions({ onChange, anhaenge = [], anbieter = provider() } 
         // Nennt er eine Menge dazu, gilt sie. Sonst bleibt die alte.
         const neu = parseMealOffline(/\d/.test(durch) || !g ? durch : `${Math.round(g.grams)} g ${durch}`).entries[0];
         if (!alt || !neu) return `${NICHT_GESPEICHERT} ${neu ? `${gross(statt)} steht nicht in der letzten Mahlzeit.` : `${gross(durch)} kenne ich nicht. Sag mir Kalorien und Protein je 100 Gramm.`}`;
-        store.updateMeal(gemeint.tag, m.id, { entries: m.entries.map((e) => (e === alt ? neu : e)), korrigiert: true });
-        changed();
+        speichern({ entries: m.entries.map((e) => (e === alt ? neu : e)), korrigiert: true });
         return `Getauscht: ${neu.quantity} ${neu.name} statt ${alt.name}, ${Math.round(alt.kcal)} kcal werden ${Math.round(neu.kcal)}.`;
       }
       const heute = essensTag();
       const auf = ziel || gemeint.tag;
       if (tageZurueck(auf, heute) > 2) return `${NICHT_GESPEICHERT} Essen verschiebe ich höchstens bis vorgestern.`;
       const zeit = nachtragZeit(auf, uhrzeit || m.at);
+      if (eo) {
+        speichern({ tag: zeit.day, at: zeit.at, ...(uhrzeit ? { art: artZurUhrzeit(zeit.at) ?? eo.art } : {}) });
+        return `Vorschlag geändert, jetzt ${tagWort(zeit.day, todayIso())} um ${zeit.at} Uhr. Eingetragen ist es noch nicht.`;
+      }
       store.removeMeal(gemeint.tag, m.id);
-      store.addMeal(zeit.day, { ...m, at: zeit.at });
+      // Eine neue Uhrzeit nimmt die alte Zuordnung mit: "das war um 8" ist kein Abendessen mehr.
+      store.addMeal(zeit.day, { ...m, at: zeit.at, ...(uhrzeit && m.art !== "snack" ? { art: undefined } : {}) });
       const daten = store.getDay(zeit.day);
       daten.meals.sort((a, b) => String(a.at).localeCompare(String(b.at)));
       store.setDay(zeit.day, daten);
@@ -4835,6 +4916,13 @@ export function buildActions({ onChange, anhaenge = [], anbieter = provider() } 
       const ergebnis = await mahlzeitAusFoto(anbieter, bilder.slice(0, 3), hinweis || "", modell.id);
       if (ergebnis.entries.length === 0) {
         return `Auf dem Bild sehe ich kein Essen. ${ergebnis.beschreibung}`;
+      }
+      if (entwurf) {
+        const e = entwurf.vorlegen({
+          tag: day, at, satz: hinweis || entwurf.nachricht, text: ergebnis.beschreibung || "Foto", source: "foto", entries: ergebnis.entries,
+          hinweis: [ergebnis.annahme, ergebnis.rueckfrage, ...(ergebnis.warnings || [])].filter(Boolean).join(" "), extra: { sicherheit: ergebnis.sicherheit, annahme: ergebnis.annahme },
+        });
+        return vorschlagText(e);
       }
       store.addMeal(day, {
         id: newId(),
@@ -5448,7 +5536,7 @@ export function buildActions({ onChange, anhaenge = [], anbieter = provider() } 
         return `${TYP_LABEL[art] || art}, ${minuten} Minuten eingetragen. Die Sätze von ${spaeter ? tagWort(day, todayIso()) : "heute"} gehören dazu.`;
       }
       const id = newId();
-      store.addTraining(day, { id, type: art, minutes: minuten, at: spaeter ? "12:00" : nowTime(), note: notiz || "" });
+      store.addTraining(day, { id, type: art, minutes: minuten, at: spaeter ? "12:00" : nowTime(), note: notiz || "", ...geschaetzterVerbrauch(art, minuten, notiz) });
       zuletztTrainiert = { tag: day, id, um: Date.now() };
       changed();
       const heute = store.getDay(day).trainings.length;
@@ -5645,7 +5733,51 @@ export function uhrKiZugang() {
   };
 }
 
+/** Trägt ein und sagt, was heute noch offen ist. Für den Knopf und für das "ja" im Chat. */
+export function vorschlagBestaetigen(id) {
+  const r = vorschlagEintragen(id);
+  if (!r) return null;
+  const m = store.getDay(r.tag).meals.find((x) => x.id === r.id);
+  return { ...r, rest: m ? essenskarte(m, r.tag).rest ?? "" : "" };
+}
+
+/**
+ * Die Antwort auf "Soll ich das so eintragen?". Gilt nur, wenn die Karte unter
+ * der letzten Antwort noch offen ist. Alles, was kein klares Ja, Nein oder
+ * eine Mahlzeit ist, geht wie immer an den Coach.
+ */
+function vorschlagAntwort(nachricht) {
+  const offen = entwuerfeImGespraech();
+  const a = offen.length ? antwortLesen(nachricht) : null;
+  if (!a) return null;
+  const entwuerfe = offen.map((x) => x.id);
+  let text, ausgeführt = [];
+  if (a.was === "ja") {
+    let rest = "";
+    for (const e of offen) {
+      if (!e.entries.length) entwurfTrotzdem(e.id);
+      rest = vorschlagBestaetigen(e.id)?.rest || rest;
+    }
+    text = ["Eingetragen.", rest].filter(Boolean).join(" ");
+    ausgeführt = ["Mahlzeit eingetragen"];
+  } else if (a.was === "nein") {
+    for (const e of offen) entwurfVerwerfen(e.id);
+    text = "Alles klar, nichts eingetragen.";
+  } else {
+    const e = offen.at(-1);
+    entwurfArt(e.id, a.art);
+    text = `${ART_WORT[a.art]}, geändert. Soll ich das so eintragen?`;
+  }
+  const at = new Date().toISOString();
+  store.setChat([...store.getChat(), { role: "user", text: nachricht, at }, { role: "assistant", text, at, ausgeführt, entwuerfe }]);
+  return { text, ausgeführt, source: "offline", modus: "erfassen", entwuerfe };
+}
+
 export async function ask(nachricht, { onChange, anhaenge = [], onStrom } = {}) {
+  // "Ja" unter der Karte trägt ein, ohne Modell und ohne Wartezeit.
+  const kurz = anhaenge.length ? null : vorschlagAntwort(nachricht);
+  if (kurz) { onChange?.(); return kurz; }
+
   // Ein Anbieter für die ganze Nachricht, auch für die Werkzeuge. Der Server
   // zählt je Anbieter nur die erste Anfrage als Nachricht. Mit zwei Anbietern
   // kostete eine eingetragene Mahlzeit zwei Nachrichten aus dem Kontingent.
@@ -5684,9 +5816,10 @@ export async function ask(nachricht, { onChange, anhaenge = [], onStrom } = {}) 
   if (KONFIG.chatUrl) await kontoSicherstellen();
 
   const vorherDa = new Set(mahlzeitenZuletzt().map((x) => x.m.id));
+  const entwurf = entwurfSammler(nachricht);
   const reply = await agent.respond({
     nachricht,
-    verlauf: store.getChat().slice(knapp ? -6 : -16).map((m) => ({ role: m.role, content: m.text })),
+    verlauf: store.getChat().slice(knapp ? -6 : -16).map((m) => ({ role: m.role, content: [m.text, m.entwuerfe?.length ? entwuerfeFuersModell(m.entwuerfe) : ""].filter(Boolean).join("\n") })),
     kontext: {
       profil: knapp ? profilKurz(n.profile) : profileText(n.profile),
       tag: knapp ? daySummaryText(n) : `${daySummaryText(n)}\n\n${lageText()}`,
@@ -5694,7 +5827,7 @@ export async function ask(nachricht, { onChange, anhaenge = [], onStrom } = {}) 
       zeit: `${WEEKDAYS[now.getDay()]}, ${now.getDate()}. ${now.toLocaleString("de-DE", { month: "long" })} ${now.getFullYear()}, ${nowTime()} Uhr.${nachtHinweis(now)}${feiertagHinweis()}`,
       eigeneAnweisungen: store.getSettings().anweisungen || "",
     },
-    aktionen: buildActions({ onChange, anhaenge, anbieter }),
+    aktionen: buildActions({ onChange, anhaenge, anbieter, entwurf }),
     modellWahl: store.getSettings().modellWahl || "auto",
     // Ob eine Seite aus einem Link gelesen werden darf, ist eine Frage des Abos.
     linkLesen: funktionFrei("links_lesen", store.getSettings(), KONFIG),
@@ -5721,6 +5854,23 @@ export async function ask(nachricht, { onChange, anhaenge = [], onStrom } = {}) 
     else store.setSettings({ ...s, aboHinweise: { ...(s.aboHinweise || {}), kontingentNotizUm: Date.now() } });
   }
 
+  // Essen liegt als Karte da und wartet auf ein Ja. Die Frage stellt die App
+  // und nicht das Modell: das schrieb sonst "eingetragen" über etwas, das noch
+  // nicht im Tag stand.
+  const vorgelegt = entwurf.ids.filter((id) => { const e = entwurfNach(id); return e?.stand === "offen"; });
+  if (vorgelegt.length) {
+    const liste = vorgelegt.map(entwurfNach);
+    const neues = liste.some((e) => e.entries.length);
+    reply.ausgeführt = (reply.ausgeführt || []).filter((a) => !/^(Mahlzeit eingetragen|Mahlzeit korrigiert|Eintrag zurückgenommen|Eintrag geändert|Foto ausgewertet und eingetragen)$/.test(a));
+    const rest = textOhneEintrag(reply.text, { modell: reply.source === "model", nurEssen: modus === "erfassen" && !reply.ausgeführt.length });
+    // "500 ml eingetragen" und darunter "Soll ich das eintragen?" widerspräche sich.
+    const frage = !neues ? "Das steht schon im Tag. Hast du es wirklich nochmal gegessen?"
+      : `${/\boffen\b|\d von \d/i.test(rest) ? "Das Essen in der Karte ist noch nicht mitgerechnet. " : ""}Soll ich ${rest ? "das Essen" : "das"} so eintragen?`;
+    reply.text = [rest, frage].filter(Boolean).join("\n\n");
+    reply.entwuerfe = vorgelegt;
+    reply.sprich = [rest, ...liste.filter((e) => e.entries.length).map(entwurfSatz), frage].filter(Boolean).join(" ");
+  }
+
   const chat = store.getChat();
   chat.push({
     role: "user",
@@ -5737,10 +5887,25 @@ export async function ask(nachricht, { onChange, anhaenge = [], onStrom } = {}) 
   const neu = (reply.ausgeführt || []).some((a) => /Mahlzeit|Foto/.test(a)) ? mahlzeitenZuletzt().filter((x) => !vorherDa.has(x.m.id)) : [];
   chat.push({
     role: "assistant", text: reply.text, at: new Date().toISOString(), ausgeführt: reply.ausgeführt,
+    ...(vorgelegt.length ? { entwuerfe: vorgelegt, sprich: reply.sprich } : {}),
     ...(neu.length ? { essen: neu.map(({ m, tag }, i) => essenskarte(m, tag, i === neu.length - 1)) } : {}),
   });
   store.setChat(chat);
   return { ...reply, modus };
+}
+
+/**
+ * Der Rest einer Antwort, wenn das Essen als Karte darunter liegt: ohne die
+ * Aufzählung und ohne Sätze, die so tun, als wäre schon eingetragen.
+ */
+export function textOhneEintrag(text, { modell = false, nurEssen = false } = {}) {
+  if (modell && nurEssen) return "";
+  let t = String(text ?? "")
+    .replace(/Vorschlag, noch nicht eingetragen: [\s\S]*?zusammen -?\d+ kcal und -?\d+ g Protein\./g, "")
+    .replace(/Stand unverändert\. Das steht schon im Tag: [^\n]*?\.(?=\s|$)/g, "")
+    .replace(/Das liegt schon als Vorschlag da\.| ?Eingetragen ist es noch nicht\./g, "");
+  if (modell) t = t.split(/(?<=[.!?])\s+/).filter((s) => !/eingetragen|trage ich|gespeichert|notiert|im tag|soll ich das so|passt das so/i.test(s)).join(" ");
+  return t.replace(/[ \t]{2,}/g, " ").replace(/\n{3,}/g, "\n\n").trim();
 }
 
 /** Alle Mahlzeiten von heute und den zwei Tagen davor, weiter zurück trägt der Chat nichts nach. */

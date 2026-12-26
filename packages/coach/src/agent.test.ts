@@ -1203,6 +1203,33 @@ test("trag ein: steht im Tag, auch wenn das Modell kein Werkzeug ruft", async ()
   assert.match(antwort.text, /420 kcal/);
 });
 
+test("trag ein: nach der Produktsuche oder mit offener Karte trägt das Netz nicht noch einmal ein", async () => {
+  for (const karte of [false, true]) {
+    let runde = 0;
+    const provider = {
+      available: true,
+      async converse() {
+        return runde++ === 0
+          ? { content: [{ type: "tool_use", id: "t1", name: "produkt_nachschlagen", input: { suche: "Clear Whey", menge_g: 25, erfassen: true } }], stopReason: "tool_use" }
+          : { content: [{ type: "text", text: "Hier ist dein Shake." }], stopReason: "end_turn" };
+      },
+    };
+    const gerufen: string[] = [];
+    const aktionen = new Proxy({}, {
+      get: (_z, name) => name === "mahlzeitVorgelegt" ? () => karte : async () => {
+        gerufen.push(String(name));
+        return name === "produktNachschlagen" ? (karte ? "Vorschlag, noch nicht eingetragen: Snack: 25 g Clear Whey." : "25 g Clear Whey, 90 kcal. Eingetragen.") : "";
+      },
+    });
+    await new Agent(provider as never).respond({
+      nachricht: "Trag 25 g Clear Whey ein", verlauf: [],
+      kontext: { zeit: "", profil: "", tag: "", gedächtnis: "" } as never, aktionen: aktionen as never,
+    });
+    assert.ok(gerufen.includes("produktNachschlagen"));
+    assert.ok(!gerufen.includes("mahlzeitErfassen"), `Karte ${karte}`);
+  }
+});
+
 test("wer nach einem Wert fragt, bekommt diesen Wert und nicht den ganzen Tag", async () => {
   const stand = "Kalorien 1301 von 2299, offen 998. Protein 61 von 167 g, offen 106 g. Fett 21 von 67 g, Kohlenhydrate 202 von 257 g. Wasser 2300 von 2950 ml. Mahlzeiten heute: 2.";
   const a = stubActions([]);
