@@ -133,7 +133,7 @@ export function healthEinfangen(store, tag, eintrag) {
   const daevoMin = Number(eintrag.minutes);
   const data = store.getDay(tag);
   const trainings = data.trainings || [];
-  const uhr = trainings.find((t) => t.quelle === "health" && t.type === eintrag.type && t.id !== eintrag.id
+  const uhr = trainings.find((t) => t.quelle === "health" && !t.protokoll && t.type === eintrag.type && t.id !== eintrag.id
     && (start === null || minutenVon(t.at) === null || Math.abs(minutenVon(t.at) - start) <= GLEICH_MINUTEN));
   if (!uhr) return null;
   const passend = kcalFuerTraining(Number(uhr.kcal), Number(uhr.minutes), daevoMin);

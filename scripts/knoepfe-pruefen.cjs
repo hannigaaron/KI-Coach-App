@@ -1,6 +1,6 @@
-// Prüft gerendert, ob in einem Knopf ein Wort in zwei Zeilen bricht oder über
-// den Rand des Knopfs reicht. Regel des Nutzers: ein Wort im Knopf steht ganz
-// in einer Zeile. Gemessen wird in 360 und 390 Pixeln, hell und dunkel, über
+// Prüft gerendert, ob irgendwo ein Wort oder eine Zahl in zwei Zeilen bricht
+// oder über den Rand reicht. Regel des Nutzers: gilt für jeden Knopf und jede
+// Karte. Gemessen wird in 320, 360 und 390 Pixeln, hell und dunkel, über
 // jede Ansicht und jedes Blatt. Zeilen mit Auslassungspunkten kürzen bewusst.
 // Aufruf: npm run build:pwa, dann den Vorschauserver starten
 //   PORT=8103 node scripts/serve-pages.mjs &
@@ -11,7 +11,7 @@ const PORT = process.env.PORT || '8099';
 (async () => {
   const b = await chromium.launch();
   const befunde = new Map();
-  for (const breite of [360, 390]) for (const modus of ['dark', 'light']) {
+  for (const breite of [320, 360, 390]) for (const modus of (process.env.MODUS || 'dark,light').split(',')) {
     const ctx = await b.newContext({ viewport: { width: breite, height: 800 }, serviceWorkers: 'block', colorScheme: modus });
     const p = await ctx.newPage();
     await p.goto(`http://localhost:${PORT}/`);
@@ -23,6 +23,14 @@ const PORT = process.env.PORT || '8099';
       const e = (name, quantity, kcal, proteinG, fatG, carbsG) => ({ name, quantity, kcal, proteinG, fatG, carbsG });
       d.meals = [{ id: 'm1', text: 'x', at: '08:00', source: 'text', feeling: null, entries: [e('Haferflocken', '150 g', 559, 20, 10, 88)] }];
       store.setDay(tag, d);
+      // Eine Trainingskarte über eine Stunde: daran brach die Zeit im Ring um.
+      const { kennzahlenAus } = await import('/js/trainingskarte.js');
+      store.setGespraeche([{ id: 'g', titel: '', zuletzt: new Date().toISOString(), nachrichten: [
+        { role: 'user', text: 'Training', at: new Date().toISOString() },
+        { role: 'assistant', text: 'Stark.', at: new Date().toISOString(), trainingskarte: kennzahlenAus({ name: 'Krafttraining', minutes: 76, sekunden: 4598, kcal: 542, date: tag, at: '11:49' }) },
+        { role: 'assistant', text: 'Lauf.', at: new Date().toISOString(), trainingskarte: kennzahlenAus({ name: 'Halbmarathon', minutes: 128, sekunden: 7698, distanceKm: 21.1, puls: 162, pulsMax: 188, kcal: 1640, date: tag, at: '09:00' }) },
+      ] }]);
+      store.setAktivesGespraech('g');
     });
     await p.reload(); await p.waitForTimeout(3000);
     await p.addStyleTag({ content: '.ef-ebene{display:none!important}' });
@@ -49,6 +57,28 @@ const PORT = process.env.PORT || '8099';
               const links = Math.min(...rects.map((x) => x.left)), rechts = Math.max(...rects.map((x) => x.right));
               if (zeilen > 1) aus.push({ art: 'gebrochen', wort: m[0], knopf: (el.id ? '#' + el.id : el.className || el.tagName) + ' | ' + (el.textContent || '').trim().slice(0, 40) });
               else if (rechts > box.right + 1 || links < box.left - 1) aus.push({ art: 'ueber den Rand', wort: m[0], knopf: (el.id ? '#' + el.id : el.className || el.tagName) + ' | ' + (el.textContent || '').trim().slice(0, 40) });
+            }
+          }
+        }
+        // Alles ausserhalb der Knöpfe: Karten, Titel, Zahlen. Umbruch nach einem Bindestrich ist erlaubt.
+        const alle = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+        let t;
+        while ((t = alle.nextNode())) {
+          const el = t.parentElement;
+          if (!el || !t.nodeValue.trim() || el.closest('script, style, button, .chip, summary, [role=tab], [role=button], svg, .konto-kennung') || !sichtbar(el)) continue;
+          if (getComputedStyle(el).textOverflow === 'ellipsis') continue;
+          const re = /[^\s\-\/–]+/g; let m;
+          while ((m = re.exec(t.nodeValue))) {
+            if (/https?:|\.\w{2,}/.test(m[0])) continue;
+            const rg = document.createRange(); rg.setStart(t, m.index); rg.setEnd(t, m.index + m[0].length);
+            const rects = [...rg.getClientRects()].filter((x) => x.width > 0);
+            if (!rects.length) continue;
+            const wo = (el.closest('[class]')?.className || el.tagName) + ' | ' + el.textContent.trim().slice(0, 40);
+            if (new Set(rects.map((x) => Math.round(x.top))).size > 1) aus.push({ art: 'gebrochen', wort: m[0], knopf: wo });
+            else if (Math.max(...rects.map((x) => x.right)) > innerWidth + 1) {
+              let e = el, rollt = false;
+              for (; e; e = e.parentElement) if (/auto|scroll|hidden|clip/.test(getComputedStyle(e).overflowX) && e !== document.body && e !== document.documentElement) { rollt = true; break; }
+              if (!rollt) aus.push({ art: 'ueber den Rand', wort: m[0], knopf: wo });
             }
           }
         }

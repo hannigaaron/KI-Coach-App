@@ -86,7 +86,7 @@ export function kopfZeile(tag, uhrzeit) {
 export function trainingskarteHtml(karte) {
   const ringe = karte.ringe.map((r) => {
     const [a, b] = ringFarbe(r.id);
-    return `<div class="tk-ring${r.gross ? " gross" : ""}" style="--a:${a};--b:${b}"><b>${esc(r.wert)}</b><small>${esc(r.einheit)}</small><span>${esc(r.name)}</span></div>`;
+    return `<div class="tk-ring${r.gross ? " gross" : ""}" style="--a:${a};--b:${b};--z:${String(r.wert).length}"><b>${esc(r.wert)}</b><small>${esc(r.einheit)}</small><span>${esc(r.name)}</span></div>`;
   }).join("");
   const zahlen = karte.zahlen.map((z) => `<div><b>${esc(z.wert)}</b><span>${esc(z.name)}</span></div>`).join("");
   return `<div class="tk"><header><b>${esc(karte.titel)}</b><small>${esc(kopfZeile(karte.tag, karte.uhrzeit))}</small></header>`
@@ -146,7 +146,10 @@ export async function trainingsbild(karte) {
   ringe.forEach((r, i) => {
     const [x, y, rad] = platz[i];
     ringZeichnen(g, x, y, rad, rad > 200 ? 26 : 22, ringFarbe(r.id));
-    g.fillStyle = "#ffffff"; g.font = schrift(700, rad > 200 ? 108 : 74);
+    g.fillStyle = "#ffffff";
+    // "1:16:38" ist breiter als "542". Die Schrift wird kleiner, bis die Zahl in den Ring passt.
+    let gr = rad > 200 ? 108 : 74;
+    do { g.font = schrift(700, gr); gr -= 4; } while (g.measureText(r.wert).width > rad * 1.6 && gr > 30);
     g.fillText(r.wert, x, y + (rad > 200 ? 18 : 14));
     g.fillStyle = "#c9d3df"; g.font = schrift(500, rad > 200 ? 42 : 34);
     g.fillText(r.einheit, x, y + (rad > 200 ? 74 : 56));
