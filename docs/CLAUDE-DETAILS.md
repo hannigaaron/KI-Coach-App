@@ -707,6 +707,12 @@ Ein Supersatz trägt an beiden Übungen dieselbe Marke, A, B, und beide
 stehen hintereinander. Im Trainingsmodus springt der Haken ohne Pause zur
 Partnerübung, nach beiden kommt die Pause und es geht zurück zur ersten,
 `supersatzWeiter` in `training.js`. Die Dauer zählt eine Pause für beide.
+Von Hand geht es im Training über "Als Supersatz verbinden" unter den Sätzen,
+`supersatzVerbinden`: erst die Übungen, die schon drin sind, darunter alle.
+Der Partner rückt dahinter, ein Band verbindet die Daumen, "Supersatz lösen"
+trennt. Im Training aus dem Plan gilt es auch dort. Kam eine der beiden nur
+heute dazu, bleibt der Plan und nichts wird verschoben, sonst passten die
+Stellen in Plan und Training nicht mehr zusammen.
 Cardio steht in `einheit.cardio` und zählt zur Dauer. Unter Trainingspläne
 steht die diktierte Einheit über `fest` genau so da, ohne "Andere Übungen".
 `hinzufuegen` ändert die Sätze einer vorhandenen Übung oder hängt eine an,
@@ -726,6 +732,18 @@ läuft jede Kombination aus Tagen, Minuten, Niveau und Variante durch.
 Einmal die Woche gibt es einen einfachen Ganzkörperplan, `GK_1`: Kniebeuge,
 Hüfte, Drücken, Ziehen und Rumpf, bei mehr Zeit das zweite Drücken und
 Ziehen. Keine Isolation.
+
+### Ein Training, das nachgetragen wird
+
+`apps/pwa/js/nachtrag.js`. Im Betrieb stand "7 Minuten, 22 Sätze" da, so lange
+hatte das Eintippen gedauert, und das Training der Uhr lag mit 76 Minuten
+daneben. Nachgetragen ist, was über "Übungen eintragen" beginnt oder schneller
+als ein Satz je Minute lief. Dann hängen die Sätze am Krafttraining aus Health
+(`protokoll: true`), Dauer, Uhrzeit, Kalorien und Puls bleiben, und es entsteht
+kein zweites im Tag, im Kalender oder in Health. Ohne Training in Health fragt
+das Blatt "Wie lange hast du trainiert?", vorbelegt aus Sätzen und Pausen. Die
+Dauer eines früheren Trainings ändert "Dauer ändern" im Rückblick. Passt sie auf
+zehn Minuten zu einem Training aus Health, bleibt nur das aus Health.
 
 ### Der Trainingsmodus
 
@@ -6710,7 +6728,12 @@ Ein Wort im Knopf wird nie getrennt, ganz wichtig für den Nutzer: `button` hat
 `overflow-wrap: normal` und `hyphens: none`, umbrochen wird nur zwischen Wörtern.
 Passt ein Wort nicht, wird die Schrift kleiner oder der Knopf breiter, so bei
 den Karten im Familienbuch auf schmalen Geräten. `scripts/knoepfe-pruefen.cjs`
-misst das gerendert und findet gebrochene Wörter und Wörter über dem Rand. Die
+misst das gerendert und findet gebrochene Wörter und Wörter über dem Rand.
+Seit Dezember 2026 gilt das für jede Karte und jede Zahl, nicht nur für Knöpfe:
+im Ring der Trainingskarte stand "1:16:3" und darunter "8". `overflow-wrap:
+anywhere` ist verboten, es lässt Kästen schmaler werden als ihre Wörter.
+Zahlen in Ringen bekommen `white-space: nowrap` und eine Schrift nach Länge.
+Das Skript misst alle Texte in 320, 360 und 390 Pixeln. Die
 Zeilen der Übungsliste kürzen mit Auslassungspunkten und zählen nicht.
 
 ## Satoshi mit Serife als Akzent

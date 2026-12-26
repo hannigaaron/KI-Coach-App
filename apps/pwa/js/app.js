@@ -69,6 +69,7 @@ import {
   laufendesTrainingAnmelden,
   vorschlagBestaetigen,
 } from "./assistant.js";
+import { anHealthHaengen, dauerLesen, dauerMerken, dauerSchaetzen, dauerSetzen, healthTraining, istNachtrag } from "./nachtrag.js";
 import { ART_WORT, entwurfAendern, entwurfArt, entwurfKarteHtml, entwurfNach, entwurfSammler, entwurfTrotzdem, entwurfVerwerfen, offeneEntwuerfe } from "./entwurf.js";
 import { zyklusAnsicht, zyklusSichtbar } from "./zyklus-ui.js";
 import { entwurfMitUhr, uhrAufgaben, uhrEreignisseAnwenden, uhrMeldung, uhrPaket, uhrTermine } from "./uhr.js";
@@ -4044,12 +4045,38 @@ const training = trainingStarten({
   heute: todayIso,
   oeffne: (id, ansicht) => uebungen.oeffne(id, ansicht),
   melde: (text) => toast(text),
+  // Nachgetragen: die Dauer kommt vom Training aus Health, sonst fragt das Blatt.
+  // Vorher noch ein Abgleich, denn die Uhr meldet ein Training manchmal erst
+  // Minuten später. Höchstens vier Sekunden, dann gilt, was da ist.
+  nachtrag: async ({ entwurf, minuten, saetze }) => {
+    if (!istNachtrag({ entwurf, minuten, saetze })) return null;
+    await Promise.race([healthNativ(), new Promise((ok) => setTimeout(ok, 4000))]);
+    const t = healthTraining(store.getDay(entwurf.datum).trainings, entwurf.start);
+    return t ? { training: t } : { frage: dauerSchaetzen(entwurf.uebungen) };
+  },
+  dauer: {
+    lesen: (tag, titel) => dauerLesen(store, tag, titel),
+    setzen: (tag, titel, min) => { dauerSetzen(store, tag, titel, min); plaene.verlaufNeu(); refreshAll(); },
+  },
   // Eine beendete Einheit steht danach auch im Tag. Sonst fragt die
   // Trainingslücke nach vier Tagen, obwohl jeder Satz eingetragen ist.
-  fertig: ({ titel, datum, start, minuten, eintraege }) => {
+  fertig: ({ titel, datum, start, minuten, eintraege, ausHealth, nachgetragen }) => {
+    if (ausHealth) {
+      // Tag, Kalender und Health kennen es schon, es fehlten nur die Sätze.
+      anHealthHaengen(store, datum, ausHealth.id, titel);
+      uhrTrainingLaeuft = false;
+      dauerMerken(store, datum, titel, minuten);
+      $("plOffen").hidden = true;
+      plaene.verlaufNeu();
+      refreshAll();
+      trainingShow(abschlussDaten(eintraege, { titel, datum, minuten }), eintraege, datum);
+      return;
+    }
     // Die Uhrzeit ist der Beginn, nicht das Ende. Sonst lag das Training aus
     // Apple Health eine Stunde daneben und zählte doppelt.
-    const beginn = Date.parse(start) ? new Date(start) : new Date(Date.now() - minuten * 60000);
+    // Nachgetragen heisst: bis zum Eintippen war es vorbei, aber nie vor Mitternacht dieses Tages.
+    const beginn = nachgetragen ? new Date(Math.max(new Date(`${datum}T00:00:00`).getTime(), Date.parse(start) - minuten * 60000))
+      : Date.parse(start) ? new Date(start) : new Date(Date.now() - minuten * 60000);
     const at = `${String(beginn.getHours()).padStart(2, "0")}:${String(beginn.getMinutes()).padStart(2, "0")}`;
     store.addTraining(todayIso(), { id: newId(), type: "strength", minutes: minuten, at, note: titel });
     // Hat die Uhr dazu etwas aufgezeichnet, geht es in diesen Eintrag.
@@ -4061,11 +4088,7 @@ const training = trainingStarten({
       nativAufruf("Gesundheit", "trainingSpeichern", { start: beginn.getTime(), ende: beginn.getTime() + minuten * 60000, titel }).catch(() => {});
     }
     uhrTrainingLaeuft = false;
-    // Die Dauer steht im Protokoll nicht. Gemerkt je Tag und Einheit, damit
-    // der Abschluss im Verlauf sie auch später noch nennt.
-    const dauer = { ...(store.getSettings().trainingDauer ?? {}), [`${datum}|${titel}`]: minuten };
-    const schluessel = Object.keys(dauer).sort().slice(-60);
-    store.setSettings({ ...store.getSettings(), trainingDauer: Object.fromEntries(schluessel.map((k) => [k, dauer[k]])) });
+    dauerMerken(store, datum, titel, minuten);
     $("plOffen").hidden = true;
     plaene.verlaufNeu();
     refreshAll();
@@ -4308,7 +4331,7 @@ $("transcript").addEventListener("click", (ev) => {
   if (ev.target.closest("[data-heute-neu]")) { send("Neue Übungen für heute"); return; }
   const optionKnopf = ev.target.closest("[data-option]");
   if (optionKnopf) { send(optionKnopf.dataset.option); return; }
-  if (ev.target.closest("[data-uebungen-eintragen]")) { training.frei(); return; }
+  if (ev.target.closest("[data-uebungen-eintragen]")) { training.frei({ nachtrag: true }); return; }
   const show = ev.target.closest("[data-briefing-zeigen]");
   if (show) { briefingShowOeffnen(show.dataset.briefingZeigen); return; }
   const story = ev.target.closest("[data-story-zeigen]");

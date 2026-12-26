@@ -494,3 +494,35 @@ test("Training für heute bringt nur, was gewählt ist, auch mit Fokus im Plan",
     }
   }
 });
+
+test("Supersatz verbinden stellt beide hintereinander, lösen und entfernen räumen die Marke weg", async () => {
+  const { supersatzVerbinden, supersatzLoesen, uebungRaus: raus, uebungHinzu: dazu, entwurfFrei: frei, trainingHtml: html, entwurfNeu: neu } = await import("./training.js");
+  let e = frei("2026-12-26");
+  for (const id of ["bankdruecken", "beinpresse", "plank", "hammer-curl-sitzend"]) e = dazu(e, id, []);
+  const ids = e.uebungen.map((u) => u.id);
+  assert.ok(ids.length >= 3, ids.join());
+  e = { ...e, aktiv: 0 };
+  let r = supersatzVerbinden(e, null, 0, ids.length - 1).entwurf;
+  assert.deepEqual(r.uebungen.slice(0, 2).map((u) => [u.id, u.superset]), [[ids[0], "A"], [ids.at(-1), "A"]]);
+  assert.equal(r.aktiv, 0);
+  assert.match(html(r, []), /Supersatz mit [\s\S]*data-tr-trennen/);
+  assert.match(html(r, []), /tr-band/);
+  assert.match(html(e, [], { waehlen: true, verbinden: true }), /data-tr-partner="/);
+  assert.ok(raus(r, 1).uebungen.every((u) => !u.superset), "ohne Partner kein Supersatz");
+  assert.ok(supersatzLoesen(r, null, 0).entwurf.uebungen.every((u) => !u.superset));
+  // Nach vorn holen: der Partner stand vor der aktiven Übung.
+  r = supersatzVerbinden({ ...e, aktiv: 2 }, null, 2, 0).entwurf;
+  assert.deepEqual(r.uebungen.map((u) => u.id).slice(1, 3), [ids[2], ids[0]]);
+  // Aus dem Plan: die Marke gilt auch dort, Stellen in Plan und Training bleiben gleich.
+  const { STANDARD_WUNSCH: wunsch } = await import("./plaene.js");
+  const plan = { wunsch, einheiten: [{ titel: "X", positionen: e.uebungen.map((u) => ({ id: u.id, name: u.name, saetze: 2, wdh: "8-12", reserve: 1, pauseSek: 90 })) }] };
+  const p = supersatzVerbinden(neu(plan, 0, [], "2026-12-26"), plan, 0, 2);
+  assert.deepEqual(p.plan.einheiten[0].positionen.map((x) => x.id), p.entwurf.uebungen.map((x) => x.id));
+  assert.equal(p.plan.einheiten[0].positionen[1].superset, "A");
+  // Nur heute dazugekommen: der Plan bleibt unberührt.
+  const mehr = { ...neu(plan, 0, [], "2026-12-26") };
+  mehr.uebungen = [...mehr.uebungen, { ...mehr.uebungen[0], id: "extra", name: "Extra" }];
+  const q = supersatzVerbinden(mehr, plan, 0, mehr.uebungen.length - 1);
+  assert.equal(q.plan, plan);
+  assert.equal(q.entwurf.uebungen.at(-1).superset, "A");
+});

@@ -182,7 +182,8 @@ export function steigerungUebernehmen(entwurf, ui, vorschlag) {
 }
 
 export function uebungRaus(entwurf, ui) {
-  const uebungen = entwurf.uebungen.filter((_, i) => i !== ui);
+  // Ging der Partner, ist der Rest keine Verbindung mehr.
+  const uebungen = ohneEinzelne(entwurf.uebungen.filter((_, i) => i !== ui));
   return { ...entwurf, uebungen, aktiv: Math.max(0, Math.min(entwurf.aktiv, uebungen.length - 1)) };
 }
 
@@ -260,6 +261,59 @@ export function supersatzWeiter(entwurf, ui, si) {
   return { ziel: zurueck ? zurueck.i : ui, pause: true };
 }
 
+/** Eine Marke, die nur noch eine Übung trägt, ist kein Supersatz. */
+function ohneEinzelne(liste) {
+  return liste.map((u) => {
+    if (!u.superset || liste.some((x) => x !== u && x.superset === u.superset)) return u;
+    const { superset, ...rest } = u;
+    return rest;
+  });
+}
+
+const markenSetzen = (liste, ids, marke) => ohneEinzelne(liste.map((u) => (ids.includes(u.id) ? { ...u, superset: marke } : u)));
+
+/**
+ * Verbindet zwei Übungen zum Supersatz und stellt sie hintereinander. Im
+ * Training aus dem Plan gilt es wie ein Tausch auch dort. Steht eine der
+ * beiden nicht im Plan, weil sie nur heute dazukam, bleibt der Plan, und
+ * verschoben wird nichts: die Stellen im Training müssen zu denen im Plan
+ * passen, sonst träfe der nächste Tausch dort die falsche Übung.
+ */
+export function supersatzVerbinden(entwurf, plan, ui, mit) {
+  const a = entwurf.uebungen[ui], b = entwurf.uebungen[mit];
+  if (!a || !b || a === b) return { entwurf, plan };
+  const da = new Set(entwurf.uebungen.map((u) => u.superset));
+  const marke = [..."ABCDEFGHIJKLMNOPQRSTUVWXYZ"].find((m) => !da.has(m)) ?? `S${entwurf.uebungen.length}`;
+  const positionen = entwurf.frei ? null : plan?.einheiten?.[entwurf.ei]?.positionen;
+  const imPlan = positionen?.[ui]?.id === a.id && positionen?.[mit]?.id === b.id;
+  let r = { entwurf, plan };
+  if (entwurf.frei || imPlan) r = uebungVerschieben(entwurf, plan, mit, mit < ui ? ui : ui + 1);
+  const ids = [a.id, b.id];
+  const neu = { ...r.entwurf, uebungen: markenSetzen(r.entwurf.uebungen, ids, marke) };
+  neu.aktiv = neu.uebungen.findIndex((u) => u.id === a.id);
+  return { entwurf: neu, plan: imPlan ? planPositionen(r.plan, entwurf.ei, (pos) => markenSetzen(pos, ids, marke)) : r.plan };
+}
+
+/** Trennt den Supersatz der Übung wieder, im Plan ebenso. */
+export function supersatzLoesen(entwurf, plan, ui) {
+  const marke = entwurf.uebungen[ui]?.superset;
+  if (!marke) return { entwurf, plan };
+  const ids = entwurf.uebungen.filter((u) => u.superset === marke).map((u) => u.id);
+  const ohne = (liste) => liste.map((u) => {
+    if (!ids.includes(u.id) || u.superset !== marke) return u;
+    const { superset, ...rest } = u;
+    return rest;
+  });
+  return {
+    entwurf: { ...entwurf, uebungen: ohne(entwurf.uebungen) },
+    plan: !entwurf.frei && plan?.einheiten?.[entwurf.ei] ? planPositionen(plan, entwurf.ei, ohne) : plan,
+  };
+}
+
+const planPositionen = (plan, ei, aendern) => ({
+  ...plan, einheiten: plan.einheiten.map((e, i) => (i === ei ? { ...e, positionen: aendern(e.positionen) } : e)),
+});
+
 export function satzDazu(entwurf, ui) {
   return mitUebung(entwurf, ui, (u) => {
     const letzt = u.saetze[u.saetze.length - 1];
@@ -302,7 +356,7 @@ export function entwurfTauschen(entwurf, plan, ui, neueId, log) {
     ? { saetze: alt.ziel.saetze, wdh: dosis.wdh, pauseSek: dosis.pauseSek, reserve: dosis.reserve }
     : { saetze: alt.ziel.saetze, wdh: alt.ziel.wdh, pauseSek: alt.ziel.pauseSek, reserve: alt.ziel.reserve };
   if (entwurf.frei) {
-    const p = { id: u.id, name: u.name, ...ziel };
+    const p = { id: u.id, name: u.name, ...ziel, ...(alt.superset ? { superset: alt.superset } : {}) };
     return { plan, entwurf: mitUebung(entwurf, ui, () => uebungImEntwurf(p, log, entwurf.datum)) };
   }
   let neuerPlan = uebungTauschen(plan, entwurf.ei, ui, neueId);
@@ -353,22 +407,23 @@ export function ersatzVorschlaege(plan, ei, id, entwurf = null) {
  * darunter. Beim Ersetzen steht die ganze Datenbank zur Wahl, nach Ort und
  * Beschwerden gefiltert, nicht nur die drei Vorschläge.
  */
-export function auswahlHtml(liste, text = "", modus = "dazu", fuer = "") {
-  const kopf = modus === "ersatz" ? `${esc(fuer)} ersetzen durch` : "Übung hinzufügen";
+export function auswahlHtml(liste, text = "", modus = "dazu", fuer = "", imTraining = []) {
+  const kopf = modus === "super" ? `Supersatz: ${esc(fuer)} und` : modus === "ersatz" ? `${esc(fuer)} ersetzen durch` : "Übung hinzufügen";
   return `<div class="tr-auswahl">
       <p class="tr-menue-titel">${kopf}</p>
+      ${imTraining.length ? `<div class="tr-auswahl-liste tr-schon">${auswahlListeHtml(imTraining, modus)}</div><p class="tr-menue-titel">Neue Übung dazu</p>` : ""}
       <input type="search" class="tr-suche" data-tr-suche placeholder="Übung, Muskel oder Gerät" value="${esc(text)}" autocomplete="off" autocapitalize="none" spellcheck="false">
-      <div class="tr-auswahl-liste">${auswahlListeHtml(liste, modus)}</div>
-      ${modus === "ersatz" ? '<button type="button" class="tr-ersatz tr-abbruch" data-tr-ersatzzu><b>Abbrechen</b></button>' : ""}
+      <div class="tr-auswahl-liste" data-tr-treffer>${auswahlListeHtml(liste, modus)}</div>
+      ${modus !== "dazu" ? '<button type="button" class="tr-ersatz tr-abbruch" data-tr-ersatzzu><b>Abbrechen</b></button>' : ""}
     </div>`;
 }
 
 export function auswahlListeHtml(liste, modus = "dazu") {
   if (!liste.length) return '<p class="tr-leer">Keine passende Übung gefunden.</p>';
-  const attr = modus === "ersatz" ? "data-tr-ersatz" : "data-tr-dazu";
+  const attr = modus === "ersatz" ? "data-tr-ersatz" : modus === "super" ? "data-tr-partner" : "data-tr-dazu";
   return liste.map((u) => `<button type="button" class="tr-wahl" ${attr}="${esc(u.id)}">`
-    + `<img src="${esc(vorschauPfad(u))}" alt="" loading="lazy" decoding="async" width="40" height="50">`
-    + `<span><b>${esc(u.name)}</b><small>${esc(GERAETE[u.equipment] ?? u.equipment)}${u.zuletzt ? " · zuletzt gemacht" : ""}</small></span></button>`).join("");
+    + (u.pattern || u.equipment ? `<img src="${esc(vorschauPfad(u))}" alt="" loading="lazy" decoding="async" width="40" height="50">` : "")
+    + `<span><b>${esc(u.name)}</b><small>${esc(GERAETE[u.equipment] ?? u.equipment ?? "")}${u.zuletzt ? " · zuletzt gemacht" : ""}</small></span></button>`).join("");
 }
 
 /**
@@ -496,7 +551,7 @@ function vorherTabelle(letzt) {
   return letzt.saetze.map((s, i) => `<div class="tr-vorher-zeile tr-vorher-text"><span>${i + 1}</span><span>${esc(satzText(s, m))}</span></div>`).join("");
 }
 
-export function trainingHtml(entwurf, log, { menue = false, vorschlaege = [], pause = null, waehlen = false, auswahl = [], suche = "", ersetzen = false, entwicklung = false, einheitWahl = null } = {}) {
+export function trainingHtml(entwurf, log, { menue = false, vorschlaege = [], pause = null, waehlen = false, auswahl = [], suche = "", ersetzen = false, verbinden = false, entwicklung = false, einheitWahl = null } = {}) {
   const u = entwurf.uebungen[entwurf.aktiv];
   if (!u) {
     return `<p class="tr-erstes">Freies Training ohne Plan. Nimm die Übungen dazu, die du heute machst. Jeder Satz wird gespeichert und zählt für deinen Fortschritt.</p>${auswahlHtml(auswahl, suche)}`;
@@ -507,7 +562,8 @@ export function trainingHtml(entwurf, log, { menue = false, vorschlaege = [], pa
     const fertig = x.saetze.length && x.saetze.every((s) => s.fertig);
     return `<button type="button" class="tr-daumen${i === entwurf.aktiv ? " an" : ""}${fertig ? " fertig" : ""}" data-tr-gehe="${i}" aria-label="${esc(x.name)}, lange drücken zum Verschieben">`
       + (bild ? `<img src="${esc(vorschauPfad(bild))}" alt="" loading="lazy" decoding="async" draggable="false">` : `<span>${esc(x.name.slice(0, 1))}</span>`)
-      + "</button>";
+      + "</button>"
+      + (x.superset && entwurf.uebungen[i + 1]?.superset === x.superset ? '<i class="tr-band" aria-hidden="true"></i>' : "");
   }).join("") + `<button type="button" class="tr-daumen tr-plus${waehlen ? " an" : ""}" data-tr-waehlen aria-label="Übung hinzufügen"><span>+</span></button>`;
   const geraet = info ? GERAETE[info.equipment] ?? info.equipment : "";
   const masse = masseVon(u);
@@ -570,7 +626,7 @@ export function trainingHtml(entwurf, log, { menue = false, vorschlaege = [], pa
     : "";
   // Im Rückblick zählt die Notiz von damals nicht als Warnung für heute.
   const warnung = entwurf.rueckblick ? "" : schmerzHinweis(letzteNotiz(log, u.id, entwurf.datum));
-  if (waehlen) return `<div class="tr-leiste">${leiste}</div>${auswahlHtml(auswahl, suche, ersetzen ? "ersatz" : "dazu", u.name)}`;
+  if (waehlen) return `<div class="tr-leiste">${leiste}</div>${auswahlHtml(auswahl, suche, verbinden ? "super" : ersetzen ? "ersatz" : "dazu", u.name, verbinden ? partnerWahl(entwurf) : [])}`;
   // Wo man in der Einheit steht, als Zahl und als Balken. Die Daumen allein
   // sagen das nicht, sobald die Leiste breiter als der Bildschirm ist.
   const n = entwurf.uebungen.length;
@@ -593,6 +649,9 @@ export function trainingHtml(entwurf, log, { menue = false, vorschlaege = [], pa
       ${einheitWahl ? einheitWahlHtml(einheitWahl, masse) : ""}
       ${zeilen}
       <div class="tr-satzknoepfe"><button type="button" class="tr-satz-plus" data-tr-satz="dazu" aria-label="Satz hinzufügen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6v12M6 12h12"/></svg></button></div>
+      ${entwurf.rueckblick ? '<button type="button" class="ghost tr-super-knopf" data-tr-dauer-aendern>Dauer ändern</button>' : partner.length
+        ? '<button type="button" class="ghost tr-super-knopf" data-tr-trennen>Supersatz lösen</button>'
+        : '<button type="button" class="ghost tr-super-knopf" data-tr-verbinden>Als Supersatz verbinden</button>'}
     </div>
     <label class="tr-notiz"><span>Notiz</span><textarea rows="1" maxlength="500" data-tr-notiz placeholder="Etwa Sitz auf 4, Griff eng, Schulter zieht">${esc(u.notiz ?? "")}</textarea></label>
     ${menueHtml}
@@ -600,6 +659,20 @@ export function trainingHtml(entwurf, log, { menue = false, vorschlaege = [], pa
     ${letzt ? `<details class="tr-entwicklung" data-tr-entwicklung${entwicklung ? " open" : ""}><summary>Fortschritt ansehen</summary>${entwicklung ? fortschrittHtml(log, u.id, entwurf.datum) : ""}</details>` : ""}
     <p class="tr-rir-hilfe">${mitWdh ? "RIR: Wiederholungen, die noch gegangen wären. " : ""}Ein Tipp auf ${esc(mitWdh ? "KG oder WDH" : `${L.kopf} oder ${M.kopf}`)} wechselt die Einheit.</p>
 `;
+}
+
+/** "Wie lange hast du trainiert?", wenn die gestoppte Zeit nur das Eintippen war. */
+export function dauerHtml(minuten, rueckblick = false) {
+  const nah = [30, 45, 60, 75, 90];
+  return `<div class="tr-dauer"><h2>Wie lange hast du trainiert?</h2>
+      ${rueckblick ? "" : "<p>Du hast die Sätze nachgetragen. Geschätzt aus Sätzen und Pausen, ändere es, wenn es nicht stimmt.</p>"}
+      <label><input type="number" inputmode="numeric" min="1" max="300" value="${minuten}" data-tr-minuten aria-label="Dauer in Minuten"><span>Minuten</span></label>
+      <div class="tr-dauer-wahl">${nah.map((m) => `<button type="button" class="chip${m === minuten ? " an" : ""}" data-tr-dauer="${m}" aria-pressed="${m === minuten}">${m}</button>`).join("")}</div></div>`;
+}
+
+/** Die anderen Übungen dieses Trainings, die noch keinen Partner haben. */
+function partnerWahl(entwurf) {
+  return entwurf.uebungen.filter((x, i) => i !== entwurf.aktiv && !x.superset).map((x) => ({ ...(nachId.get(x.id) ?? {}), id: x.id, name: x.name }));
 }
 
 /** Pause und Weiter. Steht unter dem Blatt und nicht im Scrollbereich, sonst liegt sie über den Sätzen. */
@@ -638,7 +711,7 @@ export function gewichtWeitergeben(entwurf, ui, si, feld = "kg") {
  * `entwurfSpeicher` die laufende Einheit. `fertig` bekommt Titel und Minuten,
  * damit die App das Training in den Tag schreibt.
  */
-export function trainingStarten({ plan: planSpeicher, log: logSpeicher, entwurfSpeicher, heute, oeffne, melde, fertig, geaendert, getauscht, verschoben, korrigiert, abschluss, pauseGeaendert, begonnen }) {
+export function trainingStarten({ plan: planSpeicher, log: logSpeicher, entwurfSpeicher, heute, oeffne, melde, fertig, geaendert, getauscht, verschoben, korrigiert, abschluss, pauseGeaendert, begonnen, nachtrag, dauer }) {
   const blatt = document.getElementById("trainingBlatt");
   const inhalt = document.getElementById("trainingInhalt");
   const fuss = document.getElementById("trainingFuss");
@@ -652,6 +725,11 @@ export function trainingStarten({ plan: planSpeicher, log: logSpeicher, entwurfS
   let suche = "";
   // Ob die Auswahl die aktive Übung ersetzt statt eine dazu zu nehmen.
   let ersetzen = false;
+  /** Minuten, solange die Frage nach der Dauer offen ist. */
+  let dauerFrage = null;
+  let beendet = false;
+  /** Ob die Auswahl gerade einen Partner für den Supersatz sucht. */
+  let verbinden = false;
   // Ob der Fortschritt aufgeklappt ist. Er bleibt offen, solange man im
   // Training ist: jeder Haken zeichnet neu, und ein Abschnitt, der danach
   // zuklappt, ist bei jedem Satz neu zu öffnen.
@@ -674,11 +752,17 @@ export function trainingStarten({ plan: planSpeicher, log: logSpeicher, entwurfS
       ? `${entwurf.titel || "Training"}, ${new Date(`${entwurf.datum}T12:00:00`).toLocaleDateString("de-DE", { weekday: "short", day: "numeric", month: "short" })}`
       : entwurf.titel;
     document.getElementById("trainingEnde").textContent = entwurf.rueckblick ? "Speichern" : "Beenden";
+    if (dauerFrage !== null) {
+      inhalt.innerHTML = dauerHtml(dauerFrage, entwurf.rueckblick);
+      fuss.innerHTML = '<button type="button" class="tr-weiter" data-tr-dauer-ok>Speichern</button>';
+      fuss.hidden = false;
+      return;
+    }
     const plan = planSpeicher.lesen();
     const u = entwurf.uebungen[entwurf.aktiv];
     const offenWahl = waehlen || !u;
     inhalt.innerHTML = trainingHtml(entwurf, logSpeicher.lesen(), {
-      menue, pause, entwicklung, einheitWahl, waehlen: offenWahl, suche, ersetzen: ersetzen && Boolean(u), auswahl: offenWahl ? auswahl() : [],
+      menue, pause, entwicklung, einheitWahl, waehlen: offenWahl, suche, ersetzen: ersetzen && Boolean(u), verbinden: verbinden && Boolean(u), auswahl: offenWahl ? auswahl() : [],
       vorschlaege: menue && u && (plan || entwurf.frei) ? ersatzVorschlaege(plan, entwurf.ei, u.id, entwurf) : [],
     });
     fuss.innerHTML = fussHtml(entwurf, pause, offenWahl);
@@ -714,20 +798,31 @@ export function trainingStarten({ plan: planSpeicher, log: logSpeicher, entwurfS
   let gemeldet = "";
   const oeffnen = () => {
     blatt.hidden = false; zeichnen();
-    if (entwurf && !entwurf.rueckblick && gemeldet !== `${entwurf.datum}|${entwurf.titel}|${entwurf.start}`) {
+    if (entwurf && !entwurf.rueckblick && !entwurf.nachtrag && gemeldet !== `${entwurf.datum}|${entwurf.titel}|${entwurf.start}`) {
       gemeldet = `${entwurf.datum}|${entwurf.titel}|${entwurf.start}`;
       begonnen?.(entwurf);
     }
   };
   const schliessen = () => {
-    pauseStopp(); menue = false; blatt.hidden = true;
+    pauseStopp(); menue = false; dauerFrage = null; if (verbinden) { verbinden = false; waehlen = false; } blatt.hidden = true;
     if (entwurf?.rueckblick) { entwurf = laufend; laufend = null; waehlen = false; }
     // Geschlossen ist nicht beendet: der Knopf zum Fortsetzen steht beim Plan.
     const offen = document.getElementById("plOffen");
     if (offen) offen.hidden = !entwurf;
   };
 
-  const beenden = () => {
+  /** Liest das Feld der offenen Frage, leer oder Unsinn gilt nicht. */
+  const minutenFeld = () => { const m = Math.round(Number(inhalt.querySelector("[data-tr-minuten]")?.value)); return m >= 1 && m <= 300 ? m : null; };
+  const beenden = async (gesagt = null) => {
+    if (beendet) return;
+    if (dauerFrage !== null && gesagt === null) { gesagt = minutenFeld(); if (!gesagt) { melde("Wie viele Minuten waren es?"); return; } }
+    if (entwurf?.rueckblick && gesagt) {
+      dauer?.setzen(entwurf.datum, entwurf.titel, gesagt);
+      dauerFrage = null;
+      melde("Dauer geändert");
+      zeichnen();
+      return;
+    }
     if (entwurf?.rueckblick) {
       logSpeicher.schreiben(rueckblickSpeichern(entwurf, logSpeicher.lesen()));
       korrigiert?.();
@@ -743,9 +838,19 @@ export function trainingStarten({ plan: planSpeicher, log: logSpeicher, entwurfS
     }
     const r = entwurfAbschliessen(entwurf, logSpeicher.lesen());
     logSpeicher.schreiben(r.log);
+    let ausHealth = null;
+    if (gesagt) r.minuten = gesagt;
+    else if (nachtrag) {
+      beendet = true;
+      const n = await Promise.resolve(nachtrag({ entwurf, minuten: r.minuten, saetze: r.saetze })).catch(() => null);
+      beendet = false;
+      if (!entwurf) return;
+      if (n?.training) { ausHealth = n.training; r.minuten = Math.round(Number(n.training.minutes)); }
+      else if (n?.frage) { dauerFrage = n.frage; pauseStopp(); zeichnen(); inhalt.scrollTop = 0; return; }
+    }
     // Der Abschluss zeigt, was gespeichert ist. Eine Meldung darüber wäre
     // derselbe Satz zweimal.
-    fertig({ titel: entwurf.titel, datum: entwurf.datum, start: entwurf.start, minuten: r.minuten, saetze: r.saetze, eintraege: r.eintraege });
+    fertig({ titel: entwurf.titel, datum: entwurf.datum, start: entwurf.start, minuten: r.minuten, saetze: r.saetze, eintraege: r.eintraege, ausHealth, nachgetragen: Boolean(gesagt) });
     entwurfSpeicher.schreiben(null);
     entwurf = null;
     schliessen();
@@ -757,8 +862,8 @@ export function trainingStarten({ plan: planSpeicher, log: logSpeicher, entwurfS
     // nach jedem Buchstaben ohne Fokus.
     if (event.target.matches("[data-tr-suche]")) {
       suche = event.target.value;
-      const liste = inhalt.querySelector(".tr-auswahl-liste");
-      if (liste) liste.innerHTML = auswahlListeHtml(auswahl(), ersetzen ? "ersatz" : "dazu");
+      const liste = inhalt.querySelector("[data-tr-treffer]");
+      if (liste) liste.innerHTML = auswahlListeHtml(auswahl(), verbinden ? "super" : ersetzen ? "ersatz" : "dazu");
       return;
     }
     if (event.target.matches("[data-tr-notiz]") && entwurf) {
@@ -784,6 +889,13 @@ export function trainingStarten({ plan: planSpeicher, log: logSpeicher, entwurfS
       if (f && f !== document.activeElement && f.value === "" && s[name] !== null && s[name] !== undefined) f.value = komma(s[name]);
     });
   });
+  const supersatzUebernehmen = (r) => {
+    const vorher = planSpeicher.lesen();
+    entwurf = r.entwurf;
+    if (!entwurf.frei && r.plan && JSON.stringify(r.plan) !== JSON.stringify(vorher)) { planSpeicher.schreiben(r.plan); geaendert?.(); }
+    if (entwurf.frei && !entwurf.rueckblick) verschoben?.(entwurf.titel, entwurf.uebungen.map((u) => u.id));
+    spueren("leicht");
+  };
   const klick = (event) => {
     if (!entwurf) return;
     // Nach dem Ziehen kommt noch ein Klick auf den Daumen. Der würde die
@@ -791,6 +903,9 @@ export function trainingStarten({ plan: planSpeicher, log: logSpeicher, entwurfS
     if (nachZiehen) { nachZiehen = false; return; }
     const z = (sel) => event.target.closest(sel);
     let k;
+    if (z("[data-tr-dauer-ok]")) { beenden(); return; }
+    if ((k = z("[data-tr-dauer]"))) { dauerFrage = Number(k.dataset.trDauer); zeichnen(); return; }
+    if (z("[data-tr-dauer-aendern]")) { dauerFrage = dauer?.lesen(entwurf.datum, entwurf.titel) ?? 60; zeichnen(); inhalt.scrollTop = 0; return; }
     if ((k = z("[data-tr-einheit]"))) { einheitWahl = einheitWahl === k.dataset.trEinheit ? null : k.dataset.trEinheit; menue = false; }
     else if ((k = z("[data-tr-masse]"))) {
       const [art, wert] = k.dataset.trMasse.split(":");
@@ -798,10 +913,19 @@ export function trainingStarten({ plan: planSpeicher, log: logSpeicher, entwurfS
       einheitWahl = null;
       spueren("leicht");
     }
-    else if ((k = z("[data-tr-gehe]"))) { entwurf = { ...entwurf, aktiv: Number(k.dataset.trGehe) }; menue = false; waehlen = false; ersetzen = false; einheitWahl = null; }
-    else if (z("[data-tr-waehlen]")) { waehlen = !waehlen || ersetzen; ersetzen = false; menue = false; suche = ""; }
-    else if (z("[data-tr-ersatzsuche]")) { waehlen = true; ersetzen = true; menue = false; suche = ""; inhalt.scrollTop = 0; }
-    else if (z("[data-tr-ersatzzu]")) { waehlen = false; ersetzen = false; suche = ""; }
+    else if ((k = z("[data-tr-gehe]"))) { entwurf = { ...entwurf, aktiv: Number(k.dataset.trGehe) }; menue = false; waehlen = false; ersetzen = false; verbinden = false; einheitWahl = null; }
+    else if (z("[data-tr-waehlen]")) { waehlen = !waehlen || ersetzen || verbinden; ersetzen = false; verbinden = false; menue = false; suche = ""; }
+    else if (z("[data-tr-ersatzsuche]")) { waehlen = true; ersetzen = true; verbinden = false; menue = false; suche = ""; inhalt.scrollTop = 0; }
+    else if (z("[data-tr-ersatzzu]")) { waehlen = false; ersetzen = false; verbinden = false; suche = ""; }
+    else if (z("[data-tr-verbinden]")) { waehlen = true; verbinden = true; ersetzen = false; menue = false; suche = ""; inhalt.scrollTop = 0; }
+    else if ((k = z("[data-tr-partner]"))) {
+      const ui = entwurf.aktiv, id = k.dataset.trPartner;
+      if (!entwurf.uebungen.some((x) => x.id === id)) entwurf = uebungHinzu(entwurf, id, logSpeicher.lesen(), wunsch());
+      supersatzUebernehmen(supersatzVerbinden(entwurf, planSpeicher.lesen(), ui, entwurf.uebungen.findIndex((x) => x.id === id)));
+      const [a, b] = entwurf.uebungen.filter((x) => x.superset === entwurf.uebungen[entwurf.aktiv].superset);
+      melde(`Supersatz: ${a.name} und ${b.name}`);
+      waehlen = false; verbinden = false; suche = ""; inhalt.scrollTop = 0;
+    } else if (z("[data-tr-trennen]")) { supersatzUebernehmen(supersatzLoesen(entwurf, planSpeicher.lesen(), entwurf.aktiv)); melde("Supersatz gelöst"); }
     else if ((k = z("[data-tr-dazu]"))) {
       entwurf = uebungHinzu(entwurf, k.dataset.trDazu, logSpeicher.lesen(), wunsch());
       waehlen = false; suche = ""; inhalt.scrollTop = 0;
@@ -860,7 +984,7 @@ export function trainingStarten({ plan: planSpeicher, log: logSpeicher, entwurfS
       // zur Auswahl, beendet wird oben.
       if (entwurf.aktiv >= entwurf.uebungen.length - 1) {
         if (!entwurf.frei || entwurf.rueckblick) { beenden(); return; }
-        waehlen = true; suche = ""; menue = false;
+        waehlen = true; verbinden = false; suche = ""; menue = false;
         merken(); zeichnen();
         return;
       }
@@ -953,7 +1077,7 @@ export function trainingStarten({ plan: planSpeicher, log: logSpeicher, entwurfS
   // Ein langer Druck öffnet auf iOS sonst das Menü für das Bild.
   inhalt.addEventListener("contextmenu", (event) => { if (event.target.closest(".tr-daumen")) event.preventDefault(); });
   document.getElementById("trainingZu").addEventListener("click", schliessen);
-  document.getElementById("trainingEnde").addEventListener("click", beenden);
+  document.getElementById("trainingEnde").addEventListener("click", () => beenden());
 
   return {
     /** Startet eine Einheit. Ein laufender Entwurf derselben Einheit wird fortgesetzt. */
@@ -969,12 +1093,12 @@ export function trainingStarten({ plan: planSpeicher, log: logSpeicher, entwurfS
       merken();
       oeffnen();
     },
-    /** Ein freies Training ohne Plan. Ein offenes von heute wird fortgesetzt. */
-    frei() {
+    /** Ein freies Training ohne Plan. Ein offenes von heute wird fortgesetzt. `nachtrag`: es ist schon vorbei. */
+    frei({ nachtrag: schonVorbei = false } = {}) {
       if (entwurf?.rueckblick) { entwurf = laufend; laufend = null; }
       if (!(entwurf?.frei && entwurf.datum === heute())) {
         if (entwurfBegonnen(entwurf)) melde(`${entwurf.titel} war noch offen und ist verworfen`);
-        entwurf = entwurfFrei(heute());
+        entwurf = { ...entwurfFrei(heute()), ...(schonVorbei ? { nachtrag: true } : {}) };
       }
       menue = false; waehlen = false; suche = "";
       merken();
