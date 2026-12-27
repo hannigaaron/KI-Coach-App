@@ -5430,8 +5430,7 @@ export const UEBUNGEN = [
    "Latzug einarmig",
    "Einarmiges Latziehen sitzend"
   ],
-  "nurWahl": true,
-  "ohneFoto": true
+  "nurWahl": true
  },
  {
   "id": "trizeps-kickback-kabel",
@@ -5465,8 +5464,7 @@ export const UEBUNGEN = [
    "Trizeps Kickbacks Kabelzug",
    "Triceps Kickback"
   ],
-  "nurWahl": true,
-  "ohneFoto": true
+  "nurWahl": true
  },
  {
   "id": "trizeps-kickback-kurzhantel",
@@ -5500,8 +5498,7 @@ export const UEBUNGEN = [
    "Triceps Kickback Kurzhantel",
    "Trizeps Kickbacks"
   ],
-  "nurWahl": true,
-  "ohneFoto": true
+  "nurWahl": true
  },
  {
   "id": "step-up-langhantel",
@@ -5537,8 +5534,7 @@ export const UEBUNGEN = [
    "Step Ups Langhantel",
    "Aufsteiger Langhantel"
   ],
-  "nurWahl": true,
-  "ohneFoto": true
+  "nurWahl": true
  },
  {
   "id": "step-up-seitlich",
@@ -5574,8 +5570,7 @@ export const UEBUNGEN = [
    "Lateral Step Ups",
    "Step Ups seitlich"
   ],
-  "nurWahl": true,
-  "ohneFoto": true
+  "nurWahl": true
  },
  {
   "id": "step-up-knieheben",
@@ -5611,8 +5606,7 @@ export const UEBUNGEN = [
    "Step Up Knee Drive",
    "Step Ups ohne Gewicht"
   ],
-  "nurWahl": true,
-  "ohneFoto": true
+  "nurWahl": true
  },
  {
   "id": "step-up-multipresse",
@@ -5647,8 +5641,7 @@ export const UEBUNGEN = [
    "Step Ups Multipresse",
    "Smith Machine Step Ups"
   ],
-  "nurWahl": true,
-  "ohneFoto": true
+  "nurWahl": true
  },
  {
   "id": "burpees",
@@ -5684,8 +5677,7 @@ export const UEBUNGEN = [
    "Burpee",
    "Liegestützsprung"
   ],
-  "nurWahl": true,
-  "ohneFoto": true
+  "nurWahl": true
  },
  {
   "id": "burpee-weitsprung",
@@ -5722,8 +5714,7 @@ export const UEBUNGEN = [
    "Burpee Weitsprung",
    "Burpee Broad Jumps"
   ],
-  "nurWahl": true,
-  "ohneFoto": true
+  "nurWahl": true
  },
  {
   "id": "battle-rope",
@@ -5761,8 +5752,7 @@ export const UEBUNGEN = [
    "Battle Rope",
    "Seilwellen"
   ],
-  "nurWahl": true,
-  "ohneFoto": true
+  "nurWahl": true
  },
  {
   "id": "battle-rope-slams",
@@ -5797,8 +5787,7 @@ export const UEBUNGEN = [
    "Battle Ropes Slam",
    "Battle Rope beidarmig"
   ],
-  "nurWahl": true,
-  "ohneFoto": true
+  "nurWahl": true
  },
  {
   "id": "ski-ergometer",
@@ -5837,8 +5826,7 @@ export const UEBUNGEN = [
    "Ski Erg",
    "Skiergometer"
   ],
-  "nurWahl": true,
-  "ohneFoto": true
+  "nurWahl": true
  },
  {
   "id": "ruder-ergometer",
@@ -5879,8 +5867,7 @@ export const UEBUNGEN = [
    "Rudermaschine Cardio",
    "RowErg"
   ],
-  "nurWahl": true,
-  "ohneFoto": true
+  "nurWahl": true
  },
  {
   "id": "schlitten-ziehen",
@@ -5919,8 +5906,7 @@ export const UEBUNGEN = [
    "Sled Pull",
    "Schlittenziehen"
   ],
-  "nurWahl": true,
-  "ohneFoto": true
+  "nurWahl": true
  },
  {
   "id": "sandsack-ausfallschritt",
@@ -5957,8 +5943,7 @@ export const UEBUNGEN = [
    "Sandbag Lunges",
    "Sandsack Lunges"
   ],
-  "nurWahl": true,
-  "ohneFoto": true
+  "nurWahl": true
  },
  {
   "id": "wall-balls",
@@ -5996,8 +5981,7 @@ export const UEBUNGEN = [
    "Wall Ball",
    "Medizinball Wandwurf"
   ],
-  "nurWahl": true,
-  "ohneFoto": true
+  "nurWahl": true
  },
  {
   "id": "schulterdruecken-maschine",
@@ -6033,8 +6017,7 @@ export const UEBUNGEN = [
    "Schulterpresse Maschine",
    "Shoulder Press Maschine"
   ],
-  "nurWahl": true,
-  "ohneFoto": true
+  "nurWahl": true
  },
  {
   "id": "seitheben-maschine",
@@ -6068,8 +6051,7 @@ export const UEBUNGEN = [
    "Seithebemaschine",
    "Lateral Raise Maschine"
   ],
-  "nurWahl": true,
-  "ohneFoto": true
+  "nurWahl": true
  },
  {
   "id": "rudern-kabel-einarmig",
@@ -6106,8 +6088,7 @@ export const UEBUNGEN = [
    "Kabelrudern einarmig",
    "Single Arm Cable Row"
   ],
-  "nurWahl": true,
-  "ohneFoto": true
+  "nurWahl": true
  },
  {
   "id": "beinpresse-einbeinig",
@@ -6142,8 +6123,7 @@ export const UEBUNGEN = [
    "Beinpresse einbeinig",
    "Single Leg Press"
   ],
-  "nurWahl": true,
-  "ohneFoto": true
+  "nurWahl": true
  },
  {
   "id": "kniebeuge-guertel",
@@ -6178,8 +6158,7 @@ export const UEBUNGEN = [
    "Gürtelkniebeuge",
    "Belt Squat Maschine"
   ],
-  "nurWahl": true,
-  "ohneFoto": true
+  "nurWahl": true
  },
  {
   "id": "wadenheben-beinpresse",
@@ -6213,8 +6192,7 @@ export const UEBUNGEN = [
    "Wadendrücken Beinpresse",
    "Calf Press"
   ],
-  "nurWahl": true,
-  "ohneFoto": true
+  "nurWahl": true
  },
  {
   "id": "ausfallschritt-gehend",
@@ -6250,8 +6228,7 @@ export const UEBUNGEN = [
    "Walking Lunges",
    "Gehende Ausfallschritte"
   ],
-  "nurWahl": true,
-  "ohneFoto": true
+  "nurWahl": true
  },
  {
   "id": "hip-thrust-maschine",
@@ -6286,8 +6263,7 @@ export const UEBUNGEN = [
    "Glute Bridge Maschine",
    "Gesäßmaschine"
   ],
-  "nurWahl": true,
-  "ohneFoto": true
+  "nurWahl": true
  },
  {
   "id": "glute-ham-raise",
@@ -6322,8 +6298,7 @@ export const UEBUNGEN = [
    "GHD Raise",
    "GHR"
   ],
-  "nurWahl": true,
-  "ohneFoto": true
+  "nurWahl": true
  },
  {
   "id": "sissy-squat",
@@ -6356,8 +6331,7 @@ export const UEBUNGEN = [
   "alias": [
    "Sissy Squats"
   ],
-  "nurWahl": true,
-  "ohneFoto": true
+  "nurWahl": true
  },
  {
   "id": "wall-sit",
@@ -6391,8 +6365,7 @@ export const UEBUNGEN = [
    "Wall Sit",
    "Wandsitz"
   ],
-  "nurWahl": true,
-  "ohneFoto": true
+  "nurWahl": true
  },
  {
   "id": "negativ-bankdruecken",
@@ -6427,8 +6400,7 @@ export const UEBUNGEN = [
    "Decline Bench Press",
    "Bankdrücken negativ"
   ],
-  "nurWahl": true,
-  "ohneFoto": true
+  "nurWahl": true
  },
  {
   "id": "liegestuetz-eng",
@@ -6463,8 +6435,7 @@ export const UEBUNGEN = [
    "Diamond Push Ups",
    "Trizeps Liegestütze"
   ],
-  "nurWahl": true,
-  "ohneFoto": true
+  "nurWahl": true
  },
  {
   "id": "pike-liegestuetz",
@@ -6499,8 +6470,7 @@ export const UEBUNGEN = [
    "Pike Push Ups",
    "Schulter Liegestütze"
   ],
-  "nurWahl": true,
-  "ohneFoto": true
+  "nurWahl": true
  },
  {
   "id": "muscle-up",
@@ -6536,8 +6506,7 @@ export const UEBUNGEN = [
   "alias": [
    "Muscle Ups"
   ],
-  "nurWahl": true,
-  "ohneFoto": true
+  "nurWahl": true
  },
  {
   "id": "langhantel-shrug",
@@ -6571,8 +6540,7 @@ export const UEBUNGEN = [
    "Schulterheben Langhantel",
    "Barbell Shrugs"
   ],
-  "nurWahl": true,
-  "ohneFoto": true
+  "nurWahl": true
  },
  {
   "id": "aufrechtes-rudern",
@@ -6606,8 +6574,7 @@ export const UEBUNGEN = [
   "alias": [
    "Upright Row"
   ],
-  "nurWahl": true,
-  "ohneFoto": true
+  "nurWahl": true
  },
  {
   "id": "konzentrationscurl",
@@ -6641,8 +6608,7 @@ export const UEBUNGEN = [
    "Concentration Curl",
    "Konzentrationscurls"
   ],
-  "nurWahl": true,
-  "ohneFoto": true
+  "nurWahl": true
  },
  {
   "id": "bizeps-maschine",
@@ -6676,8 +6642,7 @@ export const UEBUNGEN = [
    "Bizeps Curl Maschine",
    "Curlmaschine"
   ],
-  "nurWahl": true,
-  "ohneFoto": true
+  "nurWahl": true
  },
  {
   "id": "trizeps-maschine",
@@ -6709,8 +6674,7 @@ export const UEBUNGEN = [
    "Trizepsstrecken Maschine",
    "Trizeps Maschine"
   ],
-  "nurWahl": true,
-  "ohneFoto": true
+  "nurWahl": true
  },
  {
   "id": "crunch-maschine",
@@ -6744,8 +6708,7 @@ export const UEBUNGEN = [
    "Crunch Maschine",
    "Bauchpresse"
   ],
-  "nurWahl": true,
-  "ohneFoto": true
+  "nurWahl": true
  },
  {
   "id": "klappmesser",
@@ -6780,8 +6743,7 @@ export const UEBUNGEN = [
    "V-Ups",
    "Jackknife"
   ],
-  "nurWahl": true,
-  "ohneFoto": true
+  "nurWahl": true
  },
  {
   "id": "mountain-climbers",
@@ -6817,8 +6779,7 @@ export const UEBUNGEN = [
    "Bergsteiger",
    "Mountain Climber"
   ],
-  "nurWahl": true,
-  "ohneFoto": true
+  "nurWahl": true
  },
  {
   "id": "bear-crawl",
@@ -6853,8 +6814,7 @@ export const UEBUNGEN = [
    "Bärengang",
    "Bear Crawls"
   ],
-  "nurWahl": true,
-  "ohneFoto": true
+  "nurWahl": true
  },
  {
   "id": "thruster",
@@ -6891,8 +6851,7 @@ export const UEBUNGEN = [
    "Thrusters",
    "Kniebeuge mit Drücken"
   ],
-  "nurWahl": true,
-  "ohneFoto": true
+  "nurWahl": true
  },
  {
   "id": "hang-clean",
@@ -6929,8 +6888,7 @@ export const UEBUNGEN = [
    "Hang Power Clean",
    "Umsetzen aus dem Hang"
   ],
-  "nurWahl": true,
-  "ohneFoto": true
+  "nurWahl": true
  },
  {
   "id": "kettlebell-clean-press",
@@ -6966,8 +6924,7 @@ export const UEBUNGEN = [
    "KB Clean and Press",
    "Clean Press"
   ],
-  "nurWahl": true,
-  "ohneFoto": true
+  "nurWahl": true
  },
  {
   "id": "kettlebell-snatch",
@@ -7003,8 +6960,7 @@ export const UEBUNGEN = [
    "KB Snatch",
    "Kettlebell Reißen"
   ],
-  "nurWahl": true,
-  "ohneFoto": true
+  "nurWahl": true
  },
  {
   "id": "turkish-get-up",
@@ -7041,8 +6997,7 @@ export const UEBUNGEN = [
    "TGU",
    "Türkisches Aufstehen"
   ],
-  "nurWahl": true,
-  "ohneFoto": true
+  "nurWahl": true
  },
  {
   "id": "seilspringen",
@@ -7079,8 +7034,7 @@ export const UEBUNGEN = [
    "Springseil",
    "Double Unders"
   ],
-  "nurWahl": true,
-  "ohneFoto": true
+  "nurWahl": true
  },
  {
   "id": "hampelmann",
@@ -7116,8 +7070,7 @@ export const UEBUNGEN = [
    "Jumping Jacks",
    "Hampelmänner"
   ],
-  "nurWahl": true,
-  "ohneFoto": true
+  "nurWahl": true
  },
  {
   "id": "laufband",
@@ -7154,8 +7107,7 @@ export const UEBUNGEN = [
    "Treadmill",
    "Incline Walk"
   ],
-  "nurWahl": true,
-  "ohneFoto": true
+  "nurWahl": true
  },
  {
   "id": "fahrrad-ergometer",
@@ -7193,8 +7145,7 @@ export const UEBUNGEN = [
    "Indoor Bike",
    "Heimtrainer"
   ],
-  "nurWahl": true,
-  "ohneFoto": true
+  "nurWahl": true
  },
  {
   "id": "air-bike",
@@ -7232,8 +7183,7 @@ export const UEBUNGEN = [
    "Airbike",
    "Echo Bike"
   ],
-  "nurWahl": true,
-  "ohneFoto": true
+  "nurWahl": true
  },
  {
   "id": "crosstrainer",
@@ -7269,8 +7219,7 @@ export const UEBUNGEN = [
    "Ellipsentrainer",
    "Elliptical"
   ],
-  "nurWahl": true,
-  "ohneFoto": true
+  "nurWahl": true
  },
  {
   "id": "stairmaster",
@@ -7308,7 +7257,6 @@ export const UEBUNGEN = [
    "Stair Climber",
    "Stepmill"
   ],
-  "nurWahl": true,
-  "ohneFoto": true
+  "nurWahl": true
  }
 ];
