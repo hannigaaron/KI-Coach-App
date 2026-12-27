@@ -179,6 +179,8 @@ export const ACHTUNG = {
   "trizeps-kickback-kabel": "Der Oberarm bleibt still, nur der Unterarm bewegt sich.",
   "trizeps-kickback-kurzhantel": "Der Ellbogen bleibt oben am Körper und fällt beim Strecken nicht ab.",
   "step-up-langhantel": "Nicht mit dem unteren Fuß abspringen, das obere Bein macht die Arbeit.",
+  "kniebeuge-ohne-gewicht": "Die Knie zeigen in Richtung der Zehen, die Fersen bleiben am Boden.",
+  "ausfallschritt-ohne-gewicht": "Das vordere Knie bleibt über dem Fuß und kippt nicht nach innen.",
   "step-up-seitlich": "Das Knie zeigt in Richtung der Zehen und fällt nicht nach innen.",
   "step-up-knieheben": "Oben erst sicher stehen, dann absteigen, kein Schwung aus dem Rücken.",
   "step-up-multipresse": "Die Box steht so, dass die Stange senkrecht über dem oberen Fuß läuft.",
