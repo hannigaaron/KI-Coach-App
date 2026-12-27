@@ -23,6 +23,7 @@ const ASSETS = [
   "./js/storage.js",
   "./js/tag-aenderung.js",
   "./js/entwurf.js",
+  "./js/taeglich.js",
   "./js/nachtrag.js",
   "./js/assistant.js",
   "./js/brain.js",

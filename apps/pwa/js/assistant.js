@@ -125,6 +125,8 @@ import { kontoSicherstellen, kontoToken } from "./konto.js";
 import { kiErlaubt } from "./einwilligung.js";
 import { funktionFrei } from "./abo-funktionen.js";
 import { NACHTRAG_TAGE, tageZurueck } from "./exif.js";
+import { taeglichFinden, taeglichName, taeglichWann, ohneKleineZusaetze, tagErfasst } from "@daevo/core";
+import { taeglichAnlegen, taeglichEintragen, taeglichListe, taeglichSchreiben } from "./taeglich.js";
 import { schlafUrsachen, supplementLoeschen, supplementSpeichern, supplementText, supplementsBereinigen, supplementsNachZeit, zeitNormal } from "@daevo/core";
 import { kalenderTrainingArt, kalenderTrainingMerken, titelSchluessel, ART_NAME as ART_NAME_KAL } from "./kalender-training.js";
 import { eigeneLebensmittel, eigenerPosten, eigenesIn, lebensmittelSpeichern, rezeptGrenze, rezeptIn, rezeptPosten, rezeptSpeichern } from "./bibliothek.js";
@@ -610,7 +612,7 @@ export function dayNumbers(day = todayIso()) {
     rest: remainingBudget(totals, targets),
     score: scoreDay(totals, targets),
     streak: currentStreak({
-      daysWithLog: store.allDays().filter((d) => store.getDay(d).meals.length > 0),
+      daysWithLog: store.allDays().filter((d) => tagErfasst(store.getDay(d).meals)),
       today: day,
     }),
   };
@@ -1052,7 +1054,7 @@ export function verlaufPunkte(tage = 28) {
     out.push({
       day: iso,
       weightKg: typeof data.weightKg === "number" ? data.weightKg : null,
-      kcal: data.meals.length > 0 ? Math.round(kcal) : null,
+      kcal: tagErfasst(data.meals) ? Math.round(kcal) : null,
     });
   }
   return out;
@@ -1148,7 +1150,7 @@ export function standardTage(anzahl = 28) {
       // fälschlich als gerissen gilt.
       steps: data.steps || profile?.dailySteps || 0,
       meals: data.meals.length,
-      trainings: (profile?.sessions || []).filter((s) => s.weekday === weekday).length > 0 && data.meals.length > 0 ? 1 : 0,
+      trainings: (profile?.sessions || []).filter((s) => s.weekday === weekday).length > 0 && tagErfasst(data.meals) ? 1 : 0,
       bestaetigt: data.standards || {},
     });
   }
@@ -1257,7 +1259,7 @@ export function tagesErinnerungen(day = todayIso()) {
     // den Schnitt aus dem Profil.
     tag: day,
     state: {
-      mealsLogged: n.data.meals.length,
+      mealsLogged: ohneKleineZusaetze(n.data.meals).length,
       waterMl: n.totals.waterMl,
       waterTargetMl: n.targets.waterMl,
       wochenCheckinDone: store.getCheckinBoegen().some((b) => b.tag === day),
@@ -2117,7 +2119,7 @@ function foldUm(text) {
 /** Die zuletzt erfasste Mahlzeit von heute, mit ihren Nährwerten. */
 function letzteMahlzeit(day = todayIso()) {
   const data = store.getDay(day);
-  const meal = data.meals[data.meals.length - 1];
+  const meal = ohneKleineZusaetze(data.meals).at(-1);
   if (!meal) return null;
   // Die Posten und nicht der Satz, mit dem sie eingetragen wurden. Sonst
   // stand im Mittags Check-in "Ich hab gerade 250 g Magerquark gegessen: 213 kcal".
@@ -2182,7 +2184,7 @@ export function energieCheck(energie) {
   const n = dayNumbers(day);
   const morgens = n.data.checkins.find((c) => c.kind === "morning");
   const letzte = letzteMahlzeit(day);
-  const meals = n.data.meals;
+  const meals = ohneKleineZusaetze(n.data.meals);
   const letzterEintrag = meals[meals.length - 1];
 
   const befund = energieBefund({
@@ -3465,7 +3467,7 @@ export function musterTage(tage = 60) {
     d.setDate(d.getDate() - i);
     const iso = d.toISOString().slice(0, 10);
     const data = store.getDay(iso);
-    const hatEssen = data.meals.length > 0;
+    const hatEssen = tagErfasst(data.meals);
 
     let kcal = 0;
     let protein = 0;
@@ -3531,8 +3533,8 @@ export function widerspruchListe(tage = 28) {
     for (const t of termine) titel.push({ titel: t.titel, minuten: Math.round((t.bis - t.von) / 60000) });
     reihe.push({
       tag: iso,
-      kcal: data.meals.length ? Math.round(kcal) : null,
-      proteinG: data.meals.length ? Math.round(protein) : null,
+      kcal: tagErfasst(data.meals) ? Math.round(kcal) : null,
+      proteinG: tagErfasst(data.meals) ? Math.round(protein) : null,
       mahlzeiten: data.meals.length,
       trainings: Math.max((data.trainings || []).length, weitere.has(iso) ? 1 : 0),
       terminMinuten: termine.length ? Math.round(termine.reduce((s, t) => s + (t.bis - t.von), 0) / 60000) : null,
@@ -4212,7 +4214,7 @@ export function buildActions({ onChange, anhaenge = [], anbieter = provider(), e
         ? [...meals].reverse().find((m) => artVon(m) === tageszeit)
         : gesucht
           ? [...meals].reverse().find((m) => (m.entries || []).some((e) => trifftPosten(e.name, gesucht)))
-          : meals[meals.length - 1];
+          : meals.filter((m) => !m.taeglich).at(-1) ?? meals.at(-1);
       if (!treffer) {
         return gesucht
           ? (gesucht.split(/\s+/).length > 3 ? `Dazu finde ich ${tagWort(day, todayIso())} keinen passenden Eintrag.` : `Dazu finde ich ${tagWort(day, todayIso())} keinen Eintrag mit ${anzeigeName(suche)}.`)
@@ -5330,6 +5332,79 @@ export function buildActions({ onChange, anhaenge = [], anbieter = provider(), e
       return zeilen.join("\n");
     },
 
+    async taeglichVerwalten({ aktion, beschreibung = "", neu, uhrzeit, wochentage, id } = {}) {
+      const liste = taeglichListe();
+      const kcalVon = (posten) => Math.round(posten.reduce((s, e) => s + (Number(e.kcal) || 0), 0));
+      const zeile = (e) => `${taeglichName(e)}, ${kcalVon(e.entries)} kcal. ${taeglichWann(e)}${e.aktiv ? "" : ", pausiert"}`;
+      const lesen = async (text) => (await offeneNachschlagen(await parseMitRezepten(coach, text, store.getSettings())));
+      if (aktion === "anzeigen") {
+        return liste.length ? `Das trage ich für dich ein:\n${liste.map((e) => `- ${zeile(e)}`).join("\n")}`
+          : "Noch nichts. Sag zum Beispiel: trag jeden Tag 10 ml Omega-3-Öl ein.";
+      }
+      const zeit = uhrzeit === undefined ? undefined : zeitNormal(uhrzeit);
+      if (uhrzeit !== undefined && !zeit) return `${NICHT_GESPEICHERT} Die Uhrzeit ${uhrzeit} verstehe ich nicht. Nenn sie als 21:30.`;
+
+      if (aktion === "anlegen") {
+        let entries;
+        let art;
+        if (beschreibung) {
+          // "Trag das Omega-3-Öl wieder täglich ein": pausiert gibt es das schon.
+          const da = /\d/.test(beschreibung.replace(/omega[- ]?3/i, "")) ? [] : taeglichFinden(liste, beschreibung);
+          if (da.length === 1) return this.taeglichVerwalten({ aktion: "fortsetzen", beschreibung });
+          const parsed = await lesen(beschreibung);
+          if (!parsed.entries.length) return `${NICHT_GESPEICHERT} ${parsed.followUpQuestion || "Was genau und wie viel davon? Zum Beispiel 10 ml Omega-3-Öl."}`;
+          entries = parsed.entries;
+        } else {
+          // "Trag das jeden Tag ein": gemeint ist, was gerade dran war.
+          const offen = (store.getSettings().entwuerfe || []).filter((e) => e.stand === "offen" && e.entries.length).at(-1);
+          const letzte = offen ?? store.getDay(essensTag()).meals.filter((m) => !m.taeglich && m.entries?.length)
+            .sort((a, b) => (a.erfasst || 0) - (b.erfasst || 0)).at(-1);
+          if (!letzte) return `${NICHT_GESPEICHERT} Was soll ich jeden Tag eintragen? Zum Beispiel 10 ml Omega-3-Öl.`;
+          entries = letzte.entries;
+          art = letzte.art || undefined;
+          uhrzeit ??= letzte.at;
+        }
+        const name = taeglichName({ entries });
+        const gleich = liste.find((e) => taeglichName(e) === name);
+        if (gleich) {
+          taeglichSchreiben(liste.map((e) => (e.id === gleich.id ? { ...e, aktiv: true, ...(zeit ? { uhrzeit: zeit } : {}), ...(wochentage ? { wochentage } : {}) } : e)));
+          taeglichEintragen();
+          changed();
+          return `Das trage ich schon ein: ${zeile(taeglichListe().find((e) => e.id === gleich.id))}.`;
+        }
+        const e = taeglichAnlegen({ entries, uhrzeit: zeitNormal(uhrzeit) || undefined, art, wochentage });
+        if (!e) return `${NICHT_GESPEICHERT} Mehr als 20 feste Einträge gehen nicht. Lösch erst einen.`;
+        changed();
+        return `Ab jetzt trage ich das selbst ein: ${zeile(e)}. Ändern oder löschen geht unter Mahlzeiten.`;
+      }
+
+      const treffer = id ? liste.filter((e) => e.id === id) : beschreibung ? taeglichFinden(liste, beschreibung) : liste;
+      if (!liste.length) return `${NICHT_GESPEICHERT} Es gibt noch nichts, was ich automatisch eintrage.`;
+      if (treffer.length !== 1) {
+        return `${NICHT_GESPEICHERT} ${treffer.length ? "Welchen Eintrag meinst du?" : `${beschreibung} finde ich dort nicht.`} Das trage ich ein:\n${liste.map((e) => `- ${zeile(e)}`).join("\n")}`;
+      }
+      const [ziel] = treffer;
+      if (aktion === "loeschen") {
+        taeglichSchreiben(liste.filter((e) => e.id !== ziel.id));
+        changed();
+        return `${taeglichName(ziel)} trage ich nicht mehr automatisch ein. Was schon im Tag steht, bleibt.`;
+      }
+      let patch = {};
+      if (aktion === "pausieren") patch = { aktiv: false };
+      // Ab heute, sonst füllte er die Tage der Pause nach.
+      else if (aktion === "fortsetzen") patch = { aktiv: true, ...(ziel.aktiv ? {} : { seit: todayIso() }) };
+      else if (neu) {
+        const parsed = await lesen(neu);
+        if (!parsed.entries.length) return `${NICHT_GESPEICHERT} ${parsed.followUpQuestion || "Das neue Essen konnte ich nicht lesen. Nenn es mit Menge."}`;
+        patch = { entries: parsed.entries };
+      }
+      if (aktion !== "pausieren") patch = { ...patch, ...(zeit ? { uhrzeit: zeit } : {}), ...(wochentage && aktion === "aendern" ? { wochentage } : {}) };
+      taeglichSchreiben(liste.map((e) => (e.id === ziel.id ? { ...e, ...patch } : e)));
+      taeglichEintragen();
+      changed();
+      return `${aktion === "pausieren" ? "Pausiert" : aktion === "fortsetzen" ? "Läuft wieder" : "Geändert"}: ${zeile(taeglichListe().find((e) => e.id === ziel.id))}.`;
+    },
+
     async supplementsVerwalten({ aktion, name, dosis, uhrzeit, erinnern } = {}) {
       const liste = supplementsBereinigen(store.getSettings().supplements);
       const gleich = (a, b) => foldUmlauts(String(a).toLowerCase()) === foldUmlauts(String(b).toLowerCase());
@@ -6031,7 +6106,7 @@ export function recommendations() {
       aktionen: [{ text: "+ 500 ml", satz: "500 ml Wasser getrunken" }, { text: "+ 1 Liter", satz: "1 Liter Wasser getrunken" }],
     });
   }
-  if (n.data.meals.length === 0 && now.getHours() >= 14) {
+  if (!tagErfasst(n.data.meals) && now.getHours() >= 14) {
     out.push({
       titel: "Noch nichts erfasst",
       text: "Ohne Einträge kann ich nicht rechnen. Sag mir in einem Satz, was du heute hattest.",
@@ -6074,7 +6149,7 @@ export function recommendations() {
   }
 
   // Ohne heute: um acht Uhr morgens zählt der Tag sonst mit einem Kaffee mit.
-  const letzteWoche = letzteTage(7, 1).filter((d) => d.data.meals.length > 0);
+  const letzteWoche = letzteTage(7, 1).filter((d) => tagErfasst(d.data.meals));
   const schnitt = mittelwert(letzteWoche.map((d) => d.totals.kcal));
   if (letzteWoche.length >= 4) {
     const abweichung = Math.round(schnitt - n.targets.kcal);

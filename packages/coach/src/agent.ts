@@ -1,4 +1,4 @@
-import { essenszeitAus, tagVerschieben, tagZurueckAus } from "@daevo/core";
+import { essenszeitAus, taeglichAus, tagVerschieben, tagZurueckAus } from "@daevo/core";
 import { eintragArtAus, glaetten, grundAus, letztesPaar, satzteile, tatsachen, zahlAusWort, type Grund } from "./verstehen.js";
 import { erinnerungAus, planAenderungAus, kalenderAuftragAus, tagesfrageAus, tagAusText, tagLang, istNacht, ARTEN } from "@daevo/core";
 import { hatWissen, wissenAntwort, wissenQuelle, type WissenKontext } from "./wissen.js";
@@ -72,6 +72,15 @@ export interface AgentContext {
 }
 
 /** Was der Assistent in der App auslösen kann. Die App liefert die Umsetzung. */
+export interface TaeglichEingabe {
+  aktion: "anlegen" | "anzeigen" | "aendern" | "pausieren" | "fortsetzen" | "loeschen";
+  beschreibung?: string;
+  neu?: string;
+  uhrzeit?: string;
+  /** 1 Montag bis 7 Sonntag, leer heisst jeden Tag. */
+  wochentage?: number[];
+}
+
 export interface AgentActions {
   mahlzeitErfassen(beschreibung: string, wann?: { tag?: string; uhrzeit?: string }): Promise<string>;
   /** Ob in dieser Nachricht schon Essen als Karte vorliegt. Fehlt, wo ohne Rückfrage eingetragen wird. */
@@ -104,6 +113,8 @@ export interface AgentActions {
   einkaufslisteAbhaken(input: { posten: string; stand: "gekauft" | "zuhause" | "offen" }): Promise<string>;
   einkaufslisteErgaenzen(input: { posten: string[] }): Promise<string>;
   trainingsplanAbrufen(input: { inTagen?: number }): Promise<string>;
+  /** Essen, das daevo jeden Tag selbst einträgt: einmal hinterlegen, danach nie wieder erfassen. */
+  taeglichVerwalten?(input: TaeglichEingabe): Promise<string>;
   /** Zeigt oder ändert die Supplements: anzeigen, hinzufuegen, aendern, entfernen. */
   supplementsVerwalten?(input: { aktion: "anzeigen" | "hinzufuegen" | "aendern" | "entfernen"; name?: string; dosis?: string; uhrzeit?: string; erinnern?: boolean }): Promise<string>;
   /** Sucht Ursachen schlechter Nächte und liefert Änderungen und Vorschläge. */
@@ -1172,6 +1183,20 @@ async function execute(
         }
         const ok = !text.startsWith(NICHT_GESPEICHERT);
         return ok ? { text, notiz: "Training für heute bereit" } : { text, fehler: true };
+      }
+      case "taeglich_eintragen": {
+        if (!actions.taeglichVerwalten) return { text: "Das gibt es in dieser Fassung nicht.", fehler: true };
+        const erlaubt = ["anlegen", "anzeigen", "aendern", "pausieren", "fortsetzen", "loeschen"] as const;
+        const aktion = erlaubt.find((a) => a === input.aktion) ?? "anzeigen";
+        const text = await actions.taeglichVerwalten({
+          aktion,
+          beschreibung: typeof input.beschreibung === "string" ? input.beschreibung.trim() : undefined,
+          neu: typeof input.neu === "string" && input.neu.trim() ? input.neu.trim() : undefined,
+          uhrzeit: typeof input.uhrzeit === "string" && input.uhrzeit.trim() ? input.uhrzeit.trim() : undefined,
+          wochentage: Array.isArray(input.wochentage) ? input.wochentage.map(Number).filter((n) => n >= 1 && n <= 7) : undefined,
+        });
+        if (text.startsWith(NICHT_GESPEICHERT)) return { text, fehler: true };
+        return aktion === "anzeigen" ? { text } : { text, notiz: "Tägliches Essen angepasst" };
       }
       case "supplements_verwalten": {
         if (!actions.supplementsVerwalten) return { text: "Das gibt es in dieser Fassung nicht.", fehler: true };
@@ -2245,6 +2270,21 @@ export async function runOffline(
       }
       return { text: antworten.join("\n"), ausgeführt: [...new Set(ausgeführt)], source: "offline" };
     }
+  }
+
+  // "Trag jeden Tag 10 ml Omega-3-Öl ein": einmal hinterlegt, danach trägt
+  // daevo es selbst ein. Vor dem Erfassen, sonst stünde es nur heute da.
+  const taeglich = actions.taeglichVerwalten ? taeglichAus(satz) : null;
+  // "Trag jeden Montag um 19 Uhr Volleyball ein" ist ein Termin: ohne ein
+  // Lebensmittel im Satz geht er weiter.
+  const istEssen = taeglich && (taeglich.aktion !== "anlegen" || !taeglich.beschreibung || parseMealOffline(taeglich.beschreibung).entries.length > 0);
+  if (taeglich && istEssen && actions.taeglichVerwalten) {
+    const antwort = await actions.taeglichVerwalten({
+      aktion: taeglich.aktion, beschreibung: taeglich.beschreibung, uhrzeit: essenszeitAus(satz)?.uhrzeit ?? undefined,
+      wochentage: taeglich.wochentage,
+    });
+    const ok = taeglich.aktion !== "anzeigen" && !antwort.startsWith(NICHT_GESPEICHERT);
+    return { text: antwort, ausgeführt: ok ? ["Tägliches Essen angepasst"] : [], source: "offline" };
   }
 
   // "Um 1 ins Bett und um 7 aufgestanden" ist eine Schlafdauer.

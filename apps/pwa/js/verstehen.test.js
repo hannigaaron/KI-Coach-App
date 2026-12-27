@@ -429,3 +429,56 @@ test("Am Freitag erinnern ist einmal, jeden Freitag ist wöchentlich", async () 
   assert.match((await sag("Erinner mich am Freitag um 10 an Müll rausbringen")).text, /einmalig/);
   assert.doesNotMatch((await sag("Erinner mich jeden Freitag um 10 an Müll rausbringen")).text, /einmalig/);
 });
+
+/* ---------- Jeden Tag dabei ---------- */
+
+const { taeglichEintragen, taeglichListe } = await import("./taeglich.js");
+
+test("Omega-3-Öl jeden Tag: einmal gesagt, danach von selbst im Tag", async () => {
+  const r = await sag("Trag jeden Tag um 13 Uhr 10 ml Omega-3-Öl ein");
+  assert.match(r.antwort ?? r.text ?? "", /trage ich das selbst ein/);
+  assert.equal(taeglichListe().length, 1);
+  const auto = store.getDay(HEUTE).meals.filter((m) => m.taeglich);
+  assert.deepEqual(auto.map((m) => [m.at, m.art, m.entries[0].name, m.entries[0].kcal]), [["13:00", "snack", "Omega-3-Öl", 90]]);
+  // Zweimal laufen lassen trägt nicht zweimal ein, und Gelöschtes bleibt weg.
+  assert.equal(taeglichEintragen(), 0);
+  store.removeMeal(HEUTE, auto[0].id);
+  assert.equal(taeglichEintragen(), 0);
+  // Am nächsten Tag steht es von selbst da.
+  assert.equal(taeglichEintragen(new Date(2026, 9, 15, 14, 0)), 1);
+  assert.equal(store.getDay("2026-10-15").meals[0].entries[0].name, "Omega-3-Öl");
+});
+
+test("Abends nicht geöffnet: am nächsten Tag nachgeholt, aber nur wenn der Tag benutzt wurde", async () => {
+  await sag("Trag jeden Tag um 21:30 10 ml Omega-3-Öl ein");
+  assert.equal(store.getDay(HEUTE).meals.length, 0);
+  assert.equal(taeglichEintragen(new Date(2026, 9, 15, 9, 0)), 0);
+  store.addMeal(HEUTE, { id: "x", text: "", at: "12:00", source: "hand", entries: [{ name: "Reis", quantity: "200 g", kcal: 260, proteinG: 5, fatG: 1, carbsG: 56 }] });
+  assert.equal(taeglichEintragen(new Date(2026, 9, 15, 9, 0)), 1);
+  assert.deepEqual(store.getDay(HEUTE).meals.map((m) => m.at), ["12:00", "21:30"]);
+});
+
+test("Selbst gesagt und automatisch: steht nur einmal da", async () => {
+  await sag("Ich habe 10 ml Omega-3-Öl getrunken", "Trag jeden Tag um 13 Uhr 10 ml Omega-3-Öl ein");
+  assert.equal(store.getDay(HEUTE).meals.flatMap((m) => m.entries).filter((e) => e.name === "Omega-3-Öl").length, 1);
+  await sag("Trag jeden Tag um 8 Uhr 10 ml Omega-3-Öl ein", "Ich habe 10 ml Omega-3-Öl getrunken");
+  assert.equal(store.getDay(HEUTE).meals.flatMap((m) => m.entries).filter((e) => e.name === "Omega-3-Öl").length, 1);
+});
+
+test("Trag das jeden Tag ein, wieder abschalten, neu starten", async () => {
+  await sag("Ich habe 80 g Haferflocken gegessen", "Trag das jeden Tag ein");
+  assert.equal(taeglichListe()[0]?.entries[0].name, "Haferflocken");
+  assert.equal(store.getDay(HEUTE).meals.length, 1);
+  await ask("Pausier das automatische Eintragen der Haferflocken");
+  assert.equal(taeglichListe()[0].aktiv, false);
+  await ask("Trag die Haferflocken wieder jeden Tag ein");
+  assert.equal(taeglichListe()[0].aktiv, true);
+  await ask("Trag die Haferflocken nicht mehr automatisch ein");
+  assert.equal(taeglichListe().length, 0);
+  assert.equal(store.getDay(HEUTE).meals.length, 1);
+});
+
+test("Ein fester Termin ist kein tägliches Essen", async () => {
+  await sag("Trag jeden Montag um 19 Uhr Volleyball ein");
+  assert.equal(taeglichListe().length, 0);
+});

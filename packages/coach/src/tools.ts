@@ -976,6 +976,26 @@ export const AGENT_TOOLS: ToolDefinition[] = [
     },
   },
   {
+    name: "taeglich_eintragen",
+    description:
+      "Lebensmittel und Mahlzeiten, die der Nutzer regelmässig gleich zu sich nimmt, trägt daevo damit selbst ein, ohne dass er sie wieder erfasst. " +
+      "Nutze es, sobald jemand etwas jeden Tag, automatisch oder an festen Wochentagen eingetragen haben will: 'trag jeden Tag 10 ml Omega-3-Öl ein'. " +
+      "Sag nie, das gehe nicht, und biete dafür keine Erinnerung an. anlegen: beschreibung mit Menge, ohne sie gilt die zuletzt erfasste Mahlzeit. " +
+      "anzeigen: die Liste. aendern: beschreibung nennt den Eintrag, neu das neue Essen, dazu uhrzeit oder wochentage. pausieren, fortsetzen, loeschen: beschreibung nennt den Eintrag. " +
+      "Nur auf ausdrücklichen Wunsch: 'ich esse jeden Morgen Haferflocken' ist eine Angabe und kein Auftrag. Eine einzelne Mahlzeit von heute gehört zu mahlzeit_erfassen.",
+    input_schema: {
+      type: "object",
+      properties: {
+        aktion: { type: "string", enum: ["anlegen", "anzeigen", "aendern", "pausieren", "fortsetzen", "loeschen"] },
+        beschreibung: { type: "string", description: "Das Essen mit Menge, so wie gesagt: \"10 ml Omega-3-Öl\". Bei bestehenden der Name." },
+        neu: { type: "string", description: "Nur bei aendern: das neue Essen mit Menge." },
+        uhrzeit: { type: "string", description: "HH:MM. Ohne Angabe die Uhrzeit von jetzt." },
+        wochentage: { type: "array", items: { type: "number" }, description: "1 Montag bis 7 Sonntag. Leer heisst jeden Tag." },
+      },
+      required: ["aktion"],
+    },
+  },
+  {
     name: "supplements_verwalten",
     description:
       "Zeigt oder ändert die Supplements des Nutzers: was er nimmt, wie viel und um wie viel Uhr, und ob daevo daran erinnert. " +

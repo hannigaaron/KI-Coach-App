@@ -79,7 +79,7 @@ Bild in SVG nicht flüssig laufen. Gemessen: 60 Bilder pro Sekunde bei
 dreifacher Pixeldichte. Alles andere liegt im Menue. Wer das ändert,
 ändert den Kern des Produkts.
 
-Der Assistent hat vierundsechzig Werkzeuge und verändert die App wirklich. Zahlen
+Der Assistent hat fünfundsechzig Werkzeuge und verändert die App wirklich. Zahlen
 über den Nutzer kommen immer aus Werkzeugen, nie aus dem Modell. Allgemeines
 Wissen darf und soll er benutzen, dafür braucht er kein Werkzeug. Jede
 Fähigkeit hat einen Regelpfad in `packages/coach/src/agent.ts`, damit die App
@@ -197,7 +197,7 @@ für den Nutzer einsehbar und löschbar.
 
 ```bash
 npm install
-npm test           # 2034 Tests
+npm test           # 2046 Tests
 npm run serve:pwa  # Web App auf http://localhost:8080
 npm run dev        # API auf http://localhost:8787
 npm run build:pwa  # statische Ausgabe nach dist-pages
@@ -314,6 +314,7 @@ Abschnitte dort:
 - Protein nie unter 1,6 g je kg
 - Nährwerte von Markenprodukten
 - Benachrichtigungen
+- Jeden Tag dabei
 - Was nicht eingetragen ist, ist vergessen
 - Die Trainingslücke
 - Der Bericht

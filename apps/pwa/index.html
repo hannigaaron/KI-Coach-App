@@ -368,6 +368,26 @@ try {
         <div id="feelingRow" class="feelings"></div>
       </details>
 
+      <!-- Einmal hinterlegt, trägt daevo es selbst ein. -->
+      <details class="ci-jetzt" id="tgBereich">
+        <summary><span><b>Jeden Tag dabei</b><small id="tgStand">Einmal hinterlegen, daevo trägt es ein</small></span><span class="ci-plus" aria-hidden="true"></span></summary>
+        <ul class="su-alle" id="tgListe"></ul>
+        <form id="tgForm" autocomplete="off">
+          <div class="field-row tg-reihe">
+            <div class="field"><label for="tgEssen">Essen mit Menge</label><input id="tgEssen" type="text" maxlength="200" placeholder="10 ml Omega-3-Öl"></div>
+            <div class="field"><label for="tgZeit">Uhrzeit</label><input id="tgZeit" type="time" value="08:00"></div>
+          </div>
+          <div class="tg-tage" id="tgTage" role="group" aria-label="Wochentage"></div>
+          <p id="tgHinweis" class="feld-hilfe" role="status"></p>
+          <div class="su-knoepfe">
+            <button type="submit" class="primary" id="tgSpeichern">Hinzufügen</button>
+            <button type="button" class="ghost" id="tgPause" hidden>Pausieren</button>
+            <button type="button" class="ghost su-weg" id="tgLoeschen" hidden>Löschen</button>
+            <button type="button" class="ghost" id="tgAbbrechen" hidden>Abbrechen</button>
+          </div>
+        </form>
+      </details>
+
       <h2 class="abschnitt">Rest des Tages</h2>
       <p class="sub" id="restSatz"></p>
       <div id="restKarten" class="vs-liste"></div>
@@ -946,6 +966,7 @@ try {
         <div id="meAktionen" class="me-aktionen" role="group" aria-label="Aktionen für diese Mahlzeit" hidden>
           <button id="meKopieren" type="button">Für heute kopieren</button>
           <button id="meTeilen" type="button">Teilen</button>
+          <button id="meTaeglich" type="button">Jeden Tag eintragen</button>
         </div>
 
         <!-- Aufbau wie in den guten Trackern: eine Karte mit den Kalorien und

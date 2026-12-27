@@ -5785,7 +5785,7 @@ button.ghost.breit:active { background: color-mix(in srgb, var(--accent) 12%, tr
 .bib-detail-tabelle td:first-child { text-align: left; color: var(--muted); }
 
 /* Aktionen der Mahlzeit */
-.me-aktionen { display: flex; gap: var(--s-2); margin: var(--s-3) 0 0; }
+.me-aktionen { display: flex; flex-wrap: wrap; gap: var(--s-2); margin: var(--s-3) 0 0; }
 .me-aktionen button {
   flex: 1; padding: 10px 14px; border-radius: var(--r-pill); border: 1px solid var(--accent-text);
   background: transparent; box-shadow: none; color: var(--accent-text); font-size: var(--t-sm); font-weight: 700; cursor: pointer;
@@ -6368,3 +6368,16 @@ button.ew-art.an { background: var(--brand); box-shadow: none; color: #07131a; f
 .tr-dauer-wahl { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; width: 100%; }
 .tr-dauer-wahl .chip { min-height: 44px; padding: 0; }
 .tr-dauer-wahl .chip.an { background: var(--brand); color: #07131a; }
+
+/* Jeden Tag dabei: hinterlegtes Essen, das daevo selbst einträgt */
+.tg-reihe > .field:first-child { flex: 3 1 180px; }
+.tg-reihe > .field:last-child { flex: 1 1 145px; }
+.tg-tage { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; margin: var(--s-2) 0; }
+button.tg-tag {
+  min-height: 40px; padding: 0; border-radius: var(--r-pill); border: 1px solid var(--linie);
+  background: transparent; box-shadow: none; color: var(--muted); font-size: var(--t-sm); font-weight: 600; letter-spacing: 0;
+}
+button.tg-tag[aria-pressed="true"] { border-color: var(--accent-text); color: var(--accent-text); }
+.su-alle li.tg-aus > div { opacity: .55; }
+.me-aktionen button { padding-inline: 8px; white-space: nowrap; }
+#meTaeglich { flex-basis: 100%; }

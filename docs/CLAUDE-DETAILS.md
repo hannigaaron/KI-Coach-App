@@ -4716,6 +4716,33 @@ Geheimnisse annimmt. Wer die Geheimnisse zuerst setzt, wird mitten im Ablauf
 gefragt, ob ein Worker angelegt werden soll, und wer dort abbricht, hat
 weder das eine noch das andere.
 
+## Jeden Tag dabei
+
+Gewünscht: Omega-3-Öl jeden Abend, ohne es jeden Abend zu sagen. Der Coach bot
+nur eine Erinnerung an, und die ist wieder eine Aufgabe mehr.
+
+Die Regeln stehen in `packages/core/src/taeglich.ts`, das Eintragen in
+`apps/pwa/js/taeglich.js`, die Liste in `settings.taeglich`. Ein Eintrag hat
+Posten, Uhrzeit, Wochentage (leer heisst jeden Tag), an oder pausiert und `seit`.
+
+- Eingetragen wird beim Öffnen, beim Zurückkommen und jede Minute, was bis
+  dahin fällig ist. Zu läuft die Web App nicht, deshalb wird nachgeholt: bis zu
+  sieben Tage, nur an Tagen, an denen schon etwas steht, und nie vor `seit`.
+- `taeglichErledigt` im Tag merkt sich, was schon lief. Gelöscht bleibt damit
+  gelöscht.
+- Hat der Nutzer es an dem Tag schon selbst eingetragen, kommt es nicht noch
+  einmal. Sagt er es danach, greift der Riegel gegen Doppeltes ohne Zeitfenster.
+- Ein Tag, an dem nur Automatisches steht, ist nicht erfasst (`tagErfasst`).
+  Sonst stünde er mit 90 kcal in Schnitt, Verbrauchsmessung und Serie. Ab 1000
+  kcal zählt er doch, für alle, die ihren ganzen Tag hinterlegt haben.
+- Unter 150 kcal ist es ein Snack und keine Mahlzeit (`ohneKleineZusaetze`):
+  Öl um 21:30 ist weder das Abendessen noch spätes Essen vor schlechtem Schlaf.
+- Drei Wege: Mahlzeiten, Jeden Tag dabei. Der Knopf im Mahlzeit Editor. Der
+  Chat mit `taeglich_eintragen`, ohne KI über `taeglichAus`.
+- "Ich esse jeden Morgen Haferflocken" bleibt eine Angabe. "Am Dienstag" ist
+  einmal, "dienstags" und "jeden Dienstag" sind immer. Ohne Lebensmittel im
+  Satz geht er weiter an den Kalender.
+
 ## Was nicht eingetragen ist, ist vergessen
 
 Eine Regel des Nutzers für jede Empfehlung, jede Mitteilung und jede

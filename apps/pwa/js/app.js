@@ -89,6 +89,8 @@ import { rezepteAnsicht } from "./rezepte-ui.js";
 import { familienbuchStarten } from "./familienbuch.js";
 import { symbol } from "./symbole.js";
 import { NATIV_PUSH, gesundheitHolen, postfachHolen, pushAbmelden, pushAbo, pushAnmelden, pushLage, pushProbe } from "./push.js";
+import { taeglichAnlegen, taeglichEintragen, taeglichListe } from "./taeglich.js";
+import { taeglichName, taeglichWann } from "@daevo/core";
 import { essensTag, kodierungReparieren, newId, nowTime, store, todayIso } from "./storage.js";
 import { aktiverPlan, bestellteEinheit, einheitAmTag, hatWochentage, planEinheitFuer } from "./vorhaben.js";
 import { REGIONEN, KARTE_DUNKEL, regenerationSvg, muskelkarteSvg } from "./muskelkarte.js";
@@ -1002,7 +1004,7 @@ function showView(name) {
   if (name === "uebungen") { plaene.abgleichen(); uebungen?.modus(aufPlaene ? "plaene" : "uebungen"); }
   if (aufPlaene) setTimeout(blockVielleicht, 320);
   if (name === "heute") renderToday();
-  if (name === "essen") { $("fridgeInput").value = store.getFridge().join(", "); renderVerlauf(); renderRestDesTages(); }
+  if (name === "essen") { $("fridgeInput").value = store.getFridge().join(", "); renderVerlauf(); renderRestDesTages(); renderTaeglich(); }
   if (name === "checkin") renderCheckins();
   if (name === "reflexion") renderMemories();
   if (name === "einkauf") renderEinkauf();
@@ -1068,7 +1070,7 @@ function refreshAll() {
   if (!visible) return;
   const name = visible.dataset.view;
   if (name === "heute") renderToday();
-  if (name === "essen") { renderVerlauf(); renderRestDesTages(); }
+  if (name === "essen") { renderVerlauf(); renderRestDesTages(); renderTaeglich(); }
   if (name === "checkin") renderCheckins();
   if (name === "reflexion") renderMemories();
   if (name === "einkauf") renderEinkauf();
@@ -2238,6 +2240,7 @@ function renderMeals(targetId, tag = day) {
           `<div class="li-sub">${ART_WORT[artVon(meal)] ? `${ART_WORT[artVon(meal)]}, ` : ""}${meal.at} Uhr, ${protein} g Protein` +
           (meal.feeling ? `, danach ${escapeHtml(meal.feeling)}` : "") +
           (meal.source === "offline" ? ", Tabellenwert" : "") +
+          (meal.taeglich ? ", automatisch" : "") +
           (meal.source === "health" && meal.text !== `Mahlzeit aus ${meal.quelle}` ? `, aus ${escapeHtml(meal.quelle || "Apple Health")}` : "") +
           `</div></div><div class="li-side"><b>${kcal}</b> <small>kcal</small></div>` +
           `<button type="button" class="aufgabe-knopf meal-weg" data-meal-weg="${meal.id}" title="Löschen" aria-label="Mahlzeit löschen">` +
@@ -8062,6 +8065,97 @@ $("meKopieren").addEventListener("click", () => {
   mahlzeitOeffnen(id, heute);
   meRezeptHinweis("Kopie für heute angelegt. Mengen lassen sich oben ändern.");
 });
+
+$("meTaeglich").addEventListener("click", () => {
+  if (!mePosten.length) return;
+  const name = taeglichName({ entries: mePosten });
+  if (taeglichListe().some((e) => taeglichName(e) === name)) { meRezeptHinweis("Das trage ich schon jeden Tag ein."); return; }
+  const e = taeglichAnlegen({ entries: mePosten, uhrzeit: $("meZeit").value, art: meArt });
+  spueren("erfolg");
+  meRezeptHinweis(e ? `${taeglichWann(e)} trage ich das ab jetzt selbst ein. Ändern unter Mahlzeiten, Jeden Tag dabei.` : "Mehr als 20 feste Einträge gehen nicht.");
+});
+
+/* ---------- Jeden Tag dabei ---------- */
+
+const TG_TAGE = ["Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"];
+let tgBearbeiten = null;
+let tgGewaehlt = new Set([1, 2, 3, 4, 5, 6, 7]);
+
+function tgTageZeichnen() {
+  $("tgTage").innerHTML = TG_TAGE.map((t, i) => `<button type="button" class="tg-tag" data-tg-tag="${i + 1}" aria-pressed="${tgGewaehlt.has(i + 1)}">${t}</button>`).join("");
+}
+
+function tgFormular(e = null) {
+  tgBearbeiten = e?.id ?? null;
+  tgGewaehlt = new Set(e?.wochentage.length ? e.wochentage : [1, 2, 3, 4, 5, 6, 7]);
+  $("tgEssen").value = e ? taeglichName(e) : "";
+  $("tgZeit").value = e?.uhrzeit ?? "08:00";
+  $("tgSpeichern").textContent = e ? "Speichern" : "Hinzufügen";
+  $("tgPause").textContent = e?.aktiv === false ? "Fortsetzen" : "Pausieren";
+  for (const id of ["tgPause", "tgLoeschen", "tgAbbrechen"]) $(id).hidden = !e;
+  $("tgHinweis").textContent = "";
+  tgTageZeichnen();
+}
+
+function renderTaeglich() {
+  const liste = taeglichListe();
+  const an = liste.filter((e) => e.aktiv).length;
+  $("tgStand").textContent = an ? `${an} ${an === 1 ? "Eintrag läuft" : "Einträge laufen"} von selbst` : "Einmal hinterlegen, daevo trägt es ein";
+  $("tgListe").innerHTML = liste.map((e) => {
+    const kcal = Math.round(e.entries.reduce((s, p) => s + p.kcal, 0));
+    return `<li class="${e.aktiv ? "" : "tg-aus"}"><div><b>${escapeHtml(taeglichName(e))}</b><small>${taeglichWann(e)}, ${kcal} kcal${e.aktiv ? "" : ", pausiert"}</small></div>`
+      + `<button type="button" class="ghost su-mini" data-tg="${escapeHtml(e.id)}">Ändern</button></li>`;
+  }).join("");
+  if (!$("tgTage").childElementCount) tgTageZeichnen();
+}
+
+async function tgAktion(eingabe) {
+  const knopf = $("tgSpeichern");
+  knopf.disabled = true;
+  try {
+    const antwort = await buildActions({ onChange: refreshAll }).taeglichVerwalten(eingabe);
+    if (antwort.startsWith("Noch nicht gespeichert.")) { $("tgHinweis").textContent = antwort.replace("Noch nicht gespeichert.", "").trim().split("\n")[0]; return; }
+    spueren("erfolg");
+    tgFormular();
+    renderTaeglich();
+  } finally { knopf.disabled = false; }
+}
+
+$("tgTage").addEventListener("click", (ev) => {
+  const n = Number(ev.target.closest("[data-tg-tag]")?.dataset.tgTag);
+  if (!n) return;
+  if (tgGewaehlt.has(n)) tgGewaehlt.delete(n); else tgGewaehlt.add(n);
+  tgTageZeichnen();
+});
+$("tgForm").addEventListener("submit", (ev) => {
+  ev.preventDefault();
+  const text = $("tgEssen").value.trim();
+  if (!text) { $("tgHinweis").textContent = "Schreib das Essen mit Menge hinein."; return; }
+  if (!tgGewaehlt.size) { $("tgHinweis").textContent = "Wähl mindestens einen Tag."; return; }
+  const wochentage = tgGewaehlt.size === 7 ? [] : [...tgGewaehlt].sort();
+  const uhrzeit = $("tgZeit").value || undefined;
+  const alt = tgBearbeiten ? taeglichListe().find((e) => e.id === tgBearbeiten) : null;
+  tgAktion(alt ? { aktion: "aendern", id: alt.id, uhrzeit, wochentage, ...(text === taeglichName(alt) ? {} : { neu: text }) }
+    : { aktion: "anlegen", beschreibung: text, uhrzeit, wochentage });
+});
+$("tgPause").addEventListener("click", () => {
+  const e = taeglichListe().find((x) => x.id === tgBearbeiten);
+  if (e) tgAktion({ aktion: e.aktiv ? "pausieren" : "fortsetzen", id: e.id });
+});
+$("tgLoeschen").addEventListener("click", () => { if (tgBearbeiten) tgAktion({ aktion: "loeschen", id: tgBearbeiten }); });
+$("tgAbbrechen").addEventListener("click", () => tgFormular());
+$("tgListe").addEventListener("click", (ev) => {
+  const e = taeglichListe().find((x) => x.id === ev.target.closest("[data-tg]")?.dataset.tg);
+  if (!e) return;
+  tgFormular(e);
+  $("tgForm").scrollIntoView({ behavior: "smooth", block: "center" });
+});
+
+// Beim Öffnen, beim Zurückkommen und jede Minute, was bis dahin fällig ist.
+const taeglichStill = () => { if (store.getProfile() && document.visibilityState === "visible" && taeglichEintragen()) refreshAll(); };
+setTimeout(taeglichStill, 0);
+document.addEventListener("visibilitychange", taeglichStill);
+setInterval(taeglichStill, 60_000);
 
 $("meTeilen").addEventListener("click", async () => {
   if (!mePosten.length) return;

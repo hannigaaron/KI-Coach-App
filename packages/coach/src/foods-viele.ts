@@ -79,7 +79,9 @@ creme_fraiche|Crème fraîche|crème fraîche,creme fraiche,schmand,saure sahne,
 schlagsahne|Schlagsahne|schlagsahne,sahne 30,kochsahne,schlagobers,cremefine|290|2.4|30|3.3|30
 butter_pur|Butter|butter,streichbutter,margarine,halbfettmargarine,rama,becel,kerrygold|740|0.7|82|0.6|10
 kokosoel|Kokosöl|kokosöl,kokosfett,palmfett,butterschmalz,ghee,schmalz,bratfett|900|0|100|0|10
-rapsoel|Rapsöl|rapsöl,sonnenblumenöl,pflanzenöl,speiseöl,leinöl,sesamöl,kürbiskernöl|900|0|100|0|10
+rapsoel|Rapsöl|rapsöl,sonnenblumenöl,pflanzenöl,speiseöl,sesamöl,kürbiskernöl|900|0|100|0|10
+leinoel|Leinöl|leinöl|900|0|100|0|10
+omega3oel|Omega-3-Öl|omega-3-öl,omega 3 öl,omega3 öl,omega-3 öl,omega3öl,fischöl,algenöl,lebertran|900|0|100|0|10
 bratensauce|Bratensauce|bratensauce,bratensoße,jägersoße,rahmsoße,pfeffersoße,käsesoße|60|1|4|5|60
 senf|Senf|senf,dijonsenf,mittelscharfer senf,bautzner|90|5|5|6|10
 bbq_sauce|BBQ Sauce|bbq sauce,barbecue sauce,grillsauce,sweet chili,chilisauce,süßsauer|130|1|0.5|30|20
