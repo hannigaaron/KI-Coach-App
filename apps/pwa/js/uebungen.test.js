@@ -223,3 +223,11 @@ test("eine eigene Übung: Suche auf YouTube statt eines geratenen Videos", async
   assert.match(videoHtml(u), /Erklärvideos suchen/);
   assert.match(schritteHtml(u), /Rücken gerade halten/);
 });
+
+test("Alle acht Stationen von HYROX und die gewünschten Übungen stehen in der Bibliothek", () => {
+  const ids = (text) => uebungenFiltern({ text }).map((u) => u.id);
+  assert.deepEqual(ids("HYROX").sort(), ["burpee-weitsprung", "farmers-walk", "ruder-ergometer", "sandsack-ausfallschritt", "schlitten-schieben", "schlitten-ziehen", "ski-ergometer", "wall-balls"]);
+  assert.ok(ids("Step Up").length >= 5);
+  for (const [t, id] of [["Einarmiges Latziehen von oben", "latzug-einarmig"], ["Trizeps Kickback Kabel", "trizeps-kickback-kabel"], ["Battle Rope", "battle-rope"], ["Burpees", "burpees"],
+    ["Trap Bar Kreuzheben", "trap-bar-kreuzheben"], ["Bulgarian Split Squat Multipresse", "bulgarian-split-squat-multipresse"], ["Schulterpresse", "schulterdruecken-maschine"]]) assert.ok(ids(t).includes(id), `${t} findet ${id} nicht`);
+});

@@ -223,7 +223,7 @@ function uebungImEntwurf(p, log, heute) {
         rir: mitWdh ? p.reserve : null,
         fertig: false,
       };
-      if (!mitWdh) satz.menge = vorher?.menge ?? (masse.menge === "sek" ? zielWdh(p.wdh) : null);
+      if (!mitWdh) satz.menge = vorher?.menge ?? (["sek", "m"].includes(masse.menge) ? zielWdh(p.wdh) : null);
       if (!["kg", "ohne"].includes(masse.last)) satz.last = vorher?.last ?? null;
       return satz;
     }),

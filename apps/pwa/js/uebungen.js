@@ -38,6 +38,9 @@ export const GERAETE = {
   smith_machine: "Multipresse",
   equipment: "Ab Wheel",
   sled: "Schlitten",
+  sandbag: "Sandsack",
+  rope: "Battle Rope",
+  cardio: "Ausdauergerät",
 };
 
 export const NIVEAUS = { beginner: "Einsteiger", intermediate: "Fortgeschritten", advanced: "Erfahren" };

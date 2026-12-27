@@ -52,10 +52,13 @@ const CARDIO = /\b(fahrrad|rad|radfahren|ergometer|laufband|laufen|joggen|ruderg
  */
 export function standardMasse(info, ziel, name) {
   const n = foldUmlauts(String(name ?? info?.name ?? "").toLowerCase());
-  if (CARDIO.test(n)) return { last: "stufe", menge: "min" };
+  const strecke = String(ziel?.wdh ?? info?.repRange ?? "");
+  // Schlitten, Farmers Walk oder 1000 Meter rudern: gezählt wird die Strecke.
+  if (/\d\s*m$/.test(strecke)) return { last: ["bodyweight", "cardio"].includes(info?.equipment) ? "ohne" : "kg", menge: "m" };
+  if (info?.equipment === "cardio" || CARDIO.test(n)) return { last: "stufe", menge: "min" };
   const bereich = String(ziel?.wdh ?? info?.repRange ?? "");
   if (info?.mechanics === "isometric" || /\d\s*(s|sek|sekunden)\s*$/i.test(bereich)) {
-    return { last: info?.equipment === "bodyweight" ? "ohne" : "kg", menge: "sek" };
+    return { last: ["bodyweight", "rope"].includes(info?.equipment) ? "ohne" : "kg", menge: "sek" };
   }
   return { ...STANDARD_MASSE };
 }

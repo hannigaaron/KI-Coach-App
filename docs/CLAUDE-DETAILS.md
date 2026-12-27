@@ -203,6 +203,21 @@ Strichfiguren, keine Clip Art, keine Karten mit Rahmen um Text.
   was er hat.
 - `pattern` ist das Bewegungsmuster. Der Trainingsplan wählt darüber die Übung je
   Platz.
+- `nurWahl: true` heisst: der Plan setzt die Übung nie von selbst ein. Suche,
+  Tausch, freies Training und Chat kennen sie. Das gilt für Ausdauergeräte,
+  Burpees, Battle Rope, Muscle-up und Ähnliches: wer danach sucht, soll sie
+  finden, aber niemand soll sie ungefragt im Oberkörpertag stehen haben. Im Chat
+  gewinnt eine solche Übung nur, wenn jedes Wort ihres Namens passt.
+- Geräte `cardio` (Ausdauergerät), `sandbag` und `rope`. Schlitten, Ergometer und
+  Farmer's Walk zählen Meter oder Zeit, siehe `masse.js`.
+- Alle acht HYROX Stationen sind da und tragen "HYROX" als `alias`: SkiErg,
+  Schlitten schieben, Schlitten ziehen, Burpee Weitsprung, Rudern, Farmer's Walk,
+  Sandsack Ausfallschritte, Wall Balls.
+- Ablauf für neue Fotos: erst ein echtes Video der Übung ansehen, dann den
+  Auftrag schreiben, ein Versuch je Bild, danach vergrössert prüfen: Hände am
+  Griff, Griff bis zum Drehpunkt, Kabel und Ketten, Gelenke, Zahl der Personen.
+  Auffälliges dem Nutzer nennen, neu erzeugt wird nur auf sein Wort. `ohneFoto:
+  true` steht nur, solange kein Foto da ist.
 - Multipresse ist ein eigenes Gerät, `smith_machine`, mit Bankdrücken,
   Schrägbankdrücken, Schulterdrücken sitzend, Kniebeuge, Bulgarian Split
   Squat, Ausfallschritt und Hip Thrust. Für den Plan gilt sie als geführt wie

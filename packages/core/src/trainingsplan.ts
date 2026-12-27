@@ -59,6 +59,8 @@ export interface PlanUebung {
   level: PlanNiveau;
   mechanics: "compound" | "isolation" | "isometric";
   repRange: string;
+  /** Der Plan setzt sie nie von selbst ein, wählen und tauschen lässt sie sich. */
+  nurWahl?: boolean;
 }
 
 export interface PlanWunsch {
@@ -119,14 +121,17 @@ export const BESCHWERDE_NAME: Record<Beschwerde, string> = {
  * das Rudern mit Brustauflage bei Beschwerden im unteren Rücken.
  */
 const BELASTET: Record<Beschwerde, (e: PlanUebung) => boolean> = {
-  knie: (e) => e.pattern === "knee_dominant" || e.pattern === "unilateral_legs" || e.pattern === "plyometric",
+  knie: (e) => e.pattern === "knee_dominant" || e.pattern === "unilateral_legs" || e.pattern === "plyometric"
+    || ["thruster", "seilspringen", "hampelmann", "laufband", "stairmaster"].includes(e.id),
   unterer_ruecken: (e) =>
     (e.pattern === "hip_dominant" && ["barbell", "trap_bar", "kettlebell"].includes(e.equipment))
-    || ["kniebeuge-langhantel", "frontkniebeuge", "kniebeuge-multipresse", "rudern-langhantel", "t-bar-rudern", "good-morning"].includes(e.id),
+    || ["kniebeuge-langhantel", "frontkniebeuge", "kniebeuge-multipresse", "rudern-langhantel", "t-bar-rudern", "good-morning",
+      "thruster", "hang-clean", "kettlebell-snatch", "kettlebell-clean-press", "schlitten-ziehen", "sandsack-ausfallschritt", "battle-rope-slams"].includes(e.id),
   schulter: (e) =>
     e.pattern === "vertical_push"
     || ["dips", "dip-maschine", "bankdruecken", "schraegbankdruecken", "bankdruecken-multipresse", "schraegbankdruecken-multipresse",
-      "fliegende-kurzhantel", "butterfly-schraegbank-kurzhantel", "klimmzug-breit", "seitheben"].includes(e.id),
+      "fliegende-kurzhantel", "butterfly-schraegbank-kurzhantel", "klimmzug-breit", "seitheben",
+      "seitheben-maschine", "aufrechtes-rudern", "negativ-bankdruecken", "muscle-up", "turkish-get-up", "kettlebell-snatch", "ski-ergometer", "battle-rope", "battle-rope-slams"].includes(e.id),
   ellbogen: (e) =>
     e.pattern === "elbow_flexion" || e.pattern === "elbow_extension" || ["dips", "dip-maschine", "enges-bankdruecken"].includes(e.id),
   handgelenk: (e) =>
@@ -142,7 +147,7 @@ const BELASTET: Record<Beschwerde, (e: PlanUebung) => boolean> = {
 
 /** Was zu Hause ohne Studio fehlt: eine Stange, eine Bank zum Einhängen, Maschinen. */
 const BRAUCHT_STANGE = new Set([
-  "klimmzug", "klimmzug-untergriff", "klimmzug-breit", "klimmzug-eng", "dips", "haengendes-beinheben", "hanging-hold",
+  "klimmzug", "klimmzug-untergriff", "klimmzug-breit", "klimmzug-eng", "dips", "haengendes-beinheben", "hanging-hold", "muscle-up",
 ]);
 
 /** Ob eine Übung am Trainingsort geht. */
@@ -523,6 +528,12 @@ function dosis(e: PlanUebung, platz: Platz, w: PlanWunsch): Dosis {
   let d: Dosis;
   if (e.mechanics === "isometric") {
     d = { saetze: 2, wdh: e.repRange, pauseSek: 45, reserve: 2 };
+  } else if (/\d\s*min$/i.test(e.repRange)) {
+    // Ausdauer am Stück. Strecken und Sekunden darunter sind Intervalle: für
+    // beides gibt es keine 6 bis 10 Wiederholungen.
+    d = { saetze: 1, wdh: e.repRange, pauseSek: 60, reserve: 3 };
+  } else if (/\d\s*(m|s)$/.test(e.repRange)) {
+    d = { saetze: 3, wdh: e.repRange, pauseSek: 90, reserve: 2 };
   } else if (w.ziel === "kraft") {
     d = iso
       ? { saetze: 2, wdh: "8-12", pauseSek: 90, reserve: 1 }
@@ -828,7 +839,7 @@ function einheitBauen(vorlage: Tagesvorlage, { wunsch, erlaubt, imPlan, kurz, ei
  */
 export function uebungsplanBauen(wunsch: PlanWunsch, uebungen: PlanUebung[]): Uebungsplan {
   const variante = wunsch.variante ?? 0;
-  const erlaubt = uebungen.filter((e) => RANG[e.level] <= RANG[wunsch.niveau] && uebungErlaubt(e, wunsch));
+  const erlaubt = uebungen.filter((e) => !e.nurWahl && RANG[e.level] <= RANG[wunsch.niveau] && uebungErlaubt(e, wunsch));
   const imPlan = new Map<string, number>();
   const einheiten: PlanEinheit[] = [];
 
@@ -1108,7 +1119,7 @@ export function einzeltrainingBauen(w: EinzelWunsch, uebungen: PlanUebung[]): Pl
     tage: 1, minuten: w.minuten, niveau: w.niveau, ziel: w.ziel, ort: w.ort, beschwerden: w.beschwerden,
     meiden: w.meiden, fokus, variante: w.variante ?? 0,
   };
-  const erlaubt = uebungen.filter((e) => RANG[e.level] <= RANG[w.niveau] && uebungErlaubt(e, wunsch));
+  const erlaubt = uebungen.filter((e) => !e.nurWahl && RANG[e.level] <= RANG[w.niveau] && uebungErlaubt(e, wunsch));
   const vorlage: Tagesvorlage = { titel: EINZEL_TITEL, fokus: gruppen.map((g) => FOKUS_NAME[g]).join(", "), plaetze, extra, geschuetzt };
   const einheit = einheitBauen(vorlage, {
     wunsch, erlaubt, imPlan: new Map((w.zuletzt ?? []).map((id) => [id, 1])), kurz: false, einsteiger: w.niveau === "beginner", variante: w.variante ?? 0,
