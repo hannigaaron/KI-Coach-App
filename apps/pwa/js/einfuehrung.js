@@ -141,9 +141,10 @@ export function einfuehrungStarten({ zeigeAnsicht, schritte = EINFUEHRUNG_SCHRIT
         if (zu) return;
         const r = el.getBoundingClientRect();
         if (r.width < 4 || r.height < 4) { ausgelassen++; continue; }
-        setzen(el, s);
         textBox.querySelector("p").textContent = s.text;
         textBox.querySelector(".ef-zaehler").textContent = `${index + 1 - ausgelassen} von ${schritte.length - ausgelassen}`;
+        // Erst der Text, dann der Platz: seine Höhe entscheidet, ob die Karte ins Bild passt.
+        setzen(el, s);
         ebene.classList.add("an");
         return;
       }
