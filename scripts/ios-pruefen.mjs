@@ -68,7 +68,9 @@ const BRAUCHT = [
 for (const [muster, key] of BRAUCHT) if (muster.test(alleSwift)) pruefe(plist.includes(`<key>${key}</key>`), `Info.plist ohne ${key}`);
 const bg = /static let kennung = "([^"]+)"/.exec(lies(join(APP, "KalenderPlugin.swift")))?.[1];
 pruefe(!bg || plist.includes(`<string>${bg}</string>`), `Hintergrundaufgabe ${bg} steht nicht in BGTaskSchedulerPermittedIdentifiers`);
-pruefe(/ITSAppUsesNonEncryptionExports<\/key>\s*<false\/>/.test(plist), "ITSAppUsesNonEncryptionExports fehlt oder ist nicht false");
+pruefe(/ITSAppUsesNonExemptEncryption<\/key>\s*<false\/>/.test(plist), "ITSAppUsesNonExemptEncryption fehlt oder ist nicht false");
+// Ohne diesen Text beendet iOS die App, sobald jemand im Teilen Blatt "Bild sichern" tippt.
+pruefe(/NSPhotoLibraryAddUsageDescription<\/key>\s*<string>[^<]+/.test(plist), "NSPhotoLibraryAddUsageDescription fehlt");
 
 // 6. Entitlements passen zu dem, was der Code anfasst.
 const ent = lies(join(APP, "App.entitlements"));

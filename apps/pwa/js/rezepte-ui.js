@@ -52,7 +52,7 @@ export function rezepteAnsicht({ wurzel, toast, beiEintrag, planFrei = () => tru
     // Was Pro braucht, trägt das schon am Reiter. Wer erst nach dem Tippen
     // erfährt, dass es gesperrt ist, fühlt sich hereingelegt.
     const reiter = wurzel.querySelector('[data-rz-modus="woche"]');
-    if (reiter) reiter.innerHTML = planFrei() ? "Wochenplan" : 'Wochenplan <span class="pro-chip">Pro</span>';
+    if (reiter) reiter.innerHTML = planFrei() ? "Wochenplan" : 'Wochenplan <span class="pro-chip">Abo</span>';
     return woche ? wocheZeichnen() : einzelnZeichnen();
   }
 
@@ -75,10 +75,10 @@ export function rezepteAnsicht({ wurzel, toast, beiEintrag, planFrei = () => tru
     if (gesperrt) {
       el("rzWoche").insertAdjacentHTML("beforeend", `<div class="pro-schleier">
         <div class="pro-schloss">${symbol("schloss", { groesse: 22 })}</div>
-        <span class="pro-chip">Pro</span>
+        <span class="pro-chip">Abo</span>
         <h2>Dein Essensplan für die Woche</h2>
         <p>Woche oder Monat, gerechnet auf deine Kalorien und Makros, für dich oder die ganze Familie. Mit Einkaufsliste, stressigen Tagen und PDF für den Kühlschrank.</p>
-        <button type="button" class="primary breit" data-ep-pro>Mit Pro freischalten</button>
+        <button type="button" class="primary breit" data-ep-pro>Mit Abo freischalten</button>
       </div>`);
     }
     wurzel.querySelector(".ep-aktionen").hidden = gesperrt;

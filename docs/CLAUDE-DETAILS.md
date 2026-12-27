@@ -1021,6 +1021,14 @@ Er trägt die Positionen und nicht nur die Eingaben: ändert sich die Datenbank,
 bleibt der Plan, den jemand gespeichert hat, wie er war. Übungen, die es später
 nicht mehr gibt, fallen beim Laden heraus.
 
+- Ausserhalb des Studios füllt der Plan dünne Einheiten auf, `HEIM_PARTNER` in
+  `trainingsplan.ts`. "Ohne Geräte" hatte vorher keine Kniebeuge und an manchen
+  Tagen zwei Übungen. Welche `nurWahl` Übungen dort von selbst stehen dürfen,
+  sagt `HEIM_ERLAUBT`. "Zuhause, Kurzhanteln" setzt keine Schrägbank, kein Rack
+  und keine Klimmzugstange voraus, getauscht werden kann trotzdem dorthin.
+- Ein Name wird auch in Mehrzahl und anderer Reihenfolge erkannt: "Air Squats",
+  "einarmiger Latzug".
+
 ## Vier Seiten nach den Entwürfen
 
 Der Nutzer hat im November 2026 fünf Entwürfe gesehen und vier davon
@@ -2474,7 +2482,7 @@ Auf dem Gerät und gegen einen echten Worker ungeprüft.
 `docs/TESTFLIGHT.md` führt von den Konten bis zum ersten Tester. Im Code
 stehen dafür `apps/ios/ios/App/App/PrivacyInfo.xcprivacy` (UserDefaults der
 App Group, keine Verfolgung, dieselben Datentypen wie im Datenschutz Label)
-und `ITSAppUsesNonEncryptionExports` im `Info.plist`. Das Manifest ist im
+und `ITSAppUsesNonExemptEncryption` im `Info.plist`. Das Manifest ist im
 Xcode Projekt als Ressource eingetragen. Ohne es lehnt App Store Connect den
 Upload ab. Wer eine API nutzt, für die Apple einen Grund verlangt
 (Dateizeitstempel, Speicherplatz, Systemstart), ergänzt sie dort.
@@ -5535,6 +5543,13 @@ eine Sicherung aus einer älteren Fassung eingespielt wird.
 Speicher. Laufen beide auseinander, fehlten sonst Tage in der Sicherung, ohne
 dass es jemand merkt.
 
+In der iPhone App geht die Sicherung über das Teilen Blatt, `sicherungAbgeben`
+in `app.js`. Ein Link mit `download` tut in der Web Ansicht von Capacitor
+nichts. Ist der Speicher voll, meldet `write` in `storage.js` das Ereignis
+`daevo:speicher-voll`, und die App sagt es einmal. Lässt sich die Kopie auf dem
+iPhone nicht lesen und ist hier auch nichts, wird nicht gespiegelt: das
+überschriebe die einzige Fassung.
+
 ## Das Menü
 
 Ganz oben der Assistent, darunter vier Kacheln mit Symbol, unten das Profil.
@@ -5881,6 +5896,17 @@ die der Betreiber gesetzt hat, werden aber in der App nicht mehr angeboten.
 `funktionFrei` behandelt `voll` wie Pro. Produktkennungen `de.daevo.voll.monat`
 und `.jahr`, `stufeAusProdukt` liest das Wort voll. Einrichtung in
 `docs/APPLE-ABO.md`.
+
+Ein Abo aus dem App Store zieht auf das anfragende Konto um, wenn das alte
+gelöscht ist oder keine Anmeldung hat, `appleAnwenden` in `abo-kauf.ts`. Vorher
+blieb nach einer Neuinstallation jeder Kauf ohne Anmeldung für immer gesperrt.
+Eine verspätete Meldung über einen alten Zeitraum schaltet das laufende Abo
+nicht ab, `appstore.ende.*`. Lehnt Anthropic den Schlüssel des Betreibers ab
+oder fehlt Guthaben, kommt beim Kunden 503 an und kein Satz über Schlüssel.
+
+Das Abo Fenster zeigt Rechtstexte, Wiederherstellen und die automatische
+Verlängerung immer, nicht nur in der Sperre. In der iPhone App stehen dort die
+Preise aus dem App Store, die festen gelten nur, solange er nicht antwortet.
 
 ## Was Pro ist, steht gesperrt in der App
 

@@ -78,6 +78,10 @@ public class GesundheitPlugin: CAPPlugin, CAPBridgedPlugin {
             if let fehler = fehler {
                 call.reject("Health hat die Anfrage abgelehnt: \(fehler.localizedDescription)")
             } else {
+                DispatchQueue.main.async {
+                    TrainingWache.shared.starten()
+                    SchlafWache.shared.starten()
+                }
                 call.resolve(["gefragt": ok])
             }
         }

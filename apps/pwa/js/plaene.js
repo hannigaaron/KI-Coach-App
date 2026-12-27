@@ -863,9 +863,9 @@ export function plaeneStarten({
     const aktiv = kurzAktiv();
     const plan = aktiv ? kurzplan : gespeichert;
     $("plUpdate").innerHTML = !gespeichert || aktiv ? ""
-      : anpassungGesperrt ? `<div class="pl-update pro-sperre-karte"><b>Eine Übung steckt fest <span class="pro-chip">Pro</span></b>`
-        + `<p>Mindestens eine Übung kam acht Wochen lang nicht voran. Mit Pro tauscht daevo sie gegen eine für dieselbe Bewegung, Sätze und Pausen bleiben. Wie es je Übung läuft, siehst du unter Fortschritt, wenn du auf die Übung tippst.</p>`
-        + `<div class="pl-update-knoepfe"><button type="button" class="pl-mini" data-pro-anpassung>Pro ansehen</button></div></div>`
+      : anpassungGesperrt ? `<div class="pl-update pro-sperre-karte"><b>Eine Übung steckt fest <span class="pro-chip">Abo</span></b>`
+        + `<p>Mindestens eine Übung kam acht Wochen lang nicht voran. Mit Abo tauscht daevo sie gegen eine für dieselbe Bewegung, Sätze und Pausen bleiben. Wie es je Übung läuft, siehst du unter Fortschritt, wenn du auf die Übung tippst.</p>`
+        + `<div class="pl-update-knoepfe"><button type="button" class="pl-mini" data-pro-anpassung>Abo ansehen</button></div></div>`
       : aktualisierungHtml(gespeichert, heute());
     if (!plan) {
       $("plWoche").innerHTML = "";

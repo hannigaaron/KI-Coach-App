@@ -759,7 +759,7 @@ test("bei leerem Kontingent antwortet der Regelweg weiter, wo er den Satz verste
   assert.equal(liste.fehlerArt, "kontingent");
   assert.ok(!liste.text.startsWith("Für die KI"), "die Antwort des Regelwegs steht vorn");
   const unsinn = await agent.respond({ nachricht: "asdfgh", verlauf: LEER, kontext: KONTEXT, aktionen: stubActions([]) });
-  assert.match(unsinn.text, /Plus oder Pro/);
+  assert.match(unsinn.text, /Kontingent für die KI ist aufgebraucht/);
   assert.ok(!/verstehe ich nur einfache/.test(unsinn.text), "keine Hilfe neben der Meldung");
 });
 

@@ -70,6 +70,17 @@ test("der Schlüssel geht an Anthropic und nicht an den Browser", async () => {
   assert.equal(antwort.status, 200);
 });
 
+test("ein abgelehnter Schlüssel oder leeres Guthaben kommt beim Kunden als Störung an", async () => {
+  for (const [status, text] of [[401, "invalid x-api-key"], [403, "forbidden"], [400, "Your credit balance is too low"]] as const) {
+    const antwort = await chatWeiterreichen(anfrage(), umgebung(), async () => new Response(JSON.stringify({ error: { message: text } }), { status }));
+    assert.equal(antwort.status, 503, text);
+    assert.doesNotMatch(await antwort.text(), /key|credit|Schlüssel/i);
+  }
+  // Ein anderer 400 bleibt, wie er ist: daran ist die Anfrage schuld.
+  const falsch = await chatWeiterreichen(anfrage(), umgebung(), async () => new Response("{}", { status: 400 }));
+  assert.equal(falsch.status, 400);
+});
+
 test("der Körper geht unverändert durch", async () => {
   const env = umgebung();
   let koerper = "";

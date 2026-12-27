@@ -26,7 +26,14 @@ final class SchlafWache {
               let typ = HKObjectType.categoryType(forIdentifier: .sleepAnalysis) else { return }
         laeuft = true
         let abfrage = HKObserverQuery(sampleType: typ, predicate: nil) { [weak self] _, fertig, fehler in
-            guard fehler == nil, let self else { fertig(); return }
+            guard let self else { fertig(); return }
+            // Vor der Erlaubnis für Apple Health scheitert die Abfrage. Dann darf
+            // `starten` noch einmal, sonst meldete sich die App erst nach einem Neustart.
+            guard fehler == nil else {
+                DispatchQueue.main.async { self.laeuft = false }
+                fertig()
+                return
+            }
             self.pruefen(typ, fertig)
         }
         store.execute(abfrage)

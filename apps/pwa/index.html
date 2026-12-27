@@ -648,7 +648,7 @@ try {
       </div>
       <button id="aboSchliessen" class="abo-x" aria-label="Schließen"><span class="kreuz"></span></button>
       <div class="abo-inhalt">
-        <span id="aboMarke" class="abo-marke-gross">daevo</span>
+        <span id="aboMarke" class="abo-marke-gross">Vollversion</span>
         <h2 id="aboTitel">Deinen Coach freischalten</h2>
         <p id="aboText" class="abo-text"></p>
         <ul id="aboHaken" class="abo-haken"></ul>
@@ -657,10 +657,10 @@ try {
         <button id="aboKaufen" class="abo-knopf">Abo holen</button>
         <p id="aboHinweis" class="abo-klein"></p>
         <button id="aboSpaeter" class="abo-spaeter">Später</button>
-        <!-- Nur bei gesperrter App. Was jemand ohne Abo trotzdem erreichen
-             muss: das Abo zurückholen, die eigenen Daten mitnehmen, das Konto
-             löschen (Apple verlangt das in der App) und die Rechtstexte. -->
-        <div id="aboSperrLinks" class="abo-sperrlinks" hidden>
+        <!-- Wiederherstellen und Rechtstexte stehen immer da, Apple verlangt
+             beides am Abo Fenster. Sichern und Löschen nur bei gesperrter
+             App, sonst liegen sie im Profil. -->
+        <div class="abo-sperrlinks">
           <button id="aboWiederherstellen" type="button">Kauf wiederherstellen</button>
           <button id="aboDatenSichern" type="button">Meine Daten sichern</button>
           <button id="aboKontoLoeschen" type="button">Konto löschen</button>

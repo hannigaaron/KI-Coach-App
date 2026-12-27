@@ -189,6 +189,15 @@ export async function chatWeiterreichen(
     body: koerper,
   });
 
+  // Ein abgelehnter Schlüssel oder leeres Guthaben ist Sache des Betreibers.
+  // Durchgereicht stand beim Kunden "Dein API Schlüssel wird abgelehnt", für
+  // einen Schlüssel, den er nicht hat. 503 liest die App als überlastet.
+  if (antwort.status === 401 || antwort.status === 403
+    || (antwort.status === 400 && /credit balance|billing/i.test(await antwort.clone().text()))) {
+    console.error(`Anthropic lehnt ab: Status ${antwort.status}. Schlüssel und Guthaben prüfen.`);
+    return fehlerAntwort(503, "Die KI ist gerade nicht erreichbar. Probier es in ein paar Minuten nochmal.");
+  }
+
   const typ = antwort.headers.get("content-type") || "application/json";
   if (!gefunden || !antwort.ok || !antwort.body) {
     return new Response(antwort.body, { status: antwort.status, headers: { "content-type": typ } });

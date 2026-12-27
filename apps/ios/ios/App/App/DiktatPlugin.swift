@@ -212,6 +212,8 @@ final class AltMotor: DiktatMotor {
         try diktatAudioSitzung()
         let eingang = engine.inputNode
         let format = eingang.outputFormat(forBus: 0)
+        // Ist das Mikrofon belegt, etwa im Telefonat, meldet iOS 0 Hz, und `installTap` bricht die App ab.
+        guard format.sampleRate > 0, format.channelCount > 0 else { throw DiktatFehler.nichtVerfuegbar }
         eingang.installTap(onBus: 0, bufferSize: 1024, format: format) { [weak self] puffer, _ in
             self?.anfrage?.append(puffer)
             self?.zustand.pegelMessen(puffer)
@@ -316,6 +318,8 @@ final class NeuMotor: DiktatMotor {
         try diktatAudioSitzung()
         let eingang = engine.inputNode
         let format = eingang.outputFormat(forBus: 0)
+        // Ist das Mikrofon belegt, etwa im Telefonat, meldet iOS 0 Hz, und `installTap` bricht die App ab.
+        guard format.sampleRate > 0, format.channelCount > 0 else { throw DiktatFehler.nichtVerfuegbar }
         if let ziel = zielFormat, ziel != format { wandler = AVAudioConverter(from: format, to: ziel) }
         eingang.installTap(onBus: 0, bufferSize: 4096, format: format) { [weak self] puffer, _ in
             self?.einspeisen(puffer)

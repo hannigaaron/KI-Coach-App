@@ -27,8 +27,9 @@ public class ScannerPlugin: CAPPlugin, CAPBridgedPlugin {
             DispatchQueue.main.async {
                 guard let vorn = self.bridge?.viewController else { call.reject("keineAnsicht"); return }
                 let scanner = ScannerAnsicht()
-                scanner.fertig = { code in
-                    scanner.dismiss(animated: true) {
+                // Schwach gehalten, sonst blieb nach jedem Scan die Kamera im Speicher.
+                scanner.fertig = { [weak scanner] code in
+                    scanner?.dismiss(animated: true) {
                         if let code { call.resolve(["code": code]) } else { call.reject("abgebrochen") }
                     }
                 }

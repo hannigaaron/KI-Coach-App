@@ -64,7 +64,7 @@ export function fehlerErklaerung(fehler: unknown): Fehlerdeutung {
       art: "kontingent",
       nochmal: false,
       text:
-        "Für die KI brauchst du jetzt Plus oder Pro, die Testphase oder das Kontingent ist aufgebraucht. "
+        "Deine Testphase oder dein Kontingent für die KI ist aufgebraucht. Ohne Abo geht es mit einem Abo weiter, mit Abo ab dem 1. des nächsten Monats. "
         + "Alles ohne KI funktioniert weiter: Essen eintragen, Pläne, Erinnerungen. Den Stand siehst du im Profil unter Konto.",
     };
   }

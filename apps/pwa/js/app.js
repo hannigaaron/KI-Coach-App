@@ -96,7 +96,7 @@ import { katerFrageDran, katerTage, katerUmschalten, regenAngaben, regenTraining
 import { healthEinfangen, healthkitAbgleichen } from "./healthkit.js";
 import { wasserAusAktion } from "./schnellaktion.js";
 import { antwortAufFrage, antwortSatz, trainingErkannt } from "./training-erkannt.js";
-import { abosAbgleichen, kaufenNativ, startAnlass, TESTTAGE } from "./kauf.js";
+import { abosAbgleichen, kaufenNativ, produktId, startAnlass, TESTTAGE } from "./kauf.js";
 import { anmeldeWege, anmeldenApple, anmeldenGoogleNativ, anmeldungSenden, anmeldungText } from "./anmeldung.js";
 import { aboEntfernen, aboHinzufuegen, APPLE_QUELLE, appleKalenderTrennen, appleKalenderVerbinden, kalenderAbgleichen, kalenderAbos } from "./kalender-sync.js";
 import { MITTEILUNG_ZIEL, erledigtHeute, mitteilungenPlanen } from "./mitteilungen.js";
@@ -618,9 +618,9 @@ async function send(text, { vonUhr = false } = {}) {
     }
     if (reply.fehlerArt === "kontingent") {
       // Ein Kontingent von null heisst: gesperrt. Der Server sagt es.
-      sperrePruefen().catch(() => {});
-      const anlass = aboAnlassLeer(store.getSettings().aboHinweise, Date.now(), reply.modus);
-      if (anlass) setTimeout(() => aboOeffnen(anlass), 700);
+      const stand = await sperrePruefen().catch(() => null);
+      const anlass = aboAnlassLeer(store.getSettings().aboHinweise, Date.now(), reply.modus, stand?.stufe);
+      if (anlass && !gesperrtJetzt) setTimeout(() => aboOeffnen(anlass), 700);
     }
     // Eine Frage von der Uhr liest die Uhr selbst vor. Sprächen beide, hörte
     // man dieselbe Antwort zweimal und versetzt.
@@ -9045,7 +9045,8 @@ function aboTaktZeigen() {
     b.setAttribute("role", "radio");
     b.setAttribute("aria-checked", String(takt === aboTakt));
     b.textContent = takt === "jahr" ? "Jährlich" : "Monatlich";
-    if (takt === "jahr") {
+    // Die Ersparnis gehört zu den festen Preisen, siehe aboPreisJetzt.
+    if (takt === "jahr" && ABO_STUFEN.every((s) => ABO_TAKTE.every((t) => aboPreisJetzt(s, t).preis === aboPreis(s, t).preis))) {
       const marke = document.createElement("span");
       marke.className = "abo-takt-marke";
       marke.textContent = `${ersparnis} % sparen`;
@@ -9056,12 +9057,39 @@ function aboTaktZeigen() {
   }
 }
 
+/** Preise aus dem App Store, je Produktkennung. Leer, solange er nicht geantwortet hat. */
+let aboStorePreise = {};
+
+/**
+ * Holt die Preise, die Apple wirklich abbucht. In einem anderen Land oder
+ * nach einer Preisänderung stünde sonst auf dem Knopf ein anderer Betrag als
+ * im Kaufblatt von Apple.
+ */
+async function aboPreiseHolen() {
+  if (!istNativ() || Object.keys(aboStorePreise).length) return;
+  const ids = ABO_STUFEN.flatMap((s) => ABO_TAKTE.map((t) => produktId(s.id, t)));
+  const { produkte = [] } = await nativAufruf("Abo", "produkte", { ids }).catch(() => ({}));
+  if (!produkte.length) return;
+  aboStorePreise = Object.fromEntries(produkte.map((p) => [p.id, p.preis]));
+  aboStufenZeigen();
+}
+
+/** Der Preis zum Anzeigen: der aus dem App Store, sonst der feste. */
+function aboPreisJetzt(s, takt) {
+  const fest = aboPreis(s, takt);
+  const apple = aboStorePreise[produktId(s.id, takt)];
+  // Der Monatswert gehört zum festen Preis. Bei einem anderen Betrag oder
+  // einer anderen Währung wäre er falsch.
+  if (!apple || apple.replace(/\s/g, "") === fest.preis.replace(/\s/g, "")) return fest;
+  return { ...fest, preis: apple, zusatz: "" };
+}
+
 function aboStufenZeigen() {
   aboTaktZeigen();
   const box = $("aboStufen");
   box.innerHTML = "";
   for (const s of ABO_STUFEN) {
-    const p = aboPreis(s, aboTakt);
+    const p = aboPreisJetzt(s, aboTakt);
     const b = document.createElement("button");
     b.type = "button";
     b.className = "abo-stufe";
@@ -9106,16 +9134,16 @@ function aboStufenZeigen() {
     li.append(d);
     haken.append(li);
   }
-  const p = aboPreis(s, aboTakt);
+  const p = aboPreisJetzt(s, aboTakt);
   const link = aboLink(aboWahl, store.getSettings().kontoId, KONFIG, istNativ(), aboTakt);
   $("aboKaufen").textContent = aboAnlassJetzt?.testphase ? `${aboAnlassJetzt.knopf}, danach ${p.preis} ${p.zeitraum}` : `${s.name} holen, ${p.preis} ${p.zeitraum}`;
   $("aboKaufen").hidden = !link && !(istNativ() && KONFIG.chatUrl);
   $("aboHinweis").textContent = aboAnlassJetzt?.testphase
-    ? `Die ersten ${TESTTAGE} Tage kosten nichts. Ab Tag ${TESTTAGE + 1} ${p.preis} ${p.zeitraum}, bis Tag ${TESTTAGE} kostenlos kündbar${istNativ() ? " in den Einstellungen deiner Apple ID" : " über den Link in der Bestätigungsmail"}.`
+    ? `Die ersten ${TESTTAGE} Tage kosten nichts. Ab Tag ${TESTTAGE + 1} ${p.preis} ${p.zeitraum}, verlängert sich automatisch. Bis Tag ${TESTTAGE} kostenlos kündbar${istNativ() ? " in den Einstellungen deiner Apple ID" : " über den Link in der Bestätigungsmail"}.`
     : istNativ()
-    ? "Abgerechnet über deine Apple ID, kündbar in deren Einstellungen."
+    ? "Verlängert sich automatisch, bis du kündigst. Abgerechnet über deine Apple ID, kündbar in deren Einstellungen."
     : aboTakt === "jahr"
-      ? "Einmal im Jahr abgerechnet. Das Kontingent an Nachrichten gilt je Monat."
+      ? "Einmal im Jahr abgerechnet, verlängert sich, bis du kündigst. Das Kontingent an Nachrichten gilt je Monat."
       : "Monatlich abgerechnet, jederzeit kündbar.";
 }
 
@@ -9125,14 +9153,15 @@ let nachAbo = null;
 function aboOeffnen(anlass = null) {
   aboAnlassJetzt = anlass;
   aboWahl = "voll";
-  $("aboMarke").textContent = anlass?.marke || "daevo";
+  $("aboMarke").textContent = anlass?.marke || "Vollversion";
   $("aboTitel").textContent = anlass?.titel || "Deinen Coach freischalten";
   $("aboSpaeter").textContent = "Später";
   // Gesperrt: kein Kreuz, kein Später, kein Tipp daneben. Weg geht es nur
   // über ein Abo.
   $("aboBlatt").classList.toggle("gesperrt", Boolean(anlass?.gesperrt));
-  $("aboSperrLinks").hidden = !anlass?.gesperrt;
-  $("aboWiederherstellen").hidden = !(anlass?.gesperrt && (istNativ() || KONFIG.chatUrl));
+  for (const id of ["aboDatenSichern", "aboKontoLoeschen"]) $(id).hidden = !anlass?.gesperrt;
+  $("aboWiederherstellen").hidden = !(istNativ() || (anlass?.gesperrt && KONFIG.chatUrl));
+  aboPreiseHolen();
   $("aboText").textContent = anlass?.text || "Mit Abo denkt daevo mit: Fotos auswerten, deinen Tag planen, mit dir reden.";
   aboStufenZeigen();
   aboMerken(anlass?.merken);
@@ -9156,6 +9185,13 @@ function aboFensterZu() {
   if ($("aboBlatt").hidden) return Promise.resolve();
   return new Promise((r) => { nachAbo = r; });
 }
+
+let speicherVollGemeldet = false;
+window.addEventListener("daevo:speicher-voll", () => {
+  if (speicherVollGemeldet) return;
+  speicherVollGemeldet = true;
+  toast("Der Speicher ist voll, dein letzter Eintrag ist nicht gesichert. Sichere deine Daten im Profil und lösche alte Gespräche.", 12000);
+});
 
 $("aboSchliessen").addEventListener("click", aboSchliessen);
 $("aboSpaeter").addEventListener("click", aboSchliessen);
@@ -9196,23 +9232,43 @@ async function sperrePruefen(stand) {
 $("aboWiederherstellen").addEventListener("click", async () => {
   const knopf = $("aboWiederherstellen");
   knopf.disabled = true;
-  if (istNativ()) await abosAbgleichen().catch(() => null);
+  const abgleich = istNativ() ? await abosAbgleichen().catch(() => null) : null;
   const s = await kontoStand();
   knopf.disabled = false;
   if (s?.fehler) { toast(s.fehler, 5000); return; }
   await sperrePruefen(s);
-  if (gesperrtJetzt) toast("Zu diesem Konto gehört kein aktives Abo.", 5000);
-  else { toast("Abo gefunden. Willkommen zurück."); kontoStand().then(aboLeisteZeigen).catch(() => {}); }
+  // Das Fenster steht auch ohne Sperre offen, dann zählt die Stufe des Kontos.
+  if (gesperrtJetzt || !["voll", "plus", "pro"].includes(s?.stufe)) toast(abgleich?.fehler || "Zu deiner Apple ID gehört kein aktives Abo.", 6000);
+  else { aboSchliessen(); toast("Abo gefunden. Willkommen zurück."); kontoStand().then(aboLeisteZeigen).catch(() => {}); }
 });
-$("aboDatenSichern").addEventListener("click", () => {
-  const blob = new Blob([JSON.stringify(store.exportAll(), null, 2)], { type: "application/json;charset=utf-8" });
+/**
+ * Gibt die Sicherung als Datei heraus. In der iPhone App über das Teilen
+ * Blatt: die Web Ansicht von Capacitor lädt nichts herunter, der Knopf tat
+ * dort nichts. Geht auch das nicht, liegt der Text in der Zwischenablage.
+ */
+async function sicherungAbgeben() {
+  const name = `daevo-sicherung-${todayIso()}.json`;
+  const text = JSON.stringify(store.exportAll(), null, 2);
+  // Mit Angabe der Kodierung. Ohne sie liest iOS die Datei als Latin-1, und
+  // beim Kopieren daraus kommt jeder Umlaut doppelt kodiert zurück.
+  const blob = new Blob([text], { type: "application/json;charset=utf-8" });
+  if (istNativ()) {
+    for (const datei of [new File([blob], name, { type: "application/json" }), new File([text], name.replace(".json", ".txt"), { type: "text/plain" })]) {
+      if (!navigator.canShare?.({ files: [datei] })) continue;
+      try { await navigator.share({ files: [datei], title: "daevo Sicherung" }); return; } catch (e) { if (e?.name === "AbortError") return; }
+    }
+    try { await navigator.clipboard.writeText(text); toast("Sicherung kopiert. Füg sie in eine Notiz oder Mail ein.", 6000); }
+    catch { toast("Das Sichern hat nicht geklappt. Probier es noch einmal.", 5000); }
+    return;
+  }
   const url = URL.createObjectURL(blob);
   const link = document.createElement("a");
   link.href = url;
-  link.download = `daevo-sicherung-${todayIso()}.json`;
+  link.download = name;
   link.click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
-});
+}
+$("aboDatenSichern").addEventListener("click", sicherungAbgeben);
 $("aboKontoLoeschen").addEventListener("click", () => $("btnReset").click());
 $("btnAboZeigen").addEventListener("click", () => aboOeffnen());
 $("aboKaufen").addEventListener("click", async () => {
@@ -9709,17 +9765,7 @@ $("btnSicherungKopieren").addEventListener("click", async () => {
   }
 });
 
-$("btnExport").addEventListener("click", () => {
-  // Mit Angabe der Kodierung. Ohne sie liest iOS die Datei als Latin-1, und
-  // beim Kopieren daraus kommt jeder Umlaut doppelt kodiert zurück.
-  const blob = new Blob([JSON.stringify(store.exportAll(), null, 2)], { type: "application/json;charset=utf-8" });
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = `daevo-sicherung-${todayIso()}.json`;
-  link.click();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
-});
+$("btnExport").addEventListener("click", sicherungAbgeben);
 
 $("btnWiederherstellen").addEventListener("click", () => {
   $("wiederherstellenFeld").hidden = !$("wiederherstellenFeld").hidden;
@@ -9760,7 +9806,9 @@ $("btnWiederherstellenStart").addEventListener("click", () => {
 });
 
 $("btnReset").addEventListener("click", async () => {
-  if (!confirm("Wirklich dein Konto und alle Daten auf diesem Gerät löschen? Das kann nicht rückgängig gemacht werden.")) return;
+  // Apple verlangt den Hinweis: das Löschen des Kontos kündigt kein Abo.
+  const aboSatz = istNativ() ? " Ein laufendes Abo kündigt das nicht, Apple bucht weiter ab. Kündige es zuerst im Profil unter Abo verwalten oder in den Einstellungen deiner Apple ID." : "";
+  if (!confirm(`Wirklich dein Konto und alle Daten auf diesem Gerät löschen? Das kann nicht rückgängig gemacht werden.${aboSatz}`)) return;
   // Erst der Server, dann das Gerät. Andersherum wäre der Schlüssel weg, und
   // das Konto bliebe auf dem Server liegen, ohne dass es jemand löschen kann.
   const server = await kontoLoeschen();
