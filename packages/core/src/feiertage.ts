@@ -87,10 +87,11 @@ export function feiertagsplan(aufgaben: Aufgabe[], heute: string, tage: FreierTa
 }
 
 /** Der Hinweis für Liste, Briefing und Chat. `volleTage` sind die Termine der Woche drumherum. */
-export function feiertagText(name: string, plan: Feiertagsplan, termineWoche = 0, wort: "heute" | "morgen" = "heute"): string {
-  const Wort = wort === "heute" ? "Heute" : "Morgen";
+export function feiertagText(name: string, plan: Feiertagsplan, termineWoche = 0, wort = "heute"): string {
+  const Wort = wort === "heute" || wort === "morgen" ? wort.charAt(0).toUpperCase() + wort.slice(1) : `Am ${wort.charAt(0).toUpperCase()}${wort.slice(1)}`;
+  const dann = wort === "heute" || wort === "morgen" ? wort : "an dem Tag";
   const woche = termineWoche >= 10 ? ` Rundherum stehen ${termineWoche} Termine, die Pause hast du dir verdient.` : " Der Rest des Tages gehört dir.";
-  if (!plan.noetig.length) return `${Wort} ist Feiertag: ${name}. Nichts davon muss ${wort} sein.${woche}`;
+  if (!plan.noetig.length) return `${Wort} ist Feiertag: ${name}. Nichts davon muss ${dann} sein.${woche}`;
   const n = plan.noetig.length;
   return `${Wort} ist Feiertag: ${name}. Mach nur das Nötigste, das ${n === 1 ? "ist eine Aufgabe" : `sind ${n} Aufgaben`}.${woche}`;
 }

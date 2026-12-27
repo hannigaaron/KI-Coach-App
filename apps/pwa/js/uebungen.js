@@ -91,7 +91,8 @@ function trifft(heu, wort) {
   // Endungen weg: "Face pulls" ist der Face Pull, "Crunches" der Crunch,
   // "Kniebeugen" die Kniebeuge. Vorher fiel "pulls" durch, weil die Regel
   // erst ab sechs Buchstaben galt.
-  for (const stamm of [wort.replace(/es$/, ""), wort.replace(/(s|n|e)$/, ""), wort.replace(/en$/, "")]) {
+  // "Klimmzüge" ist im Plural umgelautet: der Klimmzug steht als "klimmzug" da.
+  for (const stamm of [wort.replace(/es$/, ""), wort.replace(/(s|n|e)$/, ""), wort.replace(/en$/, ""), wort.replace(/ue(g|b|t)en?$/, "u$1"), wort.replace(/ae(tz|ng|ll)en?$/, "a$1")]) {
     if (stamm !== wort && stamm.length >= 4 && zusammen.includes(stamm)) return true;
   }
   return false;

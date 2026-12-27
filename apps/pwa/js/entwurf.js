@@ -38,7 +38,8 @@ const summeVon = (posten, feld) => Math.round(posten.reduce((s, e) => s + (Numbe
  */
 function bestehende(tag, jetzt) {
   return (store.getDay(tag).meals || []).flatMap((m) => {
-    const frisch = Number(m.erfasst) > 0 && Date.now() - m.erfasst < 2 * 3600000;
+    // Von selbst Eingetragenes steht immer zur Wahl: wer es zusätzlich sagt, meint dasselbe.
+    const frisch = m.taeglich || Number(m.erfasst) > 0 && Date.now() - m.erfasst < 2 * 3600000;
     return (m.entries || []).map((eintrag) => ({ eintrag, at: frisch ? jetzt : m.at || jetzt }));
   });
 }

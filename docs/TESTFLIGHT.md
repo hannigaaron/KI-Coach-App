@@ -12,7 +12,7 @@ Konto oder deinem Mac.
   deckt sich mit den Angaben in `docs/store/APP-STORE.md`: kein Tracking,
   Gesundheit, Fitness, E-Mail Hash, Konto Schlüssel, Fotos und
   Nutzungsdaten nur für die App Funktion.
-- `ITSAppUsesNonEncryptionExports` steht auf `false` im `Info.plist`.
+- `ITSAppUsesNonExemptEncryption` steht auf `false` im `Info.plist`.
   daevo nutzt nur HTTPS, das ist ausgenommen. Ohne den Eintrag fragt App
   Store Connect bei jedem Upload nach der Verschlüsselung.
 - Alle Begründungen für Kamera, Mikrofon, Spracherkennung, Kalender,

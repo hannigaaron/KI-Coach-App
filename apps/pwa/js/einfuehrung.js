@@ -107,6 +107,13 @@ export function einfuehrungStarten({ zeigeAnsicht, schritte = EINFUEHRUNG_SCHRIT
     textBox.classList.toggle("ueber", drueber);
     textBox.style.top = drueber ? "" : `${Math.min(oben + hoehe + 18, innerHeight - 160)}px`;
     textBox.style.bottom = drueber ? `${Math.min(innerHeight - oben + 18, innerHeight - 160)}px` : "";
+    // Auf dem kleinen iPhone ist über und unter dem Element kein Platz für den
+    // ganzen Satz. Dann bleibt die Karte im Bild und liegt auf dem Element.
+    const b = textBox.getBoundingClientRect(), rand = 12;
+    if (b.top < rand || b.bottom > innerHeight - rand) {
+      textBox.style.bottom = "";
+      textBox.style.top = `${Math.max(rand, Math.min(b.top, innerHeight - rand - b.height))}px`;
+    }
   }
 
   // Schritte, deren Ziel es heute nicht gibt, zählen nicht mit. Sonst sprang die
@@ -134,9 +141,10 @@ export function einfuehrungStarten({ zeigeAnsicht, schritte = EINFUEHRUNG_SCHRIT
         if (zu) return;
         const r = el.getBoundingClientRect();
         if (r.width < 4 || r.height < 4) { ausgelassen++; continue; }
-        setzen(el, s);
         textBox.querySelector("p").textContent = s.text;
         textBox.querySelector(".ef-zaehler").textContent = `${index + 1 - ausgelassen} von ${schritte.length - ausgelassen}`;
+        // Erst der Text, dann der Platz: seine Höhe entscheidet, ob die Karte ins Bild passt.
+        setzen(el, s);
         ebene.classList.add("an");
         return;
       }

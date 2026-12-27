@@ -282,6 +282,13 @@ function protokollieren(a) {
     const i = naechster.findIndex((x) => x.datum === tag && x.uebung === e.uebung);
     const alt = naechster[i];
     if (!alt) { const f = { ...e, einheit: titel }; naechster.push(f); geschrieben.push(f); continue; }
+    // "Die Beinpresse waren 140 Kilo" nach dem Eintrag: nur eine Zahl, kein neuer
+    // Satz. Vorher stand ein fünfter ohne Wiederholungen da.
+    const nur = e.saetze.length === 1 ? e.saetze[0].offen : null;
+    if (nur && !satzFehlt(alt) && zuletzt?.tag === tag && /\b(war|waren|warens|hatte|hatten|sondern|statt|falsch|richtig)\b/i.test(a.satz ?? "") && !/\b(noch|nochmal|weitere)\b/i.test(a.satz ?? "")) {
+      const f = { ...alt, saetze: alt.saetze.map((x) => ({ ...x, ...nur })) };
+      naechster[i] = f; geschrieben.push(f); continue;
+    }
     if (satzFehlt(alt) && !satzFehlt(e)) { const f = { ...alt, ...e, einheit: alt.einheit }; naechster[i] = f; geschrieben.push(f); continue; }
     if (JSON.stringify(alt.saetze).includes(JSON.stringify(e.saetze).slice(1, -1)) && !/\b(noch|nochmal|weitere)\b/i.test(a.satz ?? "")) { doppelt.push(nameVon(e.uebung)); continue; }
     const f = { ...alt, saetze: [...alt.saetze, ...e.saetze] };

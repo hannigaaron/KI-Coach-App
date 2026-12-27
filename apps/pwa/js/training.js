@@ -232,6 +232,8 @@ function uebungImEntwurf(p, log, heute) {
 
 /** Ändert einen Wert. Gibt einen neuen Entwurf zurück, der alte bleibt unberührt. */
 export function satzSetzen(entwurf, ui, si, feld, wert) {
+  // Ein Tippfehler wie 9999 Wiederholungen stünde für immer in der Kurve.
+  if (typeof wert === "number") wert = Math.min(wert, feld === "wdh" ? 300 : feld === "kg" ? 1000 : wert);
   return mitUebung(entwurf, ui, (u) => ({
     ...u, saetze: u.saetze.map((s, i) => (i === si ? { ...s, [feld]: wert } : s)),
   }));

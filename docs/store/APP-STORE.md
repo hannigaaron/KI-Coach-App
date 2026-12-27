@@ -45,7 +45,8 @@ Grundlage ist `docs/DATENSCHUTZ-ENTWURF.md` und die Datenschutzerklärung. Auf d
 | Datentyp | Erhoben | Mit dir verknüpft | Tracking | Zweck |
 | --- | --- | --- | --- | --- |
 | Gesundheit und Fitness (Apple Health, Eingaben) | Ja, wird bei KI Nachrichten an den Server und Anthropic gesendet | Ja | Nein | App Funktionalität |
-| Kontakt: E-Mail (nur bei Anmeldung mit Apple oder Google, Hash) | Ja | Ja | Nein | App Funktionalität |
+| Nutzerinhalte: Texte und Fotos an den Coach | Ja, wird bei KI Nachrichten an den Server und Anthropic gesendet | Ja | Nein | App Funktionalität |
+| Käufe: Beleg des Abos | Ja | Ja | Nein | App Funktionalität |
 | Kennungen: Konto Schlüssel | Ja | Ja | Nein | App Funktionalität |
 | Nutzungsdaten: Anzahl Nachrichten und Kosten | Ja | Ja | Nein | App Funktionalität, Abrechnung |
 | Fotos (Essen, nur bei Nachricht) | Ja | Ja | Nein | App Funktionalität |

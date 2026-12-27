@@ -81,6 +81,9 @@ export function satzGlaetten(satz: string): string {
     .replace(/(\d+)\s*x\s*(?=\d)/gi, "$1x")
     .replace(/(\d+)\s*(?:runden?|durchgänge|durchgang|sets?|saetze|sätzen?|satze|satz)(?![\wäöüß])/gi, "$1 Sätze")
     .replace(/(\d+)\s*(?:wiederholung(?:en)?|wdhs?\.?|reps?)(?![\wäöüß])/gi, "$1 Wdh")
+    // "10, 8 und 6 Wiederholungen" sind drei Sätze. Nur die Zahl vor dem Wort zu
+    // lesen machte daraus dreimal 6.
+    .replace(/(?<![\dx.,])(\d{1,3}(?:\s*,\s*\d{1,3})*\s*(?:,|und)\s*\d{1,3})\s*Wdh/gi, (_, l: string) => l.replace(/\s*(?:,|und)\s*/gi, ", "))
     .replace(/(\d+)\s*(?:sekunden|sek\.?|s)(?![\wäöüß])/gi, "$1 Sek")
     .replace(/(\d+)\s*(?:kilo|kg)\s*(?=\w)/gi, "$1 kg ")
     .replace(/(\d+)er(?=\s+(?:kurzhantel\w*|hantel\w*|kh))/gi, "$1 kg")

@@ -5,7 +5,7 @@
  *
  * Kein `document`, kein `window`: das Modul läuft in den Tests.
  */
-import { schlafUrsachen, schlechteNacht, vorschlagZeit } from "@daevo/core";
+import { ohneKleineZusaetze, schlafUrsachen, schlechteNacht, vorschlagZeit } from "@daevo/core";
 
 const tagMinus = (iso, n) => new Date(Date.parse(`${iso}T12:00:00Z`) - n * 86_400_000).toISOString().slice(0, 10);
 const nachSechs = (min) => { const m = min - 18 * 60; return m < 0 ? m + 1440 : m; };
@@ -38,7 +38,7 @@ export function naechteAusSpeicher(store, heute, { tage = 30 } = {}) {
   return roh.map((x, i) => {
     const schnitt = massstab(i);
     const abend = store.getDay(tagMinus(x.tag, 1));
-    const essen = (abend.meals || []).filter((m) => (m.entries || []).length && m.source !== "health")
+    const essen = ohneKleineZusaetze(abend.meals).filter((m) => (m.entries || []).length && m.source !== "health")
       .map((m) => hhmmMin(m.at)).filter((m) => m !== null);
     const training = (abend.trainings || []).map((t) => (hhmmMin(t.at) ?? -1) + (Number(t.minutes) || 0)).filter((m) => m >= 18 * 60);
     const bekannt = essen.length > 0 || (abend.trainings || []).length > 0;

@@ -43,7 +43,7 @@ export function vorschlagAnsicht(wurzel, { gruppen, eintragen, leer = "" }) {
     const g = stand.find((x) => x.art === art);
     if (!g) return;
     if (ev.target.closest("[data-vs-anders]")) { blick[art] = (blick[art] ?? 0) + 1; zeichnen(); return; }
-    if (ev.target.closest("[data-vs-plus]")) eintragen(g.empfehlungen[(blick[art] ?? 0) % g.empfehlungen.length]);
+    if (ev.target.closest("[data-vs-plus]")) eintragen(g.empfehlungen[(blick[art] ?? 0) % g.empfehlungen.length], g.art);
   });
   return zeichnen;
 }

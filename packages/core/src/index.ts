@@ -77,3 +77,4 @@ export * from "./mitteilungsbereiche.js";
 export * from "./satzsprache.js";
 export * from "./verbrauch.js";
 export * from "./mahlzeitart.js";
+export * from "./taeglich.js";

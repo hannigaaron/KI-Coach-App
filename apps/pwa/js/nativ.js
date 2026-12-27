@@ -82,12 +82,18 @@ function spaeterSpiegeln() {
 
 async function spiegelStarten() {
   let kopie = null;
+  let unlesbar = false;
   try {
     const { daten } = await nativAufruf("Speicher", "lesen");
     kopie = daten ? JSON.parse(daten) : null;
   } catch {
-    kopie = null;
+    unlesbar = true;
   }
+
+  // Die Kopie liess sich nicht lesen, und hier ist auch nichts: jetzt zu
+  // spiegeln überschriebe die einzige Fassung der Daten mit einer leeren.
+  // Beim nächsten Start liest die App noch einmal.
+  if (unlesbar && Object.keys(schnappschuss(localStorage)).every((k) => k === "daevo.v1.migrated")) return;
 
   // Hat iOS die Daten der Web Ansicht verworfen, kommen sie aus der Kopie
   // zurück, und die Seite lädt neu, damit jedes Modul den alten Stand liest.

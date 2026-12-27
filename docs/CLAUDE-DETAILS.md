@@ -1021,6 +1021,14 @@ Er trägt die Positionen und nicht nur die Eingaben: ändert sich die Datenbank,
 bleibt der Plan, den jemand gespeichert hat, wie er war. Übungen, die es später
 nicht mehr gibt, fallen beim Laden heraus.
 
+- Ausserhalb des Studios füllt der Plan dünne Einheiten auf, `HEIM_PARTNER` in
+  `trainingsplan.ts`. "Ohne Geräte" hatte vorher keine Kniebeuge und an manchen
+  Tagen zwei Übungen. Welche `nurWahl` Übungen dort von selbst stehen dürfen,
+  sagt `HEIM_ERLAUBT`. "Zuhause, Kurzhanteln" setzt keine Schrägbank, kein Rack
+  und keine Klimmzugstange voraus, getauscht werden kann trotzdem dorthin.
+- Ein Name wird auch in Mehrzahl und anderer Reihenfolge erkannt: "Air Squats",
+  "einarmiger Latzug".
+
 ## Vier Seiten nach den Entwürfen
 
 Der Nutzer hat im November 2026 fünf Entwürfe gesehen und vier davon
@@ -2474,7 +2482,7 @@ Auf dem Gerät und gegen einen echten Worker ungeprüft.
 `docs/TESTFLIGHT.md` führt von den Konten bis zum ersten Tester. Im Code
 stehen dafür `apps/ios/ios/App/App/PrivacyInfo.xcprivacy` (UserDefaults der
 App Group, keine Verfolgung, dieselben Datentypen wie im Datenschutz Label)
-und `ITSAppUsesNonEncryptionExports` im `Info.plist`. Das Manifest ist im
+und `ITSAppUsesNonExemptEncryption` im `Info.plist`. Das Manifest ist im
 Xcode Projekt als Ressource eingetragen. Ohne es lehnt App Store Connect den
 Upload ab. Wer eine API nutzt, für die Apple einen Grund verlangt
 (Dateizeitstempel, Speicherplatz, Systemstart), ergänzt sie dort.
@@ -3851,6 +3859,18 @@ nur, was sicher eine Aufgabe ist: "muss" oder "will" mit einem Verb aus
 Personen und Verneintes bleiben draussen. Folgt auf einen Eintrag eine Frage,
 kommt der Eintrag zuerst und dann die Antwort.
 
+Eine Korrektur trägt nie etwas dazu ein: "nee, zwei Bananen", "mach mal 4 Eier
+draus", "waren zwei Handvoll". Handvoll, Tasse und Teller rechnet die Tabelle je
+Lebensmittel um. Stehen mehrere Posten da und keiner ist genannt, fragt daevo
+nach. Ein Training mit eigenem Tag oder ohne "das war" ist ein zweites und keine
+Korrektur. "Lösch das Schwimmen" ohne so einen Termin meint das Training von
+heute, "verschieb" löscht nie. Die Fälle stehen in `verstehen.test.js` unter
+"Funde aus der Prüfung vor TestFlight".
+
+"Silvester", "am 30." und "in zwei Wochen Montag" liest `tageAusschreiben` in
+`terminsprache.ts`. "Am Freitag um 10" ist eine Erinnerung für diesen Freitag,
+wöchentlich heisst sie mit "jeden" oder "freitags".
+
 ## Wenn das Netz während einer Antwort abreisst
 
 Im Betrieb kam eine lange Beschwerde an daevo mit "Ich komme gerade nicht
@@ -4066,6 +4086,10 @@ Fett und Wasserziel rechnen aber alle gegen `profile.weightKg`, siehe
 bekam weiterhin die Ziele aus dem Anamnesebogen. Jetzt geht die Wiegung in
 beides. Ein Wert unter 30 oder über 300 Kilo lässt das Profil in Ruhe: ein
 Tippfehler darf die Ziele nicht kippen.
+
+Unter Körper und Ziel stehen auch Alter, Größe, Geschlecht, eigene Kalorien,
+Allergien und was jemand nicht isst. Der Fragebogen verspricht, dass sich alles
+ändern lässt, und ein Tippfehler bei der Größe blieb vorher für immer stehen.
 
 ## Der Regelweg ist die kostenlose Stufe
 
@@ -4691,6 +4715,33 @@ Reihenfolge nicht offensichtlich ist: der Worker muss stehen, bevor er
 Geheimnisse annimmt. Wer die Geheimnisse zuerst setzt, wird mitten im Ablauf
 gefragt, ob ein Worker angelegt werden soll, und wer dort abbricht, hat
 weder das eine noch das andere.
+
+## Jeden Tag dabei
+
+Gewünscht: Omega-3-Öl jeden Abend, ohne es jeden Abend zu sagen. Der Coach bot
+nur eine Erinnerung an, und die ist wieder eine Aufgabe mehr.
+
+Die Regeln stehen in `packages/core/src/taeglich.ts`, das Eintragen in
+`apps/pwa/js/taeglich.js`, die Liste in `settings.taeglich`. Ein Eintrag hat
+Posten, Uhrzeit, Wochentage (leer heisst jeden Tag), an oder pausiert und `seit`.
+
+- Eingetragen wird beim Öffnen, beim Zurückkommen und jede Minute, was bis
+  dahin fällig ist. Zu läuft die Web App nicht, deshalb wird nachgeholt: bis zu
+  sieben Tage, nur an Tagen, an denen schon etwas steht, und nie vor `seit`.
+- `taeglichErledigt` im Tag merkt sich, was schon lief. Gelöscht bleibt damit
+  gelöscht.
+- Hat der Nutzer es an dem Tag schon selbst eingetragen, kommt es nicht noch
+  einmal. Sagt er es danach, greift der Riegel gegen Doppeltes ohne Zeitfenster.
+- Ein Tag, an dem nur Automatisches steht, ist nicht erfasst (`tagErfasst`).
+  Sonst stünde er mit 90 kcal in Schnitt, Verbrauchsmessung und Serie. Ab 1000
+  kcal zählt er doch, für alle, die ihren ganzen Tag hinterlegt haben.
+- Unter 150 kcal ist es ein Snack und keine Mahlzeit (`ohneKleineZusaetze`):
+  Öl um 21:30 ist weder das Abendessen noch spätes Essen vor schlechtem Schlaf.
+- Drei Wege: Mahlzeiten, Jeden Tag dabei. Der Knopf im Mahlzeit Editor. Der
+  Chat mit `taeglich_eintragen`, ohne KI über `taeglichAus`.
+- "Ich esse jeden Morgen Haferflocken" bleibt eine Angabe. "Am Dienstag" ist
+  einmal, "dienstags" und "jeden Dienstag" sind immer. Ohne Lebensmittel im
+  Satz geht er weiter an den Kalender.
 
 ## Was nicht eingetragen ist, ist vergessen
 
@@ -5535,6 +5586,13 @@ eine Sicherung aus einer älteren Fassung eingespielt wird.
 Speicher. Laufen beide auseinander, fehlten sonst Tage in der Sicherung, ohne
 dass es jemand merkt.
 
+In der iPhone App geht die Sicherung über das Teilen Blatt, `sicherungAbgeben`
+in `app.js`. Ein Link mit `download` tut in der Web Ansicht von Capacitor
+nichts. Ist der Speicher voll, meldet `write` in `storage.js` das Ereignis
+`daevo:speicher-voll`, und die App sagt es einmal. Lässt sich die Kopie auf dem
+iPhone nicht lesen und ist hier auch nichts, wird nicht gespiegelt: das
+überschriebe die einzige Fassung.
+
 ## Das Menü
 
 Ganz oben der Assistent, darunter vier Kacheln mit Symbol, unten das Profil.
@@ -5881,6 +5939,17 @@ die der Betreiber gesetzt hat, werden aber in der App nicht mehr angeboten.
 `funktionFrei` behandelt `voll` wie Pro. Produktkennungen `de.daevo.voll.monat`
 und `.jahr`, `stufeAusProdukt` liest das Wort voll. Einrichtung in
 `docs/APPLE-ABO.md`.
+
+Ein Abo aus dem App Store zieht auf das anfragende Konto um, wenn das alte
+gelöscht ist oder keine Anmeldung hat, `appleAnwenden` in `abo-kauf.ts`. Vorher
+blieb nach einer Neuinstallation jeder Kauf ohne Anmeldung für immer gesperrt.
+Eine verspätete Meldung über einen alten Zeitraum schaltet das laufende Abo
+nicht ab, `appstore.ende.*`. Lehnt Anthropic den Schlüssel des Betreibers ab
+oder fehlt Guthaben, kommt beim Kunden 503 an und kein Satz über Schlüssel.
+
+Das Abo Fenster zeigt Rechtstexte, Wiederherstellen und die automatische
+Verlängerung immer, nicht nur in der Sperre. In der iPhone App stehen dort die
+Preise aus dem App Store, die festen gelten nur, solange er nicht antwortet.
 
 ## Was Pro ist, steht gesperrt in der App
 

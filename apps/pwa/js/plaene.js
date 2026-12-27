@@ -459,7 +459,8 @@ export function tagesansichtHtml({ heute, gewaehlt, log = [], einheiten = [], ge
   const geplantEine = geplant(wahl);
   let inhalt;
   if (gemacht.length) {
-    inhalt = gemacht.map((e) => {
+    // Das Protokoll hat eine Zeile je Übung, die Karte steht je Einheit.
+    inhalt = gemacht.filter((e, i) => gemacht.findIndex((x) => x.einheit === e.einheit) === i).map((e) => {
       const ei = einheiten[idx(e.einheit)];
       return `<div class="pl-tag-karte"><div><small>Trainiert</small><b>${esc(e.einheit)}</b>${ei ? `<span>${esc(ei.fokus)}</span>` : ""}</div><span class="pl-haken" aria-hidden="true">✓</span></div>`;
     }).join("");
@@ -863,9 +864,9 @@ export function plaeneStarten({
     const aktiv = kurzAktiv();
     const plan = aktiv ? kurzplan : gespeichert;
     $("plUpdate").innerHTML = !gespeichert || aktiv ? ""
-      : anpassungGesperrt ? `<div class="pl-update pro-sperre-karte"><b>Eine Übung steckt fest <span class="pro-chip">Pro</span></b>`
-        + `<p>Mindestens eine Übung kam acht Wochen lang nicht voran. Mit Pro tauscht daevo sie gegen eine für dieselbe Bewegung, Sätze und Pausen bleiben. Wie es je Übung läuft, siehst du unter Fortschritt, wenn du auf die Übung tippst.</p>`
-        + `<div class="pl-update-knoepfe"><button type="button" class="pl-mini" data-pro-anpassung>Pro ansehen</button></div></div>`
+      : anpassungGesperrt ? `<div class="pl-update pro-sperre-karte"><b>Eine Übung steckt fest <span class="pro-chip">Abo</span></b>`
+        + `<p>Mindestens eine Übung kam acht Wochen lang nicht voran. Mit Abo tauscht daevo sie gegen eine für dieselbe Bewegung, Sätze und Pausen bleiben. Wie es je Übung läuft, siehst du unter Fortschritt, wenn du auf die Übung tippst.</p>`
+        + `<div class="pl-update-knoepfe"><button type="button" class="pl-mini" data-pro-anpassung>Abo ansehen</button></div></div>`
       : aktualisierungHtml(gespeichert, heute());
     if (!plan) {
       $("plWoche").innerHTML = "";

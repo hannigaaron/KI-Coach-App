@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { appleJwsAnwenden, appleMeldung, stripeEreignis, stripeSignaturPruefen, stufeAusProdukt } from "./abo-kauf.js";
 import { TEST_WURZEL_SHA256, testJws } from "./apple-jws.testdaten.js";
-import { geltendeStufe, kontoAnlegen, type Konto } from "./konto.js";
+import { geltendeStufe, kontoAnlegen, kontoLoeschen, type Konto } from "./konto.js";
 import type { KVNamespace } from "./umgebung.js";
 
 function kv(): KVNamespace & { inhalt: Map<string, string> } {
@@ -39,6 +39,8 @@ test("App Store: Testphase setzt die Stufe bis zum Ende plus einen Tag, ein Abo 
   assert.equal(konto.bis, "2026-11-04");
   assert.equal(konto.quelle, "appstore");
   // Dasselbe Abo auf einem zweiten Konto wird abgelehnt.
+  // Solange das erste angemeldet ist: dorthin kommt sein Besitzer zurück.
+  await k.put(`loginvon.${a.konto.id}`, "login.apple.x");
   const b = await kontoAnlegen(k);
   assert.equal((await appleJwsAnwenden(k, await testJws(trans), { ...o, kontoId: b.konto.id })).status, 409);
   // Fremde App und gefälschte Signatur.
@@ -48,6 +50,39 @@ test("App Store: Testphase setzt die Stufe bis zum Ende plus einen Tag, ein Abo 
   const meldung = await testJws({ notificationType: "REFUND", data: { signedTransactionInfo: await testJws({ ...trans, revocationDate: jetzt }) } });
   assert.equal((await appleMeldung(k, meldung, { wurzel: TEST_WURZEL_SHA256, jetzt })).status, 200);
   assert.equal(geltendeStufe(await kontoVon(k, a.konto.id), "2026-10-27"), "frei");
+});
+
+test("Kauf wiederherstellen: das Abo zieht um, wenn das alte Konto keine Anmeldung hat oder gelöscht ist", async () => {
+  const k = kv();
+  const jetzt = Date.parse("2026-10-27T10:00:00Z");
+  const jws = await testJws({ productId: "de.daevo.voll.monat", bundleId: "de.daevo.app", originalTransactionId: "2000", expiresDate: Date.parse("2026-11-20T10:00:00Z") });
+  const o = { wurzel: TEST_WURZEL_SHA256, jetzt };
+  const alt = await kontoAnlegen(k, new Date(), { testphase: false });
+  assert.equal((await appleJwsAnwenden(k, jws, { ...o, kontoId: alt.konto.id })).status, 200);
+  const neu = await kontoAnlegen(k, new Date(), { testphase: false });
+  assert.equal((await appleJwsAnwenden(k, jws, { ...o, kontoId: neu.konto.id })).status, 200);
+  assert.equal((await kontoVon(k, neu.konto.id)).stufe, "voll");
+  assert.equal((await kontoVon(k, alt.konto.id)).stufe, "frei");
+  // Angemeldet, dann gelöscht: das nächste Konto bekommt es trotzdem.
+  await k.put(`loginvon.${neu.konto.id}`, "login.apple.y");
+  await kontoLoeschen(k, (await k.get(`kontoid.${neu.konto.id}`))!, neu.konto);
+  const drittes = await kontoAnlegen(k, new Date(), { testphase: false });
+  assert.equal((await appleJwsAnwenden(k, jws, { ...o, kontoId: drittes.konto.id })).status, 200);
+  assert.equal((await kontoVon(k, drittes.konto.id)).stufe, "voll");
+});
+
+test("App Store: eine verspätete alte Transaktion schaltet das laufende Abo nicht ab, eine Erstattung schon", async () => {
+  const k = kv();
+  const jetzt = Date.parse("2026-10-27T10:00:00Z");
+  const { konto } = await kontoAnlegen(k, new Date(), { testphase: false });
+  const o = { wurzel: TEST_WURZEL_SHA256, jetzt, kontoId: konto.id };
+  const t = { productId: "de.daevo.voll.monat", bundleId: "de.daevo.app", originalTransactionId: "3000" };
+  const laufend = { ...t, expiresDate: Date.parse("2026-11-20T10:00:00Z") };
+  await appleJwsAnwenden(k, await testJws(laufend), o);
+  assert.equal((await appleJwsAnwenden(k, await testJws({ ...t, expiresDate: Date.parse("2026-10-20T10:00:00Z") }), o)).status, 200);
+  assert.equal((await kontoVon(k, konto.id)).stufe, "voll");
+  await appleJwsAnwenden(k, await testJws({ ...laufend, revocationDate: jetzt }), o);
+  assert.equal((await kontoVon(k, konto.id)).stufe, "frei");
 });
 
 test("Stripe: Signatur nach Doku, Testphase über Checkout und Abo in beliebiger Reihenfolge", async () => {

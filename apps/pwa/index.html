@@ -368,6 +368,26 @@ try {
         <div id="feelingRow" class="feelings"></div>
       </details>
 
+      <!-- Einmal hinterlegt, trägt daevo es selbst ein. -->
+      <details class="ci-jetzt" id="tgBereich">
+        <summary><span><b>Jeden Tag dabei</b><small id="tgStand">Einmal hinterlegen, daevo trägt es ein</small></span><span class="ci-plus" aria-hidden="true"></span></summary>
+        <ul class="su-alle" id="tgListe"></ul>
+        <form id="tgForm" autocomplete="off">
+          <div class="field-row tg-reihe">
+            <div class="field"><label for="tgEssen">Essen mit Menge</label><input id="tgEssen" type="text" maxlength="200" placeholder="10 ml Omega-3-Öl"></div>
+            <div class="field"><label for="tgZeit">Uhrzeit</label><input id="tgZeit" type="time" value="08:00"></div>
+          </div>
+          <div class="tg-tage" id="tgTage" role="group" aria-label="Wochentage"></div>
+          <p id="tgHinweis" class="feld-hilfe" role="status"></p>
+          <div class="su-knoepfe">
+            <button type="submit" class="primary" id="tgSpeichern">Hinzufügen</button>
+            <button type="button" class="ghost" id="tgPause" hidden>Pausieren</button>
+            <button type="button" class="ghost su-weg" id="tgLoeschen" hidden>Löschen</button>
+            <button type="button" class="ghost" id="tgAbbrechen" hidden>Abbrechen</button>
+          </div>
+        </form>
+      </details>
+
       <h2 class="abschnitt">Rest des Tages</h2>
       <p class="sub" id="restSatz"></p>
       <div id="restKarten" class="vs-liste"></div>
@@ -648,7 +668,7 @@ try {
       </div>
       <button id="aboSchliessen" class="abo-x" aria-label="Schließen"><span class="kreuz"></span></button>
       <div class="abo-inhalt">
-        <span id="aboMarke" class="abo-marke-gross">daevo</span>
+        <span id="aboMarke" class="abo-marke-gross">Vollversion</span>
         <h2 id="aboTitel">Deinen Coach freischalten</h2>
         <p id="aboText" class="abo-text"></p>
         <ul id="aboHaken" class="abo-haken"></ul>
@@ -657,10 +677,10 @@ try {
         <button id="aboKaufen" class="abo-knopf">Abo holen</button>
         <p id="aboHinweis" class="abo-klein"></p>
         <button id="aboSpaeter" class="abo-spaeter">Später</button>
-        <!-- Nur bei gesperrter App. Was jemand ohne Abo trotzdem erreichen
-             muss: das Abo zurückholen, die eigenen Daten mitnehmen, das Konto
-             löschen (Apple verlangt das in der App) und die Rechtstexte. -->
-        <div id="aboSperrLinks" class="abo-sperrlinks" hidden>
+        <!-- Wiederherstellen und Rechtstexte stehen immer da, Apple verlangt
+             beides am Abo Fenster. Sichern und Löschen nur bei gesperrter
+             App, sonst liegen sie im Profil. -->
+        <div class="abo-sperrlinks">
           <button id="aboWiederherstellen" type="button">Kauf wiederherstellen</button>
           <button id="aboDatenSichern" type="button">Meine Daten sichern</button>
           <button id="aboKontoLoeschen" type="button">Konto löschen</button>
@@ -946,6 +966,7 @@ try {
         <div id="meAktionen" class="me-aktionen" role="group" aria-label="Aktionen für diese Mahlzeit" hidden>
           <button id="meKopieren" type="button">Für heute kopieren</button>
           <button id="meTeilen" type="button">Teilen</button>
+          <button id="meTaeglich" type="button">Jeden Tag eintragen</button>
         </div>
 
         <!-- Aufbau wie in den guten Trackern: eine Karte mit den Kalorien und
@@ -1707,6 +1728,18 @@ try {
           <option value="fat_loss">Fett verlieren</option>
           <option value="lean_bulk">Muskeln aufbauen</option>
         </select></div>
+      <div class="field-row">
+        <div class="field"><label for="e-age">Alter</label><input id="e-age" type="number" inputmode="numeric" min="14" max="100"></div>
+        <div class="field"><label for="e-height">Größe in cm</label><input id="e-height" type="number" inputmode="numeric" min="120" max="230"></div>
+      </div>
+      <div class="field-row">
+        <div class="field"><label for="e-sex">Geschlecht</label>
+          <select id="e-sex"><option value="male">Männlich</option><option value="female">Weiblich</option></select></div>
+        <div class="field"><label for="e-kcal">Kalorien am Tag</label><input id="e-kcal" type="number" inputmode="numeric" placeholder="Vorschlag"></div>
+      </div>
+      <div class="field"><span class="feld-titel" id="e-allergienTitel">Allergien</span>
+        <div id="e-allergien" class="pills" role="group" aria-labelledby="e-allergienTitel"></div></div>
+      <div class="field"><label for="e-meiden">Was du nicht isst</label><input id="e-meiden" type="text" placeholder="Pilze, Koriander"></div>
       <button id="btnSaveProfile" class="primary breit">Speichern</button>
 
       <h2 class="abschnitt">Dein Tagesablauf</h2>
@@ -2113,7 +2146,7 @@ try {
         <textarea id="sicherungText" rows="4" spellcheck="false" autocapitalize="none" autocorrect="off"></textarea>
         <button id="btnSicherungKopieren" class="ghost breit">Kopieren</button>
         <button id="btnExport" class="ghost breit">Als Datei speichern</button>
-        <p class="feld-hilfe">Schick dir den Text selbst zu, dann hast du ihn auf jedem Gerät. Er enthält deine Schlüssel, dein Anmeldewort und deinen Todoist Token, also nicht öffentlich posten.</p>
+        <p class="feld-hilfe">Schick dir den Text selbst zu, dann hast du ihn auf jedem Gerät. Er enthält alles, was du daevo erzählt hast, und den Zugang zu deinem Konto, also nicht öffentlich posten.</p>
       </div>
       <button id="btnWiederherstellen" class="ghost breit">Sicherung einspielen</button>
       <div class="field" id="wiederherstellenFeld" hidden>

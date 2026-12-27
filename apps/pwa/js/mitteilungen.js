@@ -14,7 +14,7 @@
  * Kein `document`, kein `window`: das Modul läuft auch in den Tests.
  */
 import { katerFrageDran } from "./regeneration-daten.js";
-import { feiertag, letzterAbendtermin, CHECKIN_BOEGEN, abendplan, stundenText, LUECKE_UHRZEIT, nachfrageUhrzeit, erinnerungAmTag, erinnerungUhrzeit, impulseFuerTag, impulsNoetig, erledigteImpulse, waterTargetMl, morgenUhrzeit, rueckblickArt, nachfrageNoetig, schlafenszeitAusKalender, tagesrandFuer, wochentagVon, supplementsNachZeit, supplementsBereinigen, gruppeText, ERFASSEN_UHRZEIT, ZIEL_UHRZEIT, ZIEL_TAGE_OHNE, ZIEL_ABSTAND_TAGE, erfassenAmWochentag, erfassenAnstoss, zielAnstoss, warumAusNotizen } from "@daevo/core";
+import { ohneKleineZusaetze, feiertag, letzterAbendtermin, CHECKIN_BOEGEN, abendplan, stundenText, LUECKE_UHRZEIT, nachfrageUhrzeit, erinnerungAmTag, erinnerungUhrzeit, impulseFuerTag, impulsNoetig, erledigteImpulse, waterTargetMl, morgenUhrzeit, rueckblickArt, nachfrageNoetig, schlafenszeitAusKalender, tagesrandFuer, wochentagVon, supplementsNachZeit, supplementsBereinigen, gruppeText, ERFASSEN_UHRZEIT, ZIEL_UHRZEIT, ZIEL_TAGE_OHNE, ZIEL_ABSTAND_TAGE, erfassenAmWochentag, erfassenAnstoss, zielAnstoss, warumAusNotizen } from "@daevo/core";
 
 /**
  * Aufsteh und Schlafenszeit eines Tages für die Mitteilungen. Was der Nutzer
@@ -556,7 +556,7 @@ export function impulsLage(store, tag) {
   const d = store.getDay(tag);
   const beantwortet = store.getSettings().impulsBeantwortet || {};
   return {
-    mahlzeiten: (d.meals || []).filter((m) => (m.entries || []).length).map((m) => String(m.at || "")),
+    mahlzeiten: ohneKleineZusaetze(d.meals).filter((m) => (m.entries || []).length).map((m) => String(m.at || "")),
     wasserMl: Number(d.waterMl) || 0,
     wasserZielMl: store.getProfile() ? waterTargetMl(store.getProfile()) : undefined,
     checkins: (d.checkins || []).map((c) => c.kind),

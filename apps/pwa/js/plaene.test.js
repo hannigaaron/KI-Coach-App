@@ -426,3 +426,24 @@ test("Kurzer Name trifft nicht mehrere verschiedene Übungen, ein genauer gewinn
   const wp = { einheiten: [{ titel: "A", tage: [5], positionen: [] }, { titel: "B", tage: [2], positionen: [] }] };
   assert.equal(naechsteNachWochentagen(wp, "2026-11-23", []), 1);
 });
+
+const planWunsch = (extra) => ({ tage: 3, minuten: 45, niveau: "intermediate", ziel: "muskel", ...extra });
+
+test("ohne Geräte hat jede Einheit genug Übungen und keine, die eine Bank oder Stange braucht", () => {
+  const nachId = new Map(UEBUNGEN.map((u) => [u.id, u]));
+  for (const ort of ["ohne", "zuhause"]) for (const tage of [2, 3, 4, 5]) for (const niveau of ["beginner", "intermediate"]) for (const minuten of [30, 45, 60]) {
+    const plan = planFuer(planWunsch({ ort, tage, niveau, minuten }));
+    for (const e of plan.einheiten) {
+      const ids = e.positionen.map((p) => p.id);
+      assert.ok(ids.length >= 4, `${ort} ${tage} ${niveau} ${minuten} ${e.titel}: ${ids}`);
+      assert.ok(!ids.some((id) => /schraegbank|preacher|-band$/.test(id)), String(ids));
+      assert.ok(e.dauerMin <= minuten, `${e.titel} ${e.dauerMin}`);
+    }
+    assert.ok(plan.einheiten.some((e) => e.positionen.some((p) => nachId.get(p.id).pattern === "knee_dominant")), `${ort} ${tage}: keine Kniebeuge`);
+  }
+});
+
+test("mit Knieschmerzen bleibt auch im Studio eine Beineinheit mit mehr als zwei Übungen", () => {
+  const plan = planFuer(planWunsch({ tage: 4, niveau: "beginner", minuten: 30, beschwerden: ["knie"] }));
+  for (const e of plan.einheiten) assert.ok(e.positionen.length >= 3, `${e.titel}: ${e.positionen.map((p) => p.id)}`);
+});

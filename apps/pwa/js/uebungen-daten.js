@@ -4993,7 +4993,7 @@ export const UEBUNGEN = [
   "repRange": "8-15",
   "gruppe": "ruecken",
   "steps": [
-   "Stange im Rack oder in der Multipresse etwa auf Hüfthöhe einstellen, darunter auf den Rücken legen",
+   "Stange im Rack oder in der Multipresse etwa auf Hüfthöhe einstellen, darunter auf den Rücken legen. Ohne Rack geht die Kante eines schweren, standfesten Tisches",
    "Stange im Obergriff schulterbreit fassen, Körper als gerade Linie, Fersen am Boden",
    "Brust zur Stange ziehen, Schulterblätter zusammen",
    "Langsam wieder strecken"
@@ -5554,7 +5554,7 @@ export const UEBUNGEN = [
   "mechanics": "compound",
   "repRange": "8-12 je Bein",
   "steps": [
-   "Seitlich neben die Box stellen, den nahen Fuß ganz auflegen",
+   "Seitlich neben eine Box oder Treppenstufe stellen, den nahen Fuß ganz auflegen",
    "Gewicht auf das obere Bein bringen, Hüfte gerade",
    "Hochdrücken, bis das Bein gestreckt ist",
    "Langsam absenken, bis der freie Fuß den Boden berührt"
@@ -5590,7 +5590,7 @@ export const UEBUNGEN = [
   "mechanics": "compound",
   "repRange": "8-12 je Bein",
   "steps": [
-   "Ganzen Fuß auf die Box stellen, Oberkörper aufrecht",
+   "Ganzen Fuß auf eine Box oder Treppenstufe stellen, Oberkörper aufrecht",
    "Hochdrücken und das freie Knie auf Hüfthöhe ziehen",
    "Oben kurz stabil stehen",
    "Langsam mit dem freien Bein wieder absteigen"
@@ -7258,5 +7258,78 @@ export const UEBUNGEN = [
    "Stepmill"
   ],
   "nurWahl": true
- }
+ },
+{
+ "id": "kniebeuge-ohne-gewicht",
+ "name": "Kniebeuge ohne Gewicht",
+ "nameEn": "Bodyweight Squat",
+ "pattern": "knee_dominant",
+ "primaryMuscles": [
+  "Quadrizeps",
+  "Gluteus"
+ ],
+ "secondaryMuscles": [
+  "Rumpf",
+  "Adduktoren"
+ ],
+ "equipment": "bodyweight",
+ "level": "beginner",
+ "mechanics": "compound",
+ "repRange": "12-20",
+ "steps": [
+  "Füße schulterbreit, Zehen leicht nach außen",
+  "Hüfte nach hinten und unten schieben, Brust bleibt oben",
+  "So tief, wie Fersen am Boden und Rücken gerade bleiben",
+  "Über den ganzen Fuß wieder hochdrücken"
+ ],
+ "gruppe": "beine",
+ "video": {
+  "quelle": "suche",
+  "id": "Kniebeuge ohne Gewicht Ausführung",
+  "kanal": "Suche auf YouTube"
+ },
+ "alias": [
+  "Air Squat",
+  "Bodyweight Squat",
+  "Körpergewicht Kniebeuge"
+ ],
+ "nurWahl": true,
+ "ohneFoto": true
+},
+{
+ "id": "ausfallschritt-ohne-gewicht",
+ "name": "Ausfallschritt ohne Gewicht",
+ "nameEn": "Bodyweight Lunge",
+ "pattern": "unilateral_legs",
+ "primaryMuscles": [
+  "Quadrizeps",
+  "Gluteus"
+ ],
+ "secondaryMuscles": [
+  "Beinbeuger",
+  "Adduktoren"
+ ],
+ "equipment": "bodyweight",
+ "level": "beginner",
+ "mechanics": "compound",
+ "repRange": "10-15 je Bein",
+ "steps": [
+  "Aufrecht stehen, Füße hüftbreit",
+  "Großen Schritt nach vorn machen, Oberkörper bleibt aufrecht",
+  "Hinteres Knie bis kurz über den Boden senken",
+  "Über den vorderen Fuß zurück in den Stand drücken"
+ ],
+ "gruppe": "beine",
+ "video": {
+  "quelle": "suche",
+  "id": "Ausfallschritt ohne Gewicht Ausführung",
+  "kanal": "Suche auf YouTube"
+ },
+ "alias": [
+  "Bodyweight Lunge",
+  "Lunges ohne Gewicht"
+ ],
+ "nurWahl": true,
+ "ohneFoto": true
+}
 ];

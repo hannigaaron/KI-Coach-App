@@ -26,6 +26,7 @@ import {
   wannText,
   MAHLZEITEN,
   artZurUhrzeit,
+  istMahlzeitArt,
   empfehlungText,
   rezeptEmpfehlungen,
   abendAbschluss,
@@ -124,6 +125,8 @@ import { kontoSicherstellen, kontoToken } from "./konto.js";
 import { kiErlaubt } from "./einwilligung.js";
 import { funktionFrei } from "./abo-funktionen.js";
 import { NACHTRAG_TAGE, tageZurueck } from "./exif.js";
+import { taeglichFinden, taeglichName, taeglichWann, ohneKleineZusaetze, tagErfasst } from "@daevo/core";
+import { taeglichAnlegen, taeglichEintragen, taeglichListe, taeglichSchreiben } from "./taeglich.js";
 import { schlafUrsachen, supplementLoeschen, supplementSpeichern, supplementText, supplementsBereinigen, supplementsNachZeit, zeitNormal } from "@daevo/core";
 import { kalenderTrainingArt, kalenderTrainingMerken, titelSchluessel, ART_NAME as ART_NAME_KAL } from "./kalender-training.js";
 import { eigeneLebensmittel, eigenerPosten, eigenesIn, lebensmittelSpeichern, rezeptGrenze, rezeptIn, rezeptPosten, rezeptSpeichern } from "./bibliothek.js";
@@ -609,7 +612,7 @@ export function dayNumbers(day = todayIso()) {
     rest: remainingBudget(totals, targets),
     score: scoreDay(totals, targets),
     streak: currentStreak({
-      daysWithLog: store.allDays().filter((d) => store.getDay(d).meals.length > 0),
+      daysWithLog: store.allDays().filter((d) => tagErfasst(store.getDay(d).meals)),
       today: day,
     }),
   };
@@ -1051,7 +1054,7 @@ export function verlaufPunkte(tage = 28) {
     out.push({
       day: iso,
       weightKg: typeof data.weightKg === "number" ? data.weightKg : null,
-      kcal: data.meals.length > 0 ? Math.round(kcal) : null,
+      kcal: tagErfasst(data.meals) ? Math.round(kcal) : null,
     });
   }
   return out;
@@ -1147,7 +1150,7 @@ export function standardTage(anzahl = 28) {
       // fälschlich als gerissen gilt.
       steps: data.steps || profile?.dailySteps || 0,
       meals: data.meals.length,
-      trainings: (profile?.sessions || []).filter((s) => s.weekday === weekday).length > 0 && data.meals.length > 0 ? 1 : 0,
+      trainings: (profile?.sessions || []).filter((s) => s.weekday === weekday).length > 0 && tagErfasst(data.meals) ? 1 : 0,
       bestaetigt: data.standards || {},
     });
   }
@@ -1256,7 +1259,7 @@ export function tagesErinnerungen(day = todayIso()) {
     // den Schnitt aus dem Profil.
     tag: day,
     state: {
-      mealsLogged: n.data.meals.length,
+      mealsLogged: ohneKleineZusaetze(n.data.meals).length,
       waterMl: n.totals.waterMl,
       waterTargetMl: n.targets.waterMl,
       wochenCheckinDone: store.getCheckinBoegen().some((b) => b.tag === day),
@@ -1740,7 +1743,7 @@ export function feiertagLage(tag = todayIso()) {
   const von = new Date(`${tagPlusIso(tag, -3)}T00:00:00`).getTime(), bis = new Date(`${tagPlusIso(tag, 4)}T00:00:00`).getTime();
   const rundherum = termine.filter((t) => !t.ganztags && !t.frei && t.von >= von && t.von < bis).length;
   const offen = plan.noetig.length + plan.rest.length;
-  return { name, plan, offen, text: feiertagText(name, plan, rundherum, tag === todayIso() ? "heute" : "morgen"), schiebbar: plan.rest.filter((r) => !todoistIdVon(r.aufgabe.id)) };
+  return { name, plan, offen, text: feiertagText(name, plan, rundherum, tag === todayIso() ? "heute" : tag === tagPlusIso(todayIso(), 1) ? "morgen" : tagWort(tag, todayIso()).split(",")[0]), schiebbar: plan.rest.filter((r) => !todoistIdVon(r.aufgabe.id)) };
 }
 
 /** Verteilt den Rest auf die nächsten freien Tage. Gibt zurück, was sich geändert hat, und den Weg zurück. */
@@ -2116,7 +2119,7 @@ function foldUm(text) {
 /** Die zuletzt erfasste Mahlzeit von heute, mit ihren Nährwerten. */
 function letzteMahlzeit(day = todayIso()) {
   const data = store.getDay(day);
-  const meal = data.meals[data.meals.length - 1];
+  const meal = ohneKleineZusaetze(data.meals).at(-1);
   if (!meal) return null;
   // Die Posten und nicht der Satz, mit dem sie eingetragen wurden. Sonst
   // stand im Mittags Check-in "Ich hab gerade 250 g Magerquark gegessen: 213 kcal".
@@ -2181,7 +2184,7 @@ export function energieCheck(energie) {
   const n = dayNumbers(day);
   const morgens = n.data.checkins.find((c) => c.kind === "morning");
   const letzte = letzteMahlzeit(day);
-  const meals = n.data.meals;
+  const meals = ohneKleineZusaetze(n.data.meals);
   const letzterEintrag = meals[meals.length - 1];
 
   const befund = energieBefund({
@@ -3057,13 +3060,18 @@ export function essensplanEinkauf(plan) {
  * Als einzelne Posten und nicht als eine Zeile "Chili, 750 kcal": nur so lässt
  * sich danach im Editor die Reismenge ändern, wenn es doch weniger war.
  */
-export function rezeptEintragen(empfehlung, { day = essensTag(), jetzt = Date.now() } = {}) {
+export function rezeptEintragen(empfehlung, { day = essensTag(), art = empfehlung.art } = {}) {
+  // Uhrzeit als "14:30" wie bei jeder Mahlzeit. Mit Millisekunden stand im Tag
+  // "1798551005959 Uhr", und ohne Art hiess ein Snack Abendessen.
+  const mahlzeit = istMahlzeitArt(art) ? art : null;
+  const UM = { fruehstueck: "08:00", mittagessen: "12:30", snack: "15:30", abendessen: "19:00" };
+  const at = day === essensTag() ? nowTime() : UM[mahlzeit] ?? "12:00";
   const entries = empfehlung.posten.map((p) => ({
     name: p.name, quantity: p.menge,
     kcal: Math.round(p.kcal), proteinG: Math.round(p.proteinG * 10) / 10,
     fatG: Math.round(p.fatG * 10) / 10, carbsG: Math.round(p.carbsG * 10) / 10,
   }));
-  store.addMeal(day, { id: newId(), text: empfehlung.rezept.name, at: jetzt, source: "rezept", entries, feeling: null });
+  store.addMeal(day, { id: newId(), text: empfehlung.rezept.name, at, ...(mahlzeit ? { art: mahlzeit } : {}), source: "rezept", entries, feeling: null });
   return entries;
 }
 
@@ -3459,7 +3467,7 @@ export function musterTage(tage = 60) {
     d.setDate(d.getDate() - i);
     const iso = d.toISOString().slice(0, 10);
     const data = store.getDay(iso);
-    const hatEssen = data.meals.length > 0;
+    const hatEssen = tagErfasst(data.meals);
 
     let kcal = 0;
     let protein = 0;
@@ -3525,8 +3533,8 @@ export function widerspruchListe(tage = 28) {
     for (const t of termine) titel.push({ titel: t.titel, minuten: Math.round((t.bis - t.von) / 60000) });
     reihe.push({
       tag: iso,
-      kcal: data.meals.length ? Math.round(kcal) : null,
-      proteinG: data.meals.length ? Math.round(protein) : null,
+      kcal: tagErfasst(data.meals) ? Math.round(kcal) : null,
+      proteinG: tagErfasst(data.meals) ? Math.round(protein) : null,
       mahlzeiten: data.meals.length,
       trainings: Math.max((data.trainings || []).length, weitere.has(iso) ? 1 : 0),
       terminMinuten: termine.length ? Math.round(termine.reduce((s, t) => s + (t.bis - t.von), 0) / 60000) : null,
@@ -4162,7 +4170,9 @@ export function buildActions({ onChange, anhaenge = [], anbieter = provider(), e
       if (art === "training") {
         const data = store.getDay(day);
         const trainings = data.trainings || [];
-        const weg = trainings.find((x) => letzter && x.id === zuletztTrainiert?.id) || trainings[trainings.length - 1];
+        // "Lösch den Lauf" nimmt nie ein Krafttraining, wenn beides da steht.
+        const ausdauer = /schwimm|lauf|jogg|wander|\brad|ruder/.test(foldUmlauts(gesucht)) ? trainings.filter((x) => x.type !== "strength") : trainings;
+        const weg = trainings.find((x) => letzter && x.id === zuletztTrainiert?.id) || ausdauer[ausdauer.length - 1];
         if (!weg) return `${fuer} steht kein Training drin.`;
         data.trainings = trainings.filter((x) => x !== weg);
         store.setDay(day, data);
@@ -4204,7 +4214,7 @@ export function buildActions({ onChange, anhaenge = [], anbieter = provider(), e
         ? [...meals].reverse().find((m) => artVon(m) === tageszeit)
         : gesucht
           ? [...meals].reverse().find((m) => (m.entries || []).some((e) => trifftPosten(e.name, gesucht)))
-          : meals[meals.length - 1];
+          : meals.filter((m) => !m.taeglich).at(-1) ?? meals.at(-1);
       if (!treffer) {
         return gesucht
           ? (gesucht.split(/\s+/).length > 3 ? `Dazu finde ich ${tagWort(day, todayIso())} keinen passenden Eintrag.` : `Dazu finde ich ${tagWort(day, todayIso())} keinen Eintrag mit ${anzeigeName(suche)}.`)
@@ -4281,6 +4291,18 @@ export function buildActions({ onChange, anhaenge = [], anbieter = provider(), e
       // sagte "ein Teelöffel", das Modell schickte 1, und daraus wurde 1 g.
       const altG = extractGrams(alt.quantity);
       let neuG = mengeText ? extractGrams(mengeText) : null;
+      // "Zwei Handvoll" und "drei Tassen" kennt die Tabelle je Lebensmittel.
+      // Ohne sie wurden aus 30 g Mandeln 2 g oder 160.
+      if (/\d\s*(handvoll|haende voll|hand voll|tassen?|becher|teller|schuesseln?|schalen?|dosen?|riegel|flaschen?|packungen?|kugeln?|glas|glaeser|el|tl|essloeffel|teeloeffel)\s*$/i.test(mengeText || "")) {
+        const eintraege = treffer.meal.entries || [];
+        // Bei "Kaffee mit Milch" sagt "drei Tassen" nicht, was gemeint ist.
+        if (!gesucht && eintraege.length > 1) return `${NICHT_GESPEICHERT} Was davon meinst du: ${eintraege.map((e) => e.name).join(" oder ")}? Sag zum Beispiel: ${eintraege[0].name} ${zahl} ${/tasse/.test(mengeText) ? "Tassen" : "Portionen"}.`;
+        const mass = parseMealOffline(`${mengeText.replace(/^0?[,.]5\b/, "0,5")} ${alt.name}`).entries.find((e) => e.name === alt.name);
+        const g = mass ? extractGrams(mass.quantity) : null;
+        if (!g) return `${NICHT_GESPEICHERT} Wie viel Gramm waren das bei ${alt.name}?`;
+        neuG = { ...g, explizit: true };
+        mengeText = mass.quantity;
+      }
       // "Es waren 3 Eier" bei einem Posten in Gramm: drei Stück, nicht drei
       // Gramm. Das Gewicht je Stück kennt die Tabelle.
       if (!neuG?.explizit && zahl <= 20 && altG?.explizit && (alsStueck || /\d\s*(stück|ei|eier|scheiben?|portion(en)?)\b/i.test(mengeText || ""))) {
@@ -4307,6 +4329,20 @@ export function buildActions({ onChange, anhaenge = [], anbieter = provider(), e
       const n = dayNumbers(day);
       return `Korrigiert: ${alt.name} von ${alt.quantity} auf ${neu.quantity}, `
         + `${Math.round(alt.kcal)} kcal werden ${Math.round(neu.kcal)}. ${restText(n.rest)}`;
+    },
+
+    /** "Das Mittagessen von gestern nochmal": dieselben Posten als Vorschlag für heute. */
+    async mahlzeitWiederholen({ art, tag } = {}) {
+      const von = tag ? eintragsTag(tag) : essensTag();
+      const meals = von ? store.getDay(von).meals.filter((m) => m.entries?.length) : [];
+      const m = art ? meals.filter((x) => (x.art ?? artZurUhrzeit(x.at)) === art).at(-1) : meals.at(-1);
+      if (!m) return `${NICHT_GESPEICHERT} ${art ? `Ein ${ART_WORT[art]}` : "Eine Mahlzeit"} finde ich ${tagWort(von || todayIso(), todayIso())} nicht.`;
+      const { day, at } = nachtragZeit(undefined, undefined);
+      const entries = m.entries.map((e) => ({ ...e }));
+      if (entwurf) return vorschlagText(entwurf.vorlegen({ tag: day, at, satz: art ? ART_WORT[art] : "", text: m.text, source: m.source, entries, absicht: true }));
+      store.addMeal(day, { id: newId(), text: m.text, at, ...(art ? { art } : {}), source: m.source, entries, feeling: null });
+      changed();
+      return `Eingetragen: ${entries.map((e) => `${e.quantity} ${e.name} (${Math.round(e.kcal)} kcal)`).join(", ")}. ${restText(dayNumbers(day).rest)}`;
     },
 
     async wasserEintragen(ml, { tag } = {}) {
@@ -4348,7 +4384,11 @@ export function buildActions({ onChange, anhaenge = [], anbieter = provider(), e
         const t = (data.trainings || []).find((x) => x.id === zuletztTrainiert?.id) || (data.trainings || []).at(-1);
         if (!t) return FEHLT;
         const auf = ziel || von;
-        if (minuten >= 5 && minuten <= 480) t.minutes = minuten;
+        if (minuten >= 5 && minuten <= 480) {
+          t.minutes = minuten;
+          // Der geschätzte Verbrauch hängt an der Dauer. Ein gemessener bleibt.
+          if (t.kcalGeschaetzt) Object.assign(t, geschaetzterVerbrauch(t.type, minuten, t.note));
+        }
         data.trainings = data.trainings.filter((x) => x !== t);
         store.setDay(von, data);
         store.addTraining(auf, t);
@@ -4433,7 +4473,7 @@ export function buildActions({ onChange, anhaenge = [], anbieter = provider(), e
       // Erst die eigenen Rezepte: deren Zahlen kommen aus dem Rechenkern und
       // halten Allergien und Ausschlüsse aus dem Fragebogen sicher ein. Der
       // freie Vorschlag aus dem Vorrat kommt nur, wenn kein Rezept passt.
-      const art = wunsch === "abendessen" ? { art: MAHLZEITEN.find((m) => /abend/i.test(m.name))?.art } : {};
+      const art = istMahlzeitArt(wunsch) ? { art: wunsch } : {};
       const rezepte = rezeptVorschlaege(art);
       if (rezepte.empfehlungen.length) return rezeptVorschlagText({ ...art, genau });
       const n = dayNumbers();
@@ -5292,6 +5332,79 @@ export function buildActions({ onChange, anhaenge = [], anbieter = provider(), e
       return zeilen.join("\n");
     },
 
+    async taeglichVerwalten({ aktion, beschreibung = "", neu, uhrzeit, wochentage, id } = {}) {
+      const liste = taeglichListe();
+      const kcalVon = (posten) => Math.round(posten.reduce((s, e) => s + (Number(e.kcal) || 0), 0));
+      const zeile = (e) => `${taeglichName(e)}, ${kcalVon(e.entries)} kcal. ${taeglichWann(e)}${e.aktiv ? "" : ", pausiert"}`;
+      const lesen = async (text) => (await offeneNachschlagen(await parseMitRezepten(coach, text, store.getSettings())));
+      if (aktion === "anzeigen") {
+        return liste.length ? `Das trage ich für dich ein:\n${liste.map((e) => `- ${zeile(e)}`).join("\n")}`
+          : "Noch nichts. Sag zum Beispiel: trag jeden Tag 10 ml Omega-3-Öl ein.";
+      }
+      const zeit = uhrzeit === undefined ? undefined : zeitNormal(uhrzeit);
+      if (uhrzeit !== undefined && !zeit) return `${NICHT_GESPEICHERT} Die Uhrzeit ${uhrzeit} verstehe ich nicht. Nenn sie als 21:30.`;
+
+      if (aktion === "anlegen") {
+        let entries;
+        let art;
+        if (beschreibung) {
+          // "Trag das Omega-3-Öl wieder täglich ein": pausiert gibt es das schon.
+          const da = /\d/.test(beschreibung.replace(/omega[- ]?3/i, "")) ? [] : taeglichFinden(liste, beschreibung);
+          if (da.length === 1) return this.taeglichVerwalten({ aktion: "fortsetzen", beschreibung });
+          const parsed = await lesen(beschreibung);
+          if (!parsed.entries.length) return `${NICHT_GESPEICHERT} ${parsed.followUpQuestion || "Was genau und wie viel davon? Zum Beispiel 10 ml Omega-3-Öl."}`;
+          entries = parsed.entries;
+        } else {
+          // "Trag das jeden Tag ein": gemeint ist, was gerade dran war.
+          const offen = (store.getSettings().entwuerfe || []).filter((e) => e.stand === "offen" && e.entries.length).at(-1);
+          const letzte = offen ?? store.getDay(essensTag()).meals.filter((m) => !m.taeglich && m.entries?.length)
+            .sort((a, b) => (a.erfasst || 0) - (b.erfasst || 0)).at(-1);
+          if (!letzte) return `${NICHT_GESPEICHERT} Was soll ich jeden Tag eintragen? Zum Beispiel 10 ml Omega-3-Öl.`;
+          entries = letzte.entries;
+          art = letzte.art || undefined;
+          uhrzeit ??= letzte.at;
+        }
+        const name = taeglichName({ entries });
+        const gleich = liste.find((e) => taeglichName(e) === name);
+        if (gleich) {
+          taeglichSchreiben(liste.map((e) => (e.id === gleich.id ? { ...e, aktiv: true, ...(zeit ? { uhrzeit: zeit } : {}), ...(wochentage ? { wochentage } : {}) } : e)));
+          taeglichEintragen();
+          changed();
+          return `Das trage ich schon ein: ${zeile(taeglichListe().find((e) => e.id === gleich.id))}.`;
+        }
+        const e = taeglichAnlegen({ entries, uhrzeit: zeitNormal(uhrzeit) || undefined, art, wochentage });
+        if (!e) return `${NICHT_GESPEICHERT} Mehr als 20 feste Einträge gehen nicht. Lösch erst einen.`;
+        changed();
+        return `Ab jetzt trage ich das selbst ein: ${zeile(e)}. Ändern oder löschen geht unter Mahlzeiten.`;
+      }
+
+      const treffer = id ? liste.filter((e) => e.id === id) : beschreibung ? taeglichFinden(liste, beschreibung) : liste;
+      if (!liste.length) return `${NICHT_GESPEICHERT} Es gibt noch nichts, was ich automatisch eintrage.`;
+      if (treffer.length !== 1) {
+        return `${NICHT_GESPEICHERT} ${treffer.length ? "Welchen Eintrag meinst du?" : `${beschreibung} finde ich dort nicht.`} Das trage ich ein:\n${liste.map((e) => `- ${zeile(e)}`).join("\n")}`;
+      }
+      const [ziel] = treffer;
+      if (aktion === "loeschen") {
+        taeglichSchreiben(liste.filter((e) => e.id !== ziel.id));
+        changed();
+        return `${taeglichName(ziel)} trage ich nicht mehr automatisch ein. Was schon im Tag steht, bleibt.`;
+      }
+      let patch = {};
+      if (aktion === "pausieren") patch = { aktiv: false };
+      // Ab heute, sonst füllte er die Tage der Pause nach.
+      else if (aktion === "fortsetzen") patch = { aktiv: true, ...(ziel.aktiv ? {} : { seit: todayIso() }) };
+      else if (neu) {
+        const parsed = await lesen(neu);
+        if (!parsed.entries.length) return `${NICHT_GESPEICHERT} ${parsed.followUpQuestion || "Das neue Essen konnte ich nicht lesen. Nenn es mit Menge."}`;
+        patch = { entries: parsed.entries };
+      }
+      if (aktion !== "pausieren") patch = { ...patch, ...(zeit ? { uhrzeit: zeit } : {}), ...(wochentage && aktion === "aendern" ? { wochentage } : {}) };
+      taeglichSchreiben(liste.map((e) => (e.id === ziel.id ? { ...e, ...patch } : e)));
+      taeglichEintragen();
+      changed();
+      return `${aktion === "pausieren" ? "Pausiert" : aktion === "fortsetzen" ? "Läuft wieder" : "Geändert"}: ${zeile(taeglichListe().find((e) => e.id === ziel.id))}.`;
+    },
+
     async supplementsVerwalten({ aktion, name, dosis, uhrzeit, erinnern } = {}) {
       const liste = supplementsBereinigen(store.getSettings().supplements);
       const gleich = (a, b) => foldUmlauts(String(a).toLowerCase()) === foldUmlauts(String(b).toLowerCase());
@@ -5555,6 +5668,14 @@ export function buildActions({ onChange, anhaenge = [], anbieter = provider(), e
       if (aenderung.gewichtKg >= 30 && aenderung.gewichtKg <= 300) {
         neu.weightKg = Math.round(aenderung.gewichtKg * 10) / 10;
         notiert.push(`Gewicht auf ${neu.weightKg} kg`);
+      }
+      if (aenderung.alter >= 14 && aenderung.alter <= 100) {
+        neu.ageYears = Math.round(aenderung.alter);
+        notiert.push(`Alter auf ${neu.ageYears}`);
+      }
+      if (aenderung.groesseCm >= 120 && aenderung.groesseCm <= 230) {
+        neu.heightCm = Math.round(aenderung.groesseCm);
+        notiert.push(`Größe auf ${neu.heightCm} cm`);
       }
       if (aenderung.schritte >= 0 && aenderung.schritte <= 60000) {
         neu.dailySteps = Math.round(aenderung.schritte);
@@ -5985,7 +6106,7 @@ export function recommendations() {
       aktionen: [{ text: "+ 500 ml", satz: "500 ml Wasser getrunken" }, { text: "+ 1 Liter", satz: "1 Liter Wasser getrunken" }],
     });
   }
-  if (n.data.meals.length === 0 && now.getHours() >= 14) {
+  if (!tagErfasst(n.data.meals) && now.getHours() >= 14) {
     out.push({
       titel: "Noch nichts erfasst",
       text: "Ohne Einträge kann ich nicht rechnen. Sag mir in einem Satz, was du heute hattest.",
@@ -6027,7 +6148,8 @@ export function recommendations() {
     });
   }
 
-  const letzteWoche = letzteTage(7);
+  // Ohne heute: um acht Uhr morgens zählt der Tag sonst mit einem Kaffee mit.
+  const letzteWoche = letzteTage(7, 1).filter((d) => tagErfasst(d.data.meals));
   const schnitt = mittelwert(letzteWoche.map((d) => d.totals.kcal));
   if (letzteWoche.length >= 4) {
     const abweichung = Math.round(schnitt - n.targets.kcal);
@@ -6066,12 +6188,13 @@ export function recommendations() {
   return out;
 }
 
-function letzteTage(anzahl) {
+/** Die letzten Tage mit Einträgen. `ab` 1 lässt heute weg. */
+function letzteTage(anzahl, ab = 0) {
   const heute = todayIso();
   const out = [];
   for (let i = 0; i < anzahl; i++) {
     const d = new Date(`${heute}T12:00:00`);
-    d.setDate(d.getDate() - i);
+    d.setDate(d.getDate() - i - ab);
     const iso = d.toISOString().slice(0, 10);
     const data = store.getDay(iso);
     if (data.meals.length > 0 || data.checkins.length > 0) out.push(dayNumbers(iso));
@@ -6311,7 +6434,7 @@ const KURZNAMEN = {
   schulterdrucken: "schulterdruecken-kurzhantel", beinbeugen: "liegendes-beinbeugen", beinbeuger: "liegendes-beinbeugen", wadenheben: "wadenheben-stehend",
   schragbank: "schraegbankdruecken", trizepsdrucken: "trizeps-druecken-kabel", pushdown: "trizeps-druecken-kabel", butterfly: "butterfly-maschine", fliegende: "fliegende-kurzhantel", crossover: "cable-crossover",
   "bench press": "bankdruecken", "incline bench": "schraegbankdruecken", "schragbank kurzhantel": "kurzhantel-schraegbankdruecken", "military press": "schulterdruecken-langhantel",
-  "schulterdrucken maschine": "schulterdruecken-multipresse", lunge: "ausfallschritt", deadlift: "kreuzheben", rdl: "rumaenisches-kreuzheben", "leg curl": "liegendes-beinbeugen",
+  "schulterdrucken maschine": "schulterdruecken-maschine", hammercurl: "hammer-curl", unterarmstutz: "plank", lunge: "ausfallschritt", deadlift: "kreuzheben", rdl: "rumaenisches-kreuzheben", "leg curl": "liegendes-beinbeugen",
   "leg extension": "beinstrecker", "push up": "liegestuetz", liegestutz: "liegestuetz", liegestutze: "liegestuetz", "pull up": "klimmzug", "chin up": "klimmzug-untergriff", "assisted pull up": "klimmzug-breit-maschine",
   kabelrudern: "rudern-kabel", langhantelrudern: "rudern-langhantel", kurzhantelrudern: "rudern-kurzhantel", rudermaschine: "rudern-maschine-eng", "skull crusher": "french-press", nackenheben: "kurzhantel-shrug",
   "seitheben am kabelturm": "seitheben-kabel", hackenschmidt: "hackenschmidt-kniebeuge", "beinpresse 45 grad": "beinpresse", "hip abduktion": "abduktorenmaschine", "box jump": "box-jump", "dead bug": "dead-bug",
@@ -6361,6 +6484,12 @@ export function uebungZuName(name, wunsch = {}) {
   if (kurz) return UEBUNGEN.find((u) => u.id === kurz) ?? null;
   const gleich = UEBUNGEN.filter((u) => namen(u).some((n) => n === q || ohneLeer(n) === ohneLeer(q)));
   if (gleich.length) return gleich.find(erlaubt) ?? gleich[0];
+  // Dieselben Wörter in anderer Reihenfolge oder Endung: "Air Squats" und
+  // "einarmiger Latzug" wurden sonst zur Hackenschmidt Kniebeuge und zum
+  // beidarmigen Latzug.
+  const kern0 = (t) => t.split(" ").map((w) => (w.length > 4 ? w.replace(/(en|er|es|n|s|e)$/, "") : w)).sort().join(" ");
+  const fast = UEBUNGEN.filter((u) => namen(u).some((n) => kern0(n) === kern0(q)));
+  if (fast.length) return fast.find(erlaubt) ?? fast[0];
   // Das Gerät steht im Satz, aber oft nicht im Namen: "Seitheben am
   // Kabelzug" heisst in der Datenbank "Einarmiges Seitheben am Kabel".
   const GERAET_WORT = { kabel: "cable", kabelzug: "cable", seilzug: "cable", cable: "cable", kurzhantel: "dumbbell", kurzhanteln: "dumbbell", kh: "dumbbell",

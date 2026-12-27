@@ -47,6 +47,11 @@ export interface AppleTransaktion {
   environment?: string;
 }
 
+/** Ob ein Konto noch da ist und an Apple oder Google hängt. */
+async function istAngemeldet(kv: KVNamespace, id: string): Promise<boolean> {
+  return Boolean(await kv.get(`kontoid.${id}`)) && Boolean(await kv.get(`loginvon.${id}`));
+}
+
 /**
  * Wendet eine geprüfte Transaktion an. Ein Abo gehört zu genau einem Konto:
  * dieselbe Apple ID kann sonst ein Abo auf beliebig viele Konten verteilen.
@@ -63,7 +68,16 @@ export async function appleAnwenden(
   const stufe = stufeAusProdukt(String(t.productId || ""), produkte);
   if (!stufe) return { fehler: `Unbekanntes Produkt ${t.productId}.`, status: 400 };
   const zuordnung = `appstore.orig.${t.originalTransactionId}`;
-  const bekannt = await kv.get(zuordnung);
+  let bekannt = await kv.get(zuordnung);
+  if (kontoId && bekannt && bekannt !== kontoId && !(await istAngemeldet(kv, bekannt))) {
+    // Das alte Konto ist gelöscht oder hatte nie eine Anmeldung. Niemand kommt
+    // dort je wieder hinein, und wer nach einer Neuinstallation "Kauf
+    // wiederherstellen" tippte, zahlte weiter und blieb gesperrt. Das Abo zieht
+    // um, und nur ein Konto hat es.
+    await stufeSetzen(kv, bekannt, "frei", undefined, "appstore");
+    await kv.put(zuordnung, kontoId);
+    bekannt = kontoId;
+  }
   if (kontoId && bekannt && bekannt !== kontoId) {
     return { fehler: "Dieses Abo gehört zu einem anderen Konto. Melde dich mit Apple an, dann kommt es zurück.", status: 409 };
   }
@@ -71,6 +85,16 @@ export async function appleAnwenden(
   if (!ziel) return { fehler: "Kein Konto zu diesem Abo.", status: 404 };
   if (!bekannt) await kv.put(zuordnung, ziel);
   const vorbei = t.revocationDate || !t.expiresDate || t.expiresDate < jetzt;
+  // Meldungen kommen nicht der Reihe nach. Eine abgelaufene Transaktion vom
+  // Vormonat darf das laufende Abo nicht abschalten.
+  const endeKey = `appstore.ende.${t.originalTransactionId}`;
+  const ende = Number(await kv.get(endeKey)) || 0;
+  if (vorbei && ende > jetzt && (t.expiresDate ?? 0) < ende) {
+    const h = await kv.get(`kontoid.${ziel}`);
+    const roh = h ? await kv.get(`konto.${h}`) : null;
+    return { konto: roh ? (JSON.parse(roh) as Konto) : null, status: roh ? 200 : 404 };
+  }
+  await kv.put(endeKey, vorbei ? "0" : String(t.expiresDate));
   const konto = vorbei
     ? await stufeSetzen(kv, ziel, "frei", undefined, "appstore")
     : await stufeSetzen(kv, ziel, stufe, tagAus(t.expiresDate!, KULANZ_TAGE), "appstore");

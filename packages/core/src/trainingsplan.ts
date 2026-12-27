@@ -135,7 +135,7 @@ const BELASTET: Record<Beschwerde, (e: PlanUebung) => boolean> = {
   ellbogen: (e) =>
     e.pattern === "elbow_flexion" || e.pattern === "elbow_extension" || ["dips", "dip-maschine", "enges-bankdruecken"].includes(e.id),
   handgelenk: (e) =>
-    ["liegestuetz", "dips", "bankdruecken", "schraegbankdruecken", "enges-bankdruecken", "schulterdruecken-langhantel",
+    ["liegestuetz", "liegestuetz-eng", "pike-liegestuetz", "bear-crawl", "mountain-climbers", "dips", "bankdruecken", "schraegbankdruecken", "enges-bankdruecken", "schulterdruecken-langhantel",
       "frontkniebeuge", "langhantel-curl", "french-press", "bankdruecken-multipresse", "schraegbankdruecken-multipresse",
       "schulterdruecken-multipresse", "curl-kabel-stange"].includes(e.id),
   nacken: (e) => ["kurzhantel-shrug", "kniebeuge-langhantel", "kniebeuge-multipresse", "schulterdruecken-langhantel", "good-morning"].includes(e.id),
@@ -148,14 +148,44 @@ const BELASTET: Record<Beschwerde, (e: PlanUebung) => boolean> = {
 /** Was zu Hause ohne Studio fehlt: eine Stange, eine Bank zum Einhängen, Maschinen. */
 const BRAUCHT_STANGE = new Set([
   "klimmzug", "klimmzug-untergriff", "klimmzug-breit", "klimmzug-eng", "dips", "haengendes-beinheben", "hanging-hold", "muscle-up",
+  "klimmzug-breit-band", "klimmzug-eng-band", "toes-to-bar",
 ]);
+
+/** Braucht eine Bank. Wer "Ohne Geräte" wählt, hat keine. */
+const BRAUCHT_BANK = new Set(["reverse-crunch-schraegbank", "negativ-sit-up", "copenhagen-plank"]);
 
 /** Ob eine Übung am Trainingsort geht. */
 export function amOrt(e: PlanUebung, ort: PlanOrt = "studio"): boolean {
   if (ort === "studio") return true;
   if (BRAUCHT_STANGE.has(e.id)) return false;
-  if (ort === "ohne") return e.equipment === "bodyweight";
+  if (ort === "ohne") return e.equipment === "bodyweight" && !BRAUCHT_BANK.has(e.id);
   return ["bodyweight", "dumbbell", "resistance_band", "kettlebell"].includes(e.equipment);
+}
+
+/**
+ * Übungen mit `nurWahl`, die ausserhalb des Studios doch in den Plan dürfen.
+ * Im Studio gibt es dafür bessere mit Last. Ohne Geräte sind sie die
+ * Grundübungen: ohne sie hatte ein solcher Plan keine Kniebeuge, kein Drücken
+ * über Kopf und an manchen Tagen nur zwei Übungen.
+ */
+const HEIM_ERLAUBT: Record<Exclude<PlanOrt, "studio">, ReadonlySet<string>> = {
+  ohne: new Set([
+    "kniebeuge-ohne-gewicht", "ausfallschritt-ohne-gewicht", "step-up-seitlich", "step-up-knieheben",
+    "liegestuetz-eng", "pike-liegestuetz", "klappmesser", "mountain-climbers", "bear-crawl",
+  ]),
+  zuhause: new Set(["liegestuetz-eng", "klappmesser", "mountain-climbers", "bear-crawl"]),
+};
+
+/**
+ * Was der Plan von selbst einsetzen darf. Enger als `uebungErlaubt`, das auch
+ * fürs Tauschen gilt: wer zu Hause eine Schrägbank oder ein Rack hat, soll
+ * die Übung wählen können, vorausgesetzt wird beides bei "Zuhause,
+ * Kurzhanteln" nicht.
+ */
+function vonSelbst(e: PlanUebung, ort: PlanOrt = "studio"): boolean {
+  if (ort === "studio") return !e.nurWahl;
+  if (e.nurWahl && !HEIM_ERLAUBT[ort].has(e.id)) return false;
+  return ort === "ohne" || !(/schraegbank|preacher|incline-curl/.test(e.id) || BRAUCHT_BANK.has(e.id) || e.id === "invertiertes-rudern");
 }
 
 /** Ob eine Übung für diesen Wunsch in Frage kommt, nach Ort, Beschwerden und eigener Auswahl. */
@@ -226,7 +256,8 @@ const PASST: Record<Platz, (e: PlanUebung) => boolean> = {
   hintere: (e) => (e.pattern === "shoulder_isolation" && e.primaryMuscles.some((m) => /hintere Schulter/.test(m))) || e.id === "face-pull",
   brust_iso: (e) => e.pattern === "chest_isolation",
   bizeps: (e) => e.pattern === "elbow_flexion",
-  trizeps: (e) => e.pattern === "elbow_extension",
+  // Enge Liegestütze führt die Datenbank als Drücken. Ohne Geräte sind sie die Trizepsübung.
+  trizeps: (e) => e.pattern === "elbow_extension" || e.id === "liegestuetz-eng",
   // Hüftbeugen am Kabel führt die Datenbank unter Beine, es trifft den Hüftbeuger und nicht den Bauch.
   rumpf: (e) => e.pattern.startsWith("core_") && e.gruppe === "rumpf",
 };
@@ -325,6 +356,19 @@ function fuehrung(e: PlanUebung): number {
   if (e.equipment === "bodyweight") return 1;
   return 2;
 }
+
+/**
+ * Womit eine zu dünne Einheit aufgefüllt wird, wenn die
+ * Übungsauswahl für einen Platz der Vorlage nichts hergibt. Immer dieselbe
+ * Körperpartie, zuletzt der Rumpf: ein Push Tag bekommt keine Rückenübung.
+ */
+const HEIM_PARTNER: Partial<Record<Platz, Platz[]>> = {
+  kniebeuge: ["einbein", "waden"], einbein: ["kniebeuge", "huefte"], huefte: ["beinbeuger", "huefte"],
+  druecken_h: ["druecken_h", "trizeps", "seitlich"], druecken_v: ["druecken_h", "seitlich", "trizeps"],
+  ziehen_h: ["ziehen_h", "hintere", "bizeps"], ziehen_v: ["ziehen_h", "bizeps", "hintere"],
+};
+/** Mehr als drei Rumpfübungen in einer Einheit wären ein Rumpftraining. */
+const HEIM_RUMPF_MAX = 3;
 
 interface Tagesvorlage {
   titel: string;
@@ -697,6 +741,22 @@ function einheitBauen(vorlage: Tagesvorlage, { wunsch, erlaubt, imPlan, kurz, ei
     const w = waehle(vorlagePlatz);
     if (w) gewaehlt.push(w);
   }
+  // Auch im Studio, wenn Beschwerden fast alles streichen: ein Beintag mit
+  // Knieschmerzen bestand für Einsteiger aus zwei Übungen.
+  if (((wunsch.ort ?? "studio") !== "studio" || gewaehlt.length < 3) && !vorlage.geschuetzt && vorlage.titel !== SCHWACHSTELLEN_TITEL) {
+    const ziel = wunsch.minuten <= 30 ? 4 : 5;
+    const runden = [0, 1, 2].flatMap((i) => vorlage.plaetze.map((p) => HEIM_PARTNER[p]?.[i]).filter((p): p is Platz => Boolean(p)));
+    for (const platz of runden) {
+      if (gewaehlt.length >= ziel) break;
+      const w = waehle(platz);
+      if (w) gewaehlt.push(w);
+    }
+    while (gewaehlt.length < ziel && gewaehlt.filter((g) => g.platz === "rumpf").length < HEIM_RUMPF_MAX) {
+      const w = waehle("rumpf");
+      if (!w) break;
+      gewaehlt.push(w);
+    }
+  }
   const zusatz: Array<{ e: PlanUebung; platz: Platz }> = [];
   if (!kurz) {
     // Fokuspartien kommen als erste Zusatzplätze, aber nur in Einheiten, die
@@ -839,7 +899,7 @@ function einheitBauen(vorlage: Tagesvorlage, { wunsch, erlaubt, imPlan, kurz, ei
  */
 export function uebungsplanBauen(wunsch: PlanWunsch, uebungen: PlanUebung[]): Uebungsplan {
   const variante = wunsch.variante ?? 0;
-  const erlaubt = uebungen.filter((e) => !e.nurWahl && RANG[e.level] <= RANG[wunsch.niveau] && uebungErlaubt(e, wunsch));
+  const erlaubt = uebungen.filter((e) => vonSelbst(e, wunsch.ort) && RANG[e.level] <= RANG[wunsch.niveau] && uebungErlaubt(e, wunsch));
   const imPlan = new Map<string, number>();
   const einheiten: PlanEinheit[] = [];
 
@@ -1119,7 +1179,7 @@ export function einzeltrainingBauen(w: EinzelWunsch, uebungen: PlanUebung[]): Pl
     tage: 1, minuten: w.minuten, niveau: w.niveau, ziel: w.ziel, ort: w.ort, beschwerden: w.beschwerden,
     meiden: w.meiden, fokus, variante: w.variante ?? 0,
   };
-  const erlaubt = uebungen.filter((e) => !e.nurWahl && RANG[e.level] <= RANG[w.niveau] && uebungErlaubt(e, wunsch));
+  const erlaubt = uebungen.filter((e) => vonSelbst(e, wunsch.ort) && RANG[e.level] <= RANG[w.niveau] && uebungErlaubt(e, wunsch));
   const vorlage: Tagesvorlage = { titel: EINZEL_TITEL, fokus: gruppen.map((g) => FOKUS_NAME[g]).join(", "), plaetze, extra, geschuetzt };
   const einheit = einheitBauen(vorlage, {
     wunsch, erlaubt, imPlan: new Map((w.zuletzt ?? []).map((id) => [id, 1])), kurz: false, einsteiger: w.niveau === "beginner", variante: w.variante ?? 0,

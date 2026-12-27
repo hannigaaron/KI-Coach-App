@@ -1319,3 +1319,10 @@ test("Unverträglichkeit und Muskelkater, im Gespräch gesagt, wirken in der App
   assert.deepEqual(katerAusSatz("Hab voll Muskelkater in den Beinen"), ["quadrizeps", "beinbeuger"]);
   assert.deepEqual(katerAusSatz("Der Muskelkater in den Beinen ist weg"), []);
 });
+
+test("Übungsnamen in Mehrzahl und anderer Reihenfolge treffen die richtige Übung", () => {
+  for (const [name, id] of [["Air Squats", "kniebeuge-ohne-gewicht"], ["einarmiger Latzug", "latzug-einarmig"], ["Hammercurls", "hammer-curl"],
+    ["Unterarmstütz", "plank"], ["Schulterdrücken Maschine", "schulterdruecken-maschine"], ["Kniebeugen", "kniebeuge-langhantel"], ["Ausfallschritte", "ausfallschritt"]]) {
+    assert.equal(uebungZuName(name)?.id, id, name);
+  }
+});

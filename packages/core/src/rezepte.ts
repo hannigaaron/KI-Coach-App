@@ -85,6 +85,10 @@ function meidenTrifft(begriff: string, z: Zutat): boolean {
   const b = foldUmlauts(begriff.toLowerCase()).trim();
   const n = foldUmlauts(z.name.toLowerCase());
   if (b.length < 3) return false;
+  // "Keinen Fisch" meint jeden Fisch, "Lachs" trägt das Wort nicht im Namen.
+  if (/^fisch(e|gerichte?)?$/.test(b)) return z.herkunft === "fisch";
+  if (/^(fleisch|fleischgerichte?)$/.test(b)) return z.herkunft === "fleisch";
+  if (/^meeresfr/.test(b)) return z.herkunft === "meeresfrucht";
   for (const [wenn, trifft] of MEIDEN_GRUPPEN) if (wenn.test(b) && trifft.test(n)) return true;
   // Beide Richtungen und ohne Endung: "Zwiebeln" soll "Zwiebel" treffen, und
   // "Tomate" soll "Passierte Tomaten" treffen.

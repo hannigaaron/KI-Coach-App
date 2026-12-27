@@ -250,7 +250,9 @@ function haelfte(satz: string): string {
 function mengenText(chunk: string): string {
   const gefaltet = chunk
     .toLowerCase()
-    .replace(/ä/g, "ae").replace(/ö/g, "oe").replace(/ü/g, "ue").replace(/ß/g, "ss");
+    .replace(/ä/g, "ae").replace(/ö/g, "oe").replace(/ü/g, "ue").replace(/ß/g, "ss")
+    // Die 3 in Omega-3 gehört zum Namen. Ohne Menge wurden daraus drei Portionen Öl.
+    .replace(/\bomega[- ]?3\b/g, "omega");
   return gefaltet.replace(/\b[a-z]+\b/g, (w) => ZAHLWORT[w] ?? w);
 }
 

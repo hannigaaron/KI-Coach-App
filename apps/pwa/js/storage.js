@@ -95,6 +95,8 @@ function write(key, value) {
     localStorage.setItem(PREFIX + key, JSON.stringify(value));
     return true;
   } catch {
+    // Voll. Ohne Meldung verschwand ein Eintrag spurlos, und niemand wusste davon.
+    if (typeof Event === "function") globalThis.dispatchEvent?.(new Event("daevo:speicher-voll"));
     return false;
   }
 }

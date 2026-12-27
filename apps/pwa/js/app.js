@@ -89,6 +89,8 @@ import { rezepteAnsicht } from "./rezepte-ui.js";
 import { familienbuchStarten } from "./familienbuch.js";
 import { symbol } from "./symbole.js";
 import { NATIV_PUSH, gesundheitHolen, postfachHolen, pushAbmelden, pushAbo, pushAnmelden, pushLage, pushProbe } from "./push.js";
+import { taeglichAnlegen, taeglichEintragen, taeglichListe } from "./taeglich.js";
+import { taeglichName, taeglichWann } from "@daevo/core";
 import { essensTag, kodierungReparieren, newId, nowTime, store, todayIso } from "./storage.js";
 import { aktiverPlan, bestellteEinheit, einheitAmTag, hatWochentage, planEinheitFuer } from "./vorhaben.js";
 import { REGIONEN, KARTE_DUNKEL, regenerationSvg, muskelkarteSvg } from "./muskelkarte.js";
@@ -96,17 +98,17 @@ import { katerFrageDran, katerTage, katerUmschalten, regenAngaben, regenTraining
 import { healthEinfangen, healthkitAbgleichen } from "./healthkit.js";
 import { wasserAusAktion } from "./schnellaktion.js";
 import { antwortAufFrage, antwortSatz, trainingErkannt } from "./training-erkannt.js";
-import { abosAbgleichen, kaufenNativ, startAnlass, TESTTAGE } from "./kauf.js";
+import { abosAbgleichen, kaufenNativ, produktId, startAnlass, TESTTAGE } from "./kauf.js";
 import { anmeldeWege, anmeldenApple, anmeldenGoogleNativ, anmeldungSenden, anmeldungText } from "./anmeldung.js";
 import { aboEntfernen, aboHinzufuegen, APPLE_QUELLE, appleKalenderTrennen, appleKalenderVerbinden, kalenderAbgleichen, kalenderAbos } from "./kalender-sync.js";
 import { MITTEILUNG_ZIEL, erledigtHeute, mitteilungenPlanen } from "./mitteilungen.js";
 import { MAX_BEREICHE, bereicheWaehlen, wirksameBereiche } from "./mitteilungs-bereiche.js";
-import { BEREICHE as FOKUS_BEREICHE } from "./anamnese.js";
+import { ALLERGENE_EU, BEREICHE as FOKUS_BEREICHE } from "./anamnese.js";
 import { berechtigungenFragen, berechtigungenOffen, berechtigungenText, kontenText } from "./berechtigungen.js";
 import { nativAufruf } from "./nativ.js";
 import { spueren } from "./haptik.js";
 import { eanAusBild } from "./ean.js";
-import { supplementsNachZeit, supplementsBereinigen, supplementSpeichern, supplementLoeschen, supplementText, gruppeText, vorschlagZeit, SCHLAF_SUPPLEMENTS } from "@daevo/core";
+import { macroTargets, supplementsNachZeit, supplementsBereinigen, supplementSpeichern, supplementLoeschen, supplementText, gruppeText, vorschlagZeit, SCHLAF_SUPPLEMENTS } from "@daevo/core";
 import { schlafHinweis, naechteAusSpeicher, ursachenText } from "./schlafursachen.js";
 import { schlafUrsachen as schlafUrsachenRechnen } from "@daevo/core";
 import { kennzahlenAus as karteAus, trainingskarteHtml, trainingTeilen } from "./trainingskarte.js";
@@ -618,9 +620,9 @@ async function send(text, { vonUhr = false } = {}) {
     }
     if (reply.fehlerArt === "kontingent") {
       // Ein Kontingent von null heisst: gesperrt. Der Server sagt es.
-      sperrePruefen().catch(() => {});
-      const anlass = aboAnlassLeer(store.getSettings().aboHinweise, Date.now(), reply.modus);
-      if (anlass) setTimeout(() => aboOeffnen(anlass), 700);
+      const stand = await sperrePruefen().catch(() => null);
+      const anlass = aboAnlassLeer(store.getSettings().aboHinweise, Date.now(), reply.modus, stand?.stufe);
+      if (anlass && !gesperrtJetzt) setTimeout(() => aboOeffnen(anlass), 700);
     }
     // Eine Frage von der Uhr liest die Uhr selbst vor. Sprächen beide, hörte
     // man dieselbe Antwort zweimal und versetzt.
@@ -1002,7 +1004,7 @@ function showView(name) {
   if (name === "uebungen") { plaene.abgleichen(); uebungen?.modus(aufPlaene ? "plaene" : "uebungen"); }
   if (aufPlaene) setTimeout(blockVielleicht, 320);
   if (name === "heute") renderToday();
-  if (name === "essen") { $("fridgeInput").value = store.getFridge().join(", "); renderVerlauf(); renderRestDesTages(); }
+  if (name === "essen") { $("fridgeInput").value = store.getFridge().join(", "); renderVerlauf(); renderRestDesTages(); renderTaeglich(); }
   if (name === "checkin") renderCheckins();
   if (name === "reflexion") renderMemories();
   if (name === "einkauf") renderEinkauf();
@@ -1068,7 +1070,7 @@ function refreshAll() {
   if (!visible) return;
   const name = visible.dataset.view;
   if (name === "heute") renderToday();
-  if (name === "essen") { renderVerlauf(); renderRestDesTages(); }
+  if (name === "essen") { renderVerlauf(); renderRestDesTages(); renderTaeglich(); }
   if (name === "checkin") renderCheckins();
   if (name === "reflexion") renderMemories();
   if (name === "einkauf") renderEinkauf();
@@ -2238,6 +2240,7 @@ function renderMeals(targetId, tag = day) {
           `<div class="li-sub">${ART_WORT[artVon(meal)] ? `${ART_WORT[artVon(meal)]}, ` : ""}${meal.at} Uhr, ${protein} g Protein` +
           (meal.feeling ? `, danach ${escapeHtml(meal.feeling)}` : "") +
           (meal.source === "offline" ? ", Tabellenwert" : "") +
+          (meal.taeglich ? ", automatisch" : "") +
           (meal.source === "health" && meal.text !== `Mahlzeit aus ${meal.quelle}` ? `, aus ${escapeHtml(meal.quelle || "Apple Health")}` : "") +
           `</div></div><div class="li-side"><b>${kcal}</b> <small>kcal</small></div>` +
           `<button type="button" class="aufgabe-knopf meal-weg" data-meal-weg="${meal.id}" title="Löschen" aria-label="Mahlzeit löschen">` +
@@ -2801,8 +2804,8 @@ $("btnRestTipp").addEventListener("click", () => {
 });
 
 /** Ein Vorschlag wird eingetragen, mit einem Weg zurück. */
-function vorschlagEintragen(empfehlung) {
-  rezeptEintragen(empfehlung);
+function vorschlagEintragen(empfehlung, art) {
+  rezeptEintragen(empfehlung, { art });
   const tag = essensTag(), id = store.getDay(tag).meals.at(-1)?.id;
   restWahl = null;
   refreshAll();
@@ -3347,6 +3350,13 @@ function renderProfile() {
   $("e-weight").value = profile.weightKg;
   $("e-steps").value = profile.dailySteps;
   $("e-goal").value = profile.goal;
+  $("e-age").value = profile.ageYears;
+  $("e-height").value = profile.heightCm;
+  $("e-sex").value = profile.sex;
+  $("e-kcal").value = profile.zielKorrektur?.kcal ? targetsOhneTag().kcal : "";
+  $("e-meiden").value = (profile.ernaehrung?.meiden || []).join(", ");
+  const allergien = new Set(profile.ernaehrung?.allergien || []);
+  $("e-allergien").innerHTML = ALLERGENE_EU.map((a) => `<button type="button" class="pill${allergien.has(a) ? " on" : ""}" aria-pressed="${allergien.has(a)}" data-allergen="${a}">${a}</button>`).join("");
   $("e-wake").value = profile.wakeTime;
   $("e-sleep").value = profile.sleepTime;
   // Ein Wert, den die Liste nicht kennt, fällt auf den nächsten bekannten.
@@ -4360,7 +4370,8 @@ for (const knopf of document.querySelectorAll("[data-go-ansicht]")) {
 }
 
 for (const button of document.querySelectorAll("[data-back]")) {
-  button.addEventListener("click", () => showView("assistant"));
+  // Das Gedächtnis liegt im Profil, also führt Zurück dorthin.
+  button.addEventListener("click", () => showView(button.closest('[data-view="reflexion"]') ? "profil" : "assistant"));
 }
 
 $("btnSpeaker").addEventListener("click", () => {
@@ -6012,7 +6023,7 @@ function mittagZeigen(befund, werte) {
     ${befund.auffaellig && hunger ? '<div id="mittagKarten" class="vs-liste"></div>' : ""}`;
   feld.hidden = false;
   $("mittagInhalt").classList.add("fertig");
-  if (befund.auffaellig && hunger) vorschlagAnsicht(feld.querySelector("#mittagKarten"), { gruppen: () => essensVorschlaege().slice(0, 1), eintragen: (e) => { vorschlagEintragen(e); mittagBlattSchliessen(); } })();
+  if (befund.auffaellig && hunger) vorschlagAnsicht(feld.querySelector("#mittagKarten"), { gruppen: () => essensVorschlaege().slice(0, 1), eintragen: (e, art) => { vorschlagEintragen(e, art); mittagBlattSchliessen(); } })();
   $("mittagInhalt").scrollTop = 0;
 }
 $("mittagBefund").addEventListener("click", (ev) => {
@@ -6735,6 +6746,15 @@ $("memList").addEventListener("click", (event) => {
   renderMemories();
 });
 
+/** Das Tagesziel aus dem Profil, ohne Zuschlag für das Training eines Tages. */
+function targetsOhneTag(p = profile) { return macroTargets(p); }
+
+$("e-allergien").addEventListener("click", (event) => {
+  const knopf = event.target.closest("[data-allergen]");
+  if (!knopf) return;
+  knopf.setAttribute("aria-pressed", String(knopf.classList.toggle("on")));
+});
+
 $("btnSaveProfile").addEventListener("click", () => {
   queueMicrotask(zyklusMenue);
   const candidate = {
@@ -6742,6 +6762,14 @@ $("btnSaveProfile").addEventListener("click", () => {
     weightKg: Number($("e-weight").value),
     dailySteps: Number($("e-steps").value),
     goal: $("e-goal").value,
+    ageYears: Number($("e-age").value),
+    heightCm: Number($("e-height").value),
+    sex: $("e-sex").value,
+    ernaehrung: {
+      ...(profile.ernaehrung || {}),
+      allergien: [...$("e-allergien").querySelectorAll(".on")].map((k) => k.dataset.allergen),
+      meiden: $("e-meiden").value.split(/[,;]/).map((x) => x.trim()).filter(Boolean),
+    },
     wakeTime: $("e-wake").value,
     sleepTime: $("e-sleep").value,
     randModus: $("e-randmodus").value === "wochentag" ? "wochentag" : "gleich",
@@ -6760,6 +6788,12 @@ $("btnSaveProfile").addEventListener("click", () => {
     handyMorgens: profile.handyMorgens,
   };
   if (!validProfile(candidate)) { toast("Bitte prüfe deine Angaben."); return; }
+  // Das eigene Kalorienziel als Abstand zum Vorschlag, wie im Fragebogen: ändert
+  // sich das Gewicht, wandert der Vorschlag mit. Leer heisst Vorschlag.
+  const kcalWunsch = Number($("e-kcal").value);
+  if (kcalWunsch && (kcalWunsch < 1200 || kcalWunsch > 6000)) { toast("Kalorien am Tag zwischen 1200 und 6000."); return; }
+  const vorschlag = targetsOhneTag({ ...candidate, zielKorrektur: { ...(candidate.zielKorrektur || {}), kcal: 0 } }).kcal;
+  candidate.zielKorrektur = { ...(candidate.zielKorrektur || {}), kcal: kcalWunsch ? Math.max(-1000, Math.min(1000, Math.round(kcalWunsch - vorschlag))) : 0 };
   profile = candidate;
   store.setProfile(profile);
   renderProfile();
@@ -8032,6 +8066,97 @@ $("meKopieren").addEventListener("click", () => {
   meRezeptHinweis("Kopie für heute angelegt. Mengen lassen sich oben ändern.");
 });
 
+$("meTaeglich").addEventListener("click", () => {
+  if (!mePosten.length) return;
+  const name = taeglichName({ entries: mePosten });
+  if (taeglichListe().some((e) => taeglichName(e) === name)) { meRezeptHinweis("Das trage ich schon jeden Tag ein."); return; }
+  const e = taeglichAnlegen({ entries: mePosten, uhrzeit: $("meZeit").value, art: meArt });
+  spueren("erfolg");
+  meRezeptHinweis(e ? `${taeglichWann(e)} trage ich das ab jetzt selbst ein. Ändern unter Mahlzeiten, Jeden Tag dabei.` : "Mehr als 20 feste Einträge gehen nicht.");
+});
+
+/* ---------- Jeden Tag dabei ---------- */
+
+const TG_TAGE = ["Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"];
+let tgBearbeiten = null;
+let tgGewaehlt = new Set([1, 2, 3, 4, 5, 6, 7]);
+
+function tgTageZeichnen() {
+  $("tgTage").innerHTML = TG_TAGE.map((t, i) => `<button type="button" class="tg-tag" data-tg-tag="${i + 1}" aria-pressed="${tgGewaehlt.has(i + 1)}">${t}</button>`).join("");
+}
+
+function tgFormular(e = null) {
+  tgBearbeiten = e?.id ?? null;
+  tgGewaehlt = new Set(e?.wochentage.length ? e.wochentage : [1, 2, 3, 4, 5, 6, 7]);
+  $("tgEssen").value = e ? taeglichName(e) : "";
+  $("tgZeit").value = e?.uhrzeit ?? "08:00";
+  $("tgSpeichern").textContent = e ? "Speichern" : "Hinzufügen";
+  $("tgPause").textContent = e?.aktiv === false ? "Fortsetzen" : "Pausieren";
+  for (const id of ["tgPause", "tgLoeschen", "tgAbbrechen"]) $(id).hidden = !e;
+  $("tgHinweis").textContent = "";
+  tgTageZeichnen();
+}
+
+function renderTaeglich() {
+  const liste = taeglichListe();
+  const an = liste.filter((e) => e.aktiv).length;
+  $("tgStand").textContent = an ? `${an} ${an === 1 ? "Eintrag läuft" : "Einträge laufen"} von selbst` : "Einmal hinterlegen, daevo trägt es ein";
+  $("tgListe").innerHTML = liste.map((e) => {
+    const kcal = Math.round(e.entries.reduce((s, p) => s + p.kcal, 0));
+    return `<li class="${e.aktiv ? "" : "tg-aus"}"><div><b>${escapeHtml(taeglichName(e))}</b><small>${taeglichWann(e)}, ${kcal} kcal${e.aktiv ? "" : ", pausiert"}</small></div>`
+      + `<button type="button" class="ghost su-mini" data-tg="${escapeHtml(e.id)}">Ändern</button></li>`;
+  }).join("");
+  if (!$("tgTage").childElementCount) tgTageZeichnen();
+}
+
+async function tgAktion(eingabe) {
+  const knopf = $("tgSpeichern");
+  knopf.disabled = true;
+  try {
+    const antwort = await buildActions({ onChange: refreshAll }).taeglichVerwalten(eingabe);
+    if (antwort.startsWith("Noch nicht gespeichert.")) { $("tgHinweis").textContent = antwort.replace("Noch nicht gespeichert.", "").trim().split("\n")[0]; return; }
+    spueren("erfolg");
+    tgFormular();
+    renderTaeglich();
+  } finally { knopf.disabled = false; }
+}
+
+$("tgTage").addEventListener("click", (ev) => {
+  const n = Number(ev.target.closest("[data-tg-tag]")?.dataset.tgTag);
+  if (!n) return;
+  if (tgGewaehlt.has(n)) tgGewaehlt.delete(n); else tgGewaehlt.add(n);
+  tgTageZeichnen();
+});
+$("tgForm").addEventListener("submit", (ev) => {
+  ev.preventDefault();
+  const text = $("tgEssen").value.trim();
+  if (!text) { $("tgHinweis").textContent = "Schreib das Essen mit Menge hinein."; return; }
+  if (!tgGewaehlt.size) { $("tgHinweis").textContent = "Wähl mindestens einen Tag."; return; }
+  const wochentage = tgGewaehlt.size === 7 ? [] : [...tgGewaehlt].sort();
+  const uhrzeit = $("tgZeit").value || undefined;
+  const alt = tgBearbeiten ? taeglichListe().find((e) => e.id === tgBearbeiten) : null;
+  tgAktion(alt ? { aktion: "aendern", id: alt.id, uhrzeit, wochentage, ...(text === taeglichName(alt) ? {} : { neu: text }) }
+    : { aktion: "anlegen", beschreibung: text, uhrzeit, wochentage });
+});
+$("tgPause").addEventListener("click", () => {
+  const e = taeglichListe().find((x) => x.id === tgBearbeiten);
+  if (e) tgAktion({ aktion: e.aktiv ? "pausieren" : "fortsetzen", id: e.id });
+});
+$("tgLoeschen").addEventListener("click", () => { if (tgBearbeiten) tgAktion({ aktion: "loeschen", id: tgBearbeiten }); });
+$("tgAbbrechen").addEventListener("click", () => tgFormular());
+$("tgListe").addEventListener("click", (ev) => {
+  const e = taeglichListe().find((x) => x.id === ev.target.closest("[data-tg]")?.dataset.tg);
+  if (!e) return;
+  tgFormular(e);
+  $("tgForm").scrollIntoView({ behavior: "smooth", block: "center" });
+});
+
+// Beim Öffnen, beim Zurückkommen und jede Minute, was bis dahin fällig ist.
+const taeglichStill = () => { if (store.getProfile() && document.visibilityState === "visible" && taeglichEintragen()) refreshAll(); };
+setTimeout(taeglichStill, 0);
+document.addEventListener("visibilitychange", taeglichStill);
+setInterval(taeglichStill, 60_000);
+
 $("meTeilen").addEventListener("click", async () => {
   if (!mePosten.length) return;
   const sum = postenSumme(mePosten);
@@ -9045,7 +9170,8 @@ function aboTaktZeigen() {
     b.setAttribute("role", "radio");
     b.setAttribute("aria-checked", String(takt === aboTakt));
     b.textContent = takt === "jahr" ? "Jährlich" : "Monatlich";
-    if (takt === "jahr") {
+    // Die Ersparnis gehört zu den festen Preisen, siehe aboPreisJetzt.
+    if (takt === "jahr" && ABO_STUFEN.every((s) => ABO_TAKTE.every((t) => aboPreisJetzt(s, t).preis === aboPreis(s, t).preis))) {
       const marke = document.createElement("span");
       marke.className = "abo-takt-marke";
       marke.textContent = `${ersparnis} % sparen`;
@@ -9056,12 +9182,39 @@ function aboTaktZeigen() {
   }
 }
 
+/** Preise aus dem App Store, je Produktkennung. Leer, solange er nicht geantwortet hat. */
+let aboStorePreise = {};
+
+/**
+ * Holt die Preise, die Apple wirklich abbucht. In einem anderen Land oder
+ * nach einer Preisänderung stünde sonst auf dem Knopf ein anderer Betrag als
+ * im Kaufblatt von Apple.
+ */
+async function aboPreiseHolen() {
+  if (!istNativ() || Object.keys(aboStorePreise).length) return;
+  const ids = ABO_STUFEN.flatMap((s) => ABO_TAKTE.map((t) => produktId(s.id, t)));
+  const { produkte = [] } = await nativAufruf("Abo", "produkte", { ids }).catch(() => ({}));
+  if (!produkte.length) return;
+  aboStorePreise = Object.fromEntries(produkte.map((p) => [p.id, p.preis]));
+  aboStufenZeigen();
+}
+
+/** Der Preis zum Anzeigen: der aus dem App Store, sonst der feste. */
+function aboPreisJetzt(s, takt) {
+  const fest = aboPreis(s, takt);
+  const apple = aboStorePreise[produktId(s.id, takt)];
+  // Der Monatswert gehört zum festen Preis. Bei einem anderen Betrag oder
+  // einer anderen Währung wäre er falsch.
+  if (!apple || apple.replace(/\s/g, "") === fest.preis.replace(/\s/g, "")) return fest;
+  return { ...fest, preis: apple, zusatz: "" };
+}
+
 function aboStufenZeigen() {
   aboTaktZeigen();
   const box = $("aboStufen");
   box.innerHTML = "";
   for (const s of ABO_STUFEN) {
-    const p = aboPreis(s, aboTakt);
+    const p = aboPreisJetzt(s, aboTakt);
     const b = document.createElement("button");
     b.type = "button";
     b.className = "abo-stufe";
@@ -9106,16 +9259,16 @@ function aboStufenZeigen() {
     li.append(d);
     haken.append(li);
   }
-  const p = aboPreis(s, aboTakt);
+  const p = aboPreisJetzt(s, aboTakt);
   const link = aboLink(aboWahl, store.getSettings().kontoId, KONFIG, istNativ(), aboTakt);
   $("aboKaufen").textContent = aboAnlassJetzt?.testphase ? `${aboAnlassJetzt.knopf}, danach ${p.preis} ${p.zeitraum}` : `${s.name} holen, ${p.preis} ${p.zeitraum}`;
   $("aboKaufen").hidden = !link && !(istNativ() && KONFIG.chatUrl);
   $("aboHinweis").textContent = aboAnlassJetzt?.testphase
-    ? `Die ersten ${TESTTAGE} Tage kosten nichts. Ab Tag ${TESTTAGE + 1} ${p.preis} ${p.zeitraum}, bis Tag ${TESTTAGE} kostenlos kündbar${istNativ() ? " in den Einstellungen deiner Apple ID" : " über den Link in der Bestätigungsmail"}.`
+    ? `Die ersten ${TESTTAGE} Tage kosten nichts. Ab Tag ${TESTTAGE + 1} ${p.preis} ${p.zeitraum}, verlängert sich automatisch. Bis Tag ${TESTTAGE} kostenlos kündbar${istNativ() ? " in den Einstellungen deiner Apple ID" : " über den Link in der Bestätigungsmail"}.`
     : istNativ()
-    ? "Abgerechnet über deine Apple ID, kündbar in deren Einstellungen."
+    ? "Verlängert sich automatisch, bis du kündigst. Abgerechnet über deine Apple ID, kündbar in deren Einstellungen."
     : aboTakt === "jahr"
-      ? "Einmal im Jahr abgerechnet. Das Kontingent an Nachrichten gilt je Monat."
+      ? "Einmal im Jahr abgerechnet, verlängert sich, bis du kündigst. Das Kontingent an Nachrichten gilt je Monat."
       : "Monatlich abgerechnet, jederzeit kündbar.";
 }
 
@@ -9125,14 +9278,15 @@ let nachAbo = null;
 function aboOeffnen(anlass = null) {
   aboAnlassJetzt = anlass;
   aboWahl = "voll";
-  $("aboMarke").textContent = anlass?.marke || "daevo";
+  $("aboMarke").textContent = anlass?.marke || "Vollversion";
   $("aboTitel").textContent = anlass?.titel || "Deinen Coach freischalten";
   $("aboSpaeter").textContent = "Später";
   // Gesperrt: kein Kreuz, kein Später, kein Tipp daneben. Weg geht es nur
   // über ein Abo.
   $("aboBlatt").classList.toggle("gesperrt", Boolean(anlass?.gesperrt));
-  $("aboSperrLinks").hidden = !anlass?.gesperrt;
-  $("aboWiederherstellen").hidden = !(anlass?.gesperrt && (istNativ() || KONFIG.chatUrl));
+  for (const id of ["aboDatenSichern", "aboKontoLoeschen"]) $(id).hidden = !anlass?.gesperrt;
+  $("aboWiederherstellen").hidden = !(istNativ() || (anlass?.gesperrt && KONFIG.chatUrl));
+  aboPreiseHolen();
   $("aboText").textContent = anlass?.text || "Mit Abo denkt daevo mit: Fotos auswerten, deinen Tag planen, mit dir reden.";
   aboStufenZeigen();
   aboMerken(anlass?.merken);
@@ -9156,6 +9310,13 @@ function aboFensterZu() {
   if ($("aboBlatt").hidden) return Promise.resolve();
   return new Promise((r) => { nachAbo = r; });
 }
+
+let speicherVollGemeldet = false;
+window.addEventListener("daevo:speicher-voll", () => {
+  if (speicherVollGemeldet) return;
+  speicherVollGemeldet = true;
+  toast("Der Speicher ist voll, dein letzter Eintrag ist nicht gesichert. Sichere deine Daten im Profil und lösche alte Gespräche.", 12000);
+});
 
 $("aboSchliessen").addEventListener("click", aboSchliessen);
 $("aboSpaeter").addEventListener("click", aboSchliessen);
@@ -9196,23 +9357,43 @@ async function sperrePruefen(stand) {
 $("aboWiederherstellen").addEventListener("click", async () => {
   const knopf = $("aboWiederherstellen");
   knopf.disabled = true;
-  if (istNativ()) await abosAbgleichen().catch(() => null);
+  const abgleich = istNativ() ? await abosAbgleichen().catch(() => null) : null;
   const s = await kontoStand();
   knopf.disabled = false;
   if (s?.fehler) { toast(s.fehler, 5000); return; }
   await sperrePruefen(s);
-  if (gesperrtJetzt) toast("Zu diesem Konto gehört kein aktives Abo.", 5000);
-  else { toast("Abo gefunden. Willkommen zurück."); kontoStand().then(aboLeisteZeigen).catch(() => {}); }
+  // Das Fenster steht auch ohne Sperre offen, dann zählt die Stufe des Kontos.
+  if (gesperrtJetzt || !["voll", "plus", "pro"].includes(s?.stufe)) toast(abgleich?.fehler || "Zu deiner Apple ID gehört kein aktives Abo.", 6000);
+  else { aboSchliessen(); toast("Abo gefunden. Willkommen zurück."); kontoStand().then(aboLeisteZeigen).catch(() => {}); }
 });
-$("aboDatenSichern").addEventListener("click", () => {
-  const blob = new Blob([JSON.stringify(store.exportAll(), null, 2)], { type: "application/json;charset=utf-8" });
+/**
+ * Gibt die Sicherung als Datei heraus. In der iPhone App über das Teilen
+ * Blatt: die Web Ansicht von Capacitor lädt nichts herunter, der Knopf tat
+ * dort nichts. Geht auch das nicht, liegt der Text in der Zwischenablage.
+ */
+async function sicherungAbgeben() {
+  const name = `daevo-sicherung-${todayIso()}.json`;
+  const text = JSON.stringify(store.exportAll(), null, 2);
+  // Mit Angabe der Kodierung. Ohne sie liest iOS die Datei als Latin-1, und
+  // beim Kopieren daraus kommt jeder Umlaut doppelt kodiert zurück.
+  const blob = new Blob([text], { type: "application/json;charset=utf-8" });
+  if (istNativ()) {
+    for (const datei of [new File([blob], name, { type: "application/json" }), new File([text], name.replace(".json", ".txt"), { type: "text/plain" })]) {
+      if (!navigator.canShare?.({ files: [datei] })) continue;
+      try { await navigator.share({ files: [datei], title: "daevo Sicherung" }); return; } catch (e) { if (e?.name === "AbortError") return; }
+    }
+    try { await navigator.clipboard.writeText(text); toast("Sicherung kopiert. Füg sie in eine Notiz oder Mail ein.", 6000); }
+    catch { toast("Das Sichern hat nicht geklappt. Probier es noch einmal.", 5000); }
+    return;
+  }
   const url = URL.createObjectURL(blob);
   const link = document.createElement("a");
   link.href = url;
-  link.download = `daevo-sicherung-${todayIso()}.json`;
+  link.download = name;
   link.click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
-});
+}
+$("aboDatenSichern").addEventListener("click", sicherungAbgeben);
 $("aboKontoLoeschen").addEventListener("click", () => $("btnReset").click());
 $("btnAboZeigen").addEventListener("click", () => aboOeffnen());
 $("aboKaufen").addEventListener("click", async () => {
@@ -9709,17 +9890,7 @@ $("btnSicherungKopieren").addEventListener("click", async () => {
   }
 });
 
-$("btnExport").addEventListener("click", () => {
-  // Mit Angabe der Kodierung. Ohne sie liest iOS die Datei als Latin-1, und
-  // beim Kopieren daraus kommt jeder Umlaut doppelt kodiert zurück.
-  const blob = new Blob([JSON.stringify(store.exportAll(), null, 2)], { type: "application/json;charset=utf-8" });
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = `daevo-sicherung-${todayIso()}.json`;
-  link.click();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
-});
+$("btnExport").addEventListener("click", sicherungAbgeben);
 
 $("btnWiederherstellen").addEventListener("click", () => {
   $("wiederherstellenFeld").hidden = !$("wiederherstellenFeld").hidden;
@@ -9760,7 +9931,9 @@ $("btnWiederherstellenStart").addEventListener("click", () => {
 });
 
 $("btnReset").addEventListener("click", async () => {
-  if (!confirm("Wirklich dein Konto und alle Daten auf diesem Gerät löschen? Das kann nicht rückgängig gemacht werden.")) return;
+  // Apple verlangt den Hinweis: das Löschen des Kontos kündigt kein Abo.
+  const aboSatz = istNativ() ? " Ein laufendes Abo kündigt das nicht, Apple bucht weiter ab. Kündige es zuerst im Profil unter Abo verwalten oder in den Einstellungen deiner Apple ID." : "";
+  if (!confirm(`Wirklich dein Konto und alle Daten auf diesem Gerät löschen? Das kann nicht rückgängig gemacht werden.${aboSatz}`)) return;
   // Erst der Server, dann das Gerät. Andersherum wäre der Schlüssel weg, und
   // das Konto bliebe auf dem Server liegen, ohne dass es jemand löschen kann.
   const server = await kontoLoeschen();

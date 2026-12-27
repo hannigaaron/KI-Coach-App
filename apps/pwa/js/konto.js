@@ -247,14 +247,16 @@ export function aboAnlass(stand, gezeigt = {}, heute) {
  * Der Satz in der Antwort sagt dort trotzdem, was los ist. Und höchstens
  * einmal die Stunde, sonst kommt es nach jeder Nachricht.
  */
-export function aboAnlassLeer(gezeigt = {}, jetzt = Date.now(), modus = "") {
+export function aboAnlassLeer(gezeigt = {}, jetzt = Date.now(), modus = "", stufe = "") {
+  // Wer das Abo hat, dem hilft kein Kauf. Der Satz in der Antwort nennt den 1. des Monats.
+  if (["voll", "plus", "pro"].includes(stufe)) return null;
   if (modus === "psyche") return null;
   if (gezeigt.leerUm && jetzt - gezeigt.leerUm < 3600000) return null;
   return {
     art: "leer",
     marke: "KI pausiert",
     titel: "Deinen Coach freischalten",
-    text: "Dein Kontingent für diesen Monat ist aufgebraucht. Mit Pro hast du deutlich mehr, sonst geht es zum nächsten Monat weiter.",
+    text: "Dein Kontingent für diesen Monat ist aufgebraucht. Mit dem Abo geht es sofort weiter.",
     merken: { leerUm: jetzt },
   };
 }
