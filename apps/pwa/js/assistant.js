@@ -6311,7 +6311,7 @@ const KURZNAMEN = {
   schulterdrucken: "schulterdruecken-kurzhantel", beinbeugen: "liegendes-beinbeugen", beinbeuger: "liegendes-beinbeugen", wadenheben: "wadenheben-stehend",
   schragbank: "schraegbankdruecken", trizepsdrucken: "trizeps-druecken-kabel", pushdown: "trizeps-druecken-kabel", butterfly: "butterfly-maschine", fliegende: "fliegende-kurzhantel", crossover: "cable-crossover",
   "bench press": "bankdruecken", "incline bench": "schraegbankdruecken", "schragbank kurzhantel": "kurzhantel-schraegbankdruecken", "military press": "schulterdruecken-langhantel",
-  "schulterdrucken maschine": "schulterdruecken-multipresse", lunge: "ausfallschritt", deadlift: "kreuzheben", rdl: "rumaenisches-kreuzheben", "leg curl": "liegendes-beinbeugen",
+  "schulterdrucken maschine": "schulterdruecken-maschine", hammercurl: "hammer-curl", unterarmstutz: "plank", lunge: "ausfallschritt", deadlift: "kreuzheben", rdl: "rumaenisches-kreuzheben", "leg curl": "liegendes-beinbeugen",
   "leg extension": "beinstrecker", "push up": "liegestuetz", liegestutz: "liegestuetz", liegestutze: "liegestuetz", "pull up": "klimmzug", "chin up": "klimmzug-untergriff", "assisted pull up": "klimmzug-breit-maschine",
   kabelrudern: "rudern-kabel", langhantelrudern: "rudern-langhantel", kurzhantelrudern: "rudern-kurzhantel", rudermaschine: "rudern-maschine-eng", "skull crusher": "french-press", nackenheben: "kurzhantel-shrug",
   "seitheben am kabelturm": "seitheben-kabel", hackenschmidt: "hackenschmidt-kniebeuge", "beinpresse 45 grad": "beinpresse", "hip abduktion": "abduktorenmaschine", "box jump": "box-jump", "dead bug": "dead-bug",
@@ -6361,6 +6361,12 @@ export function uebungZuName(name, wunsch = {}) {
   if (kurz) return UEBUNGEN.find((u) => u.id === kurz) ?? null;
   const gleich = UEBUNGEN.filter((u) => namen(u).some((n) => n === q || ohneLeer(n) === ohneLeer(q)));
   if (gleich.length) return gleich.find(erlaubt) ?? gleich[0];
+  // Dieselben Wörter in anderer Reihenfolge oder Endung: "Air Squats" und
+  // "einarmiger Latzug" wurden sonst zur Hackenschmidt Kniebeuge und zum
+  // beidarmigen Latzug.
+  const kern0 = (t) => t.split(" ").map((w) => (w.length > 4 ? w.replace(/(en|er|es|n|s|e)$/, "") : w)).sort().join(" ");
+  const fast = UEBUNGEN.filter((u) => namen(u).some((n) => kern0(n) === kern0(q)));
+  if (fast.length) return fast.find(erlaubt) ?? fast[0];
   // Das Gerät steht im Satz, aber oft nicht im Namen: "Seitheben am
   // Kabelzug" heisst in der Datenbank "Einarmiges Seitheben am Kabel".
   const GERAET_WORT = { kabel: "cable", kabelzug: "cable", seilzug: "cable", cable: "cable", kurzhantel: "dumbbell", kurzhanteln: "dumbbell", kh: "dumbbell",
