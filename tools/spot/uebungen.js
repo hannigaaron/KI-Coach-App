@@ -1,5 +1,5 @@
 /*
- * "165 Übungen." Drum and Bass, 172 Schläge je Minute, 64 Schläge. Die Fotos
+ * "Über 200 Übungen." Drum and Bass, 172 Schläge je Minute, 64 Schläge. Die Fotos
  * der App im Takt, dann alle auf einmal, dann die Seite selbst.
  */
 const B = 60 / 172, T = (b) => b * B;
@@ -14,8 +14,8 @@ const dunkel = document.createElement("div"); schatten.append(dunkel);
 const tel = telefon(), telL = tel.lang("lang-uebungen"); tel.status("17:00");
 const ZUHAUSE = ["Liegestütz", "Plank", "Beckenheben", "Glute Bridge", "Bird Dog"].map(find).filter(Boolean).slice(0, 3), daheim = ZUHAUSE.map((u) => foto(vorn, `uebungen/${u.id}.jpg`, { b: (hoch ? 800 : 560) * E, h: (hoch ? 420 : 480) * E, titel: u.name, px: 42, r: 44 }));
 const SAETZE = [
-  satz(["_*165*_ *Übungen.*"], { ab: T(18), bis: T(27.2), px: hoch ? 138 : 210, x: W / 2, y: H * .48, mitte: true, schritt: .12 }),
-  erklaeren({ ab: T(28) - .05, bis: T(39.3), seite: 1, zeilen: ["Jede mit *Bild*", "und _*Video.*_"], px: 112, unter: ["Dazu Muskelgruppe, Gerät", "und eine einfache Erklärung."] }),
+  satz(["_*Über 200*_ *Übungen.*"], { ab: T(18), bis: T(27.2), px: hoch ? 104 : 170, x: W / 2, y: H * .48, mitte: true, schritt: .12 }),
+  erklaeren({ ab: T(28) - .05, bis: T(39.3), seite: 1, zeilen: ["Mit *Bild*", "und _*Video.*_"], px: 112, unter: ["Dazu Muskelgruppe, Gerät", "und eine einfache Erklärung."] }),
   satz(["Auch ohne _*Geräte.*_"], { ab: T(40), bis: T(47.2), px: hoch ? 88 : 116, x: W / 2, y: H * (hoch ? .13 : .14), mitte: true }),
 ];
 function zeige(t) {
@@ -37,7 +37,7 @@ function zeige(t) {
   auftritt(tel, t, T(28), T(39.6), 1, { nah: 1.04 }); telL(620 * sanft(teil(b, 30, 39)));
   daheim.forEach((e, i) => { const ab = 40 + i * 1.5, u = b - ab, w = rein(teil(b, 46.6 + i * .2, 47.8 + i * .2)); if (u < 0 || w >= 1) { legen(e, { op: 0 }); return; } const k = raus(teil(u, 0, 1.6)), n = (daheim.length - 1) / 2; legen(e, { x: hoch ? 0 : (i - n) * 600 * E, y: hoch ? (i - n) * 450 * E + H * .06 : 70 * E, z: (1 - k) * 600 - w * 500, ry: hoch ? 0 : (i - n) * -9 * k, rz: (i - 1) * 1.5, s: 1 + puls * .008, op: Math.min(1, u * 5) * (1 - w) }); });
   sctx.clearRect(0, 0, W, H);
-  if (b < 16) { const n = Math.min(165, Math.round(1 + 164 * Math.pow(teil(b, 0, 15.6), 1.8))); wort(sctx, String(n), W / 2, H * (hoch ? .17 : .075), hoch ? 190 : 104, { fett: 600, farbe: "150,216,240", eng: -.06 }); }
+  if (b < 16) { const n = Math.min(200, Math.round(1 + 199 * Math.pow(teil(b, 0, 15.6), 1.8))); wort(sctx, n < 200 ? String(n) : "200+", W / 2, H * (hoch ? .17 : .075), hoch ? 190 : 104, { fett: 600, farbe: "150,216,240", eng: -.06 }); }
   schluss(t, T(52), { vor: T(5) });
   $("blende").style.opacity = 0;
 }

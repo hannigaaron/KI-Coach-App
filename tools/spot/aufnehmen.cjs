@@ -185,6 +185,8 @@ const orte = { orbs: [], block: null };
   })]);
   // DATUM=2026-12-25 node tools/spot/aufnehmen.cjs feiertag
   if (process.argv[2] === "feiertag") { const { bild, geh, p } = await neu("10:35", 844); await geh("tag"); await p.waitForTimeout(1500); await bild("feiertag"); await b.close(); server.close(); return; }
+  // Nur die Liste der Übungen, wenn sich ihre Zahl ändert
+  if (process.argv[2] === "uebungen") { const { bild, geh } = await neu("12:20", 1400); await geh("uebungen", 3500); await bild("lang-uebungen"); await b.close(); server.close(); return; }
   if (process.argv[2] === "runde4") { await runde4(); await b.close(); server.close(); return; }
 
   // Ein Name hinter dem Befehl nimmt nur diesen Teil neu auf
