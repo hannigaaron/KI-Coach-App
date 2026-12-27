@@ -459,7 +459,8 @@ export function tagesansichtHtml({ heute, gewaehlt, log = [], einheiten = [], ge
   const geplantEine = geplant(wahl);
   let inhalt;
   if (gemacht.length) {
-    inhalt = gemacht.map((e) => {
+    // Das Protokoll hat eine Zeile je Übung, die Karte steht je Einheit.
+    inhalt = gemacht.filter((e, i) => gemacht.findIndex((x) => x.einheit === e.einheit) === i).map((e) => {
       const ei = einheiten[idx(e.einheit)];
       return `<div class="pl-tag-karte"><div><small>Trainiert</small><b>${esc(e.einheit)}</b>${ei ? `<span>${esc(ei.fokus)}</span>` : ""}</div><span class="pl-haken" aria-hidden="true">✓</span></div>`;
     }).join("");

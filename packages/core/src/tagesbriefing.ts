@@ -397,7 +397,7 @@ export function tagesbriefing(roh: BriefingEingaben): TagesBriefing {
     const feiertage = ganztaegig(a);
     if (feiertage.length) tag.push(`Ganztägig: ${feiertage.join(", ")}.`);
     if (!a.termine.length) {
-      kopf = nurEinTag ? `${TagWort} stehen keine Termine im Kalender.` : `Am ${TagWort} stehen keine Termine im Kalender.`;
+      kopf = nurEinTag || /^(Heute|Morgen|Übermorgen)$/.test(TagWort) ? `${TagWort} stehen keine Termine im Kalender.` : `Am ${TagWort} stehen keine Termine im Kalender.`;
       tag.push(kopf);
     } else {
       const erster = a.termine[0]!;

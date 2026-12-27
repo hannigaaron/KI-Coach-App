@@ -41,7 +41,7 @@ const TAG = "(?:montag|dienstag|mittwoch|donnerstag|freitag|samstag|sonntag|morg
 /** Der Satz ohne Frist, Dauer und Füllwörter: "noch dringend die Versicherung kündigen" wird "Versicherung kündigen". */
 export function aufgabenTitel(roh: string): string {
   let s = ` ${ohneZu(roh.trim().replace(/[.!]+$/, ""))} `
-    .replace(/(?<![\wäöüß])(?:bis\s+)?(?:zum\s+)?ende\s+(?:des\s+monats|der\s+woche|des\s+jahres|des\s+tages)(?![\wäöüß])/gi, " ")
+    .replace(/(?<![\wäöüß])(?:bis\s+)?(?:zum\s+)?(?:ende|anfang|mitte)\s+(?:des\s+monats|der\s+woche|des\s+jahres|des\s+tages|januar|februar|märz|april|mai|juni|juli|august|september|oktober|november|dezember)(?![\wäöüß])/gi, " ")
     .replace(/(?<![\wäöüß])(?:bis\s+)?(?:zum|am|dieses|nächstes|dieses)\s+wochenende(?![\wäöüß])/gi, " ")
     .replace(/(?<![\wäöüß])(?:bis\s+)?(?:diese|nächste|kommende)[nr]?\s+woche(?![\wäöüß])/gi, " ")
     .replace(new RegExp(`(?<![\\wäöüß])(?:(?:bis|am|zum|für|ab)\\s+)*(?:(?:nächste[nrs]?|kommende[nrs]?)\\s+)?${TAG}(?:\\s*(?:früh|vormittag|mittag|nachmittag|abend))?(?:\\s+(?:um\\s+)?\\d{1,2}(?:[:.]\\d{2})?\\s*uhr)?(?![\\wäöüß])`, "gi"), " ")
@@ -51,7 +51,7 @@ export function aufgabenTitel(roh: string): string {
     .replace(/(?<![\wäöüß])(?:ist\s+)?(?:sehr\s+|echt\s+|super\s+)?(?:dringend|unbedingt|wichtig|asap)(?![\wäöüß])/gi, " ")
     .replace(/\s+/g, " ").trim();
   for (let i = 0; i < 6; i++) {
-    s = s.replace(/^(?:,|:|-|und|noch|auch|mal|wieder|dann|danach|nachher|später|gleich|bitte|endlich|eigentlich|irgendwann|schnell|kurz|ich|die|das|den|der|dem|meinen|meine|mein)(?=\s|$)\s*/i, "")
+    s = s.replace(/^muss\s+ich\s+/i, "").replace(/^(?:,|:|-|und|noch|auch|mal|wieder|dann|danach|nachher|später|gleich|bitte|endlich|eigentlich|irgendwann|schnell|kurz|ich|die|das|den|der|dem|meinen|meine|mein)(?=\s|$)\s*/i, "")
       .replace(/(?:\s*[,:-]|(?:^|\s+)(?:und|noch|bis|am|bitte|mal|muss|soll|sollte))$/i, "").trim();
   }
   return s ? s.charAt(0).toUpperCase() + s.slice(1) : "";
@@ -63,6 +63,12 @@ export function aufgabenFrist(satz: string, heute: string): string | undefined {
   const d = new Date(`${heute}T00:00:00Z`);
   const wt = (d.getUTCDay() + 6) % 7;
   if (/\bende des monats\b|\bmonatsende\b/.test(t)) return new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 0)).toISOString().slice(0, 10);
+  const imMonat = /\b(anfang|mitte|ende) (januar|februar|maerz|april|mai|juni|juli|august|september|oktober|november|dezember)\b/.exec(t);
+  if (imMonat) {
+    const m = ["januar", "februar", "maerz", "april", "mai", "juni", "juli", "august", "september", "oktober", "november", "dezember"].indexOf(imMonat[2]!);
+    const am = (j: number): string => new Date(imMonat[1] === "ende" ? Date.UTC(j, m + 1, 0) : Date.UTC(j, m, imMonat[1] === "mitte" ? 15 : 5)).toISOString().slice(0, 10);
+    return am(d.getUTCFullYear()) >= heute ? am(d.getUTCFullYear()) : am(d.getUTCFullYear() + 1);
+  }
   if (/\bende des jahres\b|\bjahresende\b/.test(t)) return `${d.getUTCFullYear()}-12-31`;
   if (/\bwochenende\b/.test(t)) return tagVerschieben(heute, Math.max(0, 5 - wt));
   const nenntTag = /\b(montag|dienstag|mittwoch|donnerstag|freitag|samstag|sonntag)\b/.test(t);

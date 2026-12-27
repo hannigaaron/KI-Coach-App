@@ -3859,6 +3859,18 @@ nur, was sicher eine Aufgabe ist: "muss" oder "will" mit einem Verb aus
 Personen und Verneintes bleiben draussen. Folgt auf einen Eintrag eine Frage,
 kommt der Eintrag zuerst und dann die Antwort.
 
+Eine Korrektur trägt nie etwas dazu ein: "nee, zwei Bananen", "mach mal 4 Eier
+draus", "waren zwei Handvoll". Handvoll, Tasse und Teller rechnet die Tabelle je
+Lebensmittel um. Stehen mehrere Posten da und keiner ist genannt, fragt daevo
+nach. Ein Training mit eigenem Tag oder ohne "das war" ist ein zweites und keine
+Korrektur. "Lösch das Schwimmen" ohne so einen Termin meint das Training von
+heute, "verschieb" löscht nie. Die Fälle stehen in `verstehen.test.js` unter
+"Funde aus der Prüfung vor TestFlight".
+
+"Silvester", "am 30." und "in zwei Wochen Montag" liest `tageAusschreiben` in
+`terminsprache.ts`. "Am Freitag um 10" ist eine Erinnerung für diesen Freitag,
+wöchentlich heisst sie mit "jeden" oder "freitags".
+
 ## Wenn das Netz während einer Antwort abreisst
 
 Im Betrieb kam eine lange Beschwerde an daevo mit "Ich komme gerade nicht
@@ -4074,6 +4086,10 @@ Fett und Wasserziel rechnen aber alle gegen `profile.weightKg`, siehe
 bekam weiterhin die Ziele aus dem Anamnesebogen. Jetzt geht die Wiegung in
 beides. Ein Wert unter 30 oder über 300 Kilo lässt das Profil in Ruhe: ein
 Tippfehler darf die Ziele nicht kippen.
+
+Unter Körper und Ziel stehen auch Alter, Größe, Geschlecht, eigene Kalorien,
+Allergien und was jemand nicht isst. Der Fragebogen verspricht, dass sich alles
+ändern lässt, und ein Tippfehler bei der Größe blieb vorher für immer stehen.
 
 ## Der Regelweg ist die kostenlose Stufe
 

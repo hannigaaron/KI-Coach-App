@@ -51,9 +51,9 @@
   /* ---------- Marke ---------- */
   --brand: #96d8f0;
   --brand-deep: #1e7fa8;
-  /* Für Text auf hellem Grund. --brand-deep erreicht auf #f6f8fa nur 4.24 zu 1
-     und ist dort für Fliesstext zu schwach. Dieser Ton liegt bei 4.98. */
-  --brand-text: #1b7399;
+  /* Die Markenfarbe für Text. Auf dunklem Grund das Logoblau, im hellen Modus
+     überschrieben: der dunkle Ton stand vorher auch auf Schwarz, 3,05 zu 1. */
+  --brand-text: var(--brand);
 
   /* ---------- Schrift ----------
    *
@@ -511,7 +511,8 @@ body { padding-top: env(safe-area-inset-top); }
 }
 .opt-text { display: flex; flex-direction: column; gap: 3px; flex: 1; min-width: 0; }
 .setup .opt b { font-size: var(--t-lg); }
-.setup .opt .opt-text span { font-size: var(--t-md); color: var(--muted); line-height: 1.35; }
+.setup .opt .opt-text span { font-size: var(--t-md); color: var(--muted); line-height: 1.35; opacity: 1; }
+.setup .opt.on .opt-text span { color: var(--text); }
 .opt-symbol {
   flex: none; width: 48px; height: 48px; border-radius: 50%; display: grid; place-items: center;
   color: var(--accent-text); background: color-mix(in srgb, var(--accent) 16%, transparent);
@@ -577,7 +578,7 @@ body { padding-top: env(safe-area-inset-top); }
 .budget-kcal b { display: block; font-family: var(--schrift-display); font-size: 40px; font-weight: 600; letter-spacing: -0.02em; }
 .budget-kcal span { color: var(--muted); font-size: var(--t-md); }
 .budget-pm {
-  width: 40px; height: 40px; border-radius: 50%; padding: 0; display: grid; place-items: center;
+  flex: none; width: 40px; height: 40px; border-radius: 50%; padding: 0; display: grid; place-items: center;
   background: var(--bg); border: 1px solid var(--linie); color: var(--text); font-size: 22px; line-height: 1;
 }
 .budget-pm.gross { width: 52px; height: 52px; font-size: 26px; }
@@ -989,7 +990,10 @@ button.messwert:active { opacity: 0.65; }
   padding: 11px 18px; border-radius: var(--r-pill); font-size: 14px; font-weight: 500;
   z-index: 40; max-width: 90vw; text-align: center;
   box-shadow: var(--schatten-3);
+  /* Der Hinweis lag auf Speichern und fing den Tipp ab. Nur sein Knopf nimmt ihn an. */
+  pointer-events: none;
 }
+.toast button { pointer-events: auto; }
 /* Rezept hinter einem Vorschlag, Blatt #rezeptBlatt. */
 [data-rezept] { cursor: pointer; }
 .rb-bild { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: var(--r-lg, 16px); display: block; }
@@ -1039,6 +1043,8 @@ body:has([data-view="assistant"]:not([hidden])) .toast {
     /* Rot für Text auf hellem Grund: #f85149 lag auf #f5f7fb bei 3,13 zu 1. */
     --bad: #c62828;
     --accent: var(--brand);
+    /* --brand-deep erreicht auf #f6f8fa nur 4.24 zu 1, dieser Ton 4.98. */
+    --brand-text: #1b7399;
     --accent-text: var(--brand-text);
     --on-accent: #0b0d10;
     --schatten-1: 0 1px 2px rgba(20, 26, 36, 0.06);
@@ -1067,6 +1073,8 @@ body:has([data-view="assistant"]:not([hidden])) .toast {
     /* Rot für Text auf hellem Grund: #f85149 lag auf #f5f7fb bei 3,13 zu 1. */
     --bad: #c62828;
     --accent: var(--brand);
+    /* --brand-deep erreicht auf #f6f8fa nur 4.24 zu 1, dieser Ton 4.98. */
+    --brand-text: #1b7399;
     --accent-text: var(--brand-text);
     --on-accent: #0b0d10;
     /* Auf hellem Grund trägt der Schatten die Tiefe, nicht das Licht. */
@@ -2033,8 +2041,9 @@ body.blatt-offen { overflow: hidden; }
 .me-posten > li:last-child { border-bottom: none; }
 .me-leer { color: var(--muted); font-size: var(--t-sm); }
 
-.me-zeile { display: flex; align-items: center; gap: var(--s-2); }
-.me-name { flex: 1; font-size: var(--t-md); font-weight: 500; min-width: 0; overflow-wrap: break-word; }
+.me-zeile { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2); }
+/* Ein Name bricht nie im Wort. Wird es eng, rutscht das Mengenfeld darunter. */
+.me-name { flex: 1 1 0; font-size: var(--t-md); font-weight: 500; min-width: min-content; max-width: 100%; overflow-wrap: normal; }
 .me-mengefeld { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; }
 /* Breit genug für vier Ziffern. Ein Feld, das bei 1000 umbricht, sieht nach
    Fehler aus. */
@@ -5273,7 +5282,11 @@ button.kz-haken.an { background: var(--makro-protein); border-color: var(--makro
 .rz-zeile .rz-name small { color: var(--muted); font-size: 12.5px; }
 .rz-menge { display: inline-flex; align-items: center; gap: 6px; flex: none; }
 .rz-menge b { min-width: 64px; text-align: center; font-size: 14.5px; }
-button.rz-mini { display: grid; place-items: center; width: 30px; height: 30px; min-height: 0; padding: 0; border: 0; border-radius: 50%; background: var(--flaeche); box-shadow: var(--haarlinie); color: var(--text); font-family: var(--schrift-text); font-size: 18px; line-height: 1; cursor: pointer; }
+/* Sichtbar 30 px, antippbar 44: der unsichtbare Rand nimmt den Finger an. */
+button.rz-mini::after, .tr-satz-x::after, #hkMahlzeiten .hk-fuss button::after { content: ""; position: absolute; inset: -7px; }
+.tr-satz-x { position: relative; }
+#hkMahlzeiten .hk-fuss button { position: relative; }
+button.rz-mini { position: relative; display: grid; place-items: center; width: 30px; height: 30px; min-height: 0; padding: 0; border: 0; border-radius: 50%; background: var(--flaeche); box-shadow: var(--haarlinie); color: var(--text); font-family: var(--schrift-text); font-size: 18px; line-height: 1; cursor: pointer; }
 button.rz-mini.rz-tausch { color: var(--accent-text); }
 .rz-zeile.offen button.rz-tausch { background: var(--accent-text); color: var(--bg); }
 .rz-optionen { flex-basis: 100%; display: flex; flex-wrap: wrap; gap: 6px; padding: 4px 0 2px; }

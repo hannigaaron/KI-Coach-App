@@ -662,7 +662,8 @@ export function auswerten(antworten) {
     heightCm: Number(antworten.heightCm) || 178,
     weightKg: Number(antworten.weightKg) || 80,
     goal: antworten.goal || "maintain",
-    dailySteps: Number(antworten.dailySteps) || 8000,
+    // Null Schritte sind eine Antwort, nur ein leeres Feld bekommt die Annahme.
+    dailySteps: String(antworten.dailySteps ?? "").trim() !== "" && Number(antworten.dailySteps) >= 0 ? Number(antworten.dailySteps) : 8000,
     occupation: antworten.occupation || "sitzend",
     leisure: antworten.leisure || "gemischt",
     // Ein selbst eingetragener Wert schlägt die Figur. Wer seinen Wert kennt,
@@ -735,7 +736,7 @@ export function auswerten(antworten) {
   }
   const ausschluss = [...(antworten.ausschluesse || [])];
   if ((antworten.ausschluesseFrei || "").trim()) ausschluss.push(antworten.ausschluesseFrei.trim());
-  if (ausschluss.length) add(`Isst grundsätzlich nicht: ${ausschluss.join(", ")}.`, "praeferenz", 5, ["ernährung"]);
+  if (ausschluss.length) add(`Isst grundsätzlich nicht: ${ausschluss.map((x) => String(x).replace(/^Keine?n?\s+/i, "")).join(", ")}.`, "praeferenz", 5, ["ernährung"]);
 
   const geschmack = [
     ["Frühstück", antworten.fruehstueck], ["Mittag", antworten.mittag],

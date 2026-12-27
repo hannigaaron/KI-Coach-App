@@ -243,6 +243,14 @@ export function erinnerungAus(satz: string, jetzt: { tag: string; uhrzeit: strin
   if (was.length < 2) return null;
   was = was.charAt(0).toUpperCase() + was.slice(1);
   if (relativ) return { text: was.slice(0, 120), ...relativ, tage };
+  // "Am Freitag um 10" ist dieser eine Freitag. Wöchentlich heisst es mit
+  // "jeden Freitag", "freitags" oder "immer".
+  if (tage.length === 1 && uhrzeit && /\bam (naechsten |kommenden )?(montag|dienstag|mittwoch|donnerstag|freitag|samstag|sonntag)\b(?!s)/.test(text) && !/\b(jede[nrs]?|immer|woechentlich|ab jetzt|regelmaessig)\b/.test(text)) {
+    const heute = new Date(`${jetzt.tag}T00:00:00Z`).getUTCDay();
+    let weiter = (tage[0]! - heute + 7) % 7;
+    if (weiter === 0 && uhrzeit <= jetzt.uhrzeit) weiter = 7;
+    return { text: was.slice(0, 120), uhrzeit, tage: [], datum: tagPlus(jetzt.tag, weiter) };
+  }
   return { text: was.slice(0, 120), uhrzeit, tage };
 }
 

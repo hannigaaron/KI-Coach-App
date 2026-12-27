@@ -339,3 +339,93 @@ test("die Schwester im Satz über Pizza schaltet die Mitteilungen nicht ab", asy
   await sag("meine Schwester hat Pizza gegessen");
   assert.equal(store.getSettings().belastetBis, undefined);
 });
+
+/* ---------- Funde aus der Prüfung vor TestFlight ---------- */
+
+const { rezeptEintragen, essensVorschlaege } = await import("./assistant.js");
+const log = () => (store.getSettings().trainingslog || []).map((e) => `${e.uebung}: ${e.saetze.map((x) => `${x.wdh}x${x.kg}`).join(" ")}`);
+
+test("eine Korrektur stellt richtig und trägt nichts dazu ein", async () => {
+  for (const [saetze, soll] of [
+    [["30 g Mandeln gegessen", "Nee, waren zwei Handvoll"], ["60 g Mandeln"]],
+    [["1 Banane gegessen", "nee, zwei Bananen"], ["240 g Banane"]],
+    [["2 Eier gegessen", "Mach mal 4 Eier draus"], ["232 g Ei"]],
+    [["Ein Glas Milch getrunken", "Doch zwei Gläser"], ["500 ml Milch"]],
+    [["Kaffee mit Milch", "Es waren drei Tassen"], ["150 ml Kaffee, schwarz", "50 ml Milch"]],
+  ]) {
+    await sag(...saetze);
+    assert.deepEqual(essen(), soll, saetze.join(" | "));
+    assert.equal(wasser(), 0);
+  }
+});
+
+test("ein zweites Training mit eigenem Tag überschreibt das erste nicht", async () => {
+  await sag("Hab 60 min Krafttraining gemacht", "War vorgestern 30 min schwimmen");
+  assert.deepEqual(sport(), ["strength 60"]);
+  assert.deepEqual(sport(VORGESTERN), ["cardio 30"]);
+  await sag("45 Minuten Rad gefahren", "Das Radfahren war eine Stunde");
+  assert.deepEqual(sport(), ["cardio 60"]);
+});
+
+test("eine korrigierte Dauer rechnet den geschätzten Verbrauch neu", async () => {
+  await sag("Bin 90 min gewandert");
+  const vorher = store.getDay(HEUTE).trainings[0].kcal;
+  await ask("das waren nur 45 Minuten");
+  assert.ok(Math.abs(store.getDay(HEUTE).trainings[0].kcal - vorher / 2) <= 2);
+});
+
+test("aufgezählte Wiederholungen sind einzelne Sätze, ein neues Gewicht ist kein neuer Satz", async () => {
+  await sag("3 Sätze Klimmzüge mit 10, 8 und 6 Wiederholungen");
+  assert.deepEqual(log(), ["klimmzug: 10x0 8x0 6x0"]);
+  await sag("Beinpresse 4 mal 12 mit 120", "die Beinpresse waren 140 kilo");
+  assert.deepEqual(log(), ["beinpresse: 12x140 12x140 12x140 12x140"]);
+  await sag("Bankdrücken 3x8 mit 80 kg", "Lösch das Bankdrücken");
+  assert.deepEqual(log(), []);
+});
+
+test("die Mahlzeit von gestern kommt noch einmal, das Essen von heute bleibt", async () => {
+  await sag("Gestern zum Mittag 200 g Reis", "150 g Skyr gegessen", "Das Mittagessen von gestern nochmal");
+  assert.deepEqual(essen(GESTERN), ["200 g Reis"]);
+  assert.deepEqual(essen(), ["150 g Skyr", "200 g Reis"]);
+});
+
+test("Lösch das Schwimmen meint das Training, Verschieben löscht nie", async () => {
+  await sag("Bin 40 min geschwommen", "Lösch das Schwimmen");
+  assert.deepEqual(sport(), []);
+  await sag("Bin 40 min geschwommen", "Verschieb das Schwimmen auf Freitag");
+  assert.deepEqual(sport(), ["cardio 40"]);
+});
+
+test("Schlafstunden sind keine Schlafnote", async () => {
+  await sag("Hab schlecht geschlafen, nur 5 Stunden");
+  assert.ok(!store.getDay(HEUTE).checkin?.schlaf, JSON.stringify(store.getDay(HEUTE)));
+  assert.ok(!JSON.stringify(store.exportAll()).match(/"(schlaf|sleep\w*)":5\b/));
+});
+
+test("Silvester, am 30. und in zwei Wochen Montag landen am richtigen Tag", async () => {
+  const tag = () => { const d = new Date(store.getKalender().termine[0].von); return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`; };
+  await sag("Trag Silvester um 20 Uhr Party bei Tom ein"); assert.equal(tag(), "2026-12-31");
+  await sag("Am 30. um 11 Uhr Friseur"); assert.equal(tag(), "2026-10-30");
+  await sag("Am 3. um 11 Uhr Friseur"); assert.equal(tag(), "2026-11-3");
+  await sag("In zwei Wochen Montag 10 Uhr Zahnarzt"); assert.equal(tag(), "2026-10-26");
+});
+
+test("Alter, Größe und Kalorienziel ändern sich auch ohne KI", async () => {
+  await sag("Ändere mein Alter auf 31"); assert.equal(store.getProfile().ageYears, 31);
+  await sag("Meine Größe ist 1,70 m"); assert.equal(store.getProfile().heightCm, 170);
+  await sag("Setz mein Kalorienziel auf 2300"); assert.ok(store.getProfile().zielKorrektur.kcal);
+});
+
+test("ein eingetragenes Rezept trägt eine Uhrzeit und seine Mahlzeit", async () => {
+  await sag();
+  const g = essensVorschlaege(["snack"])[0];
+  rezeptEintragen(g.empfehlungen[0], { art: g.art });
+  const m = store.getDay(HEUTE).meals[0];
+  assert.match(m.at, /^\d{2}:\d{2}$/);
+  assert.equal(m.art, "snack");
+});
+
+test("Am Freitag erinnern ist einmal, jeden Freitag ist wöchentlich", async () => {
+  assert.match((await sag("Erinner mich am Freitag um 10 an Müll rausbringen")).text, /einmalig/);
+  assert.doesNotMatch((await sag("Erinner mich jeden Freitag um 10 an Müll rausbringen")).text, /einmalig/);
+});

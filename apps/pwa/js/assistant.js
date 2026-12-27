@@ -26,6 +26,7 @@ import {
   wannText,
   MAHLZEITEN,
   artZurUhrzeit,
+  istMahlzeitArt,
   empfehlungText,
   rezeptEmpfehlungen,
   abendAbschluss,
@@ -1740,7 +1741,7 @@ export function feiertagLage(tag = todayIso()) {
   const von = new Date(`${tagPlusIso(tag, -3)}T00:00:00`).getTime(), bis = new Date(`${tagPlusIso(tag, 4)}T00:00:00`).getTime();
   const rundherum = termine.filter((t) => !t.ganztags && !t.frei && t.von >= von && t.von < bis).length;
   const offen = plan.noetig.length + plan.rest.length;
-  return { name, plan, offen, text: feiertagText(name, plan, rundherum, tag === todayIso() ? "heute" : "morgen"), schiebbar: plan.rest.filter((r) => !todoistIdVon(r.aufgabe.id)) };
+  return { name, plan, offen, text: feiertagText(name, plan, rundherum, tag === todayIso() ? "heute" : tag === tagPlusIso(todayIso(), 1) ? "morgen" : tagWort(tag, todayIso()).split(",")[0]), schiebbar: plan.rest.filter((r) => !todoistIdVon(r.aufgabe.id)) };
 }
 
 /** Verteilt den Rest auf die nächsten freien Tage. Gibt zurück, was sich geändert hat, und den Weg zurück. */
@@ -3057,13 +3058,18 @@ export function essensplanEinkauf(plan) {
  * Als einzelne Posten und nicht als eine Zeile "Chili, 750 kcal": nur so lässt
  * sich danach im Editor die Reismenge ändern, wenn es doch weniger war.
  */
-export function rezeptEintragen(empfehlung, { day = essensTag(), jetzt = Date.now() } = {}) {
+export function rezeptEintragen(empfehlung, { day = essensTag(), art = empfehlung.art } = {}) {
+  // Uhrzeit als "14:30" wie bei jeder Mahlzeit. Mit Millisekunden stand im Tag
+  // "1798551005959 Uhr", und ohne Art hiess ein Snack Abendessen.
+  const mahlzeit = istMahlzeitArt(art) ? art : null;
+  const UM = { fruehstueck: "08:00", mittagessen: "12:30", snack: "15:30", abendessen: "19:00" };
+  const at = day === essensTag() ? nowTime() : UM[mahlzeit] ?? "12:00";
   const entries = empfehlung.posten.map((p) => ({
     name: p.name, quantity: p.menge,
     kcal: Math.round(p.kcal), proteinG: Math.round(p.proteinG * 10) / 10,
     fatG: Math.round(p.fatG * 10) / 10, carbsG: Math.round(p.carbsG * 10) / 10,
   }));
-  store.addMeal(day, { id: newId(), text: empfehlung.rezept.name, at: jetzt, source: "rezept", entries, feeling: null });
+  store.addMeal(day, { id: newId(), text: empfehlung.rezept.name, at, ...(mahlzeit ? { art: mahlzeit } : {}), source: "rezept", entries, feeling: null });
   return entries;
 }
 
@@ -4162,7 +4168,9 @@ export function buildActions({ onChange, anhaenge = [], anbieter = provider(), e
       if (art === "training") {
         const data = store.getDay(day);
         const trainings = data.trainings || [];
-        const weg = trainings.find((x) => letzter && x.id === zuletztTrainiert?.id) || trainings[trainings.length - 1];
+        // "Lösch den Lauf" nimmt nie ein Krafttraining, wenn beides da steht.
+        const ausdauer = /schwimm|lauf|jogg|wander|\brad|ruder/.test(foldUmlauts(gesucht)) ? trainings.filter((x) => x.type !== "strength") : trainings;
+        const weg = trainings.find((x) => letzter && x.id === zuletztTrainiert?.id) || ausdauer[ausdauer.length - 1];
         if (!weg) return `${fuer} steht kein Training drin.`;
         data.trainings = trainings.filter((x) => x !== weg);
         store.setDay(day, data);
@@ -4281,6 +4289,18 @@ export function buildActions({ onChange, anhaenge = [], anbieter = provider(), e
       // sagte "ein Teelöffel", das Modell schickte 1, und daraus wurde 1 g.
       const altG = extractGrams(alt.quantity);
       let neuG = mengeText ? extractGrams(mengeText) : null;
+      // "Zwei Handvoll" und "drei Tassen" kennt die Tabelle je Lebensmittel.
+      // Ohne sie wurden aus 30 g Mandeln 2 g oder 160.
+      if (/\d\s*(handvoll|haende voll|hand voll|tassen?|becher|teller|schuesseln?|schalen?|dosen?|riegel|flaschen?|packungen?|kugeln?|glas|glaeser|el|tl|essloeffel|teeloeffel)\s*$/i.test(mengeText || "")) {
+        const eintraege = treffer.meal.entries || [];
+        // Bei "Kaffee mit Milch" sagt "drei Tassen" nicht, was gemeint ist.
+        if (!gesucht && eintraege.length > 1) return `${NICHT_GESPEICHERT} Was davon meinst du: ${eintraege.map((e) => e.name).join(" oder ")}? Sag zum Beispiel: ${eintraege[0].name} ${zahl} ${/tasse/.test(mengeText) ? "Tassen" : "Portionen"}.`;
+        const mass = parseMealOffline(`${mengeText.replace(/^0?[,.]5\b/, "0,5")} ${alt.name}`).entries.find((e) => e.name === alt.name);
+        const g = mass ? extractGrams(mass.quantity) : null;
+        if (!g) return `${NICHT_GESPEICHERT} Wie viel Gramm waren das bei ${alt.name}?`;
+        neuG = { ...g, explizit: true };
+        mengeText = mass.quantity;
+      }
       // "Es waren 3 Eier" bei einem Posten in Gramm: drei Stück, nicht drei
       // Gramm. Das Gewicht je Stück kennt die Tabelle.
       if (!neuG?.explizit && zahl <= 20 && altG?.explizit && (alsStueck || /\d\s*(stück|ei|eier|scheiben?|portion(en)?)\b/i.test(mengeText || ""))) {
@@ -4307,6 +4327,20 @@ export function buildActions({ onChange, anhaenge = [], anbieter = provider(), e
       const n = dayNumbers(day);
       return `Korrigiert: ${alt.name} von ${alt.quantity} auf ${neu.quantity}, `
         + `${Math.round(alt.kcal)} kcal werden ${Math.round(neu.kcal)}. ${restText(n.rest)}`;
+    },
+
+    /** "Das Mittagessen von gestern nochmal": dieselben Posten als Vorschlag für heute. */
+    async mahlzeitWiederholen({ art, tag } = {}) {
+      const von = tag ? eintragsTag(tag) : essensTag();
+      const meals = von ? store.getDay(von).meals.filter((m) => m.entries?.length) : [];
+      const m = art ? meals.filter((x) => (x.art ?? artZurUhrzeit(x.at)) === art).at(-1) : meals.at(-1);
+      if (!m) return `${NICHT_GESPEICHERT} ${art ? `Ein ${ART_WORT[art]}` : "Eine Mahlzeit"} finde ich ${tagWort(von || todayIso(), todayIso())} nicht.`;
+      const { day, at } = nachtragZeit(undefined, undefined);
+      const entries = m.entries.map((e) => ({ ...e }));
+      if (entwurf) return vorschlagText(entwurf.vorlegen({ tag: day, at, satz: art ? ART_WORT[art] : "", text: m.text, source: m.source, entries, absicht: true }));
+      store.addMeal(day, { id: newId(), text: m.text, at, ...(art ? { art } : {}), source: m.source, entries, feeling: null });
+      changed();
+      return `Eingetragen: ${entries.map((e) => `${e.quantity} ${e.name} (${Math.round(e.kcal)} kcal)`).join(", ")}. ${restText(dayNumbers(day).rest)}`;
     },
 
     async wasserEintragen(ml, { tag } = {}) {
@@ -4348,7 +4382,11 @@ export function buildActions({ onChange, anhaenge = [], anbieter = provider(), e
         const t = (data.trainings || []).find((x) => x.id === zuletztTrainiert?.id) || (data.trainings || []).at(-1);
         if (!t) return FEHLT;
         const auf = ziel || von;
-        if (minuten >= 5 && minuten <= 480) t.minutes = minuten;
+        if (minuten >= 5 && minuten <= 480) {
+          t.minutes = minuten;
+          // Der geschätzte Verbrauch hängt an der Dauer. Ein gemessener bleibt.
+          if (t.kcalGeschaetzt) Object.assign(t, geschaetzterVerbrauch(t.type, minuten, t.note));
+        }
         data.trainings = data.trainings.filter((x) => x !== t);
         store.setDay(von, data);
         store.addTraining(auf, t);
@@ -4433,7 +4471,7 @@ export function buildActions({ onChange, anhaenge = [], anbieter = provider(), e
       // Erst die eigenen Rezepte: deren Zahlen kommen aus dem Rechenkern und
       // halten Allergien und Ausschlüsse aus dem Fragebogen sicher ein. Der
       // freie Vorschlag aus dem Vorrat kommt nur, wenn kein Rezept passt.
-      const art = wunsch === "abendessen" ? { art: MAHLZEITEN.find((m) => /abend/i.test(m.name))?.art } : {};
+      const art = istMahlzeitArt(wunsch) ? { art: wunsch } : {};
       const rezepte = rezeptVorschlaege(art);
       if (rezepte.empfehlungen.length) return rezeptVorschlagText({ ...art, genau });
       const n = dayNumbers();
@@ -5556,6 +5594,14 @@ export function buildActions({ onChange, anhaenge = [], anbieter = provider(), e
         neu.weightKg = Math.round(aenderung.gewichtKg * 10) / 10;
         notiert.push(`Gewicht auf ${neu.weightKg} kg`);
       }
+      if (aenderung.alter >= 14 && aenderung.alter <= 100) {
+        neu.ageYears = Math.round(aenderung.alter);
+        notiert.push(`Alter auf ${neu.ageYears}`);
+      }
+      if (aenderung.groesseCm >= 120 && aenderung.groesseCm <= 230) {
+        neu.heightCm = Math.round(aenderung.groesseCm);
+        notiert.push(`Größe auf ${neu.heightCm} cm`);
+      }
       if (aenderung.schritte >= 0 && aenderung.schritte <= 60000) {
         neu.dailySteps = Math.round(aenderung.schritte);
         notiert.push(`Schritte auf ${neu.dailySteps}`);
@@ -6027,7 +6073,8 @@ export function recommendations() {
     });
   }
 
-  const letzteWoche = letzteTage(7);
+  // Ohne heute: um acht Uhr morgens zählt der Tag sonst mit einem Kaffee mit.
+  const letzteWoche = letzteTage(7, 1).filter((d) => d.data.meals.length > 0);
   const schnitt = mittelwert(letzteWoche.map((d) => d.totals.kcal));
   if (letzteWoche.length >= 4) {
     const abweichung = Math.round(schnitt - n.targets.kcal);
@@ -6066,12 +6113,13 @@ export function recommendations() {
   return out;
 }
 
-function letzteTage(anzahl) {
+/** Die letzten Tage mit Einträgen. `ab` 1 lässt heute weg. */
+function letzteTage(anzahl, ab = 0) {
   const heute = todayIso();
   const out = [];
   for (let i = 0; i < anzahl; i++) {
     const d = new Date(`${heute}T12:00:00`);
-    d.setDate(d.getDate() - i);
+    d.setDate(d.getDate() - i - ab);
     const iso = d.toISOString().slice(0, 10);
     const data = store.getDay(iso);
     if (data.meals.length > 0 || data.checkins.length > 0) out.push(dayNumbers(iso));

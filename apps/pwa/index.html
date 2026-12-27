@@ -1707,6 +1707,18 @@ try {
           <option value="fat_loss">Fett verlieren</option>
           <option value="lean_bulk">Muskeln aufbauen</option>
         </select></div>
+      <div class="field-row">
+        <div class="field"><label for="e-age">Alter</label><input id="e-age" type="number" inputmode="numeric" min="14" max="100"></div>
+        <div class="field"><label for="e-height">Größe in cm</label><input id="e-height" type="number" inputmode="numeric" min="120" max="230"></div>
+      </div>
+      <div class="field-row">
+        <div class="field"><label for="e-sex">Geschlecht</label>
+          <select id="e-sex"><option value="male">Männlich</option><option value="female">Weiblich</option></select></div>
+        <div class="field"><label for="e-kcal">Kalorien am Tag</label><input id="e-kcal" type="number" inputmode="numeric" placeholder="Vorschlag"></div>
+      </div>
+      <div class="field"><span class="feld-titel" id="e-allergienTitel">Allergien</span>
+        <div id="e-allergien" class="pills" role="group" aria-labelledby="e-allergienTitel"></div></div>
+      <div class="field"><label for="e-meiden">Was du nicht isst</label><input id="e-meiden" type="text" placeholder="Pilze, Koriander"></div>
       <button id="btnSaveProfile" class="primary breit">Speichern</button>
 
       <h2 class="abschnitt">Dein Tagesablauf</h2>
@@ -2113,7 +2125,7 @@ try {
         <textarea id="sicherungText" rows="4" spellcheck="false" autocapitalize="none" autocorrect="off"></textarea>
         <button id="btnSicherungKopieren" class="ghost breit">Kopieren</button>
         <button id="btnExport" class="ghost breit">Als Datei speichern</button>
-        <p class="feld-hilfe">Schick dir den Text selbst zu, dann hast du ihn auf jedem Gerät. Er enthält deine Schlüssel, dein Anmeldewort und deinen Todoist Token, also nicht öffentlich posten.</p>
+        <p class="feld-hilfe">Schick dir den Text selbst zu, dann hast du ihn auf jedem Gerät. Er enthält alles, was du daevo erzählt hast, und den Zugang zu deinem Konto, also nicht öffentlich posten.</p>
       </div>
       <button id="btnWiederherstellen" class="ghost breit">Sicherung einspielen</button>
       <div class="field" id="wiederherstellenFeld" hidden>

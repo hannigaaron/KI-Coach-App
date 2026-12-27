@@ -101,12 +101,12 @@ import { anmeldeWege, anmeldenApple, anmeldenGoogleNativ, anmeldungSenden, anmel
 import { aboEntfernen, aboHinzufuegen, APPLE_QUELLE, appleKalenderTrennen, appleKalenderVerbinden, kalenderAbgleichen, kalenderAbos } from "./kalender-sync.js";
 import { MITTEILUNG_ZIEL, erledigtHeute, mitteilungenPlanen } from "./mitteilungen.js";
 import { MAX_BEREICHE, bereicheWaehlen, wirksameBereiche } from "./mitteilungs-bereiche.js";
-import { BEREICHE as FOKUS_BEREICHE } from "./anamnese.js";
+import { ALLERGENE_EU, BEREICHE as FOKUS_BEREICHE } from "./anamnese.js";
 import { berechtigungenFragen, berechtigungenOffen, berechtigungenText, kontenText } from "./berechtigungen.js";
 import { nativAufruf } from "./nativ.js";
 import { spueren } from "./haptik.js";
 import { eanAusBild } from "./ean.js";
-import { supplementsNachZeit, supplementsBereinigen, supplementSpeichern, supplementLoeschen, supplementText, gruppeText, vorschlagZeit, SCHLAF_SUPPLEMENTS } from "@daevo/core";
+import { macroTargets, supplementsNachZeit, supplementsBereinigen, supplementSpeichern, supplementLoeschen, supplementText, gruppeText, vorschlagZeit, SCHLAF_SUPPLEMENTS } from "@daevo/core";
 import { schlafHinweis, naechteAusSpeicher, ursachenText } from "./schlafursachen.js";
 import { schlafUrsachen as schlafUrsachenRechnen } from "@daevo/core";
 import { kennzahlenAus as karteAus, trainingskarteHtml, trainingTeilen } from "./trainingskarte.js";
@@ -2801,8 +2801,8 @@ $("btnRestTipp").addEventListener("click", () => {
 });
 
 /** Ein Vorschlag wird eingetragen, mit einem Weg zurück. */
-function vorschlagEintragen(empfehlung) {
-  rezeptEintragen(empfehlung);
+function vorschlagEintragen(empfehlung, art) {
+  rezeptEintragen(empfehlung, { art });
   const tag = essensTag(), id = store.getDay(tag).meals.at(-1)?.id;
   restWahl = null;
   refreshAll();
@@ -3347,6 +3347,13 @@ function renderProfile() {
   $("e-weight").value = profile.weightKg;
   $("e-steps").value = profile.dailySteps;
   $("e-goal").value = profile.goal;
+  $("e-age").value = profile.ageYears;
+  $("e-height").value = profile.heightCm;
+  $("e-sex").value = profile.sex;
+  $("e-kcal").value = profile.zielKorrektur?.kcal ? targetsOhneTag().kcal : "";
+  $("e-meiden").value = (profile.ernaehrung?.meiden || []).join(", ");
+  const allergien = new Set(profile.ernaehrung?.allergien || []);
+  $("e-allergien").innerHTML = ALLERGENE_EU.map((a) => `<button type="button" class="pill${allergien.has(a) ? " on" : ""}" aria-pressed="${allergien.has(a)}" data-allergen="${a}">${a}</button>`).join("");
   $("e-wake").value = profile.wakeTime;
   $("e-sleep").value = profile.sleepTime;
   // Ein Wert, den die Liste nicht kennt, fällt auf den nächsten bekannten.
@@ -4360,7 +4367,8 @@ for (const knopf of document.querySelectorAll("[data-go-ansicht]")) {
 }
 
 for (const button of document.querySelectorAll("[data-back]")) {
-  button.addEventListener("click", () => showView("assistant"));
+  // Das Gedächtnis liegt im Profil, also führt Zurück dorthin.
+  button.addEventListener("click", () => showView(button.closest('[data-view="reflexion"]') ? "profil" : "assistant"));
 }
 
 $("btnSpeaker").addEventListener("click", () => {
@@ -6012,7 +6020,7 @@ function mittagZeigen(befund, werte) {
     ${befund.auffaellig && hunger ? '<div id="mittagKarten" class="vs-liste"></div>' : ""}`;
   feld.hidden = false;
   $("mittagInhalt").classList.add("fertig");
-  if (befund.auffaellig && hunger) vorschlagAnsicht(feld.querySelector("#mittagKarten"), { gruppen: () => essensVorschlaege().slice(0, 1), eintragen: (e) => { vorschlagEintragen(e); mittagBlattSchliessen(); } })();
+  if (befund.auffaellig && hunger) vorschlagAnsicht(feld.querySelector("#mittagKarten"), { gruppen: () => essensVorschlaege().slice(0, 1), eintragen: (e, art) => { vorschlagEintragen(e, art); mittagBlattSchliessen(); } })();
   $("mittagInhalt").scrollTop = 0;
 }
 $("mittagBefund").addEventListener("click", (ev) => {
@@ -6735,6 +6743,15 @@ $("memList").addEventListener("click", (event) => {
   renderMemories();
 });
 
+/** Das Tagesziel aus dem Profil, ohne Zuschlag für das Training eines Tages. */
+function targetsOhneTag(p = profile) { return macroTargets(p); }
+
+$("e-allergien").addEventListener("click", (event) => {
+  const knopf = event.target.closest("[data-allergen]");
+  if (!knopf) return;
+  knopf.setAttribute("aria-pressed", String(knopf.classList.toggle("on")));
+});
+
 $("btnSaveProfile").addEventListener("click", () => {
   queueMicrotask(zyklusMenue);
   const candidate = {
@@ -6742,6 +6759,14 @@ $("btnSaveProfile").addEventListener("click", () => {
     weightKg: Number($("e-weight").value),
     dailySteps: Number($("e-steps").value),
     goal: $("e-goal").value,
+    ageYears: Number($("e-age").value),
+    heightCm: Number($("e-height").value),
+    sex: $("e-sex").value,
+    ernaehrung: {
+      ...(profile.ernaehrung || {}),
+      allergien: [...$("e-allergien").querySelectorAll(".on")].map((k) => k.dataset.allergen),
+      meiden: $("e-meiden").value.split(/[,;]/).map((x) => x.trim()).filter(Boolean),
+    },
     wakeTime: $("e-wake").value,
     sleepTime: $("e-sleep").value,
     randModus: $("e-randmodus").value === "wochentag" ? "wochentag" : "gleich",
@@ -6760,6 +6785,12 @@ $("btnSaveProfile").addEventListener("click", () => {
     handyMorgens: profile.handyMorgens,
   };
   if (!validProfile(candidate)) { toast("Bitte prüfe deine Angaben."); return; }
+  // Das eigene Kalorienziel als Abstand zum Vorschlag, wie im Fragebogen: ändert
+  // sich das Gewicht, wandert der Vorschlag mit. Leer heisst Vorschlag.
+  const kcalWunsch = Number($("e-kcal").value);
+  if (kcalWunsch && (kcalWunsch < 1200 || kcalWunsch > 6000)) { toast("Kalorien am Tag zwischen 1200 und 6000."); return; }
+  const vorschlag = targetsOhneTag({ ...candidate, zielKorrektur: { ...(candidate.zielKorrektur || {}), kcal: 0 } }).kcal;
+  candidate.zielKorrektur = { ...(candidate.zielKorrektur || {}), kcal: kcalWunsch ? Math.max(-1000, Math.min(1000, Math.round(kcalWunsch - vorschlag))) : 0 };
   profile = candidate;
   store.setProfile(profile);
   renderProfile();

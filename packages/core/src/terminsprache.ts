@@ -110,12 +110,47 @@ function dauerAus(t: string): { minuten: number; stelle: RegExp } | null {
 const WT = "(?:montag|dienstag|mittwoch|donnerstag|freitag|samstag|sonnabend|sonntag)";
 const MON = "(?:januar|februar|märz|maerz|april|mai|juni|juli|august|september|oktober|november|dezember)";
 
+/** Tage mit Namen, die im Gespräch wie ein Datum benutzt werden: Monat und Tag. */
+const TAGNAMEN: Array<[string, number, number]> = [["silvester", 12, 31], ["heiligabend", 12, 24], ["heilig abend", 12, 24], ["neujahr", 1, 1], ["nikolaus", 12, 6]];
+
+/**
+ * Schreibt "Silvester" und "am 30." als volles Datum aus, immer das nächste.
+ * Sonst stand die Party an Silvester im Kalender von heute, und "am 30. um 11
+ * Uhr Friseur" fragte nach dem Tag.
+ */
+export function tageAusschreiben(satz: string, heute: string): string {
+  const jahr = Number(heute.slice(0, 4));
+  const iso = (j: number, m: number, d: number): string => `${j}-${String(m).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
+  const text = (i: string): string => `${Number(i.slice(8))}.${Number(i.slice(5, 7))}.${i.slice(0, 4)}`;
+  let s = satz;
+  for (const [name, m, d] of TAGNAMEN) {
+    s = s.replace(new RegExp(`(?<![\\wäöüß])(?:(?:an|am|zu|für)\\s+)?${name}(?![\\wäöüß-])`, "gi"), () => `am ${text(iso(jahr, m, d) >= heute ? iso(jahr, m, d) : iso(jahr + 1, m, d))}`);
+  }
+  return s.replace(new RegExp(`(?<![\\wäöüß])((?:am|den)\\s+)(\\d{1,2})\\.(?!\\s?\\d|\\s*(?:${MON}|geburtstag|hochzeitstag|bis|-|–))`, "gi"), (alles, vor: string, d: string) => {
+    const tag = Number(d);
+    // Der nächste Monat, in dem es den Tag gibt: der 31. nach dem 30. April ist im Mai.
+    for (let i = 0; i < 4; i++) {
+      const m = Number(heute.slice(5, 7)) - 1 + i;
+      const x = new Date(Date.UTC(jahr, m, tag)).toISOString().slice(0, 10);
+      if (tag >= 1 && tag <= 31 && Number(x.slice(8)) === tag && x >= heute) return `${vor}${text(x)}`;
+    }
+    return alles;
+  });
+}
+
 /** Der Tag im Satz. "nächste Woche Dienstag" ist der Dienstag der Kalenderwoche danach. */
-export function terminTag(satz: string, heute: string, nacht = false): string | undefined {
+export function terminTag(eingabe: string, heute: string, nacht = false): string | undefined {
+  const satz = tageAusschreiben(eingabe, heute);
   const t = foldUmlauts(satz.toLowerCase());
   const inN = /\bin\s+(\d{1,2}|einem|einer|zwei|drei|vier|fuenf|sechs)\s+(tag(?:en)?|wochen?)\b/.exec(t);
-  if (inN) return tagVerschieben(heute, zahl(inN[1]!) * (inN[2]!.startsWith("woche") ? 7 : 1));
   const wt = new RegExp(`\\b${WT}`).exec(t)?.[0];
+  if (inN) {
+    const ziel = tagVerschieben(heute, zahl(inN[1]!) * (inN[2]!.startsWith("woche") ? 7 : 1));
+    if (!wt || !inN[2]!.startsWith("woche")) return ziel;
+    // "In zwei Wochen Montag": der Montag jener Woche und nicht der Tag genau 14 Tage weiter.
+    const nr = ["sonntag", "montag", "dienstag", "mittwoch", "donnerstag", "freitag", "samstag"].indexOf(wt === "sonnabend" ? "samstag" : wt);
+    return tagVerschieben(ziel, ((nr + 6) % 7) - ((new Date(`${ziel}T00:00:00Z`).getUTCDay() + 6) % 7));
+  }
   if (wt && /\bnaechste[nr]? woche\b|\bkommende[nr]? woche\b/.test(t)) {
     const nr = ["sonntag", "montag", "dienstag", "mittwoch", "donnerstag", "freitag", "samstag"].indexOf(wt === "sonnabend" ? "samstag" : wt);
     const jetzt = new Date(`${heute}T00:00:00Z`).getUTCDay();
@@ -185,7 +220,7 @@ const GANZTAGS = /\b(urlaub|geburtstag|ferien|feiertag|frei)\b/;
  * steht, das weiss nur die Tabelle im Coach.
  */
 export function terminAusSatz(satz: string, heute: string, opt: { nacht?: boolean; essen?: boolean } = {}): TerminSatz | null {
-  const roh = String(satz ?? "").trim().replace(/\s+/g, " ")
+  const roh = tageAusschreiben(String(satz ?? "").trim().replace(/\s+/g, " "), heute)
     // "Um 20 Uhr Volleyball bis 22 Uhr": der Name steht zwischen Beginn und Ende.
     .replace(/(?<![\wäöüß])(?:um|ab|von)\s+(\d{1,2}(?::\d{2})?)(?:\s*uhr)?\s+((?!uhr|bis)[^\d,]{2,40}?)\s+bis\s+(\d{1,2}(?::\d{2})?)(?:\s*uhr|(?=\s*[.!]?$))/i, "von $1 bis $3 Uhr $2");
   // "Um 16 Uhr statt 15 Uhr": der Termin steht schon und rückt.
@@ -221,7 +256,7 @@ export function terminAusSatz(satz: string, heute: string, opt: { nacht?: boolea
       }
       return { aktion: "frei", tag: tag ?? heute, ...(z ? { uhrzeit: hhmm(z.von), minuten: z.bis ? z.bis - z.von : 60 } : {}) };
     }
-    if (/\b(diese|naechste|kommende)[nr]? woche\b/.test(t)) return { aktion: "woche", tag: /\b(naechste|kommende)/.test(t) ? "naechste" : "diese" };
+    if (/\b(diese|naechste|kommende)[nr]? woche\b/.test(t) && !/\b(abgenommen|zugenommen|gewogen|wieg\w*|gegessen|geschlafen|verbrannt)\b/.test(t)) return { aktion: "woche", tag: /\b(naechste|kommende)/.test(t) ? "naechste" : "diese" };
     if (tag && /\b(termin\w*|vor|kalender|geplant)\b/.test(t)) return { aktion: "tag", tag };
     return null;
   }
