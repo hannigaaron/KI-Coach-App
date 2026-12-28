@@ -26,7 +26,7 @@ export const STORY_TON = {
 };
 
 /** Die Farben der Schlafphasen aus dem dunklen Modus, siehe `--schlaf-*`. */
-const SCHLAF_TON = { dauer: "#8ed2f0", ruhe: "#f2a7be", tief: "#74dcb0", rem: "#c7b6f5" };
+const SCHLAF_TON = { dauer: "#8ed2f0", rhythmus: "#f3cf8e", ruhe: "#f2a7be", tief: "#74dcb0", rem: "#c7b6f5" };
 
 const zahlDe = (x, stellen = 1) => new Intl.NumberFormat("de-DE", { maximumFractionDigits: stellen }).format(x);
 const mehrzahl = (n, eins, viele) => `${n} ${n === 1 ? eins : viele}`;

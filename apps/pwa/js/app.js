@@ -10,7 +10,7 @@ import { INTENSITAETEN, verbrauchSchaetzen,
   impulseFuerTag, naechsterPunkt, planFuer, saubereUrl, uhrzeit, undListe, weightTrend,
   belastung,
   belastungKurz,
-  regeneration, regenFarbton, regenSatz, schlafwert, schlafZiel, PHASEN_SPANNE, schlafIndex, koerperlage, essensUhrzeiten, tagesrandFuer,
+  regeneration, regenFarbton, regenSatz, PHASEN_SPANNE, schlafIndex, koerperlage, essensUhrzeiten, tagesrandFuer,
   bereitschaft,
   bereitschaftText,
   berichtText,
@@ -112,7 +112,7 @@ import { macroTargets, supplementsNachZeit, supplementsBereinigen, supplementSpe
 import { schlafHinweis, naechteAusSpeicher, ursachenText } from "./schlafursachen.js";
 import { schlafUrsachen as schlafUrsachenRechnen } from "@daevo/core";
 import { kennzahlenAus as karteAus, trainingskarteHtml, trainingTeilen } from "./trainingskarte.js";
-import { dauerVergleich, indexVergleich, schlafBasis } from "./schlafbasis.js";
+import { dauerVergleich, indexVergleich, nachtWert, schlafBasis } from "./schlafbasis.js";
 import { bandBloecke, bandHtml, ringHtml } from "./himmel.js";
 import { ARTEN as AK_ARTEN, aktivitaetBauen, aktivitaetVorschlaege, artZuName, schaetzungText } from "./aktivitaet.js";
 import { kalenderTrainingFrage, kalenderTrainingGefragtMerken, kalenderTrainingOffen } from "./kalender-training.js";
@@ -1701,15 +1701,15 @@ function koerperHtml() {
 // Je Teil des Schlafindex eine Farbe aus der Familie der Schlafphasen, als
 // Variable, damit Hell und Dunkel ohne eigene Fassung stimmen. Ruhe trägt
 // die Farbe der Wachphasen, denn sie misst, wie lange du wach im Bett lagst.
-const SCHLAF_FARBE_CSS = { dauer: "var(--schlaf-kern)", ruhe: "var(--schlaf-wach)", tief: "var(--schlaf-tief)", rem: "var(--schlaf-rem)" };
+const SCHLAF_FARBE_CSS = { dauer: "var(--schlaf-kern)", rhythmus: "var(--schlaf-rhythmus)", ruhe: "var(--schlaf-wach)", tief: "var(--schlaf-tief)", rem: "var(--schlaf-rem)" };
 
 /** Die Schlafwerte eines Tages für den Schnitt der letzten 30 Nächte, oder null ohne Daten. */
-function schlafWerteFuer(tag, profil) {
+function schlafWerteFuer(tag, profil, merk) {
   const g = store.getDay(tag).gesundheit;
   if (!g) return null;
   const n = g.nacht;
   if (n) {
-    const w = schlafwert({ tag, ...n }, schlafZiel(tagesrandFuer(profil, tagVor(tag, 1)).sleepTime, tagesrandFuer(profil, tag).wakeTime));
+    const w = nachtWert(store, tag, profil, merk);
     if (w) return { min: w.schlafMin, tief: n.tiefMin, rem: n.remMin, kern: n.kernMin, index: w.wert };
   }
   return Number.isFinite(g.schlafMinuten) ? { min: g.schlafMinuten } : null;
@@ -1721,10 +1721,8 @@ function renderSchlaf() {
   const tage = Array.from({ length: 7 }, (_, i) => tagVor(heute, 6 - i));
   const nacht = (tag) => store.getDay(tag).gesundheit?.nacht ?? null;
   if (!schlafTag || !tage.includes(schlafTag)) schlafTag = [...tage].reverse().find((t) => nacht(t)) ?? heute;
-  const werte = Object.fromEntries(tage.map((t) => {
-    const n = nacht(t);
-    return [t, n ? schlafwert({ tag: t, ...n }, schlafZiel(tagesrandFuer(profil, tagVor(t, 1)).sleepTime, tagesrandFuer(profil, t).wakeTime)) : null];
-  }));
+  const merk = new Map();
+  const werte = Object.fromEntries(tage.map((t) => [t, nachtWert(store, t, profil, merk)]));
   const kurz = ["So", "Mo", "Di", "Mi", "Do", "Fr", "Sa"];
   const inhalt = $("schlafInhalt");
   inhalt.innerHTML = "";
@@ -1752,7 +1750,7 @@ function renderSchlaf() {
   schlafNacht = n;
   const w = werte[schlafTag];
   const g = store.getDay(schlafTag).gesundheit || {};
-  const basis = schlafBasis(schlafTag, (t) => schlafWerteFuer(t, profil));
+  const basis = schlafBasis(schlafTag, (t) => schlafWerteFuer(t, profil, merk));
   const rest = document.createElement("div");
   if (!n || !w) {
     // Ohne Phasen bleibt die Dauer, und die ist die Zahl, wegen der man kommt.
@@ -1815,7 +1813,7 @@ function renderSchlaf() {
     <h2 class="abschnitt">Phasen</h2>
     <div class="sl-zeilen">${zeilen}</div>
     ${koerperHtml()}
-    <details class="info-klapp"><summary>So rechnet der Schlafindex</summary><p class="fineprint">Gemessen von ${escapeHtml(n.quelle || "deiner Uhr")}, gelesen aus Apple Health. Dauer gegen dein Ziel 50, Ruhe 20, Tief 15, REM 15 Punkte. Phasen misst eine Uhr nur ungenau. Das helle Band zeigt übliche Werte, keine Diagnose.<span class="quelle">Quellen: de Zambotti und andere 2019; Watson und andere 2015; Ohayon und andere 2004</span></p></details>`;
+    <details class="info-klapp"><summary>So rechnet der Schlafindex</summary><p class="fineprint">Gemessen von ${escapeHtml(n.quelle || "deiner Uhr")}, gelesen aus Apple Health. Dauer: voll ab deinem Ziel, halb bei 6 Stunden. Rhythmus: deine Einschlafzeit gegen die letzten 13 Nächte, voll bis 30 Minuten Abstand. Ruhe: voll bis 20 Minuten wach. Tief und REM: voll ab 67 und 88 Minuten. Sie zählen wenig, weil eine Uhr Phasen nur ungenau misst. Das helle Band zeigt übliche Werte, keine Diagnose.<span class="quelle">Quellen: Watson und andere 2015; Van Dongen und andere 2003; Windred und andere 2024; Huang und andere 2020; Ohayon und andere 2017; Robbins und andere 2024</span></p></details>`;
   inhalt.appendChild(rest);
 }
 
@@ -1991,7 +1989,8 @@ const ZUR_ERHOLUNG = new Set(["Schlaf", "Ruhepuls", "HRV", "Puls", "Sauerstoff"]
 
 /** "Nacht davor" mit dem Schnitt der letzten 30 Nächte, wenn es genug Nächte gibt. */
 function schlafZusatz(tag) {
-  const b = schlafBasis(tag, (t) => schlafWerteFuer(t, store.getProfile())).min;
+  const merk = new Map();
+  const b = schlafBasis(tag, (t) => schlafWerteFuer(t, store.getProfile(), merk)).min;
   if (!b) return "Nacht davor";
   const h = (m) => `${Math.floor(m / 60)}:${String(Math.round(m % 60)).padStart(2, "0")}`;
   return `Nacht davor, Schnitt ${h(b.schnitt)}`;

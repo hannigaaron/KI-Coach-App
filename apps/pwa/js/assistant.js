@@ -5,7 +5,7 @@ import {
   mahlzeitAusFoto, modellFuerBilder, naehrwerteImNetz, produktPerBarcode, produkteSuchen, summiere, vorratAusFoto,
   todoistAbhaken, todoistAnlegen, todoistAufgaben, todoistIdVon, todoistWiederOeffnen, PERSONA_TEILE, IDEEN_FRAGE, vorratsplanBauen, vorratsplanText,
 } from "@daevo/coach";
-import { aktivitaetFinden, verbrauchSchaetzen, artAusSatz, artVon, mahlzeitenTeilen, ZUTATEN, vorratTrifft, zyklusStand, essenszeitAus, foldUmlauts, schlafwert, schlafZiel, wochenrueckblick, wochenbeginn, wochenschnitt, wochenschnittText, tagKurz, tagStand, rueckblickArt, periodeBeenden, periodeBeginnen, suchWoerter, symptomUmschalten, trefferWerten, zyklusText, SYMPTOME, uebungErlaubt, vorausblick, vorausblickText, vorausblickUhrzeit, tagesessen, tagesessenText, trainingAusProfil, tagesbriefing, freienPlatzFinden, platzText, tagLang, tagWort, tagAufloesen, istNacht, tagVerschieben, tagAusText, aufgabeStufe, vernachlaessigteBereiche, bereichDerAufgabe, familienNamenAus, anheben, einzeltrainingBauen, abdeckungsLuecken, FOKUS_NAME, alternativen, planNachrechnen, positionFuer, regeneration, regenText, koerperlage, koerperlageText,
+import { aktivitaetFinden, verbrauchSchaetzen, artAusSatz, artVon, mahlzeitenTeilen, ZUTATEN, vorratTrifft, zyklusStand, essenszeitAus, foldUmlauts, schlafZiel, wochenrueckblick, wochenbeginn, wochenschnitt, wochenschnittText, tagKurz, tagStand, rueckblickArt, periodeBeenden, periodeBeginnen, suchWoerter, symptomUmschalten, trefferWerten, zyklusText, SYMPTOME, uebungErlaubt, vorausblick, vorausblickText, vorausblickUhrzeit, tagesessen, tagesessenText, trainingAusProfil, tagesbriefing, freienPlatzFinden, platzText, tagLang, tagWort, tagAufloesen, istNacht, tagVerschieben, tagAusText, aufgabeStufe, vernachlaessigteBereiche, bereichDerAufgabe, familienNamenAus, anheben, einzeltrainingBauen, abdeckungsLuecken, FOKUS_NAME, alternativen, planNachrechnen, positionFuer, regeneration, regenText, koerperlage, koerperlageText,
 } from "@daevo/core";
 import { REGIONEN } from "./muskelkarte.js";
 import { katerAusSatz, katerTage, katerUmschalten, regenTrainings, regenAngaben } from "./regeneration-daten.js";
@@ -135,7 +135,7 @@ import { aktiverPlan, bestellteEinheit, planEinheitFuer } from "./vorhaben.js";
 import { sessionsMitAenderung, tagAenderung } from "./tag-aenderung.js";
 import { ART_WORT, antwortLesen, entwurfArt, entwurfTrotzdem, entwuerfeFuersModell, entwuerfeImGespraech, entwurfAendern, entwurfEintragen, entwurfNach, entwurfSammler, entwurfSatz, entwurfVerwerfen } from "./entwurf.js";
 import { gespeicherterPlan, uebungParameterSetzen } from "./plaene.js";
-import { schlafBasis } from "./schlafbasis.js";
+import { nachtWert, schlafBasis } from "./schlafbasis.js";
 import { naechteAusSpeicher, ursachenText } from "./schlafursachen.js";
 import { LAST_EINHEITEN, MENGE_EINHEITEN, masseAus } from "./masse.js";
 const LAST_NAME = Object.fromEntries(Object.entries(LAST_EINHEITEN).map(([k, v]) => [k, v.name]));
@@ -6232,7 +6232,6 @@ export function wochenrueckblickFuer(heute = todayIso()) {
   const w = new Date(`${heute}T12:00:00`).getDay();
   const art = rueckblickArt(heute) ?? (w >= 1 && w <= 3 ? "zwischenstand" : "woche");
   const naechster = (t) => { const d = new Date(`${t}T12:00:00`); d.setDate(d.getDate() + 1); return todayIso(d); };
-  const vorher = (t) => { const d = new Date(`${t}T12:00:00`); d.setDate(d.getDate() - 1); return todayIso(d); };
   const tage = [];
   const weitere = new Set(trainingsTageAusQuellen(store, heute));
   for (let t = wochenbeginn(heute); t <= heute; t = naechster(t)) {
@@ -6248,9 +6247,7 @@ export function wochenrueckblickFuer(heute = todayIso()) {
       geplant: (n.profile?.sessions || []).filter((x) => x.weekday === n.weekday).length,
       gewichtKg: d.weightKg ?? null,
       schlafMin: d.gesundheit?.schlafMinuten ?? null,
-      schlafwert: d.gesundheit?.nacht
-        ? schlafwert({ tag: t, ...d.gesundheit.nacht }, schlafZiel(tagesrandFuer(n.profile ?? {}, vorher(t)).sleepTime, tagesrandFuer(n.profile ?? {}, t).wakeTime))
-        : null,
+      schlafwert: nachtWert(store, t, n.profile),
     });
   }
   // Der eigene Schnitt der 30 Tage vor dieser Woche, nicht mit ihr.
@@ -6259,8 +6256,8 @@ export function wochenrueckblickFuer(heute = todayIso()) {
     const g = store.getDay(t).gesundheit;
     if (!g) return null;
     if (g.nacht) {
-      const w = schlafwert({ tag: t, ...g.nacht }, schlafZiel(tagesrandFuer(profil, vorher(t)).sleepTime, tagesrandFuer(profil, t).wakeTime));
-      // Unter einer Stunde gibt `schlafwert` null: dann zählt die Dauer allein.
+      const w = nachtWert(store, t, profil);
+      // Unter einer Stunde gibt `nachtWert` null: dann zählt die Dauer allein.
       return w ? { min: w.schlafMin } : (Number.isFinite(g.schlafMinuten) ? { min: g.schlafMinuten } : null);
     }
     return Number.isFinite(g.schlafMinuten) ? { min: g.schlafMinuten } : null;
