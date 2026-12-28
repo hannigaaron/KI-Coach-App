@@ -5,7 +5,7 @@ import {
   hoerfehlerBeheben, mahlzeitAusFoto, modellFuerBilder, naehrwerteImNetz, produktPerBarcode, produkteSuchen, summiere, vorratAusFoto,
   todoistAbhaken, todoistAnlegen, todoistAufgaben, todoistIdVon, todoistWiederOeffnen, PERSONA_TEILE, IDEEN_FRAGE, vorratsplanBauen, vorratsplanText,
 } from "@daevo/coach";
-import { aktivitaetFinden, verbrauchSchaetzen, artAusSatz, artVon, mahlzeitenTeilen, ZUTATEN, vorratTrifft, zyklusStand, essenszeitAus, foldUmlauts, schlafZiel, wochenrueckblick, wochenbeginn, wochenschnitt, wochenschnittText, tagKurz, tagStand, rueckblickArt, periodeBeenden, periodeBeginnen, suchWoerter, symptomUmschalten, trefferWerten, zyklusText, SYMPTOME, uebungErlaubt, vorausblick, vorausblickText, vorausblickUhrzeit, tagesessen, tagesessenText, trainingAusProfil, tagesbriefing, freienPlatzFinden, platzText, tagLang, tagWort, tagAufloesen, istNacht, tagVerschieben, tagAusText, aufgabeStufe, vernachlaessigteBereiche, bereichDerAufgabe, familienNamenAus, anheben, einzeltrainingBauen, abdeckungsLuecken, FOKUS_NAME, alternativen, planNachrechnen, positionFuer, regeneration, regenText, koerperlage, koerperlageText,
+import { aktivitaetFinden, verbrauchSchaetzen, artAusSatz, artVon, mahlzeitenTeilen, ZUTATEN, vorratTrifft, zyklusStand, essenszeitAus, foldUmlauts, schlafZiel, wochenrueckblick, wochenbeginn, wochenschnitt, wochenschnittText, tagKurz, tagStand, rueckblickArt, periodeBeenden, periodeBeginnen, suchWoerter, symptomUmschalten, trefferWerten, zyklusText, SYMPTOME, uebungErlaubt, vorausblick, vorausblickText, vorausblickUhrzeit, tagesessen, tagesessenText, trainingAusProfil, tagesbriefing, freienPlatzFinden, platzText, tagLang, tagWort, tagAufloesen, istNacht, tagVerschieben, tagAusText, aufgabeStufe, vernachlaessigteBereiche, bereichDerAufgabe, familienNamenAus, anheben, bekannteUebungen, einzeltrainingBauen, abdeckungsLuecken, FOKUS_NAME, alternativen, planNachrechnen, positionFuer, regeneration, regenText, koerperlage, koerperlageText,
 } from "@daevo/core";
 import { REGIONEN } from "./muskelkarte.js";
 import { katerAusSatz, katerTage, katerUmschalten, regenTrainings, regenAngaben } from "./regeneration-daten.js";
@@ -244,6 +244,35 @@ export function eigeneUebungQuelle(id) {
   suchen([s.plan, s.heuteTraining, s.trainingEntwurf, s.heuteVerlauf, s.planKurz, s.trainingslog]);
   if (!name) name = id.slice(6).replace(/-/g, " ").replace(/^./, (c) => c.toUpperCase());
   return { name, info: (s.uebungInfos || {})[id] ?? null };
+}
+
+/** Ob eine vorgeschlagene Einheit auch trainiert wurde: vier von fünf Übungen stehen an dem Tag oder am Tag danach im Protokoll. */
+function einheitGemacht(v, log) {
+  const ids = (v.einheit?.positionen ?? []).map((p) => p.id);
+  if (!ids.length) return false;
+  const danach = tagPlusIso(v.tag, 1);
+  const da = new Set(log.filter((e) => e.datum === v.tag || e.datum === danach).map((e) => e.uebung));
+  return ids.filter((id) => da.has(id)).length >= ids.length * 0.8;
+}
+
+/** Eigene Übungen haben kein Bewegungsmuster in der Datenbank. Der Name verrät es meist. */
+const MUSTER_AUS_NAME = [
+  [/beinbeug|leg ?curl/, "knee_flexion", "beine", "isolation"], [/beinstreck|leg ?ext/, "knee_dominant", "beine", "isolation"],
+  [/wade/, "calves", "beine", "isolation"], [/kreuzheb|hip ?thrust|hüftheb|glute/, "hip_dominant", "beine", "compound"],
+  [/ausfallschritt|split ?squat|lunge/, "unilateral_legs", "beine", "compound"], [/beinpress|kniebeug|squat/, "knee_dominant", "beine", "compound"],
+  [/trizeps|pushdown|french|skull/, "elbow_extension", "arme", "isolation"], [/curl|bizeps/, "elbow_flexion", "arme", "isolation"],
+  [/seitheb|lateral/, "shoulder_isolation", "schultern", "isolation", "seitliche Schulter"], [/reverse ?(fly|butterfly)|hintere schulter|face ?pull/, "shoulder_isolation", "schultern", "isolation", "hintere Schulter"],
+  [/butterfly|fly|fliegende|crossover/, "chest_isolation", "brust", "isolation"], [/schulterdr|shoulder ?press|military/, "vertical_push", "schultern", "compound"],
+  [/schrägbank|incline/, "incline_push", "brust", "compound"], [/bankdr|brustpress|chest ?press/, "horizontal_push", "brust", "compound"],
+  [/latzug|klimmz|pull ?down|pull ?up/, "vertical_pull", "rücken", "compound"], [/ruder|row/, "horizontal_pull", "rücken", "compound"],
+];
+/** Eigene Übungen aus dem Protokoll in der Form, die der Planer versteht. Was der Name nicht verrät, bleibt draussen. */
+function eigeneFuerPlan(bekannt) {
+  return Object.keys(bekannt).filter((id) => id.startsWith("eigen-")).flatMap((id) => {
+    const { name } = eigeneUebungQuelle(id);
+    const m = MUSTER_AUS_NAME.find(([re]) => re.test(name.toLowerCase()));
+    return m ? [{ id, name, pattern: m[1], gruppe: m[2], primaryMuscles: m[4] ? [m[4]] : [], secondaryMuscles: [], equipment: "machine", level: "beginner", mechanics: m[3], repRange: "" }] : [];
+  });
 }
 
 const diktatGeprueft = new Map();
@@ -5285,6 +5314,12 @@ export function buildActions({ onChange, anhaenge = [], anbieter = provider(), e
       // Plan. Ohne Plan gelten dieselben Vorgaben wie in der Planansicht.
       const w = s.plan?.wunsch || {};
       const NIVEAUS = ["beginner", "intermediate", "advanced"];
+      // Was er in den letzten sechs Wochen wirklich gemacht hat. Ein Vorschlag,
+      // den niemand trainiert hat, zählt nicht.
+      const log = Array.isArray(s.trainingslog) ? s.trainingslog : [];
+      const bekannt = bekannteUebungen(log, tag);
+      const hatProtokoll = Object.keys(bekannt).length > 0;
+      const alleUebungen = [...UEBUNGEN, ...eigeneFuerPlan(bekannt)];
       const bauen = (variante, zuletzt = []) => einzeltrainingBauen({
         minuten: min, gruppen: partien,
         niveau: NIVEAUS.includes(w.niveau) ? w.niveau : "intermediate",
@@ -5293,8 +5328,8 @@ export function buildActions({ onChange, anhaenge = [], anbieter = provider(), e
         beschwerden: Array.isArray(w.beschwerden) ? w.beschwerden : [],
         meiden: Array.isArray(w.meiden) ? w.meiden : [],
         fokus: Array.isArray(w.fokus) ? w.fokus : [],
-        variante, zuletzt,
-      }, UEBUNGEN);
+        variante, zuletzt, bekannt: neu ? {} : bekannt,
+      }, alleUebungen);
       // Dieselben Partien wie schon einmal heisst dieselben Übungen, mit den
       // Tauschen von damals. Fortschritt lässt sich nur an Übungen ablesen,
       // die man wiederholt, und wer jede Woche neue nimmt, fängt jede Woche
@@ -5305,7 +5340,11 @@ export function buildActions({ onChange, anhaenge = [], anbieter = provider(), e
       let ersetzt = {};
       let wiederholt = false;
       if (neu) variante = ((jetzt?.schluessel === schluessel ? jetzt.variante : frueher?.variante) ?? 0) + 1;
-      else if (frueher) {
+      // Wiederholt wird nur, was er gemacht hat. Vorher reichte es, dass daevo
+      // die Einheit einmal vorgeschlagen hatte, und dieselben fremden Übungen
+      // kamen jedes Mal wieder. Ohne Protokoll weiss es niemand, dann gilt der
+      // letzte Vorschlag wie bisher.
+      else if (frueher && (!hatProtokoll || frueher.nachProtokoll && frueher.tag === tag || einheitGemacht(frueher, log))) {
         variante = frueher.variante ?? 0; ersetzt = frueher.ersetzt ?? {}; wiederholt = true;
         // Die Reihenfolge der Partien entscheidet mit, welche Übung welchen
         // Platz bekommt. "Trizeps, Brust" muss dieselbe Einheit ergeben wie
@@ -5320,7 +5359,7 @@ export function buildActions({ onChange, anhaenge = [], anbieter = provider(), e
       let einheit = damals ?? bauen(variante, vorher);
       if (!einheit && variante > 0) { variante = 0; einheit = bauen(0); }
       if (!einheit) return `${NICHT_GESPEICHERT} Für diese Partien findet die App mit deinen Beschwerden und deinem Ort keine passende Übung.`;
-      const nachId = new Map(UEBUNGEN.map((u) => [u.id, u]));
+      const nachId = new Map(alleUebungen.map((u) => [u.id, u]));
       const weg = wiederholt && Array.isArray(frueher.weg) ? frueher.weg : [];
       if (!damals) einheit = {
         ...einheit,
@@ -5330,6 +5369,7 @@ export function buildActions({ onChange, anhaenge = [], anbieter = provider(), e
         }),
       };
       const eintrag = { tag, schluessel, gruppen: partien, minuten: min, variante, ersetzt, ...(weg.length ? { weg } : {}), einheit, erstellt: new Date().toISOString(),
+        ...(hatProtokoll && !neu ? { nachProtokoll: true } : {}),
         ...(um ? { uhrzeit: um } : {}), ...(zukunft ? { geplant: true } : {}) };
       // Je Tag eine bestellte Einheit. Wer für morgen erst Push und dann Pull
       // sagt, meint Pull, und zwei Einheiten an einem Tag verwirren den Plan.
@@ -5337,9 +5377,16 @@ export function buildActions({ onChange, anhaenge = [], anbieter = provider(), e
       // Für einen anderen Tag bleibt die Einheit von heute, wie sie ist.
       store.setSettings({ ...store.getSettings(), ...(zukunft ? {} : { heuteTraining: eintrag }), heuteVerlauf: [...ohneHeute, eintrag].slice(-20) });
       changed();
-      const log = Array.isArray(s.trainingslog) ? s.trainingslog : [];
       const zeilen = [];
-      if (wiederholt && frueher.tag < tag) {
+      // Ohne diese Zeilen behauptete der Coach, die Einheit beruhe auf den
+      // letzten Trainings, auch wenn nichts daraus stammte.
+      const unbekannt = einheit.positionen.filter((p) => !bekannt[p.id]).map((p) => p.name);
+      if (!neu && hatProtokoll) {
+        zeilen.push(!unbekannt.length ? "Alle Übungen stammen aus deinen Trainings der letzten sechs Wochen."
+          : unbekannt.length === einheit.positionen.length ? "Zu diesen Partien steht in deinen Trainings der letzten sechs Wochen nichts, alle Übungen sind neu für dich."
+          : `Neu für dich, weil im Protokoll dafür zu wenig steht: ${unbekannt.join(", ")}. Der Rest stammt aus deinen Trainings der letzten sechs Wochen.`);
+      }
+      if (wiederholt && frueher.tag < tag && (!hatProtokoll || einheitGemacht(frueher, log))) {
         const wann = new Date(`${frueher.tag}T12:00:00`).toLocaleDateString("de-DE", { weekday: "long", day: "numeric", month: "long" });
         zeilen.push(`Dieselben Übungen wie am ${wann}. Bleib dabei, solange du dich steigerst: Fortschritt siehst du nur an Übungen, die du wiederholst. Willst du trotzdem andere, tipp auf "Neue Übungen".`);
       } else if (neu) {
@@ -5353,8 +5400,10 @@ export function buildActions({ onChange, anhaenge = [], anbieter = provider(), e
         : `Training für heute${um ? ` um ${um}` : ""} steht: ${einheit.fokus}, etwa ${einheit.dauerMin} Minuten. Tipp auf "Training starten", dann läuft es im Trainingsmodus. Jede Übung lässt sich dort über die drei Punkte tauschen.`);
       for (const p of einheit.positionen) {
         const st = steigerung(letzteEinheit(log, p.id, tag), p.wdh, p.reserve);
-        zeilen.push(`- ${p.name}: ${p.saetze} x ${p.wdh}, ${p.reserve} in Reserve${st ? `. ${st.text}` : ""}`);
+        zeilen.push(`- ${p.name}${hatProtokoll && !neu && !bekannt[p.id] ? " (neu)" : ""}: ${p.saetze} x ${p.wdh}, ${p.reserve} in Reserve${st ? `. ${st.text}` : ""}`);
       }
+      // Am Ende: für einen neuen Nutzer ist das kein Mangel, nur eine Auskunft.
+      if (!neu && !hatProtokoll) zeilen.push("Im Protokoll stehen keine Übungen aus den letzten sechs Wochen, die Einheit ist also nicht nach deinen letzten Trainings gebaut.");
       // Mit Uhrzeit gehört das Training in den Kalender: das hat er selbst
       // gesagt, und ein Termin, den er genannt hat, ist kein Vorschlag.
       if (um) {

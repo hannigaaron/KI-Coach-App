@@ -907,8 +907,9 @@ export const AGENT_TOOLS: ToolDefinition[] = [
       "er gestern trainiert hat, gehört das nicht in die Einheit. Nennt er einen anderen Tag, tag setzen, nennt er " +
       "eine Uhrzeit, uhrzeit setzen: dann trägt die App das Training auch in den Kalender ein. " +
       "Übungen, Sätze und Wiederholungen nie selbst schreiben, sie kommen aus diesem Werkzeug. Push ist Brust, " +
-      "Schultern, Trizeps, Pull ist Rücken und Bizeps, Arme sind Bizeps und Trizeps. Gab es dieselben Partien schon " +
-      "einmal, nimmt das Werkzeug dieselben Übungen wie letztes Mal und empfiehlt das. neu nur, wenn der Nutzer " +
+      "Schultern, Trizeps, Pull ist Rücken und Bizeps, Arme sind Bizeps und Trizeps. Das Werkzeug " +
+      "nimmt selbst die Übungen aus den letzten Trainings des Nutzers. Woher sie stammen, steht im Ergebnis: sag nur das, und " +
+      "nenn, was dort neu heisst, auch neu. neu nur, wenn der Nutzer " +
       "ausdrücklich neue Übungen will. Eine einzelne Übung ändern: weglassen oder tauschen mit ihrem Namen, ohne " +
       "gruppen. Das gilt auch, wenn du selbst siehst, dass eine Übung nicht passt, etwa ein Drücken an einem " +
       "Zugtag: dann änderst du sie mit diesem Werkzeug, statt dem Nutzer zu sagen, er soll sie weglassen. " +

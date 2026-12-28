@@ -615,6 +615,26 @@ Kniebeuge, Rumänisches Kreuzheben und eine Rumpfübung. Gestartet läuft sie
 wie ein freies Training unter "Training für heute", Tauschen ändert den
 Plan nicht.
 
+### Die Übungen kommen aus dem Protokoll
+
+Der Nutzer am 28. Dezember 2026: daevo sagt, es orientiere sich an den letzten
+Trainings, "und gibt dann trotzdem Übungen vor die ich überhaupt noch nicht
+gemacht hab". Der Planer las das Protokoll bei der Auswahl nie. Er wiederholte
+frühere Vorschläge aus `heuteVerlauf`, auch wenn sie niemand trainiert hatte.
+
+- `bekannteUebungen` im Kern: alles aus `trainingslog` der letzten sechs Wochen
+  (`BEKANNT_TAGE`), oft und zuletzt gemacht wiegt mehr. Eigene Übungen zählen
+  über `MUSTER_AUS_NAME` mit. Was nicht mehr geht (Beschwerden, meiden), fällt weg.
+- Hat eine gewählte Partie bekannte Übungen, kommt für sie nichts Neues. Neues
+  gibt es nur für Partien ohne Protokoll, oder wenn sonst keine 60 Prozent der
+  Zeit zusammenkommen.
+- Ein früherer Vorschlag gilt nur, wenn er gemacht wurde, `einheitGemacht`.
+- **Das Ergebnis sagt, woher die Übungen stammen**, und markiert Neues mit
+  "(neu)". Der Coach darf nur das behaupten.
+- "Neue Übungen" und "Andere Übungen" lassen das Protokoll bewusst weg.
+
+Der Wochenplan (`uebungsplanBauen`) liest das Protokoll noch nicht.
+
 ### Training für heute aus dem Gespräch
 
 Werkzeug `training_heute`, Regelpfad `trainingHeuteAus` in `agent.ts`,

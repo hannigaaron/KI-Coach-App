@@ -10,7 +10,7 @@
  * fasst `document` an.
  */
 import {
-  BESCHWERDE_NAME, FOKUS_NAME, FOKUS_PARTIEN, PARTIEN, einzeltrainingBauen, fehlendePartien, wocheTrainiert, alternativen, planAktualisieren, planNachrechnen, positionFuer, uebungErlaubt, uebungsplanBauen, uebungsplanText,
+  BESCHWERDE_NAME, FOKUS_NAME, FOKUS_PARTIEN, PARTIEN, bekannteUebungen, einzeltrainingBauen, fehlendePartien, wocheTrainiert, alternativen, planAktualisieren, planNachrechnen, positionFuer, uebungErlaubt, uebungsplanBauen, uebungsplanText,
 } from "@daevo/core";
 import { UEBUNGEN } from "./uebungen-daten.js";
 import { GRUPPEN, vorschauPfad } from "./uebungen.js";
@@ -633,10 +633,15 @@ export function heuteHtml(stand, einheit) {
 
 /** Die Einheit für heute, mit Erfahrung, Ziel, Ort, Beschwerden und Fokus aus dem Plan. */
 function heuteRoh(stand, wunsch) {
+  // Was im Chat gerechnet wurde, steht genauso hier, bis jemand etwas umstellt.
+  const r = stand.roh;
+  if (r && !stand.variante && r.minuten === stand.minuten && r.gruppen === stand.gruppen.join()) return r.einheit;
   const w = wunschPruefen(wunsch);
   return einzeltrainingBauen({
     minuten: stand.minuten, gruppen: stand.gruppen, niveau: w.niveau, ziel: w.ziel, ort: w.ort,
     beschwerden: w.beschwerden, meiden: w.meiden, fokus: w.fokus, variante: stand.variante ?? 0,
+    // "Andere Übungen" heisst, dass die gewohnten gerade nicht gewollt sind.
+    bekannt: stand.variante ? {} : stand.bekannt,
   }, UEBUNGEN);
 }
 
@@ -829,7 +834,8 @@ export function plaeneStarten({
   // Das Training für heute. Vorgewählt wird beim Öffnen der Ansicht neu,
   // denn was diese Woche fehlt, ändert sich mit jedem Training.
   const vorschlag = heuteVorschlag(log(), heute());
-  let heuteStand = { minuten: 30, gruppen: vorschlag.gruppen, text: vorschlag.text, variante: 0 };
+  const bekannt = () => bekannteUebungen(log(), heute());
+  let heuteStand = { minuten: 30, gruppen: vorschlag.gruppen, text: vorschlag.text, variante: 0, bekannt: bekannt() };
   // Hat der Coach heute schon eine Einheit gerechnet, steht genau die hier,
   // aufgeklappt, denn dann ist sie das Training des Tages.
   const bestellt = heuteBestellt();
@@ -839,7 +845,9 @@ export function plaeneStarten({
     heuteStand = { minuten: bestellt.minuten, gruppen: [], text: "So wie du sie daevo gesagt hast.", variante: 0, fest: bestellt.einheit };
     $("plEinzeln").open = true;
   } else if (bestellt?.tag === heute() && Array.isArray(bestellt.gruppen) && bestellt.gruppen.length) {
-    heuteStand = { minuten: bestellt.minuten, gruppen: bestellt.gruppen.flatMap((g) => (g === "arme" ? ["bizeps", "trizeps"] : [g])), text: "Im Gespräch mit daevo zusammengestellt.", variante: 0 };
+    const gruppen = bestellt.gruppen.flatMap((g) => (g === "arme" ? ["bizeps", "trizeps"] : [g]));
+    heuteStand = { minuten: bestellt.minuten, gruppen, text: "Im Gespräch mit daevo zusammengestellt.", variante: 0, bekannt: bekannt(),
+      ...(bestellt.einheit?.positionen?.length ? { roh: { minuten: bestellt.minuten, gruppen: gruppen.join(), einheit: bestellt.einheit } } : {}) };
     $("plEinzeln").open = true;
   }
   const heuteAktuell = () => heuteStand.fest ?? (heuteStand.gruppen.length ? heuteEinheit(heuteStand, wunsch) : null);
@@ -1268,7 +1276,7 @@ export function plaeneStarten({
     /** Nach einem beendeten Training, damit Verlauf und nächste Einheit stimmen. */
     verlaufNeu() {
       const v = heuteVorschlag(log(), heute());
-      heuteStand = { ...heuteStand, gruppen: v.gruppen, text: v.text, variante: 0 };
+      heuteStand = { ...heuteStand, gruppen: v.gruppen, text: v.text, variante: 0, bekannt: bekannt(), roh: null };
       ansichtZeichnen();
     },
     /**

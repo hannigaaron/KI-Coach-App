@@ -2607,7 +2607,9 @@ async function regelweg(
   }
 
   // Aufträge, die der Regelweg nicht selbst ausführt, aber deren Ort er kennt.
-  if (/\b(mach|erstell|schreib|bau|gib|brauch|will|moechte|haette)\w*\b.*\btrainingsplan\b/.test(text) && !/\b(aend|tausch|statt|pause)\w*/.test(text)) {
+  if (/\b(mach|erstell|schreib|bau|gib|brauch|will|moechte|haette)\w*\b.*\btrainingsplan\b/.test(text) && !/\b(aend|tausch|statt|pause)\w*/.test(text)
+    // "Trainingsplan für heute, Brust und Bizeps" ist eine Einheit und kein Wochenplan.
+    && !(/\b(heute|morgen|gleich|jetzt)\b/.test(text) && trainingHeuteAus(text))) {
     return { text: "Deinen Plan stellst du im Menü unter Trainingsplan zusammen: wie oft, wie lange, wo und was dir wichtig ist. Daraus rechnet daevo zwölf Wochen.", ausgeführt, source: "offline" };
   }
   if (/\bwecker\b/.test(text) && !/\b(erinner|schlaf|nach dem wecker)\w*/.test(text)) {
@@ -2863,7 +2865,10 @@ async function regelweg(
 
   // "Was hab ich diese Woche trainiert": die eingetragenen Trainings und nicht
   // der Kalender, der bei diesem Nutzer fast nur Kundentermine trägt.
-  if (actions.trainingsverlaufAbrufen && /\b(was|welche\w*|wie oft|wie viel\w*|wann)\b.{0,30}\b(trainiert|trainings?|einheiten|sport gemacht)\b/.test(text)
+  // "Erstell mir ein Training für heute, guck, was ich zuletzt gemacht habe"
+  // bestellt eine Einheit und fragt nicht nach dem Verlauf.
+  const bestellt = /\b(erstell|bau|stell|mach|plan)\w*\b/.test(text) && Boolean(trainingHeuteAus(text));
+  if (!bestellt && actions.trainingsverlaufAbrufen && /\b(was|welche\w*|wie oft|wie viel\w*|wann)\b.{0,30}\b(trainiert|trainings?|einheiten|sport gemacht)\b/.test(text)
     && /\b(woche|letzten|letzte|tagen|monat)\b/.test(text) && !/\b(morgen|naechste\w*|plan)\b/.test(text)) {
     const tage = /\bmonat\b/.test(text) ? 30 : Number(/\b(\d{1,2}) tage/.exec(text)?.[1]) || 7;
     return { text: await actions.trainingsverlaufAbrufen({ tage }), ausgeführt: [], source: "offline" };
@@ -2872,7 +2877,7 @@ async function regelweg(
   if (actions.trainingZeit && /^wann (ist|habe? ich|trainiere ich)\b.*\btrain\w*/.test(text) && !/\b(zuletzt|letzte\w*)\b/.test(text)) {
     return { text: await actions.trainingZeit({ tag: tagAusText(nachricht, heuteIsoLokal(), istNacht())?.tag }), ausgeführt: [], source: "offline" };
   }
-  if (actions.trainingsverlaufAbrufen && (/\b(wann|was|wie lange)\b.*\b(zuletzt|letzte\w*)\b.*\btrain\w*/.test(text) || /^(hab|habe) ich\b.*\btrainiert\b/.test(text))) {
+  if (!bestellt && actions.trainingsverlaufAbrufen && (/\b(wann|was|wie lange)\b.*\b(zuletzt|letzte\w*)\b.*\btrain\w*/.test(text) || /^(hab|habe) ich\b.*\btrainiert\b/.test(text))) {
     return { text: await actions.trainingsverlaufAbrufen({ tage: /\bheute\b/.test(text) ? 1 : 14 }), ausgeführt: [], source: "offline" };
   }
 

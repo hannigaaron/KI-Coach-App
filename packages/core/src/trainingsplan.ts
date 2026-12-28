@@ -669,6 +669,8 @@ export function abdeckungsLuecken(ids: string[], uebungen: PlanUebung[]): string
 interface BauKontext {
   wunsch: PlanWunsch;
   erlaubt: PlanUebung[];
+  /** Gewicht je Übung aus dem Protokoll. Bekanntes geht vor Neuem. */
+  bekannt?: Record<string, number>;
   /** Wie oft eine Übung in dieser Woche schon vorkam. Wird fortgeschrieben. */
   imPlan: Map<string, number>;
   kurz: boolean;
@@ -681,14 +683,14 @@ interface BauKontext {
  * Wochenplans und für das Einzeltraining, damit beide denselben Regeln
  * folgen: Fokus zuerst, dann schwer vor leicht, Zeit füllen oder kürzen.
  */
-function einheitBauen(vorlage: Tagesvorlage, { wunsch, erlaubt, imPlan, kurz, einsteiger, variante }: BauKontext): PlanEinheit {
+function einheitBauen(vorlage: Tagesvorlage, { wunsch, erlaubt, bekannt = {}, imPlan, kurz, einsteiger, variante }: BauKontext): PlanEinheit {
   const gewaehlt: Array<{ e: PlanUebung; platz: Platz }> = [];
   const benutzt = new Set<string>();
   const nachIdErlaubt = new Map(erlaubt.map((e) => [e.id, e]));
 
   const kandidatenFuer = (platz: Platz): PlanUebung[] => {
     const alle = erlaubt.filter((e) => PASST[platz](e) && !benutzt.has(e.id) && !zuSchwerZusammen(e.id, benutzt));
-    if (!einsteiger || !GRUNDPLATZ.has(platz) || !alle.length) return alle;
+    if (!einsteiger || !GRUNDPLATZ.has(platz) || !alle.length || alle.some((e) => bekannt[e.id])) return alle;
     // Einsteiger: nur die am stärksten geführte Stufe, die es für diesen Platz gibt.
     const beste = Math.min(...alle.map(fuehrung));
     return alle.filter((e) => fuehrung(e) === beste);
@@ -698,11 +700,11 @@ function einheitBauen(vorlage: Tagesvorlage, { wunsch, erlaubt, imPlan, kurz, ei
     let platz = vorlagePlatz;
     let kandidaten = kandidatenFuer(platz);
     const ersatz = EINSTEIGER_ERSATZ[platz];
-    if (einsteiger && ersatz && (!kandidaten.length || kandidaten.every((e) => fuehrung(e) === 2))) {
+    if (einsteiger && ersatz && (!kandidaten.length || kandidaten.every((e) => fuehrung(e) === 2 && !bekannt[e.id]))) {
       platz = ersatz;
       kandidaten = kandidatenFuer(platz);
     }
-    if (einsteiger && GRUNDPLATZ.has(platz) && kandidaten.every((e) => fuehrung(e) === 2)) {
+    if (einsteiger && GRUNDPLATZ.has(platz) && kandidaten.every((e) => fuehrung(e) === 2 && !bekannt[e.id])) {
       // Eher eine Übung weniger als Kurzhanteln über dem Gesicht eines Einsteigers.
       // Gilt nur, wenn die Datenbank für diesen Platz überhaupt Geführtes kennt.
       const gefuehrtBekannt = erlaubt.some((e) => PASST[platz](e) && fuehrung(e) < 2);
@@ -729,7 +731,7 @@ function einheitBauen(vorlage: Tagesvorlage, { wunsch, erlaubt, imPlan, kurz, ei
       return hier * 1000 + woche * 150;
     };
     const wertung = (e: PlanUebung) =>
-      (imPlan.get(e.id) ?? 0) * 100 + teilZahl(e) + Math.abs(RANG[e.level] - RANG[wunsch.niveau]) * 20 + streu(`${e.id}|${vorlage.titel}`, variante) / 100;
+      (bekannt[e.id] ? -10_000 - (bekannt[e.id] ?? 0) * 100 : 0) + (imPlan.get(e.id) ?? 0) * 100 + teilZahl(e) + Math.abs(RANG[e.level] - RANG[wunsch.niveau]) * 20 + streu(`${e.id}|${vorlage.titel}`, variante) / 100;
     kandidaten.sort((a, b) => wertung(a) - wertung(b));
     const treffer = kandidaten[0];
     if (!treffer) return null;
@@ -1079,6 +1081,32 @@ export interface EinzelWunsch {
    * eigenen Niveau schwerer wiegt als der Streuwert.
    */
   zuletzt?: string[];
+  /**
+   * Was der Nutzer in letzter Zeit wirklich gemacht hat, Kennung zu Gewicht,
+   * siehe `bekannteUebungen`. Hat eine Partie bekannte Übungen, kommt für sie
+   * nichts Neues in die Einheit.
+   */
+  bekannt?: Record<string, number>;
+}
+
+/** So weit zurück gilt eine Übung als eine, die jemand gerade macht. */
+export const BEKANNT_TAGE = 42;
+
+/**
+ * Die Übungen aus dem Protokoll mit Gewicht: jedes Mal zählt, und was zwei
+ * Wochen her ist, zählt halb. So steht vorn, was jemand oft und zuletzt
+ * gemacht hat. Eine Regel der App.
+ */
+export function bekannteUebungen(log: Array<{ datum: string; uebung: string; saetze: unknown[] }>, heute: string): Record<string, number> {
+  const aus: Record<string, number> = {};
+  const gesehen = new Set<string>();
+  for (const e of log) {
+    const her = Math.round((Date.parse(`${heute}T12:00:00Z`) - Date.parse(`${e.datum}T12:00:00Z`)) / 86_400_000);
+    if (!(her >= 0 && her <= BEKANNT_TAGE) || !e.saetze?.length || gesehen.has(`${e.datum}|${e.uebung}`)) continue;
+    gesehen.add(`${e.datum}|${e.uebung}`);
+    aus[e.uebung] = (aus[e.uebung] ?? 0) + 0.5 ** (her / 14);
+  }
+  return aus;
 }
 
 export const EINZEL_TITEL = "Training für heute";
@@ -1179,11 +1207,29 @@ export function einzeltrainingBauen(w: EinzelWunsch, uebungen: PlanUebung[]): Pl
     tage: 1, minuten: w.minuten, niveau: w.niveau, ziel: w.ziel, ort: w.ort, beschwerden: w.beschwerden,
     meiden: w.meiden, fokus, variante: w.variante ?? 0,
   };
-  const erlaubt = uebungen.filter((e) => vonSelbst(e, wunsch.ort) && RANG[e.level] <= RANG[w.niveau] && uebungErlaubt(e, wunsch));
+  const bekannt = w.bekannt ?? {};
+  // Was er schon macht, darf er auch, egal welche Stufe in der Datenbank steht.
+  const erlaubt = uebungen.filter((e) => (bekannt[e.id] || (vonSelbst(e, wunsch.ort) && RANG[e.level] <= RANG[w.niveau])) && uebungErlaubt(e, wunsch));
+  // Neues nur für Partien, zu denen im Protokoll nichts steht. Im Betrieb kam
+  // auf "orientier dich an den letzten Trainings" ein Push Press und ein Curl,
+  // die er nie gemacht hatte, weil hier niemand ins Protokoll sah.
+  const trifft = (e: PlanUebung, g: FokusGruppe) => FOKUS_PLAETZE[g].some((p) => erlaubtPlatz(g, p) && PASST[p](e));
+  const offen = gruppen.filter((g) => !erlaubt.some((e) => bekannt[e.id] && trifft(e, g)));
+  const nurBekannt = !Object.keys(bekannt).length ? erlaubt : erlaubt.filter((e) => bekannt[e.id] || offen.some((g) => trifft(e, g)));
   const vorlage: Tagesvorlage = { titel: EINZEL_TITEL, fokus: gruppen.map((g) => FOKUS_NAME[g]).join(", "), plaetze, extra, geschuetzt };
-  const einheit = einheitBauen(vorlage, {
-    wunsch, erlaubt, imPlan: new Map((w.zuletzt ?? []).map((id) => [id, 1])), kurz: false, einsteiger: w.niveau === "beginner", variante: w.variante ?? 0,
+  const bauen = (liste: PlanUebung[]) => einheitBauen(vorlage, {
+    wunsch, erlaubt: liste, bekannt, imPlan: new Map((w.zuletzt ?? []).map((id) => [id, 1])), kurz: false, einsteiger: w.niveau === "beginner", variante: w.variante ?? 0,
   });
+  let einheit = bauen(nurBekannt);
+  // Steht im Protokoll so wenig, dass keine halbe Einheit herauskommt, füllt
+  // Neues auf, hinter allem Bekannten. Der Aufrufer sagt dazu, was neu ist.
+  if (nurBekannt.length < erlaubt.length && einheit.dauerMin < w.minuten * 0.6) einheit = bauen(erlaubt);
+  // Ein fehlender Platz heisst hier nicht, dass die Partie fehlt: wer nur
+  // Klimmzüge macht, hat Rücken trainiert.
+  if (Object.keys(bekannt).length) {
+    const drin = einheit.positionen.map((p) => uebungen.find((e) => e.id === p.id)).filter((e): e is PlanUebung => Boolean(e));
+    einheit.fokus = gruppen.filter((g) => drin.some((e) => trifft(e, g))).map((g) => FOKUS_NAME[g]).join(", ");
+  }
   return einheit.positionen.length ? einheit : null;
 }
 

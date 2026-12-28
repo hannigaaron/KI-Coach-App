@@ -1337,3 +1337,48 @@ test("Diktat: eigene Wörter aus Protokoll und Verbesserungen, ohne KI bleibt de
   assert.equal(await diktatVerbessern("Fokus Brust und Schulter"), "Fokus Brust und Schulter");
   store.setSettings(vorher);
 });
+
+const vorTagen = (n) => new Date(Date.parse(`${todayIso()}T12:00:00Z`) - n * 86_400_000).toISOString().slice(0, 10);
+const satz3 = [{ kg: 40, wdh: 10, rir: 2 }, { kg: 40, wdh: 9, rir: 1 }, { kg: 40, wdh: 8, rir: 1 }];
+const protokoll = (tage, ids) => tage.flatMap((n) => ids.map((uebung) => ({ datum: vorTagen(n), uebung, einheit: "Push", saetze: satz3 })));
+
+test("Training für heute kommt aus dem Protokoll, nicht aus einem alten Vorschlag", async () => {
+  frischerTag();
+  const a = buildActions({});
+  const s0 = store.getSettings();
+  // Aus dem Betrieb vom 28. Dezember 2026: diese Einheit hatte daevo einmal
+  // vorgeschlagen, gemacht hat er sie nie.
+  const fremd = ["push-press", "reverse-curl"].map((id) => ({ id, name: id, saetze: 2, wdh: "6-10", reserve: 2, pauseSek: 90 }));
+  const gemacht = ["bankdruecken", "butterfly-maschine", "seitheben-maschine", "schulterdruecken-maschine", "preacher-curl", "eigen-curl-am-turm"];
+  store.setSettings({ ...s0, plan: undefined, heuteTraining: undefined, trainingslog: [...protokoll([4, 11], gemacht), ...protokoll([90], ["dips"])],
+    heuteVerlauf: [{ tag: vorTagen(7), schluessel: "bizeps+brust+schultern", gruppen: ["brust", "schultern", "bizeps"], minuten: 45, variante: 0, ersetzt: {}, einheit: { titel: "x", fokus: "x", dauerMin: 45, positionen: fremd } }] });
+  const text = await a.trainingHeute({ gruppen: ["brust", "schultern", "bizeps"], minuten: 45 });
+  const ids = store.getSettings().heuteTraining.einheit.positionen.map((p) => p.id);
+  assert.ok(ids.length >= 4, ids.join());
+  assert.deepEqual(ids.filter((id) => !gemacht.includes(id)), []);
+  assert.match(text, /Alle Übungen stammen aus deinen Trainings/);
+  assert.doesNotMatch(text, /Dieselben Übungen|\(neu\)/);
+  // Ohne KI, mit seinem Satz: eine Einheit für heute, kein Hinweis auf den Wochenplan.
+  const { text: offline } = await ask("Erstell mir bitte kurz ein Trainingsplan für heute Fokus Brust, Schulter, Bizeps, für 45 bis 50 Minuten, guck dabei, welche Übungen ich auf die letzten Trainings gemacht hatte", {});
+  assert.match(offline, /Alle Übungen stammen aus deinen Trainings/);
+  // Am selben Tag noch einmal gefragt: dieselbe Einheit.
+  await a.trainingHeute({ gruppen: ["brust", "schultern", "bizeps"], minuten: 45 });
+  assert.deepEqual(store.getSettings().heuteTraining.einheit.positionen.map((p) => p.id), ids);
+  store.setSettings(s0);
+});
+
+test("Training für heute: fehlt eine Partie im Protokoll, steht neu dabei", async () => {
+  frischerTag();
+  const a = buildActions({});
+  const s0 = store.getSettings();
+  store.setSettings({ ...s0, plan: undefined, heuteTraining: undefined, heuteVerlauf: [], trainingslog: protokoll([3], ["bankdruecken", "schraegbankdruecken", "butterfly-maschine"]) });
+  const text = await a.trainingHeute({ gruppen: ["brust", "bizeps"], minuten: 45 });
+  const pos = store.getSettings().heuteTraining.einheit.positionen.map((p) => p.id);
+  assert.ok(pos.includes("bankdruecken") && pos.includes("schraegbankdruecken"));
+  assert.match(text, /Neu für dich, weil im Protokoll dafür zu wenig steht/);
+  assert.match(text, /\(neu\)/);
+  // Ohne Protokoll behauptet niemand etwas anderes.
+  store.setSettings({ ...s0, plan: undefined, heuteTraining: undefined, heuteVerlauf: [], trainingslog: [] });
+  assert.match(await a.trainingHeute({ gruppen: ["brust"], minuten: 45 }), /nicht nach deinen letzten Trainings gebaut/);
+  store.setSettings(s0);
+});
