@@ -246,6 +246,35 @@ export function eigeneUebungQuelle(id) {
   return { name, info: (s.uebungInfos || {})[id] ?? null };
 }
 
+/** Was bei einer Übung heute dran ist. Im anderen Gym nichts: dort gelten die Gewichte von zu Hause nicht. */
+function heuteDran(log, p, tag) {
+  return store.getSettings().anderesGym === tag ? null : steigerung(letzteEinheit(log, p.id, tag), p.wdh, p.reserve);
+}
+
+/** Ob heute, oder an einem früheren Tag, in einem anderen Gym trainiert wird. */
+export function anderesGymAn(tag = todayIso()) {
+  const s = store.getSettings();
+  return s.anderesGym === tag || (s.trainingslog || []).some?.((e) => e.datum === tag && e.anderesGym) || false;
+}
+
+/**
+ * Schaltet das andere Gym für einen Tag. Heute gilt es für alles, was noch
+ * kommt, und nur heute: ein vergessener Schalter würde sonst wochenlang jeden
+ * Fortschritt verschlucken. Was an dem Tag schon im Protokoll steht, geht mit.
+ */
+export function anderesGymSetzen(an, tag = todayIso()) {
+  const s = store.getSettings();
+  let saetze = 0;
+  const trainingslog = (Array.isArray(s.trainingslog) ? s.trainingslog : []).map((e) => {
+    if (e.datum !== tag) return e;
+    saetze += e.saetze?.length ?? 0;
+    const { anderesGym: _alt, ...rest } = e;
+    return an ? { ...rest, anderesGym: true } : rest;
+  });
+  store.setSettings({ ...s, trainingslog, ...(tag === todayIso() ? { anderesGym: an ? tag : null } : {}) });
+  return saetze;
+}
+
 /** Ob eine vorgeschlagene Einheit auch trainiert wurde: vier von fünf Übungen stehen an dem Tag oder am Tag danach im Protokoll. */
 function einheitGemacht(v, log) {
   const ids = (v.einheit?.positionen ?? []).map((p) => p.id);
@@ -5399,9 +5428,10 @@ export function buildActions({ onChange, anhaenge = [], anbieter = provider(), e
         ? `Training für ${wann}${um ? ` um ${um}` : ""} steht: ${einheit.fokus}, etwa ${einheit.dauerMin} Minuten. An dem Tag steht es unter "Training für heute" bereit und startet von dort.`
         : `Training für heute${um ? ` um ${um}` : ""} steht: ${einheit.fokus}, etwa ${einheit.dauerMin} Minuten. Tipp auf "Training starten", dann läuft es im Trainingsmodus. Jede Übung lässt sich dort über die drei Punkte tauschen.`);
       for (const p of einheit.positionen) {
-        const st = steigerung(letzteEinheit(log, p.id, tag), p.wdh, p.reserve);
+        const st = heuteDran(log, p, tag);
         zeilen.push(`- ${p.name}${hatProtokoll && !neu && !bekannt[p.id] ? " (neu)" : ""}: ${p.saetze} x ${p.wdh}, ${p.reserve} in Reserve${st ? `. ${st.text}` : ""}`);
       }
+      if (store.getSettings().anderesGym === tag) zeilen.push("Du trainierst heute in einem anderen Gym: die Gewichte zählen nicht für Verlauf und Steigerung.");
       // Am Ende: für einen neuen Nutzer ist das kein Mangel, nur eine Auskunft.
       if (!neu && !hatProtokoll) zeilen.push("Im Protokoll stehen keine Übungen aus den letzten sechs Wochen, die Einheit ist also nicht nach deinen letzten Trainings gebaut.");
       // Mit Uhrzeit gehört das Training in den Kalender: das hat er selbst
@@ -5418,6 +5448,18 @@ export function buildActions({ onChange, anhaenge = [], anbieter = provider(), e
         }
       }
       return zeilen.join("\n");
+    },
+
+    async anderesGym({ an = true, tag } = {}) {
+      const heute = todayIso();
+      const t = /^\d{4}-\d{2}-\d{2}$/.test(String(tag || "")) ? tag : heute;
+      if (t > heute) return `${NICHT_GESPEICHERT} Das geht erst am Tag selbst. Sag es mir dann, oder stell es im Trainingsplan um.`;
+      const saetze = anderesGymSetzen(an, t);
+      if (t !== heute && !saetze) return `${NICHT_GESPEICHERT} An dem Tag stehen keine Sätze im Protokoll.`;
+      changed();
+      const wann = t === heute ? "Heute" : `Am ${new Date(`${t}T12:00:00`).toLocaleDateString("de-DE", { weekday: "long", day: "numeric", month: "long" })}`;
+      return an ? `Gemerkt: ${wann} anderes Gym. Die Gewichte zählen nicht für Verlauf und Steigerung, die Sätze zählen weiter für Muskeln und Erholung.`
+        : `Gemerkt: ${wann} dein normales Gym. Die Gewichte zählen wieder.`;
     },
 
     async taeglichVerwalten({ aktion, beschreibung = "", neu, uhrzeit, wochentage, id } = {}) {
@@ -5583,7 +5625,7 @@ export function buildActions({ onChange, anhaenge = [], anbieter = provider(), e
         // in dieser App der eine Fehler, der nicht passieren darf.
         const log = Array.isArray(store.getSettings().trainingslog) ? store.getSettings().trainingslog : [];
         for (const p of einheit.positionen) {
-          const st = steigerung(letzteEinheit(log, p.id, todayIso()), p.wdh, p.reserve);
+          const st = heuteDran(log, p, todayIso());
           zeilen.push(`- ${p.name}: ${p.saetze} x ${p.wdh}, ${p.reserve} in Reserve${st ? `. ${st.text}` : ""}`);
         }
       } else if (heute.some((s) => s.type === "strength")) {
@@ -5881,7 +5923,7 @@ function einheitAendern(eintrag, tag, weglassen, tauschen, changed = () => {}) {
   ].filter(Boolean).join(" ") + ` Die Einheit dauert jetzt etwa ${gerechnet.dauerMin} Minuten.`];
   const log = Array.isArray(s.trainingslog) ? s.trainingslog : [];
   for (const p of gerechnet.positionen) {
-    const st = steigerung(letzteEinheit(log, p.id, tag), p.wdh, p.reserve);
+    const st = heuteDran(log, p, tag);
     zeilen.push(`- ${p.name}: ${p.saetze} x ${p.wdh}, ${p.reserve} in Reserve${st ? `. ${st.text}` : ""}`);
   }
   return zeilen.join("\n");
@@ -6768,7 +6810,7 @@ async function eigeneEinheitSpeichern({ tag, zukunft, um, jetzt, uebungen, hinzu
     : `Einheit angepasst${r.geaendert.length ? `, geändert: ${r.geaendert.join(", ")}` : ""}. Sie dauert jetzt etwa ${einheit.dauerMin} Minuten.`];
   const log = Array.isArray(s.trainingslog) ? s.trainingslog : [];
   for (const p of einheit.positionen) {
-    const st = nachId.has(p.id) ? steigerung(letzteEinheit(log, p.id, tag), p.wdh, p.reserve) : null;
+    const st = nachId.has(p.id) ? heuteDran(log, p, tag) : null;
     zeilen.push(`- ${p.name}: ${p.saetze} x ${p.wdh}, Pause ${p.pauseSek} s, ${p.reserve} in Reserve${supersatzZusatz(p, einheit.positionen)}${st ? `. ${st.text}` : ""}`);
   }
   for (const c of cardioNeu) zeilen.push(`- ${cardioText(c)}`);

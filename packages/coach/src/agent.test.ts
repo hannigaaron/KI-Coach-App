@@ -1610,3 +1610,11 @@ test("Zweite Gegenprobe: Pläne, Wecker, leere Vorräte", async () => {
   assert.match(await text("Ich hab keinen Bock mehr auf Training"), /zehn Minuten/);
   assert.match(await text("nochmal das gleiche wie gestern"), /Welche Mahlzeit/);
 });
+
+test("anderes Gym: nur wer dort trainiert, nicht wer wechselt, sucht oder fragt", async () => {
+  const { anderesGymAus } = await import("./agent.js");
+  for (const t of ["ich trainiere heute in einem anderen gym", "bin gerade in einem fremden studio", "mach heute training im anderen fitnessstudio"]) assert.deepEqual(anderesGymAus(t), { an: true, vergangen: false }, t);
+  assert.deepEqual(anderesGymAus("das training gestern war in einem anderen gym"), { an: true, vergangen: true });
+  assert.deepEqual(anderesGymAus("bin wieder in meinem gym"), { an: false, vergangen: false });
+  for (const t of ["ich suche ein anderes gym", "soll ich in ein anderes gym gehen", "ich wechsle heute in ein anderes studio", "ich gehe ins gym", "was kostet ein anderes gym?"]) assert.equal(anderesGymAus(t), null, t);
+});

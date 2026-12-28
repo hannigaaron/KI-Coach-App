@@ -274,6 +274,7 @@ function protokollieren(a) {
   const letzterTitel = [...log].reverse().find((e) => e.datum === tag)?.einheit;
   const titel = bezug ? einheit.titel : letzterTitel ?? FREI_TITEL;
 
+  if (store.getSettings().anderesGym === tag) for (const e of neu) e.anderesGym = true;
   merken(tag, "Das Training steht wieder so wie vorher.");
   let naechster = [...log];
   const doppelt = [];

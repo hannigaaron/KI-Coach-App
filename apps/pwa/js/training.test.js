@@ -535,3 +535,20 @@ test("Strecke, Zeit und Sekunden kommen aus der Übung und nicht als Wiederholun
   assert.deepEqual(m("battle-rope"), { last: "ohne", menge: "sek" });
   assert.deepEqual(m("burpees"), { last: "kg", menge: "wdh" });
 });
+
+test("Anderes Gym: die Sätze stehen im Protokoll, aber nicht als letztes Mal und nicht als Rekord", async () => {
+  const { entwurfAusLog, rueckblickSpeichern, letztesMal, letzteNotiz } = await import("./training.js");
+  const { rekorde } = await import("./storys.js");
+  const alt = [{ datum: "2026-12-01", uebung: "bankdruecken", einheit: "Push", saetze: [{ kg: 60, wdh: 8, rir: 2 }], notiz: "Bank auf 3" }];
+  const e = { titel: "Push", datum: "2026-12-08", start: "2026-12-08T10:00:00Z", anderesGym: true, uebungen: [{ id: "bankdruecken", name: "Bankdrücken", notiz: "Bank auf 7", ziel: {}, saetze: [{ kg: 100, wdh: 8, rir: 1, fertig: true }] }] };
+  const r = entwurfAbschliessen(e, alt, Date.parse("2026-12-08T11:00:00Z"));
+  assert.equal(r.eintraege[0].anderesGym, true);
+  assert.equal(letztesMal(r.log, "bankdruecken", "2026-12-15").datum, "2026-12-01");
+  assert.equal(letzteNotiz(r.log, "bankdruecken", "2026-12-15"), "Bank auf 3");
+  assert.deepEqual(rekorde(r.eintraege, r.log, "2026-12-08"), []);
+  // Im Rückblick umgestellt, zählt es wieder.
+  const blick = entwurfAusLog(r.log, "2026-12-08", "Push");
+  assert.equal(blick.anderesGym, true);
+  const wieder = rueckblickSpeichern({ ...blick, anderesGym: false }, r.log);
+  assert.equal(letztesMal(wieder, "bankdruecken", "2026-12-15").datum, "2026-12-08");
+});

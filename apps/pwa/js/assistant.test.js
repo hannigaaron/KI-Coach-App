@@ -1382,3 +1382,25 @@ test("Training für heute: fehlt eine Partie im Protokoll, steht neu dabei", asy
   assert.match(await a.trainingHeute({ gruppen: ["brust"], minuten: 45 }), /nicht nach deinen letzten Trainings gebaut/);
   store.setSettings(s0);
 });
+
+test("Anderes Gym: gilt nur heute, markiert auch früher Gemachtes und lässt sich zurücknehmen", async () => {
+  frischerTag();
+  const { anderesGymAn } = await import("./assistant.js");
+  const s0 = store.getSettings();
+  store.setSettings({ ...s0, plan: undefined, heuteTraining: undefined, heuteVerlauf: [], anderesGym: null, trainingslog: protokoll([1, 8], ["bankdruecken", "butterfly-maschine", "preacher-curl"]) });
+  const sag = async (t) => (await ask(t, {})).text;
+  // Im selben Satz ein Training: beides passiert, ohne Gewichte von zu Hause.
+  const text = await sag("Ich bin heute in einem anderen Gym, stell mir ein Training für Brust und Bizeps zusammen, 45 Minuten");
+  assert.equal(anderesGymAn(), true);
+  assert.match(text, /Training für heute steht/);
+  assert.match(text, /anderen Gym: die Gewichte zählen nicht/);
+  assert.doesNotMatch(text, /Heute \d+ kg/);
+  assert.match(await sag("Bin doch wieder im normalen Gym"), /Heute dein normales Gym/);
+  assert.equal(anderesGymAn(), false);
+  // Rückwirkend, und nur an diesem Tag.
+  assert.match(await sag("Das Training gestern war in einem anderen Gym"), /Die Gewichte zählen nicht/);
+  const markiert = store.getSettings().trainingslog.filter((e) => e.anderesGym).map((e) => e.datum);
+  assert.deepEqual([...new Set(markiert)], [vorTagen(1)]);
+  assert.equal(anderesGymAn(), false);
+  store.setSettings(s0);
+});

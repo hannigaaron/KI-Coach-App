@@ -14,7 +14,7 @@ import {
 } from "@daevo/core";
 import { UEBUNGEN } from "./uebungen-daten.js";
 import { GRUPPEN, vorschauPfad } from "./uebungen.js";
-import { trendKurz } from "./uebungskurve.js";
+import { trendKurz, trendTon } from "./uebungskurve.js";
 import { masseAus, satzText } from "./masse.js";
 import { einheitAmTag, hatWochentage, naechsteAusfuehrung, naechsteEinheit } from "./vorhaben.js";
 import { spueren } from "./haptik.js";
@@ -143,7 +143,10 @@ export function zeileHtml(p, { bearbeiten = false, ei = 0, pi = 0, tausch = null
   // Ziehbar heisst: lange drücken hebt die Zeile an, danach lässt sie sich
   // nach oben oder unten ziehen, `zeilenZiehen`.
   const zieh = ziehbar ? ` data-zieh data-ei="${ei}" data-pi="${pi}"` : "";
-  if (!bearbeiten) return `<li${offen ? ' class="pl-offen"' : ""}${zieh}>${zeile}${auswahl}</li>`;
+  // Die ganze Zeile trägt den Trend, Wunsch des Nutzers: grün beim Steigern,
+  // rot beim Nachlassen. Die Prozente bleiben, Farbe allein sieht nicht jeder.
+  const klassen = [offen ? "pl-offen" : "", trend?.ton?.(p.id) ? `pl-${trend.ton(p.id)}` : ""].filter(Boolean).join(" ");
+  if (!bearbeiten) return `<li${klassen ? ` class="${klassen}"` : ""}${zieh}>${zeile}${auswahl}</li>`;
   const werkzeug = `<div class="pl-werkzeug">
       <span class="pl-saetze-wahl"><button type="button" data-aktion="weniger" ${ort} aria-label="Ein Satz weniger">−</button>
       <b>${p.saetze} Sätze</b><button type="button" data-aktion="mehr" ${ort} aria-label="Ein Satz mehr">+</button></span>
@@ -611,7 +614,7 @@ export function heuteVorschlag(log, heute) {
   };
 }
 
-export function heuteHtml(stand, einheit) {
+export function heuteHtml(stand, einheit, trend = null) {
   const minuten = HEUTE_MINUTEN.map((m) => `<button type="button" class="ue-tab${stand.minuten === m ? " on" : ""}" data-heute-min="${m}" aria-pressed="${stand.minuten === m}">${m}</button>`).join("");
   const gruppen = PARTIEN.map((g) => {
     const an = stand.gruppen.includes(g);
@@ -620,7 +623,7 @@ export function heuteHtml(stand, einheit) {
   const ergebnis = einheit
     ? `<section class="pl-einheit pl-heute-einheit"><header><div><h3>${esc(einheit.fokus)}</h3><p>${einheit.positionen.length} Übungen · etwa ${einheit.dauerMin} Min.</p></div>
         <div class="pl-knoepfe"><button type="button" class="pl-mini pl-start" data-heute-start>Starten</button>${stand.fest ? "" : '<button type="button" class="pl-mini" data-heute-andere>Andere Übungen</button>'}</div></header>
-        <ol class="pl-liste">${einheit.positionen.map((p, pi) => zeileHtml(p, { pi, tausch: stand.tausch ?? null, tauschAttr: `data-heute-tausch="${pi}"` })).join("")}</ol>
+        <ol class="pl-liste">${einheit.positionen.map((p, pi) => zeileHtml(p, { pi, trend, tausch: stand.tausch ?? null, tauschAttr: `data-heute-tausch="${pi}"` })).join("")}</ol>
         ${(einheit.cardio ?? []).map((c) => `<p class="pl-legende">Danach ${esc([c.art, c.minuten ? `${c.minuten} Minuten` : "", c.km ? `${String(c.km).replace(".", ",")} km` : ""].filter(Boolean).join(", "))}</p>`).join("")}</section>`
     : stand.gruppen.length ? "" : '<p class="pl-legende">Wähl mindestens eine Partie.</p>';
   return `<h3 class="ue-abschnitt">Training für heute</h3>
@@ -694,7 +697,7 @@ export function verlaufHtml(log, grenze = 10) {
     // Ein Tipp öffnet das Training so, wie es im Training aussah, mit allen
     // Sätzen. Vorher klappte nur eine Liste auf, und wer sehen wollte, was er
     // am Samstag am Kabel gemacht hat, las eine Zeile mit Punkten.
-    return `<div class="pl-verlauf-tag"><button type="button" class="pl-verlauf-knopf" data-pl-ansehen="${esc(k)}" aria-label="${esc(`${tag}, ${einheit || "Training"} öffnen`)}"><b>${esc(tag)}</b><span>${esc(einheit || "Training")} · ${liste.length} ${liste.length === 1 ? "Übung" : "Übungen"}, ${saetze} ${saetze === 1 ? "Satz" : "Sätze"}</span><i aria-hidden="true">›</i></button><ul hidden>${details}</ul><button type="button" class="link-knopf pl-abschluss" data-pl-abschluss="${esc(k)}">Muskelkarte und Teilen</button></div>`;
+    return `<div class="pl-verlauf-tag"><button type="button" class="pl-verlauf-knopf" data-pl-ansehen="${esc(k)}" aria-label="${esc(`${tag}, ${einheit || "Training"} öffnen`)}"><b>${esc(tag)}</b><span>${esc(einheit || "Training")}${liste.some((e) => e.anderesGym) ? " · Anderes Gym" : ""} · ${liste.length} ${liste.length === 1 ? "Übung" : "Übungen"}, ${saetze} ${saetze === 1 ? "Satz" : "Sätze"}</span><i aria-hidden="true">›</i></button><ul hidden>${details}</ul><button type="button" class="link-knopf pl-abschluss" data-pl-abschluss="${esc(k)}">Muskelkarte und Teilen</button></div>`;
   });
   if (!zeilen.length) return "";
   return `<h3 class="ue-abschnitt">Deine letzten Trainings</h3>${zeilen.join("")}`;
@@ -799,7 +802,7 @@ export function zeilenZiehen(behaelter, anwenden, spuer = () => {}) {
 export function plaeneStarten({
   speicher, kurz: kurzSpeicher = { lesen: () => null, schreiben: () => {} }, woche: wocheSpeicher = { lesen: () => null, schreiben: () => {} },
   oeffne, melde, starte = () => {}, frei = () => {}, starteEinheit = () => {}, log = () => [], heute = () => new Date().toISOString().slice(0, 10),
-  profilWunsch = () => null, einheitFuer = () => null, heuteBestellt = () => null, abschluss = () => {}, ansehen = () => {}, mitwachsen = () => true, proOeffnen = () => {}, zuModus = () => {},
+  profilWunsch = () => null, einheitFuer = () => null, heuteBestellt = () => null, gym = { lesen: () => false, schreiben: () => {} }, abschluss = () => {}, ansehen = () => {}, mitwachsen = () => true, proOeffnen = () => {}, zuModus = () => {},
 }) {
   // Acht Wochen um: Fortschritt prüfen, bevor irgendetwas gezeigt wird. Den
   // Plan, der mitwächst, gibt es mit Pro. Ohne Pro bleibt der Plan, wie er
@@ -825,7 +828,7 @@ export function plaeneStarten({
   let entwurf = gespeichert ?? planFuer(wunsch);
   let kurzplan = gespeicherterPlan(kurzSpeicher.lesen());
   let kurzWahl = { minuten: kurzplan?.wunsch?.minuten ?? 30, tage: kurzplan?.einheiten?.length ?? 2, gruppen: kurzplan?.kurzGruppen ?? [], offen: false };
-  const trendFuer = (id) => trendKurz(log(), id, heute());
+  const trendFuer = Object.assign((id) => trendKurz(log(), id, heute()), { ton: (id) => trendTon(log(), id, heute()) });
   const kurzAktiv = () => {
     const w = wocheSpeicher.lesen();
     return Boolean(kurzplan && w?.art === "kurz" && w.bis && heute() <= w.bis);
@@ -852,7 +855,7 @@ export function plaeneStarten({
   }
   const heuteAktuell = () => heuteStand.fest ?? (heuteStand.gruppen.length ? heuteEinheit(heuteStand, wunsch) : null);
   const heuteZeichnen = () => {
-    $("plHeute").innerHTML = heuteHtml(heuteStand, heuteAktuell());
+    $("plHeute").innerHTML = heuteHtml(heuteStand, heuteAktuell(), trendFuer);
   };
 
   // Welche Einheit gerade bearbeitet wird und welche Tauschliste offen ist.
@@ -867,6 +870,13 @@ export function plaeneStarten({
   let entwurfBearbeitet = -1;
   let entwurfTausch = null;
   let entwurfVomPlan = false;
+
+  const gymZeichnen = () => {
+    const an = gym.lesen();
+    $("plGym").setAttribute("aria-checked", String(an));
+    $("plGymText").textContent = an ? "Heute zählen deine Gewichte nicht für Verlauf und Steigerung." : "Andere Maschinen, andere Gewichte.";
+  };
+  $("plGym").addEventListener("click", () => { gym.schreiben(!gym.lesen()); spueren("leicht"); gymZeichnen(); });
 
   const ansichtZeichnen = () => {
     const aktiv = kurzAktiv();
@@ -894,6 +904,7 @@ export function plaeneStarten({
     }
     $("plVerlauf").innerHTML = verlaufHtml(log());
     $("plTeilen").hidden = !plan;
+    gymZeichnen();
     heuteZeichnen();
   };
 

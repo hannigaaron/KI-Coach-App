@@ -880,6 +880,34 @@ Samstag als laufendes da. Ohne Pause und ohne Uhr, das Training ist vorbei.
 Muskelkarte und Teilen stehen im Menü der drei Punkte und als Link unter
 der Zeile.
 
+### Der Trend färbt die ganze Zeile
+
+Wunsch des Nutzers vom 28. Dezember 2026: statt nur eines kleinen Pfeils ist die
+ganze Übung im Plan grün schattiert, wenn sie steigt, und leicht rot, wenn sie
+nachlässt. Gleich bleibt ohne Farbe. `trendTon` in `uebungskurve.js`, Klassen
+`pl-steigt` und `pl-faellt`, ein Verlauf von links, der rechts ausläuft. Die
+Prozente bleiben stehen: Farbe allein sieht nicht jeder, und sie sagen, wie viel.
+Gerechnet wird wie bisher mit der geschätzten Kraft der letzten acht Wochen.
+
+### Anderes Gym
+
+Jedes Gym hat andere Maschinen und Gewichte. Im Betrieb stand deshalb "+111,7 %"
+beim Seitheben am Kabel. Der Schalter "Heute in einem anderen Gym" steht oben bei
+Mein Plan und im Training unter der Notiz, `gymSchalter` in `app.js`, Tag in
+`settings.anderesGym`. Er gilt nur für den einen Tag: vergessen, würde er sonst
+wochenlang jeden Fortschritt verschlucken.
+
+- Einträge tragen `anderesGym: true`. `verlaufFuer`, `bestesGewicht`,
+  `letztesMal`, `letzteNotiz`, `bestesSatz` und `rekorde` überspringen sie. Wer
+  eine neue Auswertung über Gewichte baut, muss das auch tun.
+- Die Sätze zählen weiter für Muskeln, Erholung, Woche und Übungsauswahl.
+- Vorbelegt ist weiter das letzte Mal zu Hause, zur Orientierung, aber ohne
+  Vorschlag zur Steigerung.
+- Rückwirkend geht es in "Deine letzten Trainings": Training öffnen, umstellen,
+  speichern. Oder im Chat: "Das Training gestern war in einem anderen Gym".
+- Chat und Uhr schreiben mit demselben Schalter, Werkzeug `anderes_gym`, ohne KI
+  `anderesGymAus`.
+
 ### Was heute dran ist
 
 `steigerung` in `trainingslog.ts`, angezeigt über dem letzten Mal, mit

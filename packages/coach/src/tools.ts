@@ -977,6 +977,22 @@ export const AGENT_TOOLS: ToolDefinition[] = [
     },
   },
   {
+    name: "anderes_gym",
+    description:
+      "Merkt, dass der Nutzer in einem anderen Gym trainiert als sonst. Jedes Gym hat andere Maschinen, deshalb zählen die Gewichte " +
+      "dieses Tages nicht für Verlauf, Bestwert und Steigerung. Nehmen, sobald er sagt, dass er heute woanders trainiert oder dass ein " +
+      "früheres Training in einem anderen Gym war, dann mit tag. an false, wenn es doch sein normales Gym ist. Will er zugleich ein " +
+      "Training, danach training_heute aufrufen.",
+    input_schema: {
+      type: "object",
+      properties: {
+        an: { type: "boolean", description: "true: anderes Gym. false: wieder das normale." },
+        tag: { type: "string", description: "JJJJ-MM-TT, nur wenn es nicht um heute geht." },
+      },
+      required: ["an"],
+    },
+  },
+  {
     name: "taeglich_eintragen",
     description:
       "Lebensmittel und Mahlzeiten, die der Nutzer regelmässig gleich zu sich nimmt, trägt daevo damit selbst ein, ohne dass er sie wieder erfasst. " +

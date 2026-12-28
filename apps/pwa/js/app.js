@@ -69,7 +69,7 @@ import {
   phaseFuerSignale,
   laufendesTrainingAnmelden,
   vorschlagBestaetigen,
-  diktatEigene, diktatVerbessern, hoerfehlerMerken,
+  anderesGymAn, anderesGymSetzen, diktatEigene, diktatVerbessern, hoerfehlerMerken,
 } from "./assistant.js";
 import { anHealthHaengen, dauerLesen, dauerMerken, dauerSchaetzen, dauerSetzen, healthTraining, istNachtrag } from "./nachtrag.js";
 import { ART_WORT, entwurfAendern, entwurfArt, entwurfKarteHtml, entwurfNach, entwurfSammler, entwurfTrotzdem, entwurfVerwerfen, offeneEntwuerfe } from "./entwurf.js";
@@ -4047,7 +4047,13 @@ function plaeneAbschluss(datum, einheit) {
   const minuten = store.getSettings().trainingDauer?.[`${datum}|${einheit}`] ?? null;
   abschlussOeffnen(abschlussDaten(eintraege, { titel: einheit || "Training", datum, minuten }));
 }
+/** Der Schalter "Anderes Gym", eine Quelle für Plan, Training und Uhr. */
+const gymSchalter = {
+  lesen: (tag = todayIso()) => store.getSettings().anderesGym === tag || (tag === todayIso() && anderesGymAn(tag)),
+  schreiben: (an, tag = todayIso()) => { anderesGymSetzen(an, tag); refreshAll(); },
+};
 const training = trainingStarten({
+  gym: gymSchalter,
   plan: planSpeicher,
   log: { lesen: trainingslog, schreiben: (trainingslog) => store.setSettings({ ...store.getSettings(), trainingslog }) },
   entwurfSpeicher: {
@@ -4125,6 +4131,7 @@ const training = trainingStarten({
 });
 laufendesTrainingAnmelden((fuehren) => training.vonAussen(fuehren));
 const plaene = plaeneStarten({
+  gym: gymSchalter,
   speicher: planSpeicher,
   // Krafttage und Dauer aus dem Profil. Wer den Fragebogen vor dem Plan
   // beendet hat, hat Trainingstage, aber keinen gespeicherten Plan.

@@ -119,7 +119,7 @@ export function bestesSatz(log, uebung, masse) {
   const m = { last: masse?.last ?? "kg", menge: masse?.menge ?? "wdh" };
   let best = null;
   for (const e of Array.isArray(log) ? log : []) {
-    if (e?.uebung !== uebung) continue;
+    if (e?.uebung !== uebung || e.anderesGym) continue;
     const em = masseVon(e);
     if (em.last !== m.last || em.menge !== m.menge) continue;
     for (const s of e.saetze ?? []) {
