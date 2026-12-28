@@ -19,7 +19,7 @@ const SAETZE = [
   erklaeren({ ab: T(14) - .05, bis: T(19.4), seite: 1, zeilen: ["Dein Abend", "mit _*Plan.*_"], unter: ["daevo meldet sich 90 Minuten", "vor deiner Schlafenszeit."] }),
   satz(["Am Morgen siehst du,", "wie es *war.*"], { ab: T(20), bis: T(25.4), px: hoch ? 88 : 74, x: hoch ? W / 2 : W * .085, y: hoch ? H * .17 : H / 2, mitte: hoch }),
 ];
-const TEILE4 = [["Dauer", "142,211,240", 49, 50], ["Ruhe", "243,164,187", 20, 20], ["Tiefschlaf", "116,219,176", 15, 15], ["REM", "196,178,244", 15, 15]];
+const TEILE5 = [["Dauer", "142,211,240", 44, 45], ["Rhythmus", "243,207,142", 20, 20], ["Ruhe", "243,164,187", 15, 15], ["Tiefschlaf", "116,219,176", 10, 10], ["REM", "196,178,244", 10, 10]];
 
 function zeige(t) {
   const b = t / B, tief = b < 10.2;
@@ -38,8 +38,9 @@ function zeige(t) {
   // Der Schlafindex, Bogen für Bogen wie in der App
   if (b > 19.8 && b < 26.4) {
     const x = hoch ? W / 2 : W * .71, y = hoch ? H * .56 : H * .5, r = (hoch ? 330 : 290) * E, dick = 38 * E, weg = rein(teil(b, 25.2, 26.2)), s = 1 + weg * 1.2; let von = .012, summe = 0;
-    TEILE4.forEach(([name, f, wert, max], i) => { const l = max / 100 - .024, a = raus(teil(b, 20.3 + i, 21.6 + i)); bogen(sctx, x, y, r * s, dick, von, von + l, "38,48,60", { hell: .8 * teil(b, 19.8, 20.4) * (1 - weg) }); bogen(sctx, x, y, r * s, dick, von, von + l * a * wert / max, f, { hell: 1 - weg, glut: (14 + 50 * Math.exp(-Math.max(0, b - 20.3 - i) * 1.5)) * E }); summe += wert * a; von += max / 100;
-      const lx = x + (i % 2 ? 1 : -1) * 175 * E, ly = y + r + (110 + Math.floor(i / 2) * 66) * E; wort(sctx, `${name} ${Math.round(wert * a)}`, lx, ly, 40, { farbe: f, hell: teil(b, 20.3 + i, 20.8 + i) * (1 - weg), fett: 500 }); });
+    // Vier Glocken im Ton, Tiefschlaf und REM teilen sich die letzte
+    TEILE5.forEach(([name, f, wert, max], n) => { const i = Math.min(n, 3), l = max / 100 - .024, a = raus(teil(b, 20.3 + i, 21.6 + i)); bogen(sctx, x, y, r * s, dick, von, von + l, "38,48,60", { hell: .8 * teil(b, 19.8, 20.4) * (1 - weg) }); bogen(sctx, x, y, r * s, dick, von, von + l * a * wert / max, f, { hell: 1 - weg, glut: (14 + 50 * Math.exp(-Math.max(0, b - 20.3 - i) * 1.5)) * E }); summe += wert * a; von += max / 100;
+      const reihe = n < 3 ? 0 : 1, lx = x + (reihe ? (n - 3.5) * 290 : (n - 1) * 290) * E, ly = y + r + (110 + reihe * 66) * E; wort(sctx, `${name} ${Math.round(wert * a)}`, lx, ly, 40, { farbe: f, hell: teil(b, 20.3 + i, 20.8 + i) * (1 - weg), fett: 500 }); });
     wort(sctx, String(Math.round(summe)), x, y, 260, { hell: teil(b, 20.2, 20.6) * (1 - weg), fett: 300, eng: -.06 }); wort(sctx, "Schlafindex", x, y - 150 * E, 34, { farbe: "160,178,192", hell: teil(b, 20.2, 20.6) * (1 - weg), fett: 500, eng: 0 });
   }
   schluss(t, T(28), { vor: T(2) });

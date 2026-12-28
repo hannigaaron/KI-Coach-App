@@ -2013,18 +2013,36 @@ Teil ist nicht kompiliert.
 
 ### Der Schlafindex
 
-`schlafIndex` und `schlafwertSchnitt` in `schlafwert.ts`, gezeichnet über
-`segmentRingSvg` und `schlafIndexHtml` in `rings.js`, nach einer Vorlage
-des Nutzers. Der Ring ist in vier Bögen geteilt, so lang wie die
-Höchstpunkte: Dauer 50, Ruhe 20 (die Effizienz, wach im Bett), Tiefschlaf
-15, REM 15, in den Farben der Schlafphasen. Jeder Bogen füllt sich mit
-seinen Punkten, darunter die Legende mit Punkten je Teil und ein Satz, der
-den teuersten Teil mit Zahl nennt, `schlafSatz`. Die Teile sind so
-gerundet, dass sie genau den Wert ergeben, `teileRunden`. Stufen: ab 90
-Sehr hoch, ab 75 Hoch, ab 60 Mittel, ab 40 Niedrig, eine Regel der App. Im
-Wochenrückblick steht derselbe Ring mit dem Schnitt der Nächte als Karte,
-ab drei Nächten mit Phasen, mit festen Farben, weil die Bühne immer dunkel
-ist.
+`schlafwert.ts`, gezeichnet über `segmentRingSvg` und `schlafIndexHtml` in
+`rings.js`, nach einer Vorlage des Nutzers. Fünf Bögen, so lang wie ihre
+Höchstpunkte: Dauer 45, Rhythmus 20, Ruhe 15, Tiefschlaf 10, REM 10. Darunter
+die Legende und ein Satz, der den teuersten Teil mit Zahl nennt, `schlafSatz`.
+`teileRunden` sorgt dafür, dass die Teile genau den Wert ergeben.
+
+Die erste Fassung gab 92 und "Sehr hoch" für 6 h 10 mit 45 Minuten Tiefschlaf,
+eingeschlafen um 01:47. Der Nutzer: "Das soll schon alles wissenschaftlich
+fundiert sein." Seitdem gilt:
+
+- **Dauer**: voll ab dem Ziel (nie unter 7 h), halb bei 6 h, null bei 4 h.
+  Watson 2015, Hirshkowitz 2015, Van Dongen 2003.
+- **Rhythmus**: Abstand der Einschlafzeit zum Median der letzten 13 Nächte,
+  `ueblicheZeit`. Voll bis 30 Minuten, null ab 90. Unter fünf Nächten zählt die
+  geplante Schlafenszeit. Windred 2024, Huang 2020.
+- **Ruhe**: wach nach dem Einschlafen, voll bis 20 Minuten, null ab 60.
+  Ohayon 2017.
+- **Tief und REM**: in Minuten, nie als Anteil. Voll ab 67 und 88, das sind 16
+  und 21 Prozent von sieben Stunden, null ab 21 und 44. Ein guter Anteil an
+  einer zu kurzen Nacht ist trotzdem zu wenig. Ohayon 2017. Nur je 10 Punkte,
+  weil die Apple Watch Tiefschlaf um rund 43 Minuten unterschätzt, Robbins 2024.
+
+Die Grenzen sind belegt, die Gewichtung ist eine Regel der App, ebenso die
+Stufen: ab 90 Sehr hoch, ab 80 Hoch, ab 60 Mittel, ab 40 Niedrig. Unter sechs
+Stunden sind höchstens 78 Punkte drin, eine solche Nacht heisst nie Hoch.
+
+Jede Stelle rechnet über `nachtWert` in `schlafbasis.js` (Schlafseite, Schnitt
+aus 30 Nächten, Wochenrückblick). Alte Nächte werden mitgerechnet, der
+Vergleich bleibt also gleich. Im Wochenrückblick steht derselbe Ring mit dem
+Schnitt, ab drei Nächten, mit festen Farben, weil die Bühne immer dunkel ist.
 
 ## Körpersignale und Erholung
 
