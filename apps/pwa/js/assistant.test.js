@@ -1326,3 +1326,14 @@ test("Übungsnamen in Mehrzahl und anderer Reihenfolge treffen die richtige Übu
     assert.equal(uebungZuName(name)?.id, id, name);
   }
 });
+
+test("Diktat: eigene Wörter aus Protokoll und Verbesserungen, ohne KI bleibt der Satz", async () => {
+  const { diktatEigene, diktatVerbessern, hoerfehlerMerken } = await import("./assistant.js");
+  const vorher = store.getSettings();
+  store.setSettings({ ...vorher, apiKey: "", trainingslog: [{ datum: "2026-12-20", uebung: "bankdruecken", saetze: [] }], hoerfehler: {} });
+  assert.equal(hoerfehlerMerken({ trizoma: "Trizeps" }), true);
+  assert.equal(hoerfehlerMerken({}), false);
+  assert.deepEqual(diktatEigene().slice(0, 2), ["Trizeps", "Bankdrücken"]);
+  assert.equal(await diktatVerbessern("Fokus Brust und Schulter"), "Fokus Brust und Schulter");
+  store.setSettings(vorher);
+});

@@ -1,4 +1,5 @@
 import { eigeneWoerter } from "./autokorrektur.js";
+import { erkennungWoerter, gelerntSetzen, hoerfehlerLernen } from "./diktat.js";
 import "./nativ.js";
 import { chatHtml, chatSprechbar, essenskarteHtml, ohneTagesliste, optionenAus, textOhneKarte } from "./chat-format.js";
 import { briefingZeigen } from "./briefing-show.js";
@@ -68,6 +69,7 @@ import {
   phaseFuerSignale,
   laufendesTrainingAnmelden,
   vorschlagBestaetigen,
+  diktatEigene, diktatVerbessern, hoerfehlerMerken,
 } from "./assistant.js";
 import { anHealthHaengen, dauerLesen, dauerMerken, dauerSchaetzen, dauerSetzen, healthTraining, istNachtrag } from "./nachtrag.js";
 import { ART_WORT, entwurfAendern, entwurfArt, entwurfKarteHtml, entwurfNach, entwurfSammler, entwurfTrotzdem, entwurfVerwerfen, offeneEntwuerfe } from "./entwurf.js";
@@ -806,6 +808,8 @@ async function chatDiktatAnhalten({ fokus = false } = {}) {
   const text = mitVorher(await listener.beenden());
   const feld = $("chatInput");
   feld.value = text;
+  clearTimeout(pruefTimer);
+  diktatPruefen("chatInput");
   if (!fokus) return;
   feld.focus();
   try { feld.setSelectionRange(text.length, text.length); } catch { /* nicht jedes Feld kann das */ }
@@ -824,12 +828,20 @@ function setupAssistant() {
       const vorschau = $("diktatText");
       vorschau.textContent = text;
       vorschau.scrollTop = vorschau.scrollHeight;
+      diktatVorpruefen(text);
     },
-    onFinal: (teil, grund) => {
+    onFinal: async (teil, grund) => {
       const text = mitVorher(teil);
       // Ein Fehler oder die Obergrenze ist kein Senden. Der halbe Satz bleibt stehen.
-      if ((grund === "fehler" || grund === "zeit") && !listener.handsFree) { $("chatInput").value = text; return; }
-      send(text);
+      if ((grund === "fehler" || grund === "zeit") && !listener.handsFree) { $("chatInput").value = text; diktatPruefen("chatInput"); return; }
+      clearTimeout(pruefTimer);
+      // Der Satz steht im Feld, bis er geprüft ist. Länger als zwei Sekunden wartet niemand.
+      $("chatInput").value = text;
+      setStatus("prüft, was du gesagt hast");
+      const besser = await diktatVerbessern(text, { maxMs: 2000 });
+      // Wer in den zwei Sekunden selbst weitertippt, will noch nicht senden.
+      if ($("chatInput").value !== text) { setStatus("bereit"); return; }
+      send(besser);
     },
     onLevel: (level) => { orb.setLevel(level); welle.pegel = level; },
     onState: (state, detail) => {
@@ -3868,6 +3880,7 @@ $("composer").addEventListener("submit", (event) => {
     return;
   }
   if ($("chatInput").value.trim()) spueren("leicht");
+  ausDiktatLernen("chatInput", $("chatInput").value);
   send($("chatInput").value);
 });
 /**
@@ -4820,6 +4833,47 @@ function korrekturWoerter() {
   const eigen = eigeneLebensmittel(store.getSettings()).map((l) => l.name);
   const termine = (store.getKalender().termine || []).slice(-400).map((t) => t.titel);
   eigeneWoerter([...eigen, ...new Set(termine)], store.getAufgaben().map((a) => a.titel ?? a.text));
+  gelerntSetzen(store.getSettings().hoerfehler);
+  erkennungWoerter(diktatEigene());
+}
+
+/**
+ * Was zuletzt in ein Feld diktiert wurde: `gehoert` von der Erkennung,
+ * `gezeigt` nach der Prüfung durch die KI. Weicht das Abgeschickte vom
+ * Gezeigten ab, hat der Nutzer verbessert, und daraus wird gelernt.
+ */
+const diktiert = new Map();
+function ausDiktatLernen(feldId, text) {
+  const d = diktiert.get(feldId);
+  diktiert.delete(feldId);
+  if (!d || d.gezeigt.trim() === text.trim()) return;
+  const paare = hoerfehlerLernen(d.gehoert, text);
+  // Was die KI schon ersetzt hatte und der Nutzer stehen liess, ist nicht von ihm.
+  const vonKi = hoerfehlerLernen(d.gehoert, d.gezeigt);
+  for (const [falsch, richtig] of Object.entries(paare)) if (vonKi[falsch] === richtig) delete paare[falsch];
+  hoerfehlerMerken(paare);
+}
+
+/** Prüft den diktierten Text im Feld und setzt ihn ein, solange der Nutzer nicht selbst tippt. */
+async function diktatPruefen(feldId) {
+  const feld = $(feldId);
+  const gehoert = feld.value;
+  if (!gehoert.trim()) return;
+  diktiert.set(feldId, { gehoert, gezeigt: gehoert });
+  const besser = await diktatVerbessern(gehoert);
+  if (feld.value !== gehoert || besser === gehoert.trim()) return;
+  const amEnde = feld.selectionStart === gehoert.length;
+  feld.value = besser;
+  if (document.activeElement === feld && amEnde) feld.setSelectionRange(besser.length, besser.length);
+  diktiert.set(feldId, { gehoert, gezeigt: besser });
+}
+
+/** In einer Sprechpause schon prüfen, dann ist das Ergebnis beim Senden da. */
+let pruefTimer = 0;
+function diktatVorpruefen(text) {
+  clearTimeout(pruefTimer);
+  if (text.trim().split(/\s+/).length < 3) return;
+  pruefTimer = setTimeout(() => { diktatVerbessern(text).catch(() => {}); }, 900);
 }
 
 function diktatErstesMal() {
@@ -4864,7 +4918,11 @@ function diktatInFeld(feldId, { trenner = " ", onStand = () => {}, onPegel = () 
         onPartial: zeigen,
         // Erst hier und nicht beim Wechsel auf "idle": die native Erkennung
         // liefert das letzte Wort nach dem Anhalten.
-        onFinal: (t) => { zeigen(t); if (laufend === dieser && gewollt) nachFertig(); },
+        onFinal: (t) => {
+          zeigen(t);
+          if (laufend === dieser) diktatPruefen(feldId);
+          if (laufend === dieser && gewollt) nachFertig();
+        },
         onLevel: onPegel,
         onState: (state, detail) => {
           if (laufend !== dieser) return;
@@ -4996,6 +5054,7 @@ $("spDiktat").addEventListener("click", () => { if (spDiktat.hoert) spDiktat.fer
 $("spSenden").addEventListener("click", async () => {
   const text = $("spText").value.trim();
   if (!text || spSendet) return;
+  ausDiktatLernen("spText", text);
   spSendet = true;
   $("spStand").classList.remove("fehler");
   $("spStand").textContent = "Ich rechne das gerade durch.";

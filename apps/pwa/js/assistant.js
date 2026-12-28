@@ -2,7 +2,7 @@ import { austauschAus, zutatTauschen } from "./essen-tausch.js";
 import {
   Agent, AnthropicProvider, Coach, checkinKarte, karteText, addiere, buildShoppingList, cacheQuote, denktiefe, dollarText,
   einstufeAufgabe, einstufungText, ersparnis, extractGrams, parseMealOffline, HAIKU, NICHT_GESPEICHERT, fehlerErklaerung, hochrechnung, kopfLeeren, kopfText, leereSumme,
-  mahlzeitAusFoto, modellFuerBilder, naehrwerteImNetz, produktPerBarcode, produkteSuchen, summiere, vorratAusFoto,
+  hoerfehlerBeheben, mahlzeitAusFoto, modellFuerBilder, naehrwerteImNetz, produktPerBarcode, produkteSuchen, summiere, vorratAusFoto,
   todoistAbhaken, todoistAnlegen, todoistAufgaben, todoistIdVon, todoistWiederOeffnen, PERSONA_TEILE, IDEEN_FRAGE, vorratsplanBauen, vorratsplanText,
 } from "@daevo/coach";
 import { aktivitaetFinden, verbrauchSchaetzen, artAusSatz, artVon, mahlzeitenTeilen, ZUTATEN, vorratTrifft, zyklusStand, essenszeitAus, foldUmlauts, schlafZiel, wochenrueckblick, wochenbeginn, wochenschnitt, wochenschnittText, tagKurz, tagStand, rueckblickArt, periodeBeenden, periodeBeginnen, suchWoerter, symptomUmschalten, trefferWerten, zyklusText, SYMPTOME, uebungErlaubt, vorausblick, vorausblickText, vorausblickUhrzeit, tagesessen, tagesessenText, trainingAusProfil, tagesbriefing, freienPlatzFinden, platzText, tagLang, tagWort, tagAufloesen, istNacht, tagVerschieben, tagAusText, aufgabeStufe, vernachlaessigteBereiche, bereichDerAufgabe, familienNamenAus, anheben, einzeltrainingBauen, abdeckungsLuecken, FOKUS_NAME, alternativen, planNachrechnen, positionFuer, regeneration, regenText, koerperlage, koerperlageText,
@@ -244,6 +244,45 @@ export function eigeneUebungQuelle(id) {
   suchen([s.plan, s.heuteTraining, s.trainingEntwurf, s.heuteVerlauf, s.planKurz, s.trainingslog]);
   if (!name) name = id.slice(6).replace(/-/g, " ").replace(/^./, (c) => c.toUpperCase());
   return { name, info: (s.uebungInfos || {})[id] ?? null };
+}
+
+const diktatGeprueft = new Map();
+/**
+ * Ein diktierter Satz ohne Hörfehler, siehe `hoerfehler.ts`. Zählt nicht als
+ * Nachricht. Ohne KI, ohne Netz oder nach `maxMs` kommt der Satz zurück, wie
+ * er war: niemand wartet auf eine Rechtschreibprüfung.
+ */
+export async function diktatVerbessern(text, { maxMs = 4000 } = {}) {
+  const t = String(text ?? "").trim();
+  const p = provider({ ohneZaehlung: true });
+  if (!t || !p.available || globalThis.navigator?.onLine === false) return t;
+  // Beim Sprechen wird in jeder Pause schon geprüft. Das Senden wartet dann
+  // auf dieselbe Anfrage, statt eine zweite zu stellen.
+  if (!diktatGeprueft.has(t)) {
+    if (diktatGeprueft.size > 40) diktatGeprueft.clear();
+    diktatGeprueft.set(t, hoerfehlerBeheben(p, t, { woerter: diktatEigene() }));
+  }
+  return Promise.race([diktatGeprueft.get(t), new Promise((ok) => setTimeout(() => ok(t), maxMs))]);
+}
+
+/** Wörter, die dieser Nutzer oft sagt: was er verbessert hat, seine Übungen der letzten Wochen, eigene Lebensmittel. */
+export function diktatEigene() {
+  const s = store.getSettings();
+  const log = Array.isArray(s.trainingslog) ? s.trainingslog : [];
+  const uebungen = [...new Set(log.slice(-60).reverse().map((e) => e.uebung))]
+    .map((id) => UEBUNGEN.find((u) => u.id === id)?.name).filter(Boolean);
+  return [...new Set([...Object.values(s.hoerfehler || {}).reverse().slice(0, 12), ...uebungen.slice(0, 20), ...eigeneLebensmittel(s).map((l) => l.name).slice(0, 12)])];
+}
+
+/** Merkt sich, was der Nutzer nach dem Diktat verbessert hat. Höchstens 200 Paare, die ältesten fallen weg. */
+export function hoerfehlerMerken(paare) {
+  const neu = Object.entries(paare ?? {});
+  if (!neu.length) return false;
+  const s = store.getSettings();
+  const alle = { ...(s.hoerfehler || {}) };
+  for (const [falsch, richtig] of neu) { delete alle[falsch]; alle[falsch] = richtig; }
+  store.setSettings({ ...s, hoerfehler: Object.fromEntries(Object.entries(alle).slice(-200)) });
+  return true;
 }
 
 const ANLEITUNG_SCHEMA = {

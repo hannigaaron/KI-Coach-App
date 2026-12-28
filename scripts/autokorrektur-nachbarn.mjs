@@ -16,12 +16,15 @@ import { Worker, isMainThread, parentPort, workerData } from "node:worker_thread
 const DOCH = new Set(["lind", "riffchen", "bisopf", "giesen", "sontag", "waser", "calendar"]);
 if (isMainThread) {
   const ziel = new URL("../apps/pwa/js/autokorrektur-nachbarn.js", import.meta.url);
+  // Was schon geschützt war, bleibt es. Mit neuen Zielen entsteht oft nur ein
+  // Gleichstand, und der verdeckt hier ein Wort, das im Alltag doch getroffen wird.
+  const alt = readFileSync(ziel, "utf8").match(/"(.*)"/)?.[1].split(" ").filter(Boolean) ?? [];
   writeFileSync(ziel, 'export const NACHBARN = "";\n');
   const woerter = readFileSync(process.argv[2], "utf8").split("\n").filter(Boolean).slice(0, 100000);
   const teile = await Promise.all([0, 1, 2, 3].map((k) => new Promise((ok, nein) => {
     new Worker(new URL(import.meta.url), { workerData: woerter.filter((_, i) => i % 4 === k) }).on("message", ok).on("error", nein);
   })));
-  const nah = teile.flat().sort();
+  const nah = [...new Set([...alt, ...teile.flat()])].sort();
   writeFileSync(ziel, `/* Erzeugt von scripts/autokorrektur-nachbarn.mjs, nicht von Hand ändern. */\nexport const NACHBARN = "${nah.join(" ")}";\n`);
   console.log(nah.length, "Wörter");
 } else {

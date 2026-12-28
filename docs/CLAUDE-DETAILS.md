@@ -3065,7 +3065,7 @@ jeder Aufnahme dasteht, wird zur Tapete und liest niemand mehr.
 
 Wer sich verbessert, meint die letzte Fassung: "30 Gramm, ah nee, 40 Gramm Magerquark" ist 40 Gramm Magerquark. Die Marke (nee, nein, ah nee, ich meine, warte, doch) zählt nur mit einer Menge davor und einer Zahl dahinter, sonst wäre "ich habe doch Eier gegessen" eine Korrektur. Nennt die Verbesserung nur die Menge, bleibt das Lebensmittel, nennt sie eines, gilt das neue.
 
-Tempo: das Plugin wird alle 70 statt 120 Millisekunden abgefragt, die Erkennung läuft auf dem Gerät, wenn iOS es kann, und `SpeechTranscriber` meldet mit `.fastResults` früher, auf Kosten der Genauigkeit. Ungeprüft auf dem Gerät: `.fastResults` ist nicht kompiliert, hier gibt es kein Swift. Der Text steht beim Diktieren schon live im Feld, `onPartial`.
+Tempo: das Plugin wird alle 70 statt 120 Millisekunden abgefragt, die Erkennung läuft auf dem Gerät, wenn iOS es kann, `.fastResults` ist seit dem 28. Dezember 2026 wieder aus, es kostete Genauigkeit. Der Text steht beim Diktieren schon live im Feld, `onPartial`.
 
 ### Regeln, die eine Prüfung mit nachgebauter Erkennung gebracht hat
 
@@ -3089,8 +3089,7 @@ Tempo: das Plugin wird alle 70 statt 120 Millisekunden abgefragt, die Erkennung 
 - Freihand geht nach drei leeren Runden aus, das Weckwort nach zehn Minuten.
 
 Offen, nur auf dem Gerät prüfbar: Anruf und Siri während der Aufnahme, das
-Mikrofon von AirPods, und die Fachwörter ab iOS 26, die `DiktatPlugin.swift`
-dort noch nicht nutzt.
+Mikrofon von AirPods und die Fachwörter ab iOS 26.
 
 ## Das Mikrofon, das nur einmal ging
 
@@ -3116,8 +3115,10 @@ Wörter und Korrekturen in `apps/pwa/js/diktat.js`.
 Die Web Ansicht kennt nur `webkitSpeechRecognition`. Sie kennt keine
 Fachwörter und schrieb im Betrieb "zwei Sitze breite Umzüge" für "zwei
 Sätze breite Klimmzüge". In der iPhone App erkennt deshalb Apple selbst: ab
-iOS 26 `SpeechAnalyzer` mit `SpeechTranscriber`, dieselbe Erkennung, auf der
-Apps wie Yap aufbauen, für lange Aufnahmen gebaut und auf dem Gerät. Davor
+iOS 26 `SpeechAnalyzer` mit `DictationTranscriber`, dem einzigen Modul, das
+laut Apple Fachwörter annimmt (`AnalysisContext.contextualStrings`, höchstens
+100). Bis zum 28. Dezember 2026 lief dort `SpeechTranscriber`, die Wortliste
+kam nie an. Er bleibt der Ersatz, wenn es Deutsch nur dort gibt. Davor
 oder ohne deutsches Sprachpaket `SFSpeechRecognizer` mit der Wortliste als
 `contextualStrings`. Scheitert der native Start, bleibt die Erkennung der
 Web Ansicht.
@@ -3140,10 +3141,34 @@ Grenze. Getrennte Wörter wie "Steuer Erklärung" werden zusammengesetzt. Dazu k
 eigene Lebensmittel und Kalendertitel, `korrekturWoerter` in `app.js`.
 
 Namen sind die Gefahr. Nach Frau, Herr, Doktor und Familie wird nie korrigiert, und
-`autokorrektur-nachbarn.js` hält 2500 übliche Wörter und Namen fest, die ähnlich klingen.
+`autokorrektur-nachbarn.js` hält 2700 übliche Wörter und Namen fest, die ähnlich klingen.
 Fehlt ein Wort, gehört es in `autokorrektur-woerter.js`, danach
 `scripts/autokorrektur-nachbarn.mjs` laufen lassen. Ein echtes, aber falsches Wort
 ("Umzüge" für Klimmzüge) erkennt der Vergleich nicht, das bleibt bei `KORREKTUREN`.
+
+### Drei Ebenen gegen Hörfehler
+
+Auftrag vom 28. Dezember 2026: "Fokus Brust, Schulter, Bizeps" kam als
+"Fokusrust, Schulter, Beatarch" an, und die Autokorrektur liess es stehen. Ein
+Vergleich einzelner Wörter löst das nicht: "Beatarch" klingt weit weg von
+Bizeps, und nur der Satz verrät, dass dort ein Muskel steht.
+
+1. **Die Erkennung kennt die Wörter.** `diktatWoerter`: feste Wörter,
+   `MUSKELN`, dann `erkennungWoerter` mit dem, was dieser Nutzer sagt
+   (Verbesserungen, Übungen aus dem Protokoll, eigene Lebensmittel). Liefert die
+   Erkennung mehrere Fassungen, gewinnt die mit den wenigsten Wörtern, die es
+   nicht gibt, `besteFassung`, im Swift Teil die mit den meisten Fachwörtern.
+2. **Die KI liest mit**, `hoerfehler.ts`, auf Haiku. Sie schreibt den Satz nie
+   neu, sie nennt Ersetzungen, und `hoerfehlerAnwenden` lässt keine Zahl, keine
+   Verneinung und keinen halben Satz durch. Unsicheres bleibt stehen, dafür
+   sagt der Systemprompt dem Coach, dass Sätze diktiert sind. Geprüft wird
+   schon in der Sprechpause (`diktatVorpruefen`), das Senden wartet höchstens
+   zwei Sekunden. Ohne KI oder Netz bleibt der Satz, wie er war. Zählt nicht
+   als Nachricht.
+3. **Was der Nutzer verbessert, wird gelernt.** `hoerfehlerLernen` vergleicht
+   Gehörtes und Abgeschicktes, `settings.hoerfehler` hält bis zu 200 Paare.
+   Nur Wörter, die es nicht gibt, werden zur Regel: aus "Reis" zu "Nudeln"
+   wird keine.
 
 Ungeprüft: der Swift Teil ist hier nicht kompiliert, es gibt kein Xcode. Der
 Weg über iOS 26 steht hinter `#if compiler(>=6.2)` und braucht Xcode 26. Ob
