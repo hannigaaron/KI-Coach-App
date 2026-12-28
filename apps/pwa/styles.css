@@ -6385,15 +6385,15 @@ button.tg-tag[aria-pressed="true"] { border-color: var(--accent-text); color: va
 /* ---------- Trend als Färbung der ganzen Zeile, anderes Gym ---------- */
 
 /* Wunsch des Nutzers: statt nur eines Pfeils trägt die ganze Übung den
-   Verlauf, grün beim Steigern, rot und leiser beim Nachlassen. Von links nach
-   rechts auslaufend, damit der Text rechts auf der Seitenfarbe steht. */
+   Verlauf, grün beim Steigern, rot und leiser beim Nachlassen. Er beginnt
+   rechts und läuft nach links aus, so bleiben Foto und Name ruhig. */
 .pl-steigt, .pl-faellt { --ton: var(--good); border-radius: var(--r-md, 16px); }
 .pl-liste > li.pl-steigt, .pl-liste > li.pl-faellt {
   margin-inline: -10px; padding-inline: 10px;
-  background: linear-gradient(100deg, color-mix(in srgb, var(--ton) 26%, transparent), color-mix(in srgb, var(--ton) 9%, transparent) 55%, transparent 96%);
+  background: linear-gradient(260deg, color-mix(in srgb, var(--ton) 26%, transparent), color-mix(in srgb, var(--ton) 9%, transparent) 55%, transparent 96%);
 }
 .pl-faellt { --ton: var(--bad); }
-.pl-liste > li.pl-faellt { background: linear-gradient(100deg, color-mix(in srgb, var(--ton) 17%, transparent), color-mix(in srgb, var(--ton) 6%, transparent) 55%, transparent 96%); }
+.pl-liste > li.pl-faellt { background: linear-gradient(260deg, color-mix(in srgb, var(--ton) 17%, transparent), color-mix(in srgb, var(--ton) 6%, transparent) 55%, transparent 96%); }
 /* Eine Linie mitten durch zwei runde Flächen sah aus wie ein Fehler. */
 .pl-liste > li:is(.pl-steigt, .pl-faellt) :is(.pl-zeile-rahmen, .pl-tausch) { border-bottom-color: transparent; }
 .pl-liste > li:has(+ :is(.pl-steigt, .pl-faellt)) .pl-zeile-rahmen { border-bottom-color: transparent; }

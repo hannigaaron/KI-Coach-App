@@ -885,7 +885,7 @@ der Zeile.
 Wunsch des Nutzers vom 28. Dezember 2026: statt nur eines kleinen Pfeils ist die
 ganze Übung im Plan grün schattiert, wenn sie steigt, und leicht rot, wenn sie
 nachlässt. Gleich bleibt ohne Farbe. `trendTon` in `uebungskurve.js`, Klassen
-`pl-steigt` und `pl-faellt`, ein Verlauf von links, der rechts ausläuft. Die
+`pl-steigt` und `pl-faellt`, ein Verlauf, der rechts beginnt und nach links ausläuft, Wunsch des Nutzers. Die
 Prozente bleiben stehen: Farbe allein sieht nicht jeder, und sie sagen, wie viel.
 Gerechnet wird wie bisher mit der geschätzten Kraft der letzten acht Wochen.
 
