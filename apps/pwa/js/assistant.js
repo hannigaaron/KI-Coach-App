@@ -5,7 +5,7 @@ import {
   hoerfehlerBeheben, mahlzeitAusFoto, modellFuerBilder, naehrwerteImNetz, produktPerBarcode, produkteSuchen, summiere, vorratAusFoto,
   todoistAbhaken, todoistAnlegen, todoistAufgaben, todoistIdVon, todoistWiederOeffnen, PERSONA_TEILE, IDEEN_FRAGE, vorratsplanBauen, vorratsplanText,
 } from "@daevo/coach";
-import { aktivitaetFinden, verbrauchSchaetzen, artAusSatz, artVon, mahlzeitenTeilen, ZUTATEN, vorratTrifft, zyklusStand, essenszeitAus, foldUmlauts, schlafZiel, wochenrueckblick, wochenbeginn, wochenschnitt, wochenschnittText, tagKurz, tagStand, rueckblickArt, periodeBeenden, periodeBeginnen, suchWoerter, symptomUmschalten, trefferWerten, zyklusText, SYMPTOME, uebungErlaubt, vorausblick, vorausblickText, vorausblickUhrzeit, tagesessen, tagesessenText, trainingAusProfil, tagesbriefing, freienPlatzFinden, platzText, tagLang, tagWort, tagAufloesen, istNacht, tagVerschieben, tagAusText, aufgabeStufe, vernachlaessigteBereiche, bereichDerAufgabe, familienNamenAus, anheben, bekannteUebungen, einzeltrainingBauen, abdeckungsLuecken, FOKUS_NAME, alternativen, planNachrechnen, positionFuer, regeneration, regenText, koerperlage, koerperlageText,
+import { aktivitaetFinden, verbrauchSchaetzen, artAusSatz, mahlzeitInfo, artVon, mahlzeitenTeilen, ZUTATEN, vorratTrifft, zyklusStand, essenszeitAus, foldUmlauts, schlafZiel, wochenrueckblick, wochenbeginn, wochenschnitt, wochenschnittText, tagKurz, tagStand, rueckblickArt, periodeBeenden, periodeBeginnen, suchWoerter, symptomUmschalten, trefferWerten, zyklusText, SYMPTOME, uebungErlaubt, vorausblick, vorausblickText, vorausblickUhrzeit, tagesessen, tagesessenText, trainingAusProfil, tagesbriefing, freienPlatzFinden, platzText, tagLang, tagWort, tagAufloesen, istNacht, tagVerschieben, tagAusText, aufgabeStufe, vernachlaessigteBereiche, bereichDerAufgabe, familienNamenAus, anheben, bekannteUebungen, einzeltrainingBauen, abdeckungsLuecken, FOKUS_NAME, alternativen, planNachrechnen, positionFuer, regeneration, regenText, koerperlage, koerperlageText,
 } from "@daevo/core";
 import { REGIONEN } from "./muskelkarte.js";
 import { katerAusSatz, katerTage, katerUmschalten, regenTrainings, regenAngaben } from "./regeneration-daten.js";
@@ -133,6 +133,7 @@ import { eigeneLebensmittel, eigenerPosten, eigenesIn, lebensmittelSpeichern, re
 import { essensTag, newId, nowTime, store, todayIso } from "./storage.js";
 import { aktiverPlan, bestellteEinheit, planEinheitFuer } from "./vorhaben.js";
 import { sessionsMitAenderung, tagAenderung } from "./tag-aenderung.js";
+import { ausDemPlan } from "./plan-gegessen.js";
 import { ART_WORT, antwortLesen, entwurfArt, entwurfTrotzdem, entwuerfeFuersModell, entwuerfeImGespraech, entwurfAendern, entwurfEintragen, entwurfNach, entwurfSammler, entwurfSatz, entwurfVerwerfen } from "./entwurf.js";
 import { gespeicherterPlan, uebungParameterSetzen } from "./plaene.js";
 import { nachtWert, schlafBasis } from "./schlafbasis.js";
@@ -2595,7 +2596,66 @@ export function tagesessenFuer(tagIso = todayIso(), jetzt = Date.now()) {
     gewaehlt: essenWahlFuer(tagIso),
     ausgelassen: tagAenderung(tagIso).essenWeg,
     zeiten: tagAenderung(tagIso).essenUm,
+    ausWochenplan: wochenplanGerichte(tagIso),
   });
+}
+
+/**
+ * Die Gerichte des Wochenplans für einen Tag, wenn es einen Plan gibt. Gerechnet
+ * wird er nur einmal je Stand: das Briefing und der Kalender fragen für mehrere
+ * Tage hintereinander, und ein Monatsplan kostet jedes Mal Zeit.
+ */
+let planMerker = { schluessel: "", tage: new Map() };
+function wochenplanGerichte(tagIso) {
+  const s = store.getSettings();
+  if (!s.essensplan?.start || !essensplanFreiFuerCoach()) return undefined;
+  const alter = Math.round((Date.parse(`${todayIso()}T00:00:00Z`) - Date.parse(`${s.essensplan.start}T00:00:00Z`)) / 86400000);
+  // Ein abgelaufener Plan zählt nicht, und hier beginnt kein neuer.
+  if (alter < 0 || alter > (s.essensplan.monat ? 27 : 6)) return undefined;
+  const schluessel = JSON.stringify([todayIso(), s.essensplan, s.haushalt, s.planWunsch, store.getProfile(), store.getFridge(), (store.getMemories?.() || []).length]);
+  if (planMerker.schluessel !== schluessel) {
+    const tage = new Map();
+    try {
+      for (const t of essensplanRechnen().tage) tage.set(t.datum, Object.fromEntries(t.mahlzeiten.map((m) => [m.art, m.empfehlung.rezept])));
+    } catch (e) { console.error(e); }
+    planMerker = { schluessel, tage };
+  }
+  return planMerker.tage.get(tagIso);
+}
+
+/**
+ * Was an einem Tag gegessen werden soll, die eine Quelle für den Chat. Dieselben
+ * Mahlzeiten wie im Briefing und im Kalender, dazu die, deren Zeit heute schon
+ * vorbei ist und die nicht eingetragen sind: "Mittagessen wie geplant" kommt oft
+ * erst am Nachmittag.
+ */
+export function geplantesEssen(tagIso = todayIso(), jetzt = Date.now()) {
+  const eintrag = (m, vorbei) => ({
+    art: m.art, name: mahlzeitInfo(m.art).name, um: m.um, vorbei, wahl: Boolean(m.gewaehlt), gericht: m.gewaehlt?.name || m.rezept?.name || "",
+    kcal: m.kcal, proteinG: m.proteinG,
+    posten: m.gewaehlt?.posten ?? (m.rezept?.posten || []).map((p) => ({ name: p.name, quantity: p.menge || `${p.gramm} g`, kcal: p.kcal, proteinG: p.proteinG, fatG: p.fatG, carbsG: p.carbsG })),
+  });
+  const heute = tagIso === todayIso();
+  const da = new Set((store.getDay(tagIso).meals || []).filter((m) => (m.entries || []).length).map(artVon));
+  const liste = tagesessenFuer(tagIso, jetzt).mahlzeiten.map((m) => eintrag(m, m.um < jetzt));
+  if (heute) {
+    const frueh = tagesessenFuer(tagIso, new Date(`${tagIso}T00:01:00`).getTime()).mahlzeiten;
+    for (const m of frueh) if (m.um < jetzt && !liste.some((x) => x.art === m.art)) liste.push(eintrag(m, true));
+  }
+  return liste.filter((m) => m.gericht && !da.has(m.art)).sort((a, b) => a.um - b.um);
+}
+
+const planUhr = (ms) => { const d = new Date(ms); return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`; };
+const planPosten = (m) => m.posten.map((p) => (/ g$/.test(p.quantity) || !p.quantity.toLowerCase().includes(p.name.toLowerCase().split(/[ ,(]/)[0]) ? `${p.quantity} ${p.name}` : p.quantity)).join(", ");
+
+/** Für den Kontext des Coaches: was heute geplant ist, mit Mengen, damit er nie danach fragt. */
+function geplantText() {
+  let liste = [];
+  try { liste = geplantesEssen(); } catch (e) { console.error(e); }
+  if (!liste.length) return "";
+  return ["Geplantes Essen heute, noch nicht eingetragen, genau so sieht er es im Briefing und Kalender. Diese Mengen kennst du, frag nie danach. "
+    + "Hat er es gegessen, nimm mahlzeit_erfassen mit der Mahlzeit und \"wie geplant\":",
+  ...liste.map((m) => `- ${planUhr(m.um)} ${m.name}${m.wahl ? ", von ihm selbst gewählt" : ""}: ${m.wahl ? "" : `${m.gericht}, `}${planPosten(m)}, zusammen ${m.kcal} kcal, ${m.proteinG} g Protein.`)].join("\n");
 }
 
 function datumLang(tagIso) {
@@ -3087,18 +3147,29 @@ export function haushaltSetzen(personen) {
   return haushaltLesen();
 }
 
-/** Ein Tag des Essensplans als Text für den Coach und den Regelweg. */
-export function essensplanTagText(tag) {
+/**
+ * Der Essensplan eines Tages als Text für den Coach und den Regelweg.
+ *
+ * Gelesen wird, was Briefing und Kalender zeigen, und nicht der Wochenplan
+ * allein. Im Betrieb stand dort "Linsen Curry", während der Nutzer im Briefing
+ * sein eigenes Mittagessen gewählt hatte, und der Chat behauptete, es gäbe es
+ * nicht. Aus dem Wochenplan kommt nur dazu, was doppelt gekocht wird.
+ */
+export function tagesmahlzeitenText(tagIso) {
   const wt = ["Sonntag", "Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag"];
-  const kopf = `${wt[new Date(`${tag.datum}T12:00:00`).getDay()]}, ${tag.summe.kcal} von ${tag.ziel.kcal} kcal, ${tag.summe.proteinG} von ${tag.ziel.proteinG} g Protein.`;
-  const zeilen = tag.mahlzeiten.map((m) => {
-    const e = m.empfehlung;
-    const vk = m.vorkochen === "doppelt" ? " Doppelt kochen, morgen gibt es das noch einmal."
-      : m.vorkochen === "vorgekocht" ? " Vom Vortag aufwärmen." : "";
-    return `${m.name}: ${e.rezept.name}, ${e.summe.kcal} kcal, ${e.summe.proteinG} g Protein. ${e.posten.map((p) => `${p.menge}${p.menge.endsWith(" g") ? ` ${p.name}` : ""}`).join(", ")}.${vk}`;
+  const liste = geplantesEssen(tagIso);
+  const kochen = new Map();
+  const s = store.getSettings();
+  if (wochenplanGerichte(tagIso)) for (const m of essensplanRechnen().tage.find((t) => t.datum === tagIso)?.mahlzeiten ?? []) kochen.set(`${m.art}|${m.empfehlung.rezept.name}`, m.vorkochen);
+  const da = (store.getDay(tagIso).meals || []).filter((m) => (m.entries || []).length);
+  const kopf = `${wt[new Date(`${tagIso}T12:00:00`).getDay()]}, Ziel ${dayNumbers(tagIso).targets.kcal} kcal.`;
+  const schon = da.length ? [`Schon eingetragen: ${da.map((m) => `${ART_WORT[artVon(m)] || "Mahlzeit"} mit ${m.entries.map((e) => e.name).join(", ")}`).join("; ")}.`] : [];
+  if (!liste.length) return [kopf, ...schon, tagesessenFuer(tagIso).hinweise[0] || "Für diesen Tag ist nichts mehr offen."].join("\n");
+  const zeilen = liste.map((m) => {
+    const vk = { doppelt: " Doppelt kochen, morgen gibt es das noch einmal.", vorgekocht: " Vom Vortag aufwärmen." }[kochen.get(`${m.art}|${m.gericht}`)] ?? "";
+    return `${m.name}: ${m.gericht}${m.wahl ? " (selbst gewählt)" : ""}, ${m.kcal} kcal, ${m.proteinG} g Protein. ${planPosten(m)}.${vk}`;
   });
-  const erg = tag.ergaenzung.length ? [`Dazu: ${tag.ergaenzung.map((p) => `${p.menge} ${p.name}`).join(" und ")}.`] : [];
-  return [kopf, ...zeilen, ...erg].join("\n");
+  return [kopf, ...schon, ...zeilen].join("\n");
 }
 
 /** Ob der Coach den Plan zeigen darf, dieselbe Regel wie die Ansicht. */
@@ -3883,17 +3954,26 @@ export function buildActions({ onChange, anhaenge = [], anbieter = provider(), e
       const heute = essensTag();
       const tagIso = typeof tag === "string" && /^\d{4}-\d{2}-\d{2}$/.test(tag) ? tag
         : gelesen?.tageZurueck ? isoMinus(gelesen.relativ ? todayIso() : heute, gelesen.tageZurueck) : undefined;
-      const zeitAngabe = typeof uhrzeit === "string" && uhrzeit ? uhrzeit : gelesen?.uhrzeit ?? undefined;
+      let zeitAngabe = typeof uhrzeit === "string" && uhrzeit ? uhrzeit : gelesen?.uhrzeit ?? undefined;
       // Ein früherer Tag ohne Uhrzeit bekommt Mittag. Die Uhrzeit von jetzt
       // stünde dort wie eine Angabe und ist keine.
       // Ein Tag ausserhalb des Fensters fiel still auf heute zurück. Dann stand
       // die Pizza von letzter Woche im heutigen Tag.
       if (tagIso && tagIso > heute) return NICHT_KUENFTIG;
       if (tagIso && tageZurueck(tagIso, heute) > 2) return `${NICHT_GESPEICHERT} Essen trage ich höchstens bis vorgestern nach.`;
+      // Gegessen wie geplant: Posten, Mengen und Uhrzeit stehen schon fest.
+      let plan = null;
+      try { plan = ausDemPlan(beschreibung, { geplant: geplantesEssen(tagIso ?? heute) }); } catch (e) { console.error(e); }
+      if (plan && !zeitAngabe) zeitAngabe = planUhr(plan.um);
       const zeit = nachtragZeit(tagIso, zeitAngabe ?? (tagIso && tagIso !== heute ? "12:00" : undefined));
       const day = zeit.day;
       const nachtrag = day !== heute || zeit.at !== nowTime();
-      const parsed = await offeneNachschlagen(await parseMitRezepten(coach, beschreibung, store.getSettings()));
+      const gelesenes = plan && !plan.rest ? { entries: [], followUpQuestion: "", warnings: [], unresolved: [], source: "offline", assumption: "" }
+        : await offeneNachschlagen(await parseMitRezepten(coach, plan ? plan.rest : beschreibung, store.getSettings()));
+      const parsed = !plan ? gelesenes : {
+        ...gelesenes, source: "wahl", entries: [...plan.posten, ...gelesenes.entries],
+        followUpQuestion: [`Mit den Mengen aus deinem geplanten ${plan.name}.`, gelesenes.entries.length ? gelesenes.followUpQuestion : ""].filter(Boolean).join(" "),
+      };
       // Lief das Modell nicht, steht das in der Antwort, mit Grund. Vorher
       // fiel die App still auf die Tabelle zurück, und ein Satz mit sechs
       // Lebensmitteln kam mit zweien an, ohne dass jemand es merkte.
@@ -3929,7 +4009,7 @@ export function buildActions({ onChange, anhaenge = [], anbieter = provider(), e
         || (parsed.entries.length === 1 && /^\s*(und |ich hab(e)? |hab(e)? )?noch (ein|\d)/i.test(beschreibung));
       if (entwurf) {
         const frage = [ohneModell, parsed.followUpQuestion, ...parsed.warnings].filter(Boolean).join(" ");
-        const e = entwurf.vorlegen({ tag: day, at: jetzt, satz: beschreibung, text: beschreibung, source: parsed.source, entries: parsed.entries, hinweis: frage, absicht });
+        const e = entwurf.vorlegen({ tag: day, at: jetzt, satz: plan && !artAusSatz(beschreibung) ? `${beschreibung} zum ${plan.name}` : beschreibung, text: plan ? plan.gericht : beschreibung, source: parsed.source, entries: parsed.entries, hinweis: frage, absicht });
         return [vorschlagText(e), frage].filter(Boolean).join(" ");
       }
       const { behalten, verworfen } = absicht ? { behalten: parsed.entries, verworfen: [] } : ohneDoppelte(bestehend, parsed.entries, jetzt);
@@ -3946,8 +4026,9 @@ export function buildActions({ onChange, anhaenge = [], anbieter = provider(), e
       zuletztGegessen = { tag: day, id: mahlzeitId };
       store.addMeal(day, {
         id: mahlzeitId,
-        text: beschreibung,
+        text: plan ? plan.gericht : beschreibung,
         at: jetzt,
+        ...(plan ? { art: plan.art } : {}),
         source: parsed.source,
         entries: behalten,
         feeling: null,
@@ -5295,13 +5376,7 @@ export function buildActions({ onChange, anhaenge = [], anbieter = provider(), e
       return tagesverlaufText(t);
     },
     async essensplanAbrufen({ inTagen = 0 } = {}) {
-      if (!essensplanFreiFuerCoach()) {
-        return `${NICHT_GESPEICHERT} Der Essensplan für die Woche gehört zu Pro. Einzelne Rezepte passend zum Rest des Tages gibt es unter Rezepte.`;
-      }
-      const plan = essensplanRechnen();
-      const tag = plan.tage.find((t) => t.datum === tagPlusIso(todayIso(), inTagen));
-      if (!tag) return "Der Plan reicht nicht so weit. Unter Rezepte, Wochenplan, rechnet daevo einen neuen ab heute.";
-      return essensplanTagText(tag) + (plan.hinweise.length ? `\n${plan.hinweise.join(" ")}` : "");
+      return tagesmahlzeitenText(tagPlusIso(todayIso(), inTagen));
     },
 
     async kalenderTrainingMerken({ titel, antwort }) {
@@ -6001,7 +6076,7 @@ export function uhrKiZugang() {
     "Aktueller Zeitpunkt beim letzten Abgleich:",
     `${WEEKDAYS[now.getDay()]}, ${now.getDate()}. ${now.toLocaleString("de-DE", { month: "long" })} ${now.getFullYear()}, ${nowTime()} Uhr.`,
     "", "Der Nutzer:", profilKurz(n.profile),
-    "", "Sein heutiger Stand:", daySummaryText(n), "", lageText(),
+    "", "Sein heutiger Stand:", daySummaryText(n), geplantText(), "", lageText(),
     "", "Was du über ihn weißt:", brain.contextFor("", 8),
     ...(eigene ? ["", "Eigene Anweisungen des Nutzers, sie gehen allem oben vor ausser den Grenzen:", eigene.slice(0, 2000)] : []),
   ].join("\n");
@@ -6106,7 +6181,7 @@ export async function ask(nachricht, { onChange, anhaenge = [], onStrom } = {}) 
     verlauf: store.getChat().slice(knapp ? -6 : -16).map((m) => ({ role: m.role, content: [m.text, m.entwuerfe?.length ? entwuerfeFuersModell(m.entwuerfe) : ""].filter(Boolean).join("\n") })),
     kontext: {
       profil: knapp ? profilKurz(n.profile) : profileText(n.profile),
-      tag: knapp ? daySummaryText(n) : `${daySummaryText(n)}\n\n${lageText()}`,
+      tag: [daySummaryText(n), geplantText(), knapp ? "" : lageText()].filter(Boolean).join("\n\n"),
       gedächtnis: brain.contextFor(nachricht, knapp ? 3 : 10),
       zeit: `${WEEKDAYS[now.getDay()]}, ${now.getDate()}. ${now.toLocaleString("de-DE", { month: "long" })} ${now.getFullYear()}, ${nowTime()} Uhr.${nachtHinweis(now)}${feiertagHinweis()}`,
       eigeneAnweisungen: store.getSettings().anweisungen || "",

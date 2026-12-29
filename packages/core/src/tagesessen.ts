@@ -189,6 +189,12 @@ export function tagesessen(p: {
   ausgelassen?: MahlzeitArt[];
   /** Vom Nutzer verschoben, je Mahlzeit HH:MM. Gilt vor Kalender und Fenster: er weiss, wann er isst. */
   zeiten?: Partial<Record<MahlzeitArt, string>>;
+  /**
+   * Die Gerichte aus dem Wochenplan für diesen Tag. Sie gehen jedem anderen
+   * Vorschlag vor: sonst stehen für denselben Mittag zwei Gerichte in der App,
+   * eins unter Rezepte und eins im Briefing. Die Portion wird hier gerechnet.
+   */
+  ausWochenplan?: Partial<Record<MahlzeitArt, Rezept>>;
 }): Tagesessen {
   const { ablauf: a, ziele } = p;
   const hinweise: string[] = [];
@@ -482,7 +488,12 @@ export function tagesessen(p: {
     };
     // Kein Rezept zweimal am Tag. Unterwegs lieber etwas Schnelles.
     const kandidaten = snackRegel(ergebnis).filter((e) => !genutzt.has(e.rezept.id));
-    const wahl = (mitnehmen ? kandidaten.find((e) => e.rezept.minuten <= 15 && e.passung >= kandidaten[0]!.passung - 10) : undefined)
+    const plan = p.ausWochenplan?.[art];
+    const ausPlan = plan && !genutzt.has(plan.id) ? rezeptEmpfehlungen({
+      ziel: { kcal: anteil.kcal, proteinG: anteil.proteinG, fatG: anteil.fatG, carbsG: anteil.carbsG },
+      art, ernaehrung: p.ernaehrung, vorrat: p.vorrat, gewohnt: p.gewohnt, rezepte: [plan],
+    }).empfehlungen[0] : undefined;
+    const wahl = ausPlan ?? (mitnehmen ? kandidaten.find((e) => e.rezept.minuten <= 15 && e.passung >= kandidaten[0]!.passung - 10) : undefined)
       ?? kandidaten[0] ?? null;
     if (wahl) genutzt.add(wahl.rezept.id);
 

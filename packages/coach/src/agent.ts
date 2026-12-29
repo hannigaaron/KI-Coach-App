@@ -2006,7 +2006,7 @@ function mahlzeitAusPlan(plan: string, nachricht: string): string {
 /** "Frühstück: Overnight Oats, 743 kcal, 30 g Protein. 90 g Haferflocken, …" ohne die Zutaten. */
 function planKurz(plan: string): string {
   const zeilen = plan.split("\n").map((z) => /^(Frühstück|Mittagessen|Snack|Abendessen): (.+? g Protein)\b/.exec(z)).filter((m) => m !== null);
-  return zeilen.length ? [...zeilen.map((m) => `- ${m[1]}: ${m[2]}`), "Zutaten stehen unter Rezepte, Wochenplan."].join("\n") : plan;
+  return zeilen.length ? [...zeilen.map((m) => `- ${m[1]}: ${m[2]}`), "Zutaten stehen im Kalender bei den Mahlzeiten."].join("\n") : plan;
 }
 
 /** Heute als JJJJ-MM-TT in Ortszeit, wie die App es zählt. */
@@ -2812,7 +2812,8 @@ async function regelweg(
   }
 
   // Ein Briefing ohne Tag: bis zum späten Nachmittag das von heute, danach der Blick auf morgen.
-  if (/\b(briefing|uebersicht)\b/.test(text) && !tagAusText(nachricht, heuteIsoLokal())) {
+  // "Das aus dem Briefing gegessen" ist ein Eintrag und keine Frage danach.
+  if (/\b(briefing|uebersicht)\b/.test(text) && !/\b(gegessen|gefruehstueckt)\b/.test(text) && !tagAusText(nachricht, heuteIsoLokal())) {
     const spaet = new Date().getHours() >= 17;
     const d = new Date();
     if (spaet) d.setDate(d.getDate() + 1);
@@ -2939,7 +2940,8 @@ async function regelweg(
   // Essensplan. "Was hab ich heute gegessen" ist eine Frage nach dem Tag und
   // landet hier nicht: verlangt wird "soll", "laut Plan" oder das Wort selbst.
   const essenTag = (/\bessensplan\b/.test(text) || /\blaut plan\b/.test(text) && /\b(esse|essen|koche|kochen)\b/.test(text)
-    || /\b(was|welches)\b.*\b(soll|sollte)\b.*\b(essen|kochen)\b/.test(text))
+    || /\b(was|welches)\b.*\b(soll|sollte)\b.*\b(essen|kochen)\b/.test(text)
+    || /^was (steht|gibt es|ist)\b.*\b(essen|mittag\w*|abend\w*|fruehstueck|snack)\b.*\b(im|auf dem|laut) plan\b/.test(text))
     ? (/\buebermorgen\b/.test(text) ? 2 : /\bmorgen\b/.test(text) ? 1 : 0)
     : null;
   if (essenTag !== null && actions.essensplanAbrufen) {
@@ -3357,7 +3359,7 @@ async function regelweg(
     // "Eingetragen" steht nur dabei, wenn die Tabelle etwas erkannt hat.
     // Sonst stand unter "daraus konnte ich keine Mahlzeit lesen" der Vermerk
     // "Mahlzeit eingetragen", und beides zusammen ist ein Widerspruch.
-    if (parseMealOffline(nachricht).entries.length > 0 && !/Stand unverändert/.test(antwort) && !antwort.startsWith(NICHT_GESPEICHERT)) ausgeführt.push("Mahlzeit eingetragen");
+    if ((parseMealOffline(nachricht).entries.length > 0 || /^(Vorschlag|Eingetragen)/.test(antwort)) && !/Stand unverändert/.test(antwort) && !antwort.startsWith(NICHT_GESPEICHERT)) ausgeführt.push("Mahlzeit eingetragen");
     return { text: antwort, ausgeführt, source: "offline" };
   }
 

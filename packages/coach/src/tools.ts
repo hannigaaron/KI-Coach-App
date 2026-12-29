@@ -22,6 +22,8 @@ export const AGENT_TOOLS: ToolDefinition[] = [
       "Nennt er ein gespeichertes Rezept beim Namen (etwa Overnight Oats Classic), den Namen unverändert in die " +
       "Beschreibung schreiben. Keine Zutaten ergänzen, keine Mengen schätzen, nicht nach Zutaten fragen: die App " +
       "trägt die Mengen aus seinem Rezept selbst ein. " +
+      "Hat er sein geplantes Essen gegessen (wie geplant, laut Plan, das aus dem Briefing), schreib die Mahlzeit und " +
+      "\"wie geplant\" in die Beschreibung, dazu nur, was anders war. Die App kennt die Mengen, frag nicht danach. " +
       "Nie wiederholen, was heute schon eingetragen ist, auch nicht, wenn er nach dem Tagesstand fragt " +
       "oder seine Mahlzeit aufzählt. Doppelt Eingetragenes verfälscht seinen ganzen Tag.",
     input_schema: {
@@ -1087,8 +1089,8 @@ export const AGENT_TOOLS: ToolDefinition[] = [
   {
     name: "essensplan_abrufen",
     description:
-      "Liefert den Essensplan eines Tages aus dem Wochenplan unter Rezepte: Gerichte je Mahlzeit mit Kalorien " +
-      "und Protein, die Ergänzung des Tages und welches Abendessen doppelt gekocht oder vom Vortag ist. Nehmen bei " +
+      "Liefert, was an einem Tag gegessen werden soll, genau wie im Briefing und Kalender: selbst gewählte Mahlzeiten " +
+      "und Gerichte mit Zutaten, Mengen, Kalorien und Protein, und was doppelt gekocht wird oder vom Vortag ist. Nehmen bei " +
       "\"was esse ich heute laut Plan\" oder \"was koche ich morgen\". Gerichte und Mengen nie selbst erfinden, " +
       "sie stehen im Plan und sind auf das Tagesziel gerechnet. Nicht nehmen, wenn der Nutzer einen Plan aus seinem " +
       "Kühlschrank oder Vorrat will: dafür vorratsplan_erstellen.",

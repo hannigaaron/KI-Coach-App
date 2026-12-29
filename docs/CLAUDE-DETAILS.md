@@ -2381,6 +2381,27 @@ abbricht, hinterlässt nichts. Der Editor kennt dafür seinen eigenen Tag,
 steht. Gelöscht wird beim Schliessen, was im Tag noch keine Posten hat, und
 nicht mehr, was im Editor leer ist.
 
+### Ein Plan je Tag, überall derselbe
+
+Im Betrieb stand im Briefing das selbst gewählte Mittagessen, 400 g
+Putenhackfleisch mit Süßkartoffel und Zucchini, und der Chat las nur den
+Wochenplan, nannte "Linsen Curry" und fragte nach den Mengen. Der Nutzer: "Sowas
+darf nicht passieren, sonst kann ich die App auch gleich in den Müll werfen."
+
+Die eine Quelle ist `tagesessenFuer`. Darin gilt: eingetragen vor eigener Wahl
+(`essenWahl`) vor Wochenplan (`wochenplanGerichte`) vor Vorschlag. Wer eine neue
+Stelle baut, die sagt, was es zu essen gibt, liest `geplantesEssen` oder
+`tagesessenFuer` und nie `essensplanRechnen`. Das ist nur die Ansicht unter
+Rezepte, und die nennt eine eigene Wahl mit.
+
+- `essensplan_abrufen` antwortet mit `tagesmahlzeitenText`, ohne Sperre für Pro:
+  dieselben Zeilen stehen offen im Briefing. Es beginnt keinen Wochenplan.
+- Der Coach bekommt das Geplante mit Mengen in jeden Kontext, `geplantText`.
+- "Mittagessen wie geplant", "laut Briefing" oder die Namen der Posten ohne Menge
+  nehmen die Mengen aus dem Plan, `ausDemPlan` in `plan-gegessen.js`. Eigene Mengen
+  und "ohne Zucchini" gehen vor. Ein einzelner Posten zählt nur bei derselben
+  Mahlzeit, sonst bekäme der Reis am Mittag die Menge vom Abend.
+
 ## Jeder Start ist ein leeres Gespräch
 
 Wie bei Claude. Wer die App öffnet, sieht das grosse d, darunter den Gruss

@@ -6569,14 +6569,16 @@ function essenZeichnen(tag) {
       ? `<img class="ke-bild" src="img/rezepte/${encodeURIComponent(r.id)}.jpg" alt="" loading="lazy">`
       : `<span class="ke-bild ke-leer" aria-hidden="true"></span>`;
     const marke = m.mitnehmen ? "zum Mitnehmen" : m.training === "davor" ? "vor dem Training" : m.training === "danach" ? "nach dem Training" : "";
-    const zutaten = r?.zutaten?.length
+    const zutaten = m.gewaehlt?.posten?.length
+      ? `<details class="ke-zutaten"><summary>Zutaten</summary><ul>${m.gewaehlt.posten.map((p) => `<li>${escapeHtml(`${p.quantity} ${p.name}`)}</li>`).join("")}</ul></details>`
+      : r?.zutaten?.length
       ? `<details class="ke-zutaten"><summary>Zutaten, ${r.minuten} Minuten</summary><ul>${r.zutaten.map((z) => `<li>${escapeHtml(z)}</li>`).join("")}</ul></details>`
       : "";
     return `<li class="ke">
       <div class="ke-zeit"><b>${uhrzeit(m.um)}</b><span>${escapeHtml(m.name)}</span></div>
       <div class="ke-karte">
         <div class="ke-kopf"${r ? ` data-rezept="${escapeHtml(r.id)}" role="button" tabindex="0"` : ""}>${bild}<div class="ke-text">
-          <b>${escapeHtml(r ? r.name : "Freie Wahl")}</b>
+          <b>${escapeHtml(r ? r.name : m.gewaehlt?.name || "Freie Wahl")}</b>
           <span class="ke-werte">${m.kcal} kcal · ${m.proteinG} g Protein${marke ? ` · <em>${escapeHtml(marke)}</em>` : ""}</span>
           <span class="ke-grund">${escapeHtml(m.grund)}</span>
         </div></div>${zutaten}

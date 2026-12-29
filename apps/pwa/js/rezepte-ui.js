@@ -9,7 +9,7 @@
  * Rechenkern. Diese Datei rechnet nichts, sie zeigt nur.
  */
 import { MAHLZEITEN, STUFEN, ZUTATEN, einkaufsMenge, haushaltText, mahlzeitFaktor, personFaktor, eiweissHinweis, mengenSchritt, passung, postenMenge, postenSumme, postenTauschen, tauschOptionen } from "@daevo/core";
-import { essensplanEinkauf, essensplanRechnen, essensplanAenderungenLesen, essensplanAendern, essensplanStress, essensplanAlternativen, haushaltLesen, haushaltSetzen, planAngabenSetzen, planWunschLesen, rezeptEintragen, rezeptVorschlaege } from "./assistant.js";
+import { essensplanEinkauf, essenWahlFuer, essensplanRechnen, essensplanAenderungenLesen, essensplanAendern, essensplanStress, essensplanAlternativen, haushaltLesen, haushaltSetzen, planAngabenSetzen, planWunschLesen, rezeptEintragen, rezeptVorschlaege } from "./assistant.js";
 import { todayIso, store } from "./storage.js";
 import { ALLERGENE_EU, AUSSCHLUESSE, GERAETE, UNVERTRAEGLICHKEITEN } from "./anamnese.js";
 import { symbol } from "./symbole.js";
@@ -118,6 +118,8 @@ export function rezepteAnsicht({ wurzel, toast, beiEintrag, planFrei = () => tru
     const zt = tag.ziel;
     const zeile = (name, art, ist, soll) => `<div class="balken-zeile ep-zeile"><div class="balken-kopf"><span>${name}</span><span><b>${zahl(ist)}</b> von ${zahl(soll)} g</span></div><div class="balken"><i class="${art}" style="width:${Math.min(100, soll > 0 ? (ist / soll) * 100 : 0).toFixed(1)}%"></i></div></div>`;
     const darfEintragen = tag.datum <= heute;
+    // Was der Nutzer für diesen Tag selbst gewählt hat, gilt im Briefing und Kalender.
+    const eigene = new Map(essenWahlFuer(tag.datum).map((w) => [w.art, w.name]));
     el("epTag").innerHTML = `
       <div class="ep-werte">
         <div class="ep-gross"><b>${zahl(s.kcal)}</b><span>von ${zahl(zt.kcal)} kcal</span></div>
@@ -137,6 +139,7 @@ export function rezepteAnsicht({ wurzel, toast, beiEintrag, planFrei = () => tru
               <small>${escapeHtml(m.name)}${marke}</small>
               <strong>${escapeHtml(e.rezept.name)}</strong>
               <span>${zahl(e.summe.kcal)} kcal · ${e.summe.proteinG} g Protein · ${e.rezept.minuten} Min.</span>
+              ${eigene.has(m.art) ? `<span class="ep-wahl">Du hast gewählt: ${escapeHtml(eigene.get(m.art))}</span>` : ""}
             </span>
           </button>
           ${offen ? `<div class="ep-detail">
