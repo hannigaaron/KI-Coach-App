@@ -100,10 +100,11 @@ import { katerFrageDran, katerTage, katerUmschalten, regenAngaben, regenTraining
 import { healthEinfangen, healthkitAbgleichen } from "./healthkit.js";
 import { wasserAusAktion } from "./schnellaktion.js";
 import { antwortAufFrage, antwortSatz, trainingErkannt } from "./training-erkannt.js";
+import { uebungenSchonDa } from "./training-stand.js";
 import { abosAbgleichen, kaufenNativ, produktId, startAnlass, TESTTAGE } from "./kauf.js";
 import { anmeldeWege, anmeldenApple, anmeldenGoogleNativ, anmeldungSenden, anmeldungText } from "./anmeldung.js";
 import { aboEntfernen, aboHinzufuegen, APPLE_QUELLE, appleKalenderTrennen, appleKalenderVerbinden, kalenderAbgleichen, kalenderAbos } from "./kalender-sync.js";
-import { MITTEILUNG_ZIEL, erledigtHeute, mitteilungenPlanen } from "./mitteilungen.js";
+import { MITTEILUNG_ZIEL, erledigtHeute, mitteilungenPlanen, trainingKommtNoch, trainingStandSenden } from "./mitteilungen.js";
 import { MAX_BEREICHE, bereicheWaehlen, wirksameBereiche } from "./mitteilungs-bereiche.js";
 import { ALLERGENE_EU, BEREICHE as FOKUS_BEREICHE } from "./anamnese.js";
 import { berechtigungenFragen, berechtigungenOffen, berechtigungenText, kontenText } from "./berechtigungen.js";
@@ -4060,7 +4061,16 @@ const training = trainingStarten({
     lesen: () => store.getSettings().trainingEntwurf ?? null,
     // Jede Änderung geht auch an die Uhr. Vorher kam ein am iPhone
     // dazugenommene Übung dort nie an.
-    schreiben: (trainingEntwurf) => { store.setSettings({ ...store.getSettings(), trainingEntwurf }); uhrSpaeter(); },
+    // Beginnt oder endet eins, erfährt es auch der native Teil, und zwar
+    // sofort: das Training der Uhr kommt oft Sekunden danach an.
+    schreiben: (trainingEntwurf) => {
+      const lief = Boolean(store.getSettings().trainingEntwurf);
+      store.setSettings({ ...store.getSettings(), trainingEntwurf });
+      uhrSpaeter();
+      if (lief === Boolean(trainingEntwurf)) return;
+      if (istNativ()) trainingStandSenden({ aufruf: nativAufruf, store, tag: todayIso() });
+      planSpaeter();
+    },
   },
   // Ein Training am iPhone öffnet daevo auf der Uhr mit einer Sitzung für
   // Apple Fitness, und die Uhr bekommt sofort das Paket mit den Übungen.
@@ -8700,6 +8710,7 @@ $("suHeute").addEventListener("click", (ev) => {
   store.setSettings({ ...store.getSettings(), supplementsGenommen: behalten });
   spueren("leicht");
   renderSupplements();
+  planSpaeter();
 });
 $("suAnalyse").addEventListener("click", () => {
   const n = naechteAusSpeicher(store, todayIso());
@@ -8800,7 +8811,7 @@ async function trainingVonDerUhr(neue) {
   const gemeldet = s.trainingGemeldet || [];
   const erkannt = trainingErkannt({
     neue, heute: todayIso(), profil: store.getProfile() || {}, termine: store.getKalender().termine || [], gemeldet,
-    uebungenSchonDa: trainingslog().some((e) => e.datum === todayIso()),
+    uebungenSchonDa: uebungenSchonDa(store, todayIso()),
     jetzt: new Date().getHours() * 60 + new Date().getMinutes(),
   });
   if (!erkannt) return;
@@ -9702,7 +9713,8 @@ async function lueckePruefen() {
   // weiter.
   const schieflage = null;
   // Krank geantwortet oder Training gestrichen: auch über den Worker keine Frage nach der Lücke.
-  if (!luecke || ruhephase(store, todayIso())) return;
+  // Steht heute Abend noch ein Training an, auch nicht.
+  if (!luecke || ruhephase(store, todayIso()) || trainingKommtNoch(store, todayIso(), "18:00")) return;
 
   const worker = store.getSettings().pushWorker || KONFIG.pushUrl || "";
   if (!worker || !navigator.serviceWorker) return;

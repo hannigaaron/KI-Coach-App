@@ -23,6 +23,7 @@ import {
 import { newId, nowTime } from "./storage.js";
 import { bestellteEinheit, planEinheitFuer } from "./vorhaben.js";
 import { spueren } from "./haptik.js";
+import { heuteTrainiert } from "./training-stand.js";
 
 /** Bis zu dieser Uhrzeit öffnet sich der Check-in von selbst. */
 export const MORGEN_BIS = "12:00";
@@ -131,7 +132,7 @@ export function morgenFaellig(store, jetzt) {
  */
 export function nachfrageFaellig(store, jetzt) {
   const c = morgenVonHeute(store, jetzt.tag);
-  if (!c || c.nachgefragt || !nachfrageNoetig(c.morgen)) return false;
+  if (!c || c.nachgefragt || !nachfrageNoetig(c.morgen) || heuteTrainiert(store, jetzt.tag)) return false;
   if (store.getSettings().nachfrageAngeboten === jetzt.tag) return false;
   const wake = tagesrandFuer(store.getProfile(), jetzt.tag).wakeTime;
   return min(jetzt.uhrzeit) >= min(nachfrageUhrzeit(wake)) && min(jetzt.uhrzeit) < min(nachfrageBis(wake));

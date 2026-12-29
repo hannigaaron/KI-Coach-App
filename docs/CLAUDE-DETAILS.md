@@ -4781,8 +4781,27 @@ einer Mahlzeit ab 11 Uhr, Energie nach dem Mittags Check-in, Stress und
 Pause, wenn die Frage heute beantwortet ist, `settings.impulsBeantwortet`.
 Geprüft wird nur der laufende Tag, die Tage danach prüft das nächste
 Planen. Deshalb plant die iPhone App nach jedem Eintrag neu, gebündelt
-nach drei Sekunden, `planSpaeter` in `refreshAll`. Offen: Web Push über
-den Worker schickt die Impulse weiter blind, er kennt die Einträge nicht.
+nach drei Sekunden, `planSpaeter` in `refreshAll`. Der Worker bekommt nur,
+welche Impulse heute erledigt sind, `erledigtHeute`, sonst nichts.
+
+Eine Mitteilung fragt nie nach etwas, das schon in daevo steht oder gleich
+ansteht (Dezember 2026, jede einzeln geprüft, `mitteilungen-sinn.test.js`):
+
+- Training von der Uhr: keine, wenn daevo das Training kennt. Siehe unten "Ein
+  Training von der Uhr".
+- Supplements: Abgehaktes fehlt, ist alles abgehakt, kommt keine.
+- Shake: auch nicht, wenn 60 Prozent des Proteinziels stehen.
+- Essen eintragen: auch nicht ab 90 Prozent des Kalorienziels.
+- Stress: mittwochs nicht, da fragt der Zwischencheck zur selben Uhrzeit danach.
+- Lücke und Ziel: nicht, wenn an dem Abend noch ein Training im Kalender oder
+  Profil steht, `trainingKommtNoch`. Sie gelten dann auch nicht als gefragt.
+- Nachfrage am Mittag: nicht nach einem Training. Ist keins geplant, spricht
+  der Text nicht davon.
+- Läuft gerade ein Training in daevo, warten Fragen bis danach, `laufenderBlock`.
+- Abend: nicht, wenn in der Abendroutine schon "ins Bett" steht.
+- Schlaf: "Deine Nacht ist da" nicht, wenn daevo die Nacht schon gelesen hat. Der
+  Hinweis auf zwei schlechte Nächte höchstens einmal in sieben Tagen.
+- Überschneidung: nicht, wenn das Training oder beide Termine schon laufen.
 
 Die Erinnerungen aus `reminders.ts` bleiben davon unberührt. Sie hängen an den
 Zahlen des Tages und laufen weiter über `apps/api/src/scheduler.ts`.
@@ -6426,6 +6445,21 @@ eintragen?", sonst "Tipp hier, dann siehst du es in daevo". Im Chat steht diesel
 Frage mit dem Knopf "Übungen eintragen", `uebungenFrage` an der Nachricht, der
 ein freies Training öffnet. Sie entfällt, wenn heute schon ein Satz im Protokoll
 steht und bei Trainings ohne Übungen wie Volleyball.
+
+Kennt daevo das Training, kommt keine Mitteilung. Im Betrieb lief ein
+Krafttraining in daevo und auf der Uhr, beides wurde gespeichert, und danach kam
+die Frage nach den Gewichten: Swift kannte nur Apple Health. `training-stand.js`
+gibt jetzt über `Mitteilungen.stand` weiter, was läuft, was heute gespeichert
+ist und ob Sätze dastehen, sofort bei Beginn und Ende und bei jedem Planen.
+`AppStand` in `MitteilungenPlugin.swift` vergleicht nur Zeiten: dasselbe
+Training, wenn sich mindestens die Hälfte des kürzeren deckt. Kraft und direkt
+danach Volleyball bleiben damit zwei. Wer die Sätze gerade nachträgt, wird auch
+nicht gefragt, weder als Mitteilung noch im Chat.
+
+Offen: endet das Training in daevo, bevor das der Uhr in Apple Health liegt, und
+hat daevo die Sitzung auf der Uhr nicht selbst gestartet, schreibt
+`trainingSpeichern` ein zweites Training nach Apple Health. In daevo zählt es
+nur einmal, in Apple Fitness steht es zweimal.
 
 Ungeprüft: der Swift Teil ist nur auf Syntax geprüft, nicht auf einem Gerät.
 
