@@ -6456,10 +6456,12 @@ Training, wenn sich mindestens die Hälfte des kürzeren deckt. Kraft und direkt
 danach Volleyball bleiben damit zwei. Wer die Sätze gerade nachträgt, wird auch
 nicht gefragt, weder als Mitteilung noch im Chat.
 
-Offen: endet das Training in daevo, bevor das der Uhr in Apple Health liegt, und
-hat daevo die Sitzung auf der Uhr nicht selbst gestartet, schreibt
-`trainingSpeichern` ein zweites Training nach Apple Health. In daevo zählt es
-nur einmal, in Apple Fitness steht es zweimal.
+In Apple Health steht dasselbe Krafttraining nur einmal. Liegt das der Uhr schon
+dort, schreibt `trainingSpeichern` keins. Kommt es erst später an, löscht
+`doppelteEntfernen` in `TrainingWache` das von daevo, zwei Wochen zurück. Die Uhr
+gewinnt, sie hat Puls und Kalorien. Als dasselbe gilt nur eine Kraftart, die
+mindestens die Hälfte des Trainings in daevo abdeckt: zehn Minuten von der Uhr
+ersetzen keine Stunde. Gelöscht wird nur, was daevo selbst geschrieben hat.
 
 Ungeprüft: der Swift Teil ist nur auf Syntax geprüft, nicht auf einem Gerät.
 

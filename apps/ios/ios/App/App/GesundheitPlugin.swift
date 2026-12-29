@@ -9,9 +9,8 @@ import HealthKit
 /// denselben Weg in die Tage, und deshalb gelten dieselben Regeln: Schritte
 /// überschreiben, ein selbst eingetragenes Gewicht bleibt stehen.
 ///
-/// Nur gelesen, nie geschrieben. daevo legt in Health nichts ab, und eine
-/// Berechtigung, die nicht gebraucht wird, steht in der Abfrage als Frage,
-/// die niemand verstehen muss.
+/// Geschrieben wird nur eins: ein Krafttraining, das in daevo lief, siehe
+/// `trainingSpeichern`.
 @objc(GesundheitPlugin)
 public class GesundheitPlugin: CAPPlugin, CAPBridgedPlugin {
     public let identifier = "GesundheitPlugin"
@@ -496,6 +495,21 @@ public class GesundheitPlugin: CAPPlugin, CAPBridgedPlugin {
         let start = Date(timeIntervalSince1970: startMs / 1000)
         let ende = Date(timeIntervalSince1970: endeMs / 1000)
         let titel = call.getString("titel") ?? "Training"
+        // Liegt dasselbe Training von der Uhr schon in Health, kommt kein zweites
+        // dazu. Kommt es erst danach an, räumt `doppelteEntfernen` auf.
+        let filter = HKQuery.predicateForSamples(withStart: start, end: ende)
+        let abfrage = HKSampleQuery(sampleType: HKObjectType.workoutType(), predicate: filter, limit: HKObjectQueryNoLimit, sortDescriptors: nil) { [weak self] _, proben, _ in
+            let vonDerUhr = (proben as? [HKWorkout] ?? []).contains { TrainingWache.ersetzt($0, von: start, bis: ende) }
+            guard let self, !vonDerUhr else {
+                call.resolve(["gespeichert": false, "grund": "schon da"])
+                return
+            }
+            self.trainingSchreiben(call, start: start, ende: ende, titel: titel)
+        }
+        store.execute(abfrage)
+    }
+
+    private func trainingSchreiben(_ call: CAPPluginCall, start: Date, ende: Date, titel: String) {
         let einstellung = HKWorkoutConfiguration()
         einstellung.activityType = .traditionalStrengthTraining
         einstellung.locationType = .indoor
@@ -506,6 +520,7 @@ public class GesundheitPlugin: CAPPlugin, CAPBridgedPlugin {
                 bauer.endCollection(withEnd: ende) { _, _ in
                     bauer.finishWorkout { training, _ in
                         call.resolve(["gespeichert": training != nil, "id": training?.uuid.uuidString ?? ""])
+                        TrainingWache.shared.doppelteEntfernen()
                     }
                 }
             }

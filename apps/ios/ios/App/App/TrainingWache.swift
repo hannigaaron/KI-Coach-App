@@ -89,7 +89,7 @@ final class TrainingWache {
                 UNUserNotificationCenter.current().add(anfrage)
             }
             defaults.set(Array(gemeldet.suffix(50)), forKey: self.gemeldetSchluessel)
-            fertig()
+            self.doppelteEntfernen(fertig)
         }
         store.execute(abfrage)
     }
@@ -110,6 +110,48 @@ final class TrainingWache {
         }
     }
 
+    /// Arten, unter denen jemand ein Krafttraining auf der Uhr startet. Ein
+    /// Spaziergang, der nebenher läuft, ersetzt keins.
+    private static let kraftArten: Set<HKWorkoutActivityType> = [
+        .traditionalStrengthTraining, .functionalStrengthTraining, .coreTraining,
+        .crossTraining, .highIntensityIntervalTraining, .other,
+    ]
+
+    /// Zeigt die Aufzeichnung `w` dasselbe Krafttraining wie das von `von` bis
+    /// `bis` in daevo? Nur, wenn sie von woanders kommt und mindestens die
+    /// Hälfte davon abdeckt. Zehn Minuten von der Uhr ersetzen keine Stunde.
+    static func ersetzt(_ w: HKWorkout, von: Date, bis: Date) -> Bool {
+        guard w.sourceRevision.source.bundleIdentifier != HKSource.default().bundleIdentifier,
+              kraftArten.contains(w.workoutActivityType) else { return false }
+        return Zeitraum.anteil(von, bis, w.startDate, w.endDate) >= 0.5
+    }
+
+    /// Nimmt ein Krafttraining, das daevo nach Apple Health geschrieben hat,
+    /// wieder heraus, sobald dort dasselbe von der Uhr liegt. Sonst stand es in
+    /// Apple Fitness zweimal. Die Uhr gewinnt, sie hat Puls und Kalorien. Die
+    /// Sätze stehen in daevo und bleiben.
+    ///
+    /// Gelöscht wird nur, was daevo selbst geschrieben hat, erkennbar an der
+    /// Quelle und an "daevoTitel". Fremde Einträge zu löschen erlaubt iOS nicht.
+    func doppelteEntfernen(_ fertig: @escaping () -> Void = {}) {
+        guard HKHealthStore.isHealthDataAvailable(),
+              store.authorizationStatus(for: HKObjectType.workoutType()) == .sharingAuthorized else { fertig(); return }
+        let jetzt = Date()
+        // Zwei Wochen zurück, damit auch die schon doppelten verschwinden.
+        let filter = HKQuery.predicateForSamples(withStart: jetzt.addingTimeInterval(-14 * 86_400), end: jetzt)
+        let abfrage = HKSampleQuery(sampleType: HKObjectType.workoutType(), predicate: filter, limit: HKObjectQueryNoLimit, sortDescriptors: nil) { [weak self] _, proben, _ in
+            guard let self, let alle = proben as? [HKWorkout] else { fertig(); return }
+            let eigene = HKSource.default().bundleIdentifier
+            let doppelt = alle.filter { e in
+                e.sourceRevision.source.bundleIdentifier == eigene && e.metadata?["daevoTitel"] != nil
+                    && alle.contains { TrainingWache.ersetzt($0, von: e.startDate, bis: e.endDate) }
+            }
+            guard !doppelt.isEmpty else { fertig(); return }
+            self.store.delete(doppelt) { _, _ in fertig() }
+        }
+        store.execute(abfrage)
+    }
+
     static func name(_ art: String) -> String {
         switch art {
         case "strength": return "Krafttraining"
@@ -117,5 +159,14 @@ final class TrainingWache {
         case "mobility": return "Mobility"
         default: return "Ausdauertraining"
         }
+    }
+}
+
+/// Wie viel vom ersten Zeitraum im zweiten liegt, von 0 bis 1.
+enum Zeitraum {
+    static func anteil(_ von: Date, _ bis: Date, _ von2: Date, _ bis2: Date) -> Double {
+        let laenge = bis.timeIntervalSince(von)
+        guard laenge > 0 else { return 0 }
+        return max(0, min(bis, bis2).timeIntervalSince(max(von, von2))) / laenge
     }
 }
