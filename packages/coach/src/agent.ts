@@ -1,10 +1,10 @@
-import { essenszeitAus, taeglichAus, tagVerschieben, tagZurueckAus } from "@daevo/core";
+import { essplanAenderungAus, istMahlzeitArt, willEigenenPlan, essenszeitAus, taeglichAus, tagVerschieben, tagZurueckAus } from "@daevo/core";
 import { eintragArtAus, glaetten, grundAus, letztesPaar, satzteile, tatsachen, zahlAusWort, type Grund } from "./verstehen.js";
 import { erinnerungAus, planAenderungAus, kalenderAuftragAus, tagesfrageAus, tagAusText, tagLang, istNacht, ARTEN } from "@daevo/core";
 import { hatWissen, wissenAntwort, wissenQuelle, type WissenKontext } from "./wissen.js";
 import { aufgabeAusSatz, terminAusSatz, zeitAusSatz, terminTag, nachtragAusSatz, planUebungAusSatz, protokollAusSatz, type AufgabenSatz, type TrainingsAuftrag } from "@daevo/core";
 import type { KalenderAuftrag, TerminSatz } from "@daevo/core";
-import type { PlanAenderung, TrainingType } from "@daevo/core";
+import type { MahlzeitArt, PlanAenderung, TrainingType } from "@daevo/core";
 import { fehlerErklaerung } from "./fehler.js";
 import { linkHinweis, linksAus } from "./links.js";
 import { AGENT_TOOLS } from "./tools.js";
@@ -132,6 +132,8 @@ export interface AgentActions {
     uebungen?: DiktatUebung[]; hinzufuegen?: DiktatUebung[]; cardio?: Array<{ art: string; minuten?: number; km?: number }>;
   }): Promise<string>;
   essensplanAbrufen?(input: { inTagen?: number }): Promise<string>;
+  /** Der eigene Wochenplan fürs Essen: Interview anbieten, lesen, eine Mahlzeit ändern. */
+  meinEssensplan?(input: { aktion: "interview" | "lesen" | "aendern"; art?: MahlzeitArt; tage?: number[] | null; text?: string; weg?: boolean }): Promise<string>;
   /** Merkt, was ein Termin wie "Training" im Kalender wirklich ist, etwa Volleyball. */
   kalenderTrainingMerken?(input: { titel: string; antwort: string }): Promise<string>;
   /** Ein Plan nur aus dem Vorrat, nach festen Regeln. */
@@ -790,6 +792,9 @@ interface ToolOutcome {
   fehler?: boolean;
 }
 
+/** Vermerk, unter dem die App den Knopf zum Interview für den eigenen Essensplan zeigt. */
+export const INTERVIEW_BEREIT = "Interview bereit";
+
 /** Werkzeuge ohne Schreibzugriff, die gleichzeitig laufen dürfen. */
 export const NUR_LESEN = new Set([
   "tagesstand_abrufen", "verlauf_abrufen", "kalender_abrufen", "gespraeche_durchsuchen",
@@ -1270,6 +1275,16 @@ async function execute(
         const inTagen = Number.isFinite(Number(input.inTagen)) ? clamp(Number(input.inTagen), 0, 6) : 0;
         if (!actions.essensplanAbrufen) return { text: "Den Essensplan gibt es in dieser Fassung nicht.", fehler: true };
         return { text: await actions.essensplanAbrufen({ inTagen }) };
+      }
+      case "mein_essensplan": {
+        if (!actions.meinEssensplan) return { text: "Den eigenen Essensplan gibt es in dieser Fassung nicht.", fehler: true };
+        const aktion = input.aktion === "lesen" || input.aktion === "aendern" ? input.aktion : "interview";
+        if (aktion !== "aendern") return { text: await actions.meinEssensplan({ aktion }), ...(aktion === "interview" ? { notiz: INTERVIEW_BEREIT } : {}) };
+        const art = istMahlzeitArt(input.mahlzeit) ? input.mahlzeit : undefined;
+        const essen = String(input.essen ?? "").trim();
+        if (!art || (!essen && input.streichen !== true)) return { text: "Es fehlt, welche Mahlzeit und was es stattdessen gibt.", fehler: true };
+        const tage = (Array.isArray(input.tage) ? input.tage : []).map(Number).filter((d) => Number.isInteger(d) && d >= 0 && d <= 6);
+        return { text: await actions.meinEssensplan({ aktion, art, tage: tage.length ? tage : null, text: essen, weg: input.streichen === true }) };
       }
       case "kalender_training_merken": {
         if (!actions.kalenderTrainingMerken) return { text: "Das gibt es in dieser Fassung nicht.", fehler: true };
@@ -2227,6 +2242,14 @@ export async function runOffline(
 ): Promise<AgentReply> {
   if (mitAnhang || linksAus(nachricht).length) return regelweg(nachricht, actions, mitAnhang, { nachModellfehler });
   let satz = einzeln ? nachricht : glaetten(nachricht);
+  // Der eigene Wochenplan: bauen aus dem, was er sowieso isst, oder eine
+  // Mahlzeit darin ändern. Ganz vorn, denn "streich im Essensplan das
+  // Mittagessen" löschte sonst einen Eintrag von heute.
+  if (actions.meinEssensplan && !einzeln) {
+    if (willEigenenPlan(satz)) return { text: await actions.meinEssensplan({ aktion: "interview" }), ausgeführt: [INTERVIEW_BEREIT], source: "offline" };
+    const neu = essplanAenderungAus(satz);
+    if (neu) return { text: await actions.meinEssensplan({ aktion: "aendern", ...neu }), ausgeführt: [], source: "offline" };
+  }
   // "Das Mittagessen von gestern nochmal": vor der Folge geprüft, sonst rückte
   // das Essen von heute auf gestern.
   const wdh = foldUmlauts(satz.toLowerCase());

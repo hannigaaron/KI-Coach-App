@@ -6426,3 +6426,57 @@ button.schalter { border: 0; padding: 0; margin: 0; min-height: 0; box-shadow: n
 button.schalter::before { content: ""; position: absolute; inset: -10px -8px; }
 button.schalter[aria-checked="true"] { background: var(--accent); }
 button.schalter[aria-checked="true"]::after { transform: translateX(16px); }
+
+/* ---------- Der eigene Wochenplan: Interview, Vorschläge, Ansicht ---------- */
+.wi-blatt .blatt-innen { height: 94vh; max-height: 94vh; }
+.wi-weg { display: flex; gap: 6px; margin: 2px 0 var(--s-5); }
+.wi-weg[hidden] { display: none; }
+.wi-weg i { flex: 1; height: 4px; border-radius: 99px; background: var(--linie); }
+.wi-weg i.an { background: var(--accent-text); }
+.wi-frage { margin: 0 0 var(--s-2); font-family: var(--schrift-display); font-size: var(--t-xl); font-weight: 600; line-height: 1.25; letter-spacing: -0.01em; text-wrap: balance; }
+.wi-blatt .sp-feld { margin-top: var(--s-4); }
+.wi-blatt .sp-feld[hidden] { display: none; }
+.wi-blatt .blatt-fuss button { flex: 1 1 0; min-width: 0; min-height: 52px; white-space: nowrap; padding-left: 12px; padding-right: 12px; }
+.wi-blatt .blatt-fuss .primary { margin-left: 0; }
+.wi-wann { margin: 0 0 var(--s-4); }
+.wi-warten { display: grid; gap: var(--s-2); place-items: center; padding: 20vh var(--s-4) 0; text-align: center; color: var(--muted); }
+.wi-warten b { font-family: var(--schrift-display); font-size: var(--t-3xl, 32px); color: var(--text); font-variant-numeric: tabular-nums; }
+.wi-art { margin: var(--s-5) 0 0; }
+.wi-art h3 { margin: 0 0 var(--s-2); font-size: var(--t-md); font-weight: 600; }
+.wi-art h3 small { margin-left: 6px; font-size: var(--t-sm); font-weight: 400; color: var(--muted); }
+.wi-liste, .ep-eigene { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--s-3); }
+.wi-mahlzeit, .wi-raete, .ep-eigene li { padding: var(--s-4); border-radius: 20px; background: var(--flaeche); box-shadow: var(--haarlinie); min-width: 0; }
+.wi-tage { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; margin-bottom: var(--s-3); }
+.wi-tage button { min-width: 0; min-height: 40px; padding: 0; border: 0; border-radius: 12px; background: transparent; box-shadow: none; color: var(--muted); font-family: var(--schrift-text); font-size: var(--t-sm); font-weight: 500; letter-spacing: normal; }
+.wi-tage button[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); font-weight: 650; }
+.wi-posten { margin: 0 0 var(--s-2); line-height: 1.45; overflow-wrap: break-word; }
+.wi-art > .wi-posten { color: var(--muted); font-size: var(--t-sm); }
+.wi-offen { margin: 0 0 var(--s-2); font-size: var(--t-sm); color: var(--warn); }
+.wi-zeile, .ep-ekopf { display: flex; align-items: center; justify-content: space-between; gap: var(--s-3); }
+.wi-zeile span { font-size: var(--t-sm); color: var(--muted); font-variant-numeric: tabular-nums; }
+.wi-blatt .link-knopf, .ep-eigene .link-knopf { flex: none; min-height: 44px; }
+.wi-summen { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s-3); position: sticky; top: calc(-1 * var(--s-4)); z-index: 1; padding: var(--s-2) 0 var(--s-3); background: var(--panel-2); }
+.wi-summen div { display: grid; gap: 2px; min-width: 0; padding: var(--s-3) var(--s-4); border-radius: 18px; background: var(--flaeche); box-shadow: var(--haarlinie); }
+.wi-summen span, .wi-summen small { font-size: var(--t-xs); color: var(--muted); }
+.wi-summen b { font-family: var(--schrift-display); font-size: var(--t-xl); font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.wi-summen i { font-size: var(--t-sm); font-style: normal; font-weight: 400; color: var(--muted); }
+.wi-raete { list-style: none; margin: 0; padding-block: var(--s-2); }
+.wi-raete li + li { border-top: 1px solid var(--linie); }
+.wi-blatt .blatt-fuss .wi-mikro { flex: none; display: grid; place-items: center; width: 52px; padding: 0; }
+.wi-rat { padding: var(--s-3) 0; display: flex; align-items: flex-start; gap: var(--s-3); cursor: pointer; }
+.wi-rat input[type="checkbox"] { flex: none; -webkit-appearance: auto; appearance: auto; accent-color: var(--accent); width: 22px; height: 22px; margin: 1px 0 0; padding: 0; box-shadow: none; }
+.wi-rat span { display: grid; gap: 3px; min-width: 0; }
+.wi-rat b { color: var(--text); font-weight: 600; line-height: 1.35; }
+.wi-rat small { font-size: var(--t-sm); line-height: 1.4; color: var(--muted); }
+.wi-rat:has(input:not(:checked)) b { color: var(--muted); font-weight: 500; }
+.wi-hinweis { margin: var(--s-5) 0 0; font-size: var(--t-sm); line-height: 1.5; color: var(--muted); }
+
+.ep-einladung { display: flex; align-items: center; justify-content: space-between; gap: var(--s-4); width: 100%; margin: 0 0 var(--s-5); padding: var(--s-4); border: 0; border-radius: 20px; background: var(--flaeche); box-shadow: var(--haarlinie); color: var(--text); text-align: left; font-family: var(--schrift-text); letter-spacing: normal; }
+.ep-einladung span { display: grid; gap: 4px; min-width: 0; }
+.ep-einladung b { font-size: var(--t-md); font-weight: 600; }
+.ep-einladung small { font-size: var(--t-sm); font-weight: 400; line-height: 1.4; color: var(--muted); }
+.ep-einladung i { flex: none; display: grid; place-items: center; width: 48px; height: 48px; border-radius: 50%; background: var(--accent); color: var(--on-accent); }
+.ep-quelle { margin-bottom: var(--s-4); }
+.ep-eigene p { margin: 0 0 var(--s-2); line-height: 1.45; }
+.ep-eigene small { font-size: var(--t-sm); color: var(--muted); font-variant-numeric: tabular-nums; }
+.ep-eaktionen { display: grid; gap: var(--s-2); margin: var(--s-6) 0 var(--s-3); }

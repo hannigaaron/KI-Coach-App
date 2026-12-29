@@ -1102,6 +1102,26 @@ export const AGENT_TOOLS: ToolDefinition[] = [
     },
   },
   {
+    name: "mein_essensplan",
+    description:
+      "Der eigene Wochenplan fürs Essen, gebaut aus dem, was der Nutzer normalerweise isst. aktion interview: er will so " +
+      "einen Plan erstellen, einsprechen oder neu machen. Die App zeigt dann einen Knopf zum Interview, frag die Mahlzeiten nicht " +
+      "selbst im Chat ab. aktion lesen: der Plan mit Tagen, Mengen, Kalorien und Protein, nimm das auch, bevor du Verbesserungen " +
+      "nennst. aktion aendern: eine Mahlzeit im Plan dauerhaft ersetzen oder streichen, etwa \"im Wochenplan freitags abends " +
+      "Pizza\". Nicht für eine Mahlzeit nur heute und nicht für Trainingspläne.",
+    input_schema: {
+      type: "object",
+      properties: {
+        aktion: { type: "string", enum: ["interview", "lesen", "aendern"] },
+        mahlzeit: { type: "string", enum: ["fruehstueck", "mittagessen", "abendessen", "snack"] },
+        tage: { type: "array", items: { type: "number" }, description: "Wochentage, 0 Sonntag bis 6 Samstag. Leer heisst jeden Tag." },
+        essen: { type: "string", description: "Was es stattdessen gibt, mit Mengen, wie der Nutzer es gesagt hat." },
+        streichen: { type: "boolean", description: "Die Mahlzeit an diesen Tagen herausnehmen." },
+      },
+      required: ["aktion"],
+    },
+  },
+  {
     name: "kalender_training_merken",
     description:
       "Merkt, was ein Termin mit allgemeinem Titel wie \"Training\" im Kalender des Nutzers wirklich ist, etwa Volleyball, " +

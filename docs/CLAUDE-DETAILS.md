@@ -4611,6 +4611,55 @@ Gericht". Die Gerichte kommen aus der Rezeptsammlung, `essensVorschlaege` in
 Coach bekommt über `genau: true` die Zutaten mit, der Nutzer liest nur die kurze
 Liste. Hintergrund: der Nutzer schickte ein Bild dieser Seite als Textwand.
 
+## Der eigene Wochenplan aus dem Interview
+
+Auf Wunsch des Nutzers: man sagt, was man normalerweise isst, daevo macht
+daraus sieben Tage und verbessert sie. Rezepte, Reiter Wochenplan, "Plan aus
+deinem Essen", oder im Chat "Mach mir einen Essensplan aus dem, was ich
+normalerweise esse" (Werkzeug `mein_essensplan`, Regelweg `willEigenenPlan`,
+`essplanAenderungAus`, Knopf "Interview starten" über `INTERVIEW_BEREIT`).
+
+Rechenkern `packages/core/src/gewohnheitsplan.ts`, Ablauf
+`apps/pwa/js/wochenplan-interview.js`, Speicher `apps/pwa/js/mein-wochenplan.js`
+(`settings.meinWochenplan`). Fünf Fragen, `PLAN_FRAGEN`, eine auf einmal.
+`antwortenZuTagen` liest "meistens", "manchmal", "oder", "sonst", Wochentage
+und Spannen, das Wochenende geht vor, eine Antwort über mehrere Mahlzeiten
+erspart die übrigen Fragen. Die Posten kommen aus `essenLesen`, also aus
+demselben Weg wie beim Eintragen, ohne Einwilligung aus der Tabelle.
+
+**Die Vorschläge folgen den Unterlagen von Coach Aaron**, nicht allgemeinen
+Ratgebern: "80/20 Ernährungssystem", "Ernährungsroutine entwickeln",
+"Lebensmittelübersicht" und "Einkaufsliste", alle in seinem Google Drive. Der
+Nutzer hat es ausdrücklich verlangt. `planVorschlaege` in dieser Reihenfolge:
+
+1. Protein zuerst, rund 30 g in jede der drei Mahlzeiten, gleichmässig verteilt
+   (`PROTEIN_JE_MAHLZEIT_G`), Quellen nach Tageszeit. Der Snack füllt nur, was
+   dem Tag fehlt, Shake und Riegel zuerst.
+2. Gemüse oder Obst in jede Mahlzeit, zum süßen Frühstück Beeren.
+3. Softdrinks und grosse Portionen Süßes, nur wenn die Kalorien es verlangen.
+4. Vollkorn statt Weißmehl, Käse light, Nudeln höchstens zweimal die Woche. Ab
+   dem dritten Tag Reis, `PlanVorschlag.tage` teilt dafür die Mahlzeit.
+5. Mittags weniger Kohlenhydrate, abends erwünscht. Beim Kürzen kommen Mittag und
+   Frühstück zuerst dran, beim Aufstocken das Abendessen.
+6. Gute Fette zum Frühstück.
+
+20 Prozent der Hauptmahlzeiten sind frei, `freieMahlzeiten`: die Pizza am
+Freitag bekommt keinen Rat. Sind es mehr, sagt `planHinweise` die Zahl. Fehlt
+eine der drei Mahlzeiten, steht das als Satz da, eingeplant wird sie nicht: der
+Nutzer hat gesagt, dass er sie nicht isst. Jeder Vorschlag hat ein Häkchen und
+lässt sich einzeln weglassen.
+
+Der Plan speist `tagesessenFuer`, die eine Quelle für den Tag, über
+`gewaehltFuer`: eingetragen, dann die Wahl für genau diesen Tag, dann der eigene
+Plan, dann der Wochenplan von daevo. Mahlzeiten, die er an einem Tag nicht hat,
+werden nicht vorgeschlagen. "Mein Plan" und "Von daevo" schalten um, ohne zu
+löschen. Gehört zum Abo wie der ganze Wochenplan. In den Gerätekalender
+übernehmen und drucken geht mit dem eigenen Plan noch nicht.
+
+`verteileRest` verschiebt seitdem auch bei den Vorschlägen von daevo
+Kohlenhydrate vom Mittag in den Abend, `KH_GEWICHT` in `verteilung.ts`, bei
+gleichen Kalorien. Das System steht ausserdem im Modus coaching in `persona.ts`.
+
 ## Der Tipp für den Rest steht auf dem ersten Bildschirm
 
 `#btnRestTipp` auf Heute, unter "Essen erfassen": "Was soll ich essen?" mit

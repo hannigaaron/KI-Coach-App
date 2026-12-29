@@ -65,6 +65,19 @@ export interface Verteilung {
 }
 
 /**
+ * Kohlenhydrate nach Tageszeit, eine Regel von Coach Aaron aus seiner
+ * Lebensmittelübersicht: morgens wenig, mittags eher reduziert, abends
+ * ausdrücklich erwünscht. Die Kalorien je Mahlzeit bleiben, was an
+ * Kohlenhydraten fehlt, kommt als Fett, abends umgekehrt. Über den Tag bleibt
+ * die Summe gleich. Das ist Coaching Praxis und keine gesicherte Studienlage.
+ * Das Frühstück bleibt ohne Abzug: die Frühstücksrezepte geben nicht mehr her,
+ * und der Plan traf das Protein dann schlechter. 0,88 und 1,2 trafen Kalorien
+ * und Protein besser als gar keine Verschiebung und besser als stärkere
+ * Gewichte, gemessen an acht Zielen und 112 Tagen.
+ */
+const KH_GEWICHT: Record<MahlzeitArt, number> = { fruehstueck: 1, mittagessen: 0.88, abendessen: 1.2, snack: 1 };
+
+/**
  * Verteilt das Restbudget auf die gewählten Mahlzeiten.
  *
  * Kalorien folgen der Gewichtung, Protein wird gleichmässiger verteilt. Der
@@ -98,16 +111,20 @@ export function verteileRest(rest: Rest, arten: MahlzeitArt[]): Verteilung {
   // zwischen der Kaloriengewichtung und einer Gleichverteilung.
   const gleich = 1 / gewaehlt.length;
 
+  const khSumme = gewaehlt.reduce((s, m) => s + (m.anteil / summe) * KH_GEWICHT[m.art], 0);
+
   const anteile: Anteil[] = gewaehlt.map((m) => {
     const kcalAnteil = m.anteil / summe;
+    // Abends höchstens so viel mehr Kohlenhydrate, dass 60 Prozent des Fetts bleiben.
+    const kh = Math.min((rest.carbsG * kcalAnteil * KH_GEWICHT[m.art]) / khSumme, rest.carbsG * kcalAnteil + Math.max(0, rest.fatG) * kcalAnteil * 0.4 * (9 / 4));
     const proteinAnteil = (kcalAnteil + gleich) / 2;
     return {
       art: m.art,
       name: m.name,
       kcal: Math.round(rest.kcal * kcalAnteil),
       proteinG: Math.round(rest.proteinG * proteinAnteil),
-      fatG: Math.round(rest.fatG * kcalAnteil),
-      carbsG: Math.round(rest.carbsG * kcalAnteil),
+      fatG: Math.round(rest.fatG * kcalAnteil + ((rest.carbsG * kcalAnteil - kh) * 4) / 9),
+      carbsG: Math.round(kh),
     };
   });
 

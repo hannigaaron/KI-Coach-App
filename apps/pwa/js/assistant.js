@@ -1,4 +1,6 @@
 import { austauschAus, zutatTauschen } from "./essen-tausch.js";
+import { meinPlanFuerTag, meinPlanLesen, meinPlanSetzen } from "./mein-wochenplan.js";
+import { mahlzeitSumme, planEinkauf, planMahlzeitSetzen, planPostenText, planSchnitt, plantageText } from "@daevo/core";
 import {
   Agent, AnthropicProvider, Coach, checkinKarte, karteText, addiere, buildShoppingList, cacheQuote, denktiefe, dollarText,
   einstufeAufgabe, einstufungText, ersparnis, extractGrams, parseMealOffline, HAIKU, NICHT_GESPEICHERT, fehlerErklaerung, hochrechnung, kopfLeeren, kopfText, leereSumme,
@@ -2578,6 +2580,7 @@ export function tagesessenFuer(tagIso = todayIso(), jetzt = Date.now()) {
   const n = dayNumbers(tagIso);
   const profile = n.profile || PROFIL_NOTFALL;
   const heute = tagIso === todayIso();
+  const { gewaehlt, ohne } = gewaehltFuer(tagIso);
   const gegessen = (n.data.meals || []).map((m) => {
     const s = { kcal: 0, proteinG: 0, fatG: 0, carbsG: 0 };
     for (const e of m.entries || []) for (const k of Object.keys(s)) s[k] += Number(e[k]) || 0;
@@ -2593,11 +2596,82 @@ export function tagesessenFuer(tagIso = todayIso(), jetzt = Date.now()) {
     vorrat: store.getFridge(),
     gewohnt: gewohnteZutaten(),
     essenszeiten: profile.essenszeiten,
-    gewaehlt: essenWahlFuer(tagIso),
-    ausgelassen: tagAenderung(tagIso).essenWeg,
+    gewaehlt,
+    ausgelassen: [...(tagAenderung(tagIso).essenWeg || []), ...ohne],
     zeiten: tagAenderung(tagIso).essenUm,
     ausWochenplan: wochenplanGerichte(tagIso),
   });
+}
+
+/**
+ * Was für einen Tag feststeht: die Wahl für genau diesen Tag, sonst der eigene
+ * Wochenplan. Mahlzeiten, die der eigene Plan nicht hat, isst der Nutzer nicht,
+ * daevo schlägt dort nichts vor.
+ */
+function gewaehltFuer(tagIso) {
+  const wahl = essenWahlFuer(tagIso);
+  const eigen = essensplanFreiFuerCoach() ? meinPlanFuerTag(store, tagIso) : null;
+  const da = new Set(wahl.map((w) => w.art));
+  return { gewaehlt: [...wahl, ...(eigen?.gewaehlt ?? []).filter((w) => !da.has(w.art))], ohne: (eigen?.ohne ?? []).filter((a) => !da.has(a)) };
+}
+
+/** Das Ziel, auf das der eigene Plan gerechnet wird: der Schnitt der nächsten sieben Tage, mit Trainingstagen. */
+export function meinPlanZiel() {
+  const tage = Array.from({ length: 7 }, (_, i) => dayNumbers(tagPlusIso(todayIso(), i)).targets);
+  const schnitt = (k) => Math.round(tage.reduce((s, t) => s + (Number(t?.[k]) || 0), 0) / 7);
+  return { kcal: schnitt("kcal"), proteinG: schnitt("proteinG") };
+}
+
+/** Ernährungsform, Allergien und was er nicht mag, für die Vorschläge zum eigenen Plan. */
+export const meinPlanErnaehrung = () => ernaehrungMitNotizen(store.getProfile() || {});
+
+/**
+ * Ein Essen aus dem Interview in Posten. Derselbe Weg wie beim Eintragen, ohne
+ * etwas einzutragen, damit "zwei Brötchen mit Käse" überall dasselbe ist.
+ */
+export async function essenLesen(text) {
+  const coach = new Coach(provider({ ohneZaehlung: true }));
+  const p = await offeneNachschlagen(await parseMitRezepten(coach, text, store.getSettings()));
+  return { posten: p.entries.map((e) => ({ name: e.name, quantity: e.quantity, kcal: Number(e.kcal) || 0, proteinG: Number(e.proteinG) || 0, fatG: Number(e.fatG) || 0, carbsG: Number(e.carbsG) || 0 })), offen: p.unresolved || [] };
+}
+
+/** Der Einkauf für den eigenen Plan. Ersetzt, was von einem Plan auf der Liste stand, eigene Einträge bleiben. */
+export function meinPlanEinkauf() {
+  const plan = meinPlanLesen(store);
+  if (!plan || !essensplanFreiFuerCoach()) return 0;
+  const vorrat = (store.getFridge() || []).map((v) => foldUmlauts(String(v.name ?? v).toLowerCase()));
+  return essensplanEinkauf({ einkauf: planEinkauf(plan.mahlzeiten).map((e) => ({ key: foldUmlauts(e.name.toLowerCase()).replace(/[^a-z0-9]+/g, "-"), ...e, imVorrat: vorrat.includes(foldUmlauts(e.name.toLowerCase())) })) });
+}
+
+/**
+ * Eine Änderung am eigenen Plan aus dem Chat: "im Wochenplan freitags abends
+ * Pizza". Gibt den Satz für die Antwort zurück.
+ */
+export async function meinPlanAendern({ art, tage, text, weg }) {
+  const plan = meinPlanLesen(store);
+  if (!essensplanFreiFuerCoach()) return "Der eigene Wochenplan gehört zum Abo.";
+  if (!plan) return "Du hast noch keinen eigenen Wochenplan. Starte das Interview, dann bauen wir ihn aus dem, was du sowieso isst.";
+  const wann = tage?.length ? tage : [1, 2, 3, 4, 5, 6, 0];
+  const name = mahlzeitInfo(art).name;
+  if (weg) {
+    meinPlanSetzen(store, planMahlzeitSetzen(plan.mahlzeiten, art, wann, null), { an: plan.an });
+    return `Wochenplan geändert. ${name}, ${plantageText(wann)}: gestrichen.`;
+  }
+  const { posten, offen } = await essenLesen(text);
+  if (!posten.length) return `Daraus konnte ich kein Essen lesen: ${text}. Sag es mit Menge, etwa 200 g Reis mit Hähnchen.`;
+  meinPlanSetzen(store, planMahlzeitSetzen(plan.mahlzeiten, art, wann, { id: newId(), posten }), { an: plan.an });
+  const s = mahlzeitSumme({ posten });
+  return `Wochenplan geändert. ${name}, ${plantageText(wann)}: ${posten.map(planPostenText).join(", ")}, zusammen ${s.kcal} kcal und ${s.proteinG} g Protein.${offen.length ? ` Nicht erkannt: ${offen.join(", ")}.` : ""}`;
+}
+
+/** Der eigene Plan als Text für den Coach. */
+export function meinPlanText() {
+  const plan = meinPlanLesen(store);
+  if (!plan) return "";
+  const z = meinPlanZiel();
+  const s = planSchnitt(plan.mahlzeiten);
+  return [`Eigener Wochenplan, ${plan.an ? "aktiv" : "gerade ausgeschaltet"}: im Schnitt ${s.kcal} kcal und ${s.proteinG} g Protein am Tag, Ziel ${z.kcal} kcal und ${z.proteinG} g.`,
+    ...plan.mahlzeiten.map((m) => `${mahlzeitInfo(m.art).name}, ${plantageText(m.tage)}: ${m.posten.map(planPostenText).join(", ")}, ${mahlzeitSumme(m).kcal} kcal, ${mahlzeitSumme(m).proteinG} g Protein`)].join("\n");
 }
 
 /**
@@ -2631,7 +2705,7 @@ function wochenplanGerichte(tagIso) {
  */
 export function geplantesEssen(tagIso = todayIso(), jetzt = Date.now()) {
   const eintrag = (m, vorbei) => ({
-    art: m.art, name: mahlzeitInfo(m.art).name, um: m.um, vorbei, wahl: Boolean(m.gewaehlt), gericht: m.gewaehlt?.name || m.rezept?.name || "",
+    art: m.art, name: mahlzeitInfo(m.art).name, um: m.um, vorbei, wahl: Boolean(m.gewaehlt), ausPlan: Boolean(m.gewaehlt?.ausPlan), gericht: m.gewaehlt?.name || m.rezept?.name || "",
     kcal: m.kcal, proteinG: m.proteinG,
     posten: m.gewaehlt?.posten ?? (m.rezept?.posten || []).map((p) => ({ name: p.name, quantity: p.menge || `${p.gramm} g`, kcal: p.kcal, proteinG: p.proteinG, fatG: p.fatG, carbsG: p.carbsG })),
   });
@@ -2655,7 +2729,7 @@ function geplantText() {
   if (!liste.length) return "";
   return ["Geplantes Essen heute, noch nicht eingetragen, genau so sieht er es im Briefing und Kalender. Diese Mengen kennst du, frag nie danach. "
     + "Hat er es gegessen, nimm mahlzeit_erfassen mit der Mahlzeit und \"wie geplant\":",
-  ...liste.map((m) => `- ${planUhr(m.um)} ${m.name}${m.wahl ? ", von ihm selbst gewählt" : ""}: ${m.wahl ? "" : `${m.gericht}, `}${planPosten(m)}, zusammen ${m.kcal} kcal, ${m.proteinG} g Protein.`)].join("\n");
+  ...liste.map((m) => `- ${planUhr(m.um)} ${m.name}${m.ausPlan ? ", aus seinem eigenen Wochenplan" : m.wahl ? ", von ihm selbst gewählt" : ""}: ${m.wahl ? "" : `${m.gericht}, `}${planPosten(m)}, zusammen ${m.kcal} kcal, ${m.proteinG} g Protein.`)].join("\n");
 }
 
 function datumLang(tagIso) {
@@ -3167,7 +3241,7 @@ export function tagesmahlzeitenText(tagIso) {
   if (!liste.length) return [kopf, ...schon, tagesessenFuer(tagIso).hinweise[0] || "Für diesen Tag ist nichts mehr offen."].join("\n");
   const zeilen = liste.map((m) => {
     const vk = { doppelt: " Doppelt kochen, morgen gibt es das noch einmal.", vorgekocht: " Vom Vortag aufwärmen." }[kochen.get(`${m.art}|${m.gericht}`)] ?? "";
-    return `${m.name}: ${m.gericht}${m.wahl ? " (selbst gewählt)" : ""}, ${m.kcal} kcal, ${m.proteinG} g Protein. ${planPosten(m)}.${vk}`;
+    return `${m.name}: ${m.gericht}${m.ausPlan ? " (dein Wochenplan)" : m.wahl ? " (selbst gewählt)" : ""}, ${m.kcal} kcal, ${m.proteinG} g Protein. ${planPosten(m)}.${vk}`;
   });
   return [kopf, ...schon, ...zeilen].join("\n");
 }
@@ -5375,6 +5449,13 @@ export function buildActions({ onChange, anhaenge = [], anbieter = provider(), e
       const t = /^\d{4}-\d{2}-\d{2}$/.test(String(tag || "")) && tag <= heute ? tag : tagPlusIso(heute, -zurueck);
       return tagesverlaufText(t);
     },
+    async meinEssensplan({ aktion, art, tage, text, weg }) {
+      if (aktion === "aendern") { const t = await meinPlanAendern({ art, tage, text, weg }); changed(); return t; }
+      const da = meinPlanText();
+      if (aktion === "lesen") return da || "Einen eigenen Wochenplan gibt es noch nicht. Biete das Interview an, es dauert zwei Minuten.";
+      return `Machen wir. Fünf kurze Fragen, du sprichst oder tippst, danach mache ich deinen Plan besser.${da ? " Dein jetziger Plan bleibt, bis du den neuen übernimmst." : ""}`;
+    },
+
     async essensplanAbrufen({ inTagen = 0 } = {}) {
       return tagesmahlzeitenText(tagPlusIso(todayIso(), inTagen));
     },

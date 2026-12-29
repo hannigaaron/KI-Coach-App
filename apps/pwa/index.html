@@ -767,6 +767,29 @@ try {
     </div>
   </div>
 
+  <!-- Das Interview zum eigenen Wochenplan, siehe wochenplan-interview.js. Ein
+       Textfeld für alle Fragen, damit das Diktat seinen Platz behält. -->
+  <div id="wiBlatt" class="blatt wi-blatt" hidden>
+    <div class="blatt-innen" role="dialog" aria-modal="true" aria-labelledby="wiTitel">
+      <header class="blatt-kopf">
+        <h2 id="wiTitel">Dein Wochenplan</h2>
+        <button id="wiZu" class="icon-btn" aria-label="Schließen"><span class="kreuz"></span></button>
+      </header>
+      <div class="blatt-scroll">
+        <div class="wi-weg" id="wiWeg" role="img"></div>
+        <div id="wiInhalt"></div>
+        <div class="sp-feld" id="wiFeld">
+          <textarea id="wiText" rows="4" aria-label="Deine Antwort"></textarea>
+          <div class="sp-welle" id="wiWelle" aria-hidden="true"></div>
+        </div>
+        <p class="sp-stand" id="wiStand" role="status"></p>
+        <div id="wiUnten"></div>
+      </div>
+      <p class="ce-meldung" id="wiMeldung" role="status" hidden></p>
+      <footer class="blatt-fuss" id="wiFuss"></footer>
+    </div>
+  </div>
+
   <!-- Die Abendroutine. Kommt 90 Minuten vor der Schlafenszeit als
        Mitteilung, ein Tipp öffnet dieses Blatt, siehe abend.js. -->
   <div id="abendBlatt" class="blatt mg-blatt ab-blatt" hidden>
@@ -1272,6 +1295,10 @@ try {
       </div>
       <!-- Der Essensplan über sieben Tage, gerechnet in packages/core/src/essensplan.ts. -->
       <div id="rzWoche" hidden>
+        <!-- Der eigene Plan aus dem Interview. Ohne einen steht hier nur die Einladung. -->
+        <div id="epQuelle"></div>
+        <div id="epEigen" hidden></div>
+        <div id="epVorschlag">
         <p class="sub" id="epZiel"></p>
         <details class="ep-haushalt" id="epAngaben">
           <summary>Plan einstellen</summary>
@@ -1299,6 +1326,7 @@ try {
           <button type="button" id="epDrucken" class="ghost breit">Drucken oder als PDF sichern</button>
         </div>
         <p class="fineprint" id="epHinweis"></p>
+        </div>
       </div>
       <div id="rzEinzeln">
       <div class="rz-rest" id="rzRest"></div>

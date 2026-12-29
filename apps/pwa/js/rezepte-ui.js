@@ -11,6 +11,9 @@
 import { MAHLZEITEN, STUFEN, ZUTATEN, einkaufsMenge, haushaltText, mahlzeitFaktor, personFaktor, eiweissHinweis, mengenSchritt, passung, postenMenge, postenSumme, postenTauschen, tauschOptionen } from "@daevo/core";
 import { essensplanEinkauf, essenWahlFuer, essensplanRechnen, essensplanAenderungenLesen, essensplanAendern, essensplanStress, essensplanAlternativen, haushaltLesen, haushaltSetzen, planAngabenSetzen, planWunschLesen, rezeptEintragen, rezeptVorschlaege } from "./assistant.js";
 import { todayIso, store } from "./storage.js";
+import { mahlzeitInfo, mahlzeitSumme, planPostenText, plantageText, tagSumme } from "@daevo/core";
+import { meinPlanAn, meinPlanLesen, meinPlanSetzen } from "./mein-wochenplan.js";
+import { dayNumbers, meinPlanEinkauf } from "./assistant.js";
 import { ALLERGENE_EU, AUSSCHLUESSE, GERAETE, UNVERTRAEGLICHKEITEN } from "./anamnese.js";
 import { symbol } from "./symbole.js";
 import { planDruckHtml } from "./plan-druck.js";
@@ -32,7 +35,7 @@ const zahl = (n) => Math.round(n).toLocaleString("de-DE");
  * `beiEintrag` kommt aus app.js und zeichnet den Rest der App neu. Diese Datei
  * soll nicht wissen, welche Ansichten es sonst noch gibt.
  */
-export function rezepteAnsicht({ wurzel, toast, beiEintrag, planFrei = () => true, proOeffnen = () => {}, inKalender = null }) {
+export function rezepteAnsicht({ wurzel, toast, beiEintrag, planFrei = () => true, proOeffnen = () => {}, inKalender = null, interview = null }) {
   // `anpassung` hält die geänderten Zutaten je Rezept: wer Linsen gegen
   // Hähnchen tauscht und dann das nächste Rezept ansieht, findet beim
   // Zurückkommen seinen Tausch wieder. `tausch` ist die offene Zeile.
@@ -81,6 +84,12 @@ export function rezepteAnsicht({ wurzel, toast, beiEintrag, planFrei = () => tru
         <button type="button" class="primary breit" data-ep-pro>Mit Abo freischalten</button>
       </div>`);
     }
+    // Ohne Pro bleibt der eigene Plan aussen vor, hinter dem Schloss steht der gerechnete.
+    const mein = gesperrt ? null : meinPlanLesen(store);
+    quelleZeichnen(mein, gesperrt);
+    el("epEigen").hidden = !mein?.an;
+    el("epVorschlag").hidden = Boolean(mein?.an);
+    if (mein?.an) return eigenenZeichnen(mein);
     wurzel.querySelector(".ep-aktionen").hidden = gesperrt;
     const plan = zustand.plan ?? (zustand.plan = essensplanRechnen());
     if (zustand.tag >= plan.tage.length) zustand.tag = 0;
@@ -157,6 +166,49 @@ export function rezepteAnsicht({ wurzel, toast, beiEintrag, planFrei = () => tru
 
     el("epHinweis").textContent = [...plan.hinweise,
       "Nährwerte sind Richtwerte. Allergien aus deinem Fragebogen sind berücksichtigt, prüf trotzdem die Zutaten."].join(" ");
+  }
+
+  /** Einladung zum Interview, oder der Umschalter zwischen dem eigenen Plan und dem Vorschlag. */
+  function quelleZeichnen(mein, gesperrt) {
+    el("epQuelle").hidden = gesperrt || !interview;
+    el("epQuelle").innerHTML = mein
+      ? `<div class="ue-modus ep-quelle" role="tablist" aria-label="Welcher Plan gilt">
+          <button type="button" role="tab" class="${mein.an ? "on" : ""}" aria-selected="${mein.an}" data-ep-quelle="mein">Mein Plan</button>
+          <button type="button" role="tab" class="${mein.an ? "" : "on"}" aria-selected="${!mein.an}" data-ep-quelle="daevo">Von daevo</button></div>`
+      : `<button type="button" class="ep-einladung" data-ep-interview><span><b>Plan aus deinem Essen</b><small>Erzähl, was du sowieso isst. daevo macht es besser.</small></span><i aria-hidden="true">${symbol("mikrofon", { groesse: 22 })}</i></button>`;
+  }
+
+  /** Der eigene Plan, ein Tag auf einmal wie der Vorschlag, die nächsten sieben Tage. */
+  function eigenenZeichnen(mein) {
+    const heute = todayIso();
+    const tage = Array.from({ length: 7 }, (_, i) => { const d = new Date(`${heute}T12:00:00`); d.setDate(d.getDate() + i); return d; });
+    if (zustand.eigenTag === undefined || zustand.eigenTag > 6) zustand.eigenTag = 0;
+    const d = tage[zustand.eigenTag];
+    const iso = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+    const w = d.getDay();
+    const s = tagSumme(mein.mahlzeiten, w);
+    const z = dayNumbers(iso).targets;
+    const zeile = (name, art, ist, soll) => `<div class="balken-zeile ep-zeile"><div class="balken-kopf"><span>${name}</span><span><b>${zahl(ist)}</b> von ${zahl(soll)} g</span></div><div class="balken"><i class="${art}" style="width:${Math.min(100, soll > 0 ? (ist / soll) * 100 : 0).toFixed(1)}%"></i></div></div>`;
+    el("epEigen").innerHTML = `
+      <div class="pills ep-tage" role="tablist" aria-label="Tag">${tage.map((t, i) => `<button type="button" class="ep-feld${i === zustand.eigenTag ? " on" : ""}" role="tab" aria-selected="${i === zustand.eigenTag}" data-ep-eigentag="${i}"><small>${i ? WOCHENTAG[t.getDay()] : "Heute"}</small><b>${t.getDate()}</b><i aria-hidden="true"></i></button>`).join("")}</div>
+      <div class="ep-werte">
+        <div class="ep-gross"><b>${zahl(s.kcal)}</b><span>von ${zahl(z.kcal)} kcal</span></div>
+        ${zeile("Protein", "protein", s.proteinG, z.proteinG)}
+        ${zeile("Kohlenhydrate", "kohlenhydrate", s.carbsG, z.carbsG)}
+        ${zeile("Fett", "fett", s.fatG, z.fatG)}
+      </div>
+      <ul class="ep-eigene">${["fruehstueck", "mittagessen", "abendessen", "snack"].map((art) => {
+        const m = mein.mahlzeiten.find((x) => x.art === art && x.tage.includes(w));
+        const q = m && mahlzeitSumme(m);
+        return `<li><div class="ep-ekopf"><b>${escapeHtml(mahlzeitInfo(art).name)}</b><button type="button" class="link-knopf" data-ep-eaendern="${art}">${m ? "Ändern" : "Hinzufügen"}</button></div>
+          ${m ? `<p>${m.posten.map((p) => escapeHtml(planPostenText(p))).join(", ")}</p><small>${zahl(q.kcal)} kcal · ${q.proteinG} g Protein · ${escapeHtml(plantageText(m.tage))}</small>` : "<small>Nichts geplant</small>"}</li>`;
+      }).join("")}</ul>
+      <div class="ep-eaktionen">
+        <button type="button" class="primary breit" data-ep-e="besser">Noch mal verbessern</button>
+        <button type="button" class="ghost breit" data-ep-e="einkauf">Zutaten in die Einkaufsliste</button>
+        <button type="button" class="ghost breit" data-ep-e="neu">Neu erzählen</button>
+        <button type="button" class="ghost breit gefahr" data-ep-e="weg">Plan löschen</button>
+      </div>`;
   }
 
   /**
@@ -448,6 +500,25 @@ export function rezepteAnsicht({ wurzel, toast, beiEintrag, planFrei = () => tru
   wurzel.addEventListener("click", (event) => {
     // Alles im Wochenplan ausser dem Knopf zum Freischalten gehört zu Pro.
     if (!planFrei() && event.target.closest("#rzWoche") && !event.target.closest("[data-ep-pro]")) { event.preventDefault(); return proOeffnen(); }
+    if (event.target.closest("[data-ep-interview]")) return interview.oeffnen();
+    const quelle = event.target.closest("[data-ep-quelle]");
+    if (quelle) { meinPlanAn(store, quelle.dataset.epQuelle === "mein"); zeichnen(); return beiEintrag(); }
+    const eigentag = event.target.closest("[data-ep-eigentag]");
+    if (eigentag) { zustand.eigenTag = Number(eigentag.dataset.epEigentag); return zeichnen(); }
+    const eaendern = event.target.closest("[data-ep-eaendern]");
+    if (eaendern) return interview.aendern(eaendern.dataset.epEaendern, (new Date(`${todayIso()}T12:00:00`).getDay() + zustand.eigenTag) % 7);
+    const eknopf = event.target.closest("[data-ep-e]");
+    if (eknopf) {
+      const was = eknopf.dataset.epE;
+      if (was === "besser") return interview.verbessern();
+      if (was === "neu") return interview.oeffnen();
+      if (was === "einkauf") { const n = meinPlanEinkauf(); beiEintrag(); return toast(`${n} Zutaten für sieben Tage stehen in deiner Einkaufsliste.`); }
+      if (eknopf.textContent !== "Wirklich löschen") { eknopf.textContent = "Wirklich löschen"; return undefined; }
+      meinPlanSetzen(store, []);
+      zeichnen();
+      beiEintrag();
+      return toast("Dein Plan ist gelöscht. Es gelten wieder die Vorschläge von daevo.");
+    }
     const zeit = event.target.closest("[data-ep-zeit]");
     if (zeit) {
       zustand.plan = essensplanRechnen({ monat: zeit.dataset.epZeit === "monat" });

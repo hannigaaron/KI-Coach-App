@@ -290,7 +290,7 @@ function briefingFolien(e: BriefingEingaben, g: { tagWort: string; feierabend: n
 
   const mahlzeiten = (e.essen?.mahlzeiten ?? []).map((m) => ({
     art: m.art, um: uhrzeit(m.um), name: m.name, gericht: m.rezept?.name ?? m.gewaehlt?.name ?? m.name, kcal: m.kcal, proteinG: m.proteinG,
-    rolle: m.gewaehlt ? "deine Wahl" : m.mitnehmen ? "zum Mitnehmen" : m.training === "davor" ? "vor dem Training" : m.training === "danach" ? "nach dem Training" : "",
+    rolle: m.gewaehlt ? (m.gewaehlt.ausPlan ? "dein Wochenplan" : "deine Wahl") : m.mitnehmen ? "zum Mitnehmen" : m.training === "davor" ? "vor dem Training" : m.training === "danach" ? "nach dem Training" : "",
     ...(m.gewaehlt ? { gewaehlt: true } : {}),
     ...(m.rezept ? { rezeptId: m.rezept.id, foto: m.rezept.foto } : {}),
   }));

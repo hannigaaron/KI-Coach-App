@@ -28,7 +28,7 @@ import { INTENSITAETEN, verbrauchSchaetzen,
   bereichVon,
 } from "@daevo/core";
 import { MODELL_JE_MODUS, MODELL_OPTIONEN, MODELLE, PREISE_STAND, aktuellesModell, produktPerBarcode, produkteSuchen } from "@daevo/coach";
-import { Coach, AnthropicProvider, FOODS } from "@daevo/coach";
+import { INTERVIEW_BEREIT, Coach, AnthropicProvider, FOODS } from "@daevo/coach";
 import { KONFIG, istDemo, istNativ } from "./konfig.js";
 import { BUILD_STAND } from "./stand.js";
 import { uebungenStarten } from "./uebungen.js";
@@ -103,6 +103,7 @@ import { antwortAufFrage, antwortSatz, trainingErkannt } from "./training-erkann
 import { uebungenSchonDa } from "./training-stand.js";
 import { alleBoegen, bogenEintrag, bogenNach, faelligerBogen, istEigener } from "./eigene-checkins.js";
 import { checkinEditorStarten } from "./checkin-editor.js";
+import { wochenplanInterviewStarten } from "./wochenplan-interview.js";
 import { abosAbgleichen, kaufenNativ, produktId, startAnlass, TESTTAGE } from "./kauf.js";
 import { anmeldeWege, anmeldenApple, anmeldenGoogleNativ, anmeldungSenden, anmeldungText } from "./anmeldung.js";
 import { aboEntfernen, aboHinzufuegen, APPLE_QUELLE, appleKalenderTrennen, appleKalenderVerbinden, kalenderAbgleichen, kalenderAbos } from "./kalender-sync.js";
@@ -396,7 +397,7 @@ function renderTranscript() {
     .slice(-40)
     .map((m, idx) => {
       // Die Karte sagt schon, dass die Mahlzeit eingetragen ist.
-      const getan = (m.ausgeführt || []).filter((a) => !((m.essen || m.entwuerfe) && a === "Mahlzeit eingetragen") && !(sortierung && idx === letzteSortierung && a === "Tag sortiert"));
+      const getan = (m.ausgeführt || []).filter((a) => a !== INTERVIEW_BEREIT && !((m.essen || m.entwuerfe) && a === "Mahlzeit eingetragen") && !(sortierung && idx === letzteSortierung && a === "Tag sortiert"));
       const done = getan.length ? `<span class="msg-done">${escapeHtml(getan.join(" und "))}</span>` : "";
       const bilder = m.bilder?.length
         ? `<div class="msg-bilder">${m.bilder.map((b) => `<img src="${b}" alt="Mitgeschicktes Bild">`).join("")}</div>`
@@ -419,7 +420,9 @@ function renderTranscript() {
       // Rückblick und Kopf leeren bekommen denselben Weg, nur unter der
       // letzten Antwort dieser Art: eine ältere wäre mit altem Stand gerechnet.
       const story = idx === letzterRueckblick ? "rueckblick" : idx === letzterKopf ? "kopf" : null;
-      const knopf = m.uebungenFrage && idx === Math.min(chat.length, 40) - 1
+      const knopf = idx === Math.min(chat.length, 40) - 1 && m.ausgeführt?.includes(INTERVIEW_BEREIT)
+        ? `<div class="msg-aktionen"><button type="button" class="primary" data-interview-starten>Interview starten</button></div>`
+        : m.uebungenFrage && idx === Math.min(chat.length, 40) - 1
         ? `<div class="msg-aktionen"><button type="button" class="primary" data-uebungen-eintragen>Übungen eintragen</button></div>`
         : startbar
         ? `<div class="msg-aktionen"><button type="button" class="primary" data-heute-starten>Training starten</button>` +
@@ -3658,7 +3661,15 @@ const rezepte = rezepteAnsicht({
   proOeffnen: () => aboOeffnen({ marke: "daevo", titel: "Dein Essensplan für die Woche",
     text: "Sieben Tage aus den Rezepten, gerechnet auf deine Kalorien und Makros, mit Abendessen zum Vorkochen und fertiger Einkaufsliste." }),
   inKalender: (plan) => essensplanInKalender(plan),
+  interview: { oeffnen: () => interviewOeffnen(), verbessern: () => wpInterview.verbessern(), aendern: (art, tag) => wpInterview.aendern(art, tag) },
 });
+
+/** Das Interview gehört zum Wochenplan und damit zum Abo, auch wenn es aus dem Chat kommt. */
+function interviewOeffnen() {
+  if (essensplanFrei(store.getSettings(), KONFIG)) { wpInterview.oeffnen(); return; }
+  aboOeffnen({ marke: "daevo", titel: "Dein Wochenplan aus dem, was du sowieso isst",
+    text: "Erzähl in zwei Minuten, was du normalerweise isst. daevo rechnet es durch, macht es besser und plant deine Woche damit." });
+}
 
 /**
  * Das Familienbuch. Der Stand liegt in `settings.familienbuch` und ist damit
@@ -4374,6 +4385,7 @@ $("transcript").addEventListener("click", (ev) => {
   if (ev.target.closest("[data-heute-neu]")) { send("Neue Übungen für heute"); return; }
   const optionKnopf = ev.target.closest("[data-option]");
   if (optionKnopf) { send(optionKnopf.dataset.option); return; }
+  if (ev.target.closest("[data-interview-starten]")) { interviewOeffnen(); return; }
   if (ev.target.closest("[data-uebungen-eintragen]")) { training.frei({ nachtrag: true }); return; }
   const show = ev.target.closest("[data-briefing-zeigen]");
   if (show) { briefingShowOeffnen(show.dataset.briefingZeigen); return; }
@@ -5036,6 +5048,23 @@ function sprechKnoepfe() {
   $("spSenden").textContent = spSendet ? "Rechne" : "Weiter";
   $("spDiktat").disabled = $("spSenden").disabled = $("spText").disabled = spSendet;
 }
+
+/** Das Interview zum eigenen Wochenplan nutzt dasselbe Diktat mit derselben Welle. */
+const wiBand = wellenBand(40, 56);
+const wiDiktat = diktatInFeld("wiText", {
+  trenner: ", ",
+  onStand: (stand, detail) => {
+    if (stand === "hoert" && detail !== "startet") spueren("leicht");
+    if (stand !== "ruhe") { $("wiStand").textContent = stand === "fehler" ? detail : detail === "startet" ? "Mikrofon startet" : "Ich höre zu. Tipp auf Fertig, wenn du durch bist."; $("wiStand").classList.toggle("fehler", stand === "fehler"); }
+    else if (!$("wiStand").classList.contains("fehler")) $("wiStand").textContent = "";
+    if (stand !== "hoert") wiBand.aus();
+    else if (!$("wiWelle").children.length) wiBand.an($("wiWelle"));
+    wpInterview.knoepfe();
+  },
+  onPegel: (pegel) => { wiBand.pegel = pegel; },
+  nachFertig: () => wpInterview.knoepfe(),
+});
+const wpInterview = wochenplanInterviewStarten({ vorDerKi: () => kiFreigabe(), diktat: wiDiktat, melde: (t) => toast(t, 4000), fertig: () => { rezepte.zeichnen(); refreshAll(); } });
 
 /** Zeigt die Vorschläge im Blatt statt des Textfelds. Ohne offene Vorschläge steht wieder das Feld da. */
 let spIds = [];
