@@ -14,7 +14,9 @@
  * Kein `document`, kein `window`: das Modul läuft auch in den Tests.
  */
 import { katerFrageDran } from "./regeneration-daten.js";
-import { ohneKleineZusaetze, feiertag, letzterAbendtermin, CHECKIN_BOEGEN, abendplan, stundenText, LUECKE_UHRZEIT, nachfrageUhrzeit, erinnerungAmTag, erinnerungUhrzeit, impulseFuerTag, impulsNoetig, erledigteImpulse, waterTargetMl, morgenUhrzeit, rueckblickArt, nachfrageNoetig, schlafenszeitAusKalender, tagesrandFuer, wochentagVon, supplementsNachZeit, supplementsBereinigen, gruppeText, ERFASSEN_UHRZEIT, ZIEL_UHRZEIT, ZIEL_TAGE_OHNE, ZIEL_ABSTAND_TAGE, erfassenAmWochentag, erfassenAnstoss, zielAnstoss, warumAusNotizen } from "@daevo/core";
+import { nochGeplant } from "./training-erkannt.js";
+import { heuteTrainiert, laeuftSeit, trainingStand } from "./training-stand.js";
+import { ohneKleineZusaetze, feiertag, letzterAbendtermin, CHECKIN_BOEGEN, abendplan, stundenText, LUECKE_UHRZEIT, nachfrageUhrzeit, erinnerungAmTag, erinnerungUhrzeit, impulseFuerTag, impulsNoetig, erledigteImpulse, waterTargetMl, macroTargets, morgenUhrzeit, rueckblickArt, nachfrageNoetig, schlafenszeitAusKalender, tagesrandFuer, wochentagVon, supplementsNachZeit, supplementsBereinigen, gruppeText, ERFASSEN_UHRZEIT, ZIEL_UHRZEIT, ZIEL_TAGE_OHNE, ZIEL_ABSTAND_TAGE, erfassenAmWochentag, erfassenAnstoss, zielAnstoss, warumAusNotizen } from "@daevo/core";
 
 /**
  * Aufsteh und Schlafenszeit eines Tages für die Mitteilungen. Was der Nutzer
@@ -213,6 +215,24 @@ export function ausTerminHeraus(m, termine, profil, spaetestens) {
   return t > spaetestens(m.tag) || t >= 1440 ? null : { ...m, uhrzeit: uhrzeitAus(t) };
 }
 
+/**
+ * Das Training, das gerade in daevo läuft, als Block für `ausTerminHeraus`:
+ * zwischen zwei Sätzen fragt niemand nach dem Stresslevel. Gerechnet mit 90
+ * Minuten ab Beginn, mindestens noch 30 ab jetzt. Endet es früher, plant die
+ * App beim Beenden neu.
+ */
+function laufenderBlock(store, jetzt) {
+  const von = laeuftSeit(store, jetzt.tag);
+  if (!von) return [];
+  const nun = new Date(`${jetzt.tag}T${jetzt.uhrzeit || "00:00"}:00`).getTime();
+  return [{ von, bis: Math.min(von + 3 * 3600000, Math.max(von + 90 * 60000, nun + 30 * 60000)), titel: "Training" }];
+}
+
+/** Steht an diesem Tag ab dieser Uhrzeit noch ein Training an, im Kalender oder im Profil? */
+export function trainingKommtNoch(store, tag, uhrzeit) {
+  return nochGeplant({ heute: tag, abMinute: minuten(uhrzeit), profil: store.getProfile() || {}, termine: store.getKalender?.().termine || [] }).length > 0;
+}
+
 export function mitteilungsPlan({ store, jetzt, luecke = null, ziel = null, vorausblicke = [] }) {
   const profil = store.getProfile();
   const aus = store.getSettings().mitteilungenAus || {};
@@ -232,14 +252,16 @@ export function mitteilungsPlan({ store, jetzt, luecke = null, ziel = null, vora
       plan.push({ id: `eigene-${e.id}-${tag}`, tag, uhrzeit, titel: "Erinnerung", text: e.text, art: "eigene" });
     }
     // Supplements: eine Mitteilung je Uhrzeit mit allem, was dann dran ist, nur
-    // für die mit Erinnerung. Die Einnahmen des Tages stehen auf der Seite.
-    for (const g of supplementsNachZeit(supplementsBereinigen(store.getSettings().supplements).filter((x) => x.erinnern))) {
+    // für die mit Erinnerung. Die Einnahmen des Tages stehen auf der Seite. Was
+    // dort schon abgehakt ist, fehlt in der Mitteilung.
+    const genommen = store.getSettings().supplementsGenommen?.[tag] ?? [];
+    for (const g of supplementsNachZeit(supplementsBereinigen(store.getSettings().supplements).filter((x) => x.erinnern && !genommen.includes(x.id)))) {
       plan.push({ id: `supp-${g.zeit.replace(":", "")}-${tag}`, tag, uhrzeit: g.zeit, titel: "Supplements", text: gruppeText(g), art: "supplements" });
     }
     // An drei Abenden der Woche: ist alles eingetragen? Heute entfällt sie,
-    // wenn schon drei Mahlzeiten dastehen. Für spätere Tage kennt niemand den
+    // wenn schon drei Mahlzeiten oder 90 Prozent der Kalorien dastehen. Für spätere Tage kennt niemand den
     // Stand, deshalb behauptet der Text nichts.
-    if (!aus.impulse && erfassenAmWochentag(wochentagVon(tag)) && !(i === 0 && impulsLage(store, tag).mahlzeiten.length >= 3)) {
+    if (!aus.impulse && erfassenAmWochentag(wochentagVon(tag)) && !(i === 0 && tagSchonErfasst(store, tag))) {
       const e = erfassenAnstoss(tag);
       plan.push({ id: `erfassen-${tag}`, tag, uhrzeit: ERFASSEN_UHRZEIT, titel: e.titel, text: e.text, art: "erfassen", kategorie: "essen" });
     }
@@ -247,6 +269,8 @@ export function mitteilungsPlan({ store, jetzt, luecke = null, ziel = null, vora
       const lage = i === 0 ? impulsLage(store, tag) : null;
       for (const impuls of impulseFuerTag(tag)) {
         if (lage && !impulsNoetig(impuls.art, lage)) continue;
+        // Mittwochs um 18 Uhr fragt der Zwischencheck selbst nach dem Stress.
+        if (impuls.art === "stress" && stressFragtDerBogen(store, tag)) continue;
         // Eine Frage bekommt "Antworten": auf der Uhr und am Sperrbildschirm
         // tippt oder diktiert man die Antwort, ohne die App zu öffnen. Ohne
         // das stand auf der Uhr nur "Schließen" unter der Frage.
@@ -277,10 +301,14 @@ export function mitteilungsPlan({ store, jetzt, luecke = null, ziel = null, vora
       const gemacht = i === 0 && (store.getDay(tag).checkins || []).some((c) => c.kind === "morning" && c.morgen);
       // Morgens Fitheit 1 oder 2: mittags fragt daevo nach, ob trainiert wird.
       const heuteMorgen = i === 0 ? (store.getDay(tag).checkins || []).filter((c) => c.kind === "morning" && c.morgen).pop() : null;
-      if (heuteMorgen && !heuteMorgen.nachgefragt && nachfrageNoetig(heuteMorgen.morgen)) {
+      // Wer inzwischen trainiert hat, hat die Frage beantwortet.
+      if (heuteMorgen && !heuteMorgen.nachgefragt && nachfrageNoetig(heuteMorgen.morgen) && !heuteTrainiert(store, tag)) {
+        const um = nachfrageUhrzeit(tagesrandFuer(profil, tag).wakeTime);
         plan.push({
-          id: `nachfrage-${tag}`, tag, uhrzeit: nachfrageUhrzeit(tagesrandFuer(profil, tag).wakeTime),
-          titel: "Wie geht es dir jetzt?", text: "Davon hängt ab, ob heute Training dran ist. Eine Zahl reicht.", art: "nachfrage",
+          id: `nachfrage-${tag}`, tag, uhrzeit: um,
+          titel: "Wie geht es dir jetzt?",
+          text: trainingKommtNoch(store, tag, um) ? "Davon hängt ab, ob heute Training dran ist. Eine Zahl reicht." : "Heute Morgen ging es dir nicht gut. Eine Zahl reicht.",
+          art: "nachfrage",
         });
       }
       const mittag = new Date(`${tag}T12:00:00`).getTime();
@@ -319,7 +347,8 @@ export function mitteilungsPlan({ store, jetzt, luecke = null, ziel = null, vora
         art: "wochencheck", bogen: bogen.id,
       });
     }
-    if (!aus.runterfahren && profil) {
+    // Liegt der Nutzer laut Abendroutine schon im Bett, kommt nichts mehr.
+    if (!aus.runterfahren && profil && !store.getSettings().abend?.[tag]?.zuBett) {
       // Die Abendroutine, 90 Minuten vor der Schlafenszeit dieses Tages, mit
       // Wochentag, Ausnahmen und SLEEP im Kalender. Ein Tipp öffnet das
       // Blatt mit dem Ablauf, siehe abend.js. Vorher kamen 45 Minuten vorher
@@ -437,7 +466,8 @@ export function mitteilungsPlan({ store, jetzt, luecke = null, ziel = null, vora
     if (bis <= von) bis += 1440;
     return bis - 60;
   };
-  const ausgewichen = plan.map((m) => (profil ? ausTerminHeraus(m, termine, profil, spaetestens) : m)).filter(Boolean);
+  const belegteZeit = [...termine, ...laufenderBlock(store, jetzt)];
+  const ausgewichen = plan.map((m) => (profil ? ausTerminHeraus(m, belegteZeit, profil, spaetestens) : m)).filter(Boolean);
   return entzerren(ausgewichen
     .filter((m) => mitteilungErlaubt(einstellungen, m.art))
     .filter(imWachfenster), spaetestens)
@@ -483,12 +513,15 @@ export function lueckeFuerPlan(store, heute, uhrzeit = "00:00") {
       store.setSettings({ ...store.getSettings(), lueckeGeplant: null });
       if (trainiert) return null;
     } else {
-      return geplant;
+      return trainingKommtNoch(store, geplant.tag, LUECKE_UHRZEIT) ? null : geplant;
     }
   }
   const neu = lueckeAusSpeicher(store, heute);
   if (!neu) return null;
   const tag = minuten(uhrzeit) < minuten(LUECKE_UHRZEIT) ? heute : tagPlus(heute, 1);
+  // Um 18 Uhr zu fragen, warum kein Training war, während um 20 Uhr eins im
+  // Kalender steht, ist die falsche Frage zur falschen Zeit.
+  if (trainingKommtNoch(store, tag, LUECKE_UHRZEIT)) return null;
   const einheiten = store.getProfile()?.sessions?.length ?? 0;
   const lueckeTag = lueckeFuerTag(neu, tag === heute ? 0 : 1, einheiten);
   lueckeGefragtMerken(store, tag);
@@ -527,7 +560,7 @@ export function zielFuerPlan(store, heute, uhrzeit = "00:00") {
       store.setSettings({ ...store.getSettings(), zielGeplant: null });
       if (trainiert) return null;
     } else {
-      return geplant;
+      return trainingKommtNoch(store, geplant.tag, ZIEL_UHRZEIT) ? null : geplant;
     }
   }
   const tageZwischen = (a, b) => Math.round((Date.parse(`${b}T12:00:00Z`) - Date.parse(`${a}T12:00:00Z`)) / 86_400_000);
@@ -538,13 +571,13 @@ export function zielFuerPlan(store, heute, uhrzeit = "00:00") {
   for (let i = ZIEL_TAGE_OHNE + 1; i <= 60; i++) if (trainiertAm(tagPlus(heute, -i))) { hatte = true; break; }
   if (!hatte) return null;
   const tag = minuten(uhrzeit) < minuten(ZIEL_UHRZEIT) ? heute : tagPlus(heute, 1);
+  if (trainingKommtNoch(store, tag, ZIEL_UHRZEIT)) return null;
   const { titel, text } = zielAnstoss(warumAusNotizen(store.getMemories?.() || []));
   const gemerkt = { tag, seit: heute, titel, text };
   store.setSettings({ ...store.getSettings(), zielGeplant: gemerkt, zielAm: tag });
   return gemerkt;
 }
 
-/** Was heute schon eingetragen ist, für `impulsNoetig`. */
 /**
  * Knöpfe direkt an der Mitteilung. Wer ans Trinken erinnert wird, tippt
  * 0,5 Liter und ist fertig, wer ans Essen erinnert wird, tippt oder diktiert
@@ -552,13 +585,34 @@ export function zielFuerPlan(store, heute, uhrzeit = "00:00") {
  */
 const KATEGORIE_IMPULS = { trinken: "trinken", protein: "essen", shake: "essen" };
 
+/** Summe eines Nährwerts über alles, was an diesem Tag eingetragen ist. */
+const summe = (d, feld) => (d.meals || []).flatMap((m) => m.entries || []).reduce((s, e) => s + (Number(e[feld]) || 0), 0);
+
+/** "Ist alles eingetragen?" ist beantwortet: drei Mahlzeiten oder 90 Prozent des Kalorienziels. */
+function tagSchonErfasst(store, tag) {
+  if (impulsLage(store, tag).mahlzeiten.length >= 3) return true;
+  const profil = store.getProfile();
+  return Boolean(profil) && summe(store.getDay(tag), "kcal") >= macroTargets(profil).kcal * 0.9;
+}
+
+/** Der Zwischencheck am Mittwoch enthält die Frage nach dem Stress. */
+function stressFragtDerBogen(store, tag) {
+  const s = store.getSettings();
+  return wochentagVon(tag) === CHECKIN_BOEGEN.find((b) => b.id === "mitte").wochentag
+    && !s.mitteilungenAus?.wochencheck && mitteilungErlaubt(s, "wochencheck");
+}
+
+/** Was heute schon eingetragen ist, für `impulsNoetig`. */
 export function impulsLage(store, tag) {
   const d = store.getDay(tag);
+  const profil = store.getProfile();
   const beantwortet = store.getSettings().impulsBeantwortet || {};
   return {
     mahlzeiten: ohneKleineZusaetze(d.meals).filter((m) => (m.entries || []).length).map((m) => String(m.at || "")),
     wasserMl: Number(d.waterMl) || 0,
-    wasserZielMl: store.getProfile() ? waterTargetMl(store.getProfile()) : undefined,
+    wasserZielMl: profil ? waterTargetMl(profil) : undefined,
+    proteinG: summe(d, "proteinG"),
+    proteinZielG: profil ? macroTargets(profil).proteinG : undefined,
     checkins: (d.checkins || []).map((c) => c.kind),
     beantwortet: Object.keys(beantwortet).filter((art) => beantwortet[art] === tag),
   };
@@ -566,7 +620,14 @@ export function impulsLage(store, tag) {
 
 /** Welche Impulse heute schon erledigt sind. Geht an den Push Worker, damit er sie auslässt. */
 export function erledigtHeute(store, tag) {
-  return { tag, arten: erledigteImpulse(impulsLage(store, tag)) };
+  const arten = erledigteImpulse(impulsLage(store, tag));
+  if (stressFragtDerBogen(store, tag) && !arten.includes("stress")) arten.push("stress");
+  return { tag, arten };
+}
+
+/** Gibt dem nativen Teil, was daevo schon weiss. Eine App ohne diesen Aufruf (älterer Build) plant trotzdem. */
+export async function trainingStandSenden({ aufruf, store, tag }) {
+  try { await aufruf("Mitteilungen", "stand", trainingStand(store, tag)); } catch { /* älterer Build der iPhone App */ }
 }
 
 /** Plant alles neu bei iOS. Gibt die Zahl der geplanten Mitteilungen zurück. */
@@ -577,6 +638,7 @@ export async function mitteilungenPlanen({ aufruf, store, jetzt, vorausblicke = 
     store.setSettings({ ...store.getSettings(), mitteilungenGefragt: true, mitteilungenErlaubt: Boolean(erlaubt) });
   }
   const plan = mitteilungsPlan({ store, jetzt, luecke: lueckeFuerPlan(store, jetzt.tag, jetzt.uhrzeit), ziel: zielFuerPlan(store, jetzt.tag, jetzt.uhrzeit), vorausblicke });
+  await trainingStandSenden({ aufruf, store, tag: jetzt.tag });
   await aufruf("Mitteilungen", "planen", { eintraege: plan });
   return plan.length;
 }

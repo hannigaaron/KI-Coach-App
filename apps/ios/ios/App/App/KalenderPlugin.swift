@@ -411,7 +411,8 @@ final class KalenderWache {
         let stunde = Calendar.current.component(.hour, from: jetzt)
         let darfMelden = stunde >= 7 && stunde < 22
         for e in eigene {
-            guard darfMelden, meldungen < 2,
+            // Was schon läuft, verschiebt niemand mehr.
+            guard darfMelden, meldungen < 2, e.startDate > jetzt,
                   let stoerer = andere.first(where: { $0.startDate < e.endDate && $0.endDate > e.startDate }),
                   let eid = e.eventIdentifier else { continue }
             // Je Training, Beginn und Störer genau einmal. Wer "Lassen" sagt,
@@ -435,6 +436,8 @@ final class KalenderWache {
                 // Derselbe Termin in zwei Kalendern (gleicher Titel, gleiche Zeit)
                 // ist ein Duplikat und keine Überschneidung.
                 if a.title == b.title && a.startDate == b.startDate && a.endDate == b.endDate { continue }
+                // Haben beide schon begonnen, kommt die Frage zu spät.
+                if b.startDate <= jetzt { continue }
                 // Bei Serien gilt "Passt so" für die ganze Serie und nicht nur
                 // für dieses eine Vorkommen, sonst fragt daevo jede Woche neu.
                 var serie = ""

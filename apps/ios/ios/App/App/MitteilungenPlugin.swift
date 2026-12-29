@@ -194,6 +194,50 @@ final class MitteilungenZentrale: NSObject, UNUserNotificationCenterDelegate {
     }
 }
 
+/// Der Stand aus der Web Ansicht, abgelegt von `MitteilungenPlugin.stand`.
+struct AppStand {
+    static let schluessel = "daevo.app.stand"
+    private let roh = UserDefaults.standard.dictionary(forKey: AppStand.schluessel) ?? [:]
+
+    private func vonHeute(_ jetzt: Date) -> Bool {
+        let f = DateFormatter()
+        f.calendar = Calendar(identifier: .gregorian)
+        f.locale = Locale(identifier: "en_US_POSIX")
+        f.dateFormat = "yyyy-MM-dd"
+        return roh["tag"] as? String == f.string(from: jetzt)
+    }
+
+    /// Beginn des Trainings, das gerade in daevo läuft. Nach sechs Stunden ist
+    /// es vergessen worden und läuft nicht mehr.
+    private func laeuftSeit(_ jetzt: Date) -> Date? {
+        let ms = roh["laeuftSeit"] as? Double ?? 0
+        let seit = Date(timeIntervalSince1970: ms / 1000)
+        return ms > 0 && seit <= jetzt && jetzt.timeIntervalSince(seit) < 6 * 3600 ? seit : nil
+    }
+
+    /// Ist das dasselbe Training wie eines in daevo? Dann deckt sich
+    /// mindestens die Hälfte des kürzeren. Zwei Einheiten direkt nacheinander,
+    /// Kraft und dann Volleyball, sind damit weiter zwei.
+    func kennt(_ von: Date, _ bis: Date, jetzt: Date) -> Bool {
+        var fenster = (roh["fenster"] as? [[Double]] ?? []).filter { $0.count == 2 }
+            .map { (Date(timeIntervalSince1970: $0[0] / 1000), Date(timeIntervalSince1970: $0[1] / 1000)) }
+        if let seit = laeuftSeit(jetzt) { fenster.append((seit, jetzt)) }
+        return fenster.contains { f in
+            let gemeinsam = min(f.1, bis).timeIntervalSince(max(f.0, von))
+            let kuerzer = min(f.1.timeIntervalSince(f.0), bis.timeIntervalSince(von))
+            return gemeinsam > 0 && gemeinsam >= kuerzer * 0.5
+        }
+    }
+
+    /// Stehen die Sätze von heute schon da, oder werden sie gerade eingetragen?
+    func saetzeDa(_ jetzt: Date) -> Bool {
+        laeuftSeit(jetzt) != nil || (vonHeute(jetzt) && roh["saetze"] as? Bool == true)
+    }
+
+    /// Hat daevo die Nacht von heute schon gelesen?
+    func nachtDa(_ jetzt: Date) -> Bool { vonHeute(jetzt) && roh["nacht"] as? Bool == true }
+}
+
 /// Plant Mitteilungen bei iOS ein. Was geplant wird, entscheidet die App,
 /// `apps/pwa/js/mitteilungen.js`. Hier steht nur die Zustellung.
 @objc(MitteilungenPlugin)
@@ -203,6 +247,7 @@ public class MitteilungenPlugin: CAPPlugin, CAPBridgedPlugin {
     public let pluginMethods: [CAPPluginMethod] = [
         CAPPluginMethod(name: "berechtigen", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "planen", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "stand", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "abholen", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "pauseStellen", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "pauseAbbrechen", returnType: CAPPluginReturnPromise),
@@ -292,6 +337,23 @@ public class MitteilungenPlugin: CAPPlugin, CAPBridgedPlugin {
         UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound, .badge]) { erlaubt, _ in
             call.resolve(["erlaubt": erlaubt])
         }
+    }
+
+    /// Was daevo über Training und Nacht schon weiss, für die Wachen, die ohne
+    /// Web Ansicht laufen. Gerechnet wird in `training-stand.js`.
+    @objc func stand(_ call: CAPPluginCall) {
+        let fenster = (call.getArray("fenster", JSObject.self) ?? []).compactMap { e -> [Double]? in
+            guard let von = e["von"] as? Double, let bis = e["bis"] as? Double else { return nil }
+            return [von, bis]
+        }
+        UserDefaults.standard.set([
+            "tag": call.getString("tag") ?? "",
+            "laeuftSeit": call.getDouble("laeuftSeit") ?? 0,
+            "fenster": fenster,
+            "saetze": call.getBool("saetze") ?? false,
+            "nacht": call.getBool("nacht") ?? false,
+        ] as [String: Any], forKey: AppStand.schluessel)
+        call.resolve()
     }
 
     /// Ersetzt alle eigenen ausstehenden Mitteilungen durch die neue Liste.

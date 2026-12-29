@@ -246,6 +246,7 @@ export function uhrEreignisseAnwenden(ereignisse, { store, heute, neueId, jetzt 
         datum,
         start,
         uebungen: uhrUebungen(e.uebungen),
+        ...(settings.anderesGym === datum ? { anderesGym: true } : {}),
       };
       const fertig = entwurfAbschliessen(entwurf, log, ende);
       if (!fertig.saetze) continue;

@@ -19,7 +19,7 @@
  */
 import { FOODS } from "@daevo/coach";
 import { UEBUNGEN } from "./uebungen-daten.js";
-import { ALLTAG, BEIWERK, MARKEN, TRAINING } from "./autokorrektur-woerter.js";
+import { ALLTAG, BEIWERK, MARKEN, MUSKELN, TRAINING } from "./autokorrektur-woerter.js";
 import { NACHBARN } from "./autokorrektur-nachbarn.js";
 
 /**
@@ -72,7 +72,7 @@ function wortschatz() {
   const ausText = (m, t) => { for (const w of String(t).match(/[\p{L}’]+/gu) ?? []) dazu(m, w); };
   for (const w of [...BEIWERK, ...MARKEN]) dazu(schatz.essen, w);
   for (const f of FOODS) for (const t of [f.label, ...f.aliases]) ausText(schatz.essen, t);
-  for (const w of TRAINING) dazu(schatz.training, w);
+  for (const w of [...TRAINING, ...MUSKELN]) dazu(schatz.training, w);
   for (const u of UEBUNGEN) for (const t of [u.name, ...(u.alias ?? [])]) ausText(schatz.training, t);
   for (const w of ALLTAG) dazu(schatz.alltag, w);
   return schatz;
@@ -151,9 +151,22 @@ function getrennt(wort) {
   return null;
 }
 
+/** "Fokusrust": Fokus und ein Muskel, zusammengerutscht. Der Anfang des Muskels fehlt dabei oft. */
+function fokusGetrennt(wort) {
+  const rest = /^fokus(?:auf)?(\p{L}{3,})$/iu.exec(wort)?.[1]?.toLowerCase();
+  if (!rest || kennt(klein(wort))) return null;
+  const nahe = MUSKELN.map((m) => [m, Math.min(klangAbstand(rest, klein(m)), klein(m).slice(1) === rest ? 0.1 : Infinity)]).sort((a, b) => a[1] - b[1]);
+  return nahe[0][1] <= 1 ? `Fokus ${nahe[0][0]}` : null;
+}
+
+/** Wie viele Wörter daevo nicht kennt. Zum Vergleich zweier Fassungen derselben Aufnahme. */
+export function unbekannteWoerter(text) {
+  return (String(text).match(/\p{L}{4,}/gu) ?? []).filter((w) => !kennt(klein(w)));
+}
+
 const MENGE = /\d\s*(?:g|gramm|kg|ml|l|liter|%)(?!\p{L})|(?<!\p{L})(?:esslöffel|teelöffel|el|tl|scheiben?|stücke?|portion(?:en)?|becher|handvoll|riegel|rippchen|tasse|glas|dose|packung)(?!\p{L})/iu;
 const ESSEN = /(?<!\p{L})(?:gegessen|getrunken|gefrühstückt|genascht|frühstück|mittagessen|abendessen|snack)(?!\p{L})/iu;
-const UEBEN = /\d\s*(?:x|mal|×)\s*\d|(?<!\p{L})(?:\d+|zwei|drei|vier|fünf)\s+(?:sätze|satz|sets?|wdh|wiederholungen|reps?|runden)(?!\p{L})|(?<!\p{L})(?:training|trainiert|trainieren|workout|übung(?:en)?|krafttraining|gym|rir|hanteln?|wiederholungen|muskelkater|aufwärmen)(?!\p{L})/iu;
+const UEBEN = /\d\s*(?:x|mal|×)\s*\d|(?<!\p{L})(?:\d+|zwei|drei|vier|fünf)\s+(?:sätze|satz|sets?|wdh|wiederholungen|reps?|runden)(?!\p{L})|(?<!\p{L})(?:trainings?\p{L}*|trainiert|trainieren|workout|übung(?:en)?|krafttraining|gym|rir|hanteln?|wiederholungen|muskelkater|aufwärmen)(?!\p{L})/iu;
 /** "Ich treffe Lind um 8" ist weder Essen noch Training. */
 export function redetVomEssen(text) { return MENGE.test(text) || ESSEN.test(text); }
 export function redetVomTraining(text) { return UEBEN.test(text); }
@@ -181,7 +194,7 @@ export function autokorrektur(text, { alle = false } = {}) {
     if (NAME_DAVOR.test(t.slice(Math.max(0, stelle - 14), stelle))) return wort;
     if (essen && FEST.has(w)) return FEST.get(w);
     if (kennt(w)) return wort;
-    const zwei = essen ? getrennt(wort) : null;
+    const zwei = (essen ? getrennt(wort) : null) ?? (training ? fokusGetrennt(wort) : null);
     if (zwei) return zwei;
     // Beim Diktieren kommt derselbe Satz alle 200 Millisekunden noch einmal.
     const merk = `${bereiche.join()}|${w}`;

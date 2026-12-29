@@ -6381,3 +6381,30 @@ button.tg-tag[aria-pressed="true"] { border-color: var(--accent-text); color: va
 .su-alle li.tg-aus > div { opacity: .55; }
 .me-aktionen button { padding-inline: 8px; white-space: nowrap; }
 #meTaeglich { flex-basis: 100%; }
+
+/* ---------- Trend als Färbung der ganzen Zeile, anderes Gym ---------- */
+
+/* Wunsch des Nutzers: statt nur eines Pfeils trägt die ganze Übung den
+   Verlauf, grün beim Steigern, rot und leiser beim Nachlassen. Er beginnt
+   rechts und läuft nach links aus, so bleiben Foto und Name ruhig. */
+.pl-steigt, .pl-faellt { --ton: var(--good); border-radius: var(--r-md, 16px); }
+.pl-liste > li.pl-steigt, .pl-liste > li.pl-faellt {
+  margin-inline: -10px; padding-inline: 10px;
+  background: linear-gradient(260deg, color-mix(in srgb, var(--ton) 26%, transparent), color-mix(in srgb, var(--ton) 9%, transparent) 55%, transparent 96%);
+}
+.pl-faellt { --ton: var(--bad); }
+.pl-liste > li.pl-faellt { background: linear-gradient(260deg, color-mix(in srgb, var(--ton) 17%, transparent), color-mix(in srgb, var(--ton) 6%, transparent) 55%, transparent 96%); }
+/* Eine Linie mitten durch zwei runde Flächen sah aus wie ein Fehler. */
+.pl-liste > li:is(.pl-steigt, .pl-faellt) :is(.pl-zeile-rahmen, .pl-tausch) { border-bottom-color: transparent; }
+.pl-liste > li:has(+ :is(.pl-steigt, .pl-faellt)) .pl-zeile-rahmen { border-bottom-color: transparent; }
+.pl-liste > li:is(.pl-steigt, .pl-faellt) + li:is(.pl-steigt, .pl-faellt) { margin-top: 6px; }
+
+.pl-gym { display: flex; align-items: center; gap: var(--s-4); margin: var(--s-4) 0; }
+.pl-gym > div { flex: 1; min-width: 0; }
+.pl-gym b { display: block; font-size: 15.5px; font-weight: 600; line-height: 1.3; }
+.pl-gym p { margin: 2px 0 0; font-size: 13px; line-height: 1.4; color: var(--muted); }
+button.schalter { border: 0; padding: 0; margin: 0; min-height: 0; box-shadow: none; cursor: pointer; }
+/* Der Knopf bleibt klein, die Fläche zum Treffen ist 44 Pixel hoch. */
+button.schalter::before { content: ""; position: absolute; inset: -10px -8px; }
+button.schalter[aria-checked="true"] { background: var(--accent); }
+button.schalter[aria-checked="true"]::after { transform: translateX(16px); }

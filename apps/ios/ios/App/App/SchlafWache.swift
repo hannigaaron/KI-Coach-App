@@ -19,6 +19,7 @@ final class SchlafWache {
     static let shared = SchlafWache()
     private let store = HKHealthStore()
     private let schluessel = "daevo.schlaf.gemeldet"
+    private let analyseSchluessel = "daevo.schlaf.analyse"
     private var laeuft = false
 
     func starten() {
@@ -54,6 +55,8 @@ final class SchlafWache {
         let heute = tagText(jetzt)
         let defaults = UserDefaults.standard
         guard (4..<13).contains(stunde), defaults.string(forKey: schluessel) != heute else { fertig(); return }
+        // Wer daevo heute schon offen hatte, hat die Nacht gesehen.
+        if AppStand().nachtDa(jetzt) { fertig(); return }
         // Nur Schlaf, der heute zu Ende ging. Ein Eintrag von gestern, der
         // nachträglich auftaucht, ist keine Nachricht wert.
         let heuteBeginn = Calendar.current.startOfDay(for: jetzt)
@@ -69,7 +72,15 @@ final class SchlafWache {
                 // Zwei schlechte Nächte in Folge: statt "Deine Nacht ist da" die Mitteilung,
                 // dass daevo den Schlaf angesehen hat. Eine Mitteilung am Morgen, nie zwei.
                 self.zweiSchlechte(typ) { schlecht in
-                    if schlecht { self.analyseMelden(heute) } else { self.melden(heute) }
+                    // Höchstens einmal in sieben Tagen. In einer schlechten Woche
+                    // kam sonst jeden Morgen derselbe Satz.
+                    let zuletzt = defaults.object(forKey: self.analyseSchluessel) as? Date ?? .distantPast
+                    if schlecht && jetzt.timeIntervalSince(zuletzt) > 6.5 * 86_400 {
+                        defaults.set(jetzt, forKey: self.analyseSchluessel)
+                        self.analyseMelden(heute)
+                    } else {
+                        self.melden(heute)
+                    }
                     fertig()
                 }
             }

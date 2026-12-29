@@ -274,6 +274,9 @@ export interface ImpulsLage {
   wasserMl: number;
   /** Tagesziel Wasser. Mit Ziel zählt "getrunken" erst ab einem Viertel davon. */
   wasserZielMl?: number;
+  /** Protein bis jetzt und Tagesziel, beide in g. Ohne sie zählt nur die Mahlzeit. */
+  proteinG?: number;
+  proteinZielG?: number;
   /** Arten der Check-ins des Tages, etwa "midday". */
   checkins: string[];
   /** Impulse, die heute schon beantwortet sind. */
@@ -299,7 +302,11 @@ export function impulsNoetig(art: ImpulsArt, lage: ImpulsLage): boolean {
     case "trinken": return lage.wasserZielMl ? lage.wasserMl < lage.wasserZielMl * 0.25 : !(lage.wasserMl > 0);
     case "energie": return !lage.checkins.includes("midday") && !lage.beantwortet.includes("energie");
     // "Mittagessen ausgefallen?" nur, wenn ab 11 Uhr nichts eingetragen ist.
-    case "shake": return !lage.mahlzeiten.some((at) => stunde(at) >= 11);
+    // "Fehlt dir Protein?" nicht, wenn um 16 Uhr schon 60 Prozent des Ziels
+    // stehen. Eine Regel der App.
+    case "shake":
+      if (lage.proteinZielG && (lage.proteinG ?? 0) >= lage.proteinZielG * 0.6) return false;
+      return !lage.mahlzeiten.some((at) => stunde(at) >= 11);
     case "stress": return !lage.beantwortet.includes("stress");
     case "pause": return !lage.beantwortet.includes("pause");
   }

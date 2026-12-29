@@ -10,9 +10,12 @@ import Speech
 /// breite Klimmzüge" ein "zwei Sitze breite Umzüge". Dieses Plugin nimmt zwei
 /// Wege, den besseren zuerst:
 ///
-/// - Ab iOS 26 `SpeechAnalyzer` mit `SpeechTranscriber`. Das ist Apples neue
-///   Erkennung auf dem Gerät, für lange Aufnahmen gebaut und ohne Zeitlimit.
-///   Auf ihr baut auch Yap auf. Ob Deutsch dabei ist, fragt das Plugin bei
+/// - Ab iOS 26 `SpeechAnalyzer`, auf dem Gerät und ohne Zeitlimit, mit
+///   `DictationTranscriber`. Nur dieses Modul nimmt laut Apple Fachwörter an
+///   (`AnalysisContext.contextualStrings`). Bis Dezember 2026 lief hier
+///   `SpeechTranscriber`, die Wortliste kam nie an, und aus "Fokus Brust,
+///   Schulter, Bizeps" wurde "Fokusrust, Schulter, Beatarch". Er bleibt der
+///   Ersatz, wenn es Deutsch nur dort gibt. Ob Deutsch dabei ist, fragt das Plugin bei
 ///   iOS selbst ab, und das Sprachpaket wird beim ersten Mal geladen.
 /// - Davor oder ohne Deutsch `SFSpeechRecognizer`, mit Fachwörtern über
 ///   `contextualStrings`. Ein Abschnitt endet dort nach Stille oder rund einer
@@ -120,7 +123,7 @@ enum DiktatFehler: LocalizedError {
 
 /// Was bisher verstanden wurde. Fest ist, was die Erkennung abgeschlossen hat,
 /// laufend das Stück, das sich noch ändern kann.
-final class DiktatZustand {
+final class DiktatZustand: @unchecked Sendable {
     private let sperre = NSLock()
     private var fest = ""
     private var laufend = ""
@@ -172,6 +175,20 @@ final class DiktatZustand {
         let text = [fest, laufend].filter { !$0.isEmpty }.joined(separator: " ")
         return ["text": text, "fehler": fehler, "pegel": pegel]
     }
+}
+
+/// Von mehreren Fassungen die mit den meisten Fachwörtern, bei Gleichstand die
+/// erste: Apple sortiert nach Wahrscheinlichkeit.
+func besteFassung(_ fassungen: [String], woerter: [String]) -> String {
+    guard fassungen.count > 1 else { return fassungen.first ?? "" }
+    let gesucht = Set(woerter.flatMap { $0.lowercased().split(separator: " ").map(String.init) }.filter { $0.count >= 4 })
+    var beste = fassungen[0]
+    var wert = -1
+    for f in fassungen {
+        let n = f.lowercased().components(separatedBy: CharacterSet.letters.inverted).filter { gesucht.contains($0) }.count
+        if n > wert { beste = f; wert = n }
+    }
+    return beste
 }
 
 protocol DiktatMotor: AnyObject {
@@ -239,7 +256,7 @@ final class AltMotor: DiktatMotor {
             guard let self = self else { return }
             if let e = ergebnis {
                 etwas = true
-                let text = e.bestTranscription.formattedString
+                let text = besteFassung(e.isFinal ? e.transcriptions.map { $0.formattedString } : [e.bestTranscription.formattedString], woerter: self.woerter)
                 if e.isFinal { self.zustand.festhalten(text) } else { self.zustand.laufendSetzen(text) }
             }
             if (ergebnis?.isFinal ?? false) || fehler != nil {
@@ -286,29 +303,56 @@ final class NeuMotor: DiktatMotor {
 
     /// Die deutsche Sprache, die iOS für die Erkennung anbietet, oder nil.
     static func deutsch() async -> Locale? {
-        await SpeechTranscriber.supportedLocale(equivalentTo: Locale(identifier: "de-DE"))
+        if let d = await DictationTranscriber.supportedLocale(equivalentTo: Locale(identifier: "de-DE")) { return d }
+        return await SpeechTranscriber.supportedLocale(equivalentTo: Locale(identifier: "de-DE"))
     }
 
     func starten(woerter: [String]) async throws {
-        guard let sprache = await Self.deutsch() else { throw DiktatFehler.keinDeutsch }
-        let transcriber = SpeechTranscriber(locale: sprache, transcriptionOptions: [], reportingOptions: [.volatileResults, .fastResults], attributeOptions: [])
+        let de = Locale(identifier: "de-DE")
+        let zustand = self.zustand
+        let modul: any SpeechModule
+        let lesen: @Sendable () async throws -> Void
+        if let sprache = await DictationTranscriber.supportedLocale(equivalentTo: de) {
+            // Ohne Zeichensetzung, sonst steht bei jeder Denkpause ein Punkt.
+            let d = DictationTranscriber(locale: sprache, contentHints: [], transcriptionOptions: [],
+                                         reportingOptions: [.volatileResults, .alternativeTranscriptions], attributeOptions: [])
+            modul = d
+            lesen = {
+                for try await e in d.results {
+                    let fassungen = e.alternatives.map { String($0.characters) }
+                    let text = besteFassung(fassungen.isEmpty ? [String(e.text.characters)] : fassungen, woerter: woerter)
+                    if e.isFinal { zustand.festhalten(text) } else { zustand.laufendSetzen(text) }
+                }
+            }
+        } else if let sprache = await SpeechTranscriber.supportedLocale(equivalentTo: de) {
+            let s = SpeechTranscriber(locale: sprache, transcriptionOptions: [], reportingOptions: [.volatileResults], attributeOptions: [])
+            modul = s
+            lesen = {
+                for try await e in s.results {
+                    let text = String(e.text.characters)
+                    if e.isFinal { zustand.festhalten(text) } else { zustand.laufendSetzen(text) }
+                }
+            }
+        } else {
+            throw DiktatFehler.keinDeutsch
+        }
         // Beim ersten Mal lädt iOS das Sprachpaket. Danach liegt es auf dem Gerät.
-        if let laden = try await AssetInventory.assetInstallationRequest(supporting: [transcriber]) {
+        if let laden = try await AssetInventory.assetInstallationRequest(supporting: [modul]) {
             try await laden.downloadAndInstall()
         }
-        let analyzer = SpeechAnalyzer(modules: [transcriber])
+        let analyzer = SpeechAnalyzer(modules: [modul])
         self.analyzer = analyzer
-        zielFormat = await SpeechAnalyzer.bestAvailableAudioFormat(compatibleWith: [transcriber])
+        let kontext = AnalysisContext()
+        kontext.contextualStrings[.general] = woerter
+        // Ohne Fachwörter weiter statt gar nicht.
+        try? await analyzer.setContext(kontext)
+        zielFormat = await SpeechAnalyzer.bestAvailableAudioFormat(compatibleWith: [modul])
 
         let (strom, fortsetzung) = AsyncStream<AnalyzerInput>.makeStream()
         eingabe = fortsetzung
-        let zustand = self.zustand
         ergebnisse = Task {
             do {
-                for try await ergebnis in transcriber.results {
-                    let text = String(ergebnis.text.characters)
-                    if ergebnis.isFinal { zustand.festhalten(text) } else { zustand.laufendSetzen(text) }
-                }
+                try await lesen()
             } catch {
                 zustand.fehlerSetzen(error.localizedDescription)
             }

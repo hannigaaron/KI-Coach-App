@@ -2,10 +2,10 @@ import { austauschAus, zutatTauschen } from "./essen-tausch.js";
 import {
   Agent, AnthropicProvider, Coach, checkinKarte, karteText, addiere, buildShoppingList, cacheQuote, denktiefe, dollarText,
   einstufeAufgabe, einstufungText, ersparnis, extractGrams, parseMealOffline, HAIKU, NICHT_GESPEICHERT, fehlerErklaerung, hochrechnung, kopfLeeren, kopfText, leereSumme,
-  mahlzeitAusFoto, modellFuerBilder, naehrwerteImNetz, produktPerBarcode, produkteSuchen, summiere, vorratAusFoto,
+  hoerfehlerBeheben, mahlzeitAusFoto, modellFuerBilder, naehrwerteImNetz, produktPerBarcode, produkteSuchen, summiere, vorratAusFoto,
   todoistAbhaken, todoistAnlegen, todoistAufgaben, todoistIdVon, todoistWiederOeffnen, PERSONA_TEILE, IDEEN_FRAGE, vorratsplanBauen, vorratsplanText,
 } from "@daevo/coach";
-import { aktivitaetFinden, verbrauchSchaetzen, artAusSatz, artVon, mahlzeitenTeilen, ZUTATEN, vorratTrifft, zyklusStand, essenszeitAus, foldUmlauts, schlafZiel, wochenrueckblick, wochenbeginn, wochenschnitt, wochenschnittText, tagKurz, tagStand, rueckblickArt, periodeBeenden, periodeBeginnen, suchWoerter, symptomUmschalten, trefferWerten, zyklusText, SYMPTOME, uebungErlaubt, vorausblick, vorausblickText, vorausblickUhrzeit, tagesessen, tagesessenText, trainingAusProfil, tagesbriefing, freienPlatzFinden, platzText, tagLang, tagWort, tagAufloesen, istNacht, tagVerschieben, tagAusText, aufgabeStufe, vernachlaessigteBereiche, bereichDerAufgabe, familienNamenAus, anheben, einzeltrainingBauen, abdeckungsLuecken, FOKUS_NAME, alternativen, planNachrechnen, positionFuer, regeneration, regenText, koerperlage, koerperlageText,
+import { aktivitaetFinden, verbrauchSchaetzen, artAusSatz, artVon, mahlzeitenTeilen, ZUTATEN, vorratTrifft, zyklusStand, essenszeitAus, foldUmlauts, schlafZiel, wochenrueckblick, wochenbeginn, wochenschnitt, wochenschnittText, tagKurz, tagStand, rueckblickArt, periodeBeenden, periodeBeginnen, suchWoerter, symptomUmschalten, trefferWerten, zyklusText, SYMPTOME, uebungErlaubt, vorausblick, vorausblickText, vorausblickUhrzeit, tagesessen, tagesessenText, trainingAusProfil, tagesbriefing, freienPlatzFinden, platzText, tagLang, tagWort, tagAufloesen, istNacht, tagVerschieben, tagAusText, aufgabeStufe, vernachlaessigteBereiche, bereichDerAufgabe, familienNamenAus, anheben, bekannteUebungen, einzeltrainingBauen, abdeckungsLuecken, FOKUS_NAME, alternativen, planNachrechnen, positionFuer, regeneration, regenText, koerperlage, koerperlageText,
 } from "@daevo/core";
 import { REGIONEN } from "./muskelkarte.js";
 import { katerAusSatz, katerTage, katerUmschalten, regenTrainings, regenAngaben } from "./regeneration-daten.js";
@@ -244,6 +244,103 @@ export function eigeneUebungQuelle(id) {
   suchen([s.plan, s.heuteTraining, s.trainingEntwurf, s.heuteVerlauf, s.planKurz, s.trainingslog]);
   if (!name) name = id.slice(6).replace(/-/g, " ").replace(/^./, (c) => c.toUpperCase());
   return { name, info: (s.uebungInfos || {})[id] ?? null };
+}
+
+/** Was bei einer Übung heute dran ist. Im anderen Gym nichts: dort gelten die Gewichte von zu Hause nicht. */
+function heuteDran(log, p, tag) {
+  return store.getSettings().anderesGym === tag ? null : steigerung(letzteEinheit(log, p.id, tag), p.wdh, p.reserve);
+}
+
+/** Ob heute, oder an einem früheren Tag, in einem anderen Gym trainiert wird. */
+export function anderesGymAn(tag = todayIso()) {
+  const s = store.getSettings();
+  return s.anderesGym === tag || (s.trainingslog || []).some?.((e) => e.datum === tag && e.anderesGym) || false;
+}
+
+/**
+ * Schaltet das andere Gym für einen Tag. Heute gilt es für alles, was noch
+ * kommt, und nur heute: ein vergessener Schalter würde sonst wochenlang jeden
+ * Fortschritt verschlucken. Was an dem Tag schon im Protokoll steht, geht mit.
+ */
+export function anderesGymSetzen(an, tag = todayIso()) {
+  const s = store.getSettings();
+  let saetze = 0;
+  const trainingslog = (Array.isArray(s.trainingslog) ? s.trainingslog : []).map((e) => {
+    if (e.datum !== tag) return e;
+    saetze += e.saetze?.length ?? 0;
+    const { anderesGym: _alt, ...rest } = e;
+    return an ? { ...rest, anderesGym: true } : rest;
+  });
+  store.setSettings({ ...s, trainingslog, ...(tag === todayIso() ? { anderesGym: an ? tag : null } : {}) });
+  return saetze;
+}
+
+/** Ob eine vorgeschlagene Einheit auch trainiert wurde: vier von fünf Übungen stehen an dem Tag oder am Tag danach im Protokoll. */
+function einheitGemacht(v, log) {
+  const ids = (v.einheit?.positionen ?? []).map((p) => p.id);
+  if (!ids.length) return false;
+  const danach = tagPlusIso(v.tag, 1);
+  const da = new Set(log.filter((e) => e.datum === v.tag || e.datum === danach).map((e) => e.uebung));
+  return ids.filter((id) => da.has(id)).length >= ids.length * 0.8;
+}
+
+/** Eigene Übungen haben kein Bewegungsmuster in der Datenbank. Der Name verrät es meist. */
+const MUSTER_AUS_NAME = [
+  [/beinbeug|leg ?curl/, "knee_flexion", "beine", "isolation"], [/beinstreck|leg ?ext/, "knee_dominant", "beine", "isolation"],
+  [/wade/, "calves", "beine", "isolation"], [/kreuzheb|hip ?thrust|hüftheb|glute/, "hip_dominant", "beine", "compound"],
+  [/ausfallschritt|split ?squat|lunge/, "unilateral_legs", "beine", "compound"], [/beinpress|kniebeug|squat/, "knee_dominant", "beine", "compound"],
+  [/trizeps|pushdown|french|skull/, "elbow_extension", "arme", "isolation"], [/curl|bizeps/, "elbow_flexion", "arme", "isolation"],
+  [/seitheb|lateral/, "shoulder_isolation", "schultern", "isolation", "seitliche Schulter"], [/reverse ?(fly|butterfly)|hintere schulter|face ?pull/, "shoulder_isolation", "schultern", "isolation", "hintere Schulter"],
+  [/butterfly|fly|fliegende|crossover/, "chest_isolation", "brust", "isolation"], [/schulterdr|shoulder ?press|military/, "vertical_push", "schultern", "compound"],
+  [/schrägbank|incline/, "incline_push", "brust", "compound"], [/bankdr|brustpress|chest ?press/, "horizontal_push", "brust", "compound"],
+  [/latzug|klimmz|pull ?down|pull ?up/, "vertical_pull", "rücken", "compound"], [/ruder|row/, "horizontal_pull", "rücken", "compound"],
+];
+/** Eigene Übungen aus dem Protokoll in der Form, die der Planer versteht. Was der Name nicht verrät, bleibt draussen. */
+function eigeneFuerPlan(bekannt) {
+  return Object.keys(bekannt).filter((id) => id.startsWith("eigen-")).flatMap((id) => {
+    const { name } = eigeneUebungQuelle(id);
+    const m = MUSTER_AUS_NAME.find(([re]) => re.test(name.toLowerCase()));
+    return m ? [{ id, name, pattern: m[1], gruppe: m[2], primaryMuscles: m[4] ? [m[4]] : [], secondaryMuscles: [], equipment: "machine", level: "beginner", mechanics: m[3], repRange: "" }] : [];
+  });
+}
+
+const diktatGeprueft = new Map();
+/**
+ * Ein diktierter Satz ohne Hörfehler, siehe `hoerfehler.ts`. Zählt nicht als
+ * Nachricht. Ohne KI, ohne Netz oder nach `maxMs` kommt der Satz zurück, wie
+ * er war: niemand wartet auf eine Rechtschreibprüfung.
+ */
+export async function diktatVerbessern(text, { maxMs = 4000 } = {}) {
+  const t = String(text ?? "").trim();
+  const p = provider({ ohneZaehlung: true });
+  if (!t || !p.available || globalThis.navigator?.onLine === false) return t;
+  // Beim Sprechen wird in jeder Pause schon geprüft. Das Senden wartet dann
+  // auf dieselbe Anfrage, statt eine zweite zu stellen.
+  if (!diktatGeprueft.has(t)) {
+    if (diktatGeprueft.size > 40) diktatGeprueft.clear();
+    diktatGeprueft.set(t, hoerfehlerBeheben(p, t, { woerter: diktatEigene() }));
+  }
+  return Promise.race([diktatGeprueft.get(t), new Promise((ok) => setTimeout(() => ok(t), maxMs))]);
+}
+
+/** Wörter, die dieser Nutzer oft sagt: was er verbessert hat, seine Übungen der letzten Wochen, eigene Lebensmittel. */
+export function diktatEigene() {
+  const s = store.getSettings();
+  const log = Array.isArray(s.trainingslog) ? s.trainingslog : [];
+  const uebungen = [...new Set(log.slice(-60).reverse().map((e) => e.uebung))]
+    .map((id) => UEBUNGEN.find((u) => u.id === id)?.name).filter(Boolean);
+  return [...new Set([...Object.values(s.hoerfehler || {}).reverse().slice(0, 12), ...uebungen.slice(0, 20), ...eigeneLebensmittel(s).map((l) => l.name).slice(0, 12)])];
+}
+
+/** Merkt sich, was der Nutzer nach dem Diktat verbessert hat. Höchstens 200 Paare, die ältesten fallen weg. */
+export function hoerfehlerMerken(paare) {
+  const neu = Object.entries(paare ?? {});
+  if (!neu.length) return false;
+  const s = store.getSettings();
+  const alle = { ...(s.hoerfehler || {}) };
+  for (const [falsch, richtig] of neu) { delete alle[falsch]; alle[falsch] = richtig; }
+  store.setSettings({ ...s, hoerfehler: Object.fromEntries(Object.entries(alle).slice(-200)) });
+  return true;
 }
 
 const ANLEITUNG_SCHEMA = {
@@ -5246,6 +5343,12 @@ export function buildActions({ onChange, anhaenge = [], anbieter = provider(), e
       // Plan. Ohne Plan gelten dieselben Vorgaben wie in der Planansicht.
       const w = s.plan?.wunsch || {};
       const NIVEAUS = ["beginner", "intermediate", "advanced"];
+      // Was er in den letzten sechs Wochen wirklich gemacht hat. Ein Vorschlag,
+      // den niemand trainiert hat, zählt nicht.
+      const log = Array.isArray(s.trainingslog) ? s.trainingslog : [];
+      const bekannt = bekannteUebungen(log, tag);
+      const hatProtokoll = Object.keys(bekannt).length > 0;
+      const alleUebungen = [...UEBUNGEN, ...eigeneFuerPlan(bekannt)];
       const bauen = (variante, zuletzt = []) => einzeltrainingBauen({
         minuten: min, gruppen: partien,
         niveau: NIVEAUS.includes(w.niveau) ? w.niveau : "intermediate",
@@ -5254,8 +5357,8 @@ export function buildActions({ onChange, anhaenge = [], anbieter = provider(), e
         beschwerden: Array.isArray(w.beschwerden) ? w.beschwerden : [],
         meiden: Array.isArray(w.meiden) ? w.meiden : [],
         fokus: Array.isArray(w.fokus) ? w.fokus : [],
-        variante, zuletzt,
-      }, UEBUNGEN);
+        variante, zuletzt, bekannt: neu ? {} : bekannt,
+      }, alleUebungen);
       // Dieselben Partien wie schon einmal heisst dieselben Übungen, mit den
       // Tauschen von damals. Fortschritt lässt sich nur an Übungen ablesen,
       // die man wiederholt, und wer jede Woche neue nimmt, fängt jede Woche
@@ -5266,7 +5369,11 @@ export function buildActions({ onChange, anhaenge = [], anbieter = provider(), e
       let ersetzt = {};
       let wiederholt = false;
       if (neu) variante = ((jetzt?.schluessel === schluessel ? jetzt.variante : frueher?.variante) ?? 0) + 1;
-      else if (frueher) {
+      // Wiederholt wird nur, was er gemacht hat. Vorher reichte es, dass daevo
+      // die Einheit einmal vorgeschlagen hatte, und dieselben fremden Übungen
+      // kamen jedes Mal wieder. Ohne Protokoll weiss es niemand, dann gilt der
+      // letzte Vorschlag wie bisher.
+      else if (frueher && (!hatProtokoll || frueher.nachProtokoll && frueher.tag === tag || einheitGemacht(frueher, log))) {
         variante = frueher.variante ?? 0; ersetzt = frueher.ersetzt ?? {}; wiederholt = true;
         // Die Reihenfolge der Partien entscheidet mit, welche Übung welchen
         // Platz bekommt. "Trizeps, Brust" muss dieselbe Einheit ergeben wie
@@ -5281,7 +5388,7 @@ export function buildActions({ onChange, anhaenge = [], anbieter = provider(), e
       let einheit = damals ?? bauen(variante, vorher);
       if (!einheit && variante > 0) { variante = 0; einheit = bauen(0); }
       if (!einheit) return `${NICHT_GESPEICHERT} Für diese Partien findet die App mit deinen Beschwerden und deinem Ort keine passende Übung.`;
-      const nachId = new Map(UEBUNGEN.map((u) => [u.id, u]));
+      const nachId = new Map(alleUebungen.map((u) => [u.id, u]));
       const weg = wiederholt && Array.isArray(frueher.weg) ? frueher.weg : [];
       if (!damals) einheit = {
         ...einheit,
@@ -5291,6 +5398,7 @@ export function buildActions({ onChange, anhaenge = [], anbieter = provider(), e
         }),
       };
       const eintrag = { tag, schluessel, gruppen: partien, minuten: min, variante, ersetzt, ...(weg.length ? { weg } : {}), einheit, erstellt: new Date().toISOString(),
+        ...(hatProtokoll && !neu ? { nachProtokoll: true } : {}),
         ...(um ? { uhrzeit: um } : {}), ...(zukunft ? { geplant: true } : {}) };
       // Je Tag eine bestellte Einheit. Wer für morgen erst Push und dann Pull
       // sagt, meint Pull, und zwei Einheiten an einem Tag verwirren den Plan.
@@ -5298,9 +5406,16 @@ export function buildActions({ onChange, anhaenge = [], anbieter = provider(), e
       // Für einen anderen Tag bleibt die Einheit von heute, wie sie ist.
       store.setSettings({ ...store.getSettings(), ...(zukunft ? {} : { heuteTraining: eintrag }), heuteVerlauf: [...ohneHeute, eintrag].slice(-20) });
       changed();
-      const log = Array.isArray(s.trainingslog) ? s.trainingslog : [];
       const zeilen = [];
-      if (wiederholt && frueher.tag < tag) {
+      // Ohne diese Zeilen behauptete der Coach, die Einheit beruhe auf den
+      // letzten Trainings, auch wenn nichts daraus stammte.
+      const unbekannt = einheit.positionen.filter((p) => !bekannt[p.id]).map((p) => p.name);
+      if (!neu && hatProtokoll) {
+        zeilen.push(!unbekannt.length ? "Alle Übungen stammen aus deinen Trainings der letzten sechs Wochen."
+          : unbekannt.length === einheit.positionen.length ? "Zu diesen Partien steht in deinen Trainings der letzten sechs Wochen nichts, alle Übungen sind neu für dich."
+          : `Neu für dich, weil im Protokoll dafür zu wenig steht: ${unbekannt.join(", ")}. Der Rest stammt aus deinen Trainings der letzten sechs Wochen.`);
+      }
+      if (wiederholt && frueher.tag < tag && (!hatProtokoll || einheitGemacht(frueher, log))) {
         const wann = new Date(`${frueher.tag}T12:00:00`).toLocaleDateString("de-DE", { weekday: "long", day: "numeric", month: "long" });
         zeilen.push(`Dieselben Übungen wie am ${wann}. Bleib dabei, solange du dich steigerst: Fortschritt siehst du nur an Übungen, die du wiederholst. Willst du trotzdem andere, tipp auf "Neue Übungen".`);
       } else if (neu) {
@@ -5313,9 +5428,12 @@ export function buildActions({ onChange, anhaenge = [], anbieter = provider(), e
         ? `Training für ${wann}${um ? ` um ${um}` : ""} steht: ${einheit.fokus}, etwa ${einheit.dauerMin} Minuten. An dem Tag steht es unter "Training für heute" bereit und startet von dort.`
         : `Training für heute${um ? ` um ${um}` : ""} steht: ${einheit.fokus}, etwa ${einheit.dauerMin} Minuten. Tipp auf "Training starten", dann läuft es im Trainingsmodus. Jede Übung lässt sich dort über die drei Punkte tauschen.`);
       for (const p of einheit.positionen) {
-        const st = steigerung(letzteEinheit(log, p.id, tag), p.wdh, p.reserve);
-        zeilen.push(`- ${p.name}: ${p.saetze} x ${p.wdh}, ${p.reserve} in Reserve${st ? `. ${st.text}` : ""}`);
+        const st = heuteDran(log, p, tag);
+        zeilen.push(`- ${p.name}${hatProtokoll && !neu && !bekannt[p.id] ? " (neu)" : ""}: ${p.saetze} x ${p.wdh}, ${p.reserve} in Reserve${st ? `. ${st.text}` : ""}`);
       }
+      if (store.getSettings().anderesGym === tag) zeilen.push("Du trainierst heute in einem anderen Gym: die Gewichte zählen nicht für Verlauf und Steigerung.");
+      // Am Ende: für einen neuen Nutzer ist das kein Mangel, nur eine Auskunft.
+      if (!neu && !hatProtokoll) zeilen.push("Im Protokoll stehen keine Übungen aus den letzten sechs Wochen, die Einheit ist also nicht nach deinen letzten Trainings gebaut.");
       // Mit Uhrzeit gehört das Training in den Kalender: das hat er selbst
       // gesagt, und ein Termin, den er genannt hat, ist kein Vorschlag.
       if (um) {
@@ -5330,6 +5448,18 @@ export function buildActions({ onChange, anhaenge = [], anbieter = provider(), e
         }
       }
       return zeilen.join("\n");
+    },
+
+    async anderesGym({ an = true, tag } = {}) {
+      const heute = todayIso();
+      const t = /^\d{4}-\d{2}-\d{2}$/.test(String(tag || "")) ? tag : heute;
+      if (t > heute) return `${NICHT_GESPEICHERT} Das geht erst am Tag selbst. Sag es mir dann, oder stell es im Trainingsplan um.`;
+      const saetze = anderesGymSetzen(an, t);
+      if (t !== heute && !saetze) return `${NICHT_GESPEICHERT} An dem Tag stehen keine Sätze im Protokoll.`;
+      changed();
+      const wann = t === heute ? "Heute" : `Am ${new Date(`${t}T12:00:00`).toLocaleDateString("de-DE", { weekday: "long", day: "numeric", month: "long" })}`;
+      return an ? `Gemerkt: ${wann} anderes Gym. Die Gewichte zählen nicht für Verlauf und Steigerung, die Sätze zählen weiter für Muskeln und Erholung.`
+        : `Gemerkt: ${wann} dein normales Gym. Die Gewichte zählen wieder.`;
     },
 
     async taeglichVerwalten({ aktion, beschreibung = "", neu, uhrzeit, wochentage, id } = {}) {
@@ -5495,7 +5625,7 @@ export function buildActions({ onChange, anhaenge = [], anbieter = provider(), e
         // in dieser App der eine Fehler, der nicht passieren darf.
         const log = Array.isArray(store.getSettings().trainingslog) ? store.getSettings().trainingslog : [];
         for (const p of einheit.positionen) {
-          const st = steigerung(letzteEinheit(log, p.id, todayIso()), p.wdh, p.reserve);
+          const st = heuteDran(log, p, todayIso());
           zeilen.push(`- ${p.name}: ${p.saetze} x ${p.wdh}, ${p.reserve} in Reserve${st ? `. ${st.text}` : ""}`);
         }
       } else if (heute.some((s) => s.type === "strength")) {
@@ -5793,7 +5923,7 @@ function einheitAendern(eintrag, tag, weglassen, tauschen, changed = () => {}) {
   ].filter(Boolean).join(" ") + ` Die Einheit dauert jetzt etwa ${gerechnet.dauerMin} Minuten.`];
   const log = Array.isArray(s.trainingslog) ? s.trainingslog : [];
   for (const p of gerechnet.positionen) {
-    const st = steigerung(letzteEinheit(log, p.id, tag), p.wdh, p.reserve);
+    const st = heuteDran(log, p, tag);
     zeilen.push(`- ${p.name}: ${p.saetze} x ${p.wdh}, ${p.reserve} in Reserve${st ? `. ${st.text}` : ""}`);
   }
   return zeilen.join("\n");
@@ -6680,7 +6810,7 @@ async function eigeneEinheitSpeichern({ tag, zukunft, um, jetzt, uebungen, hinzu
     : `Einheit angepasst${r.geaendert.length ? `, geändert: ${r.geaendert.join(", ")}` : ""}. Sie dauert jetzt etwa ${einheit.dauerMin} Minuten.`];
   const log = Array.isArray(s.trainingslog) ? s.trainingslog : [];
   for (const p of einheit.positionen) {
-    const st = nachId.has(p.id) ? steigerung(letzteEinheit(log, p.id, tag), p.wdh, p.reserve) : null;
+    const st = nachId.has(p.id) ? heuteDran(log, p, tag) : null;
     zeilen.push(`- ${p.name}: ${p.saetze} x ${p.wdh}, Pause ${p.pauseSek} s, ${p.reserve} in Reserve${supersatzZusatz(p, einheit.positionen)}${st ? `. ${st.text}` : ""}`);
   }
   for (const c of cardioNeu) zeilen.push(`- ${cardioText(c)}`);

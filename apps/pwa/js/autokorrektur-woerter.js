@@ -22,6 +22,9 @@ export const BEIWERK = liste(`Rippchen Riegel Esslöffel Teelöffel Scheibe Sche
   dunkle dunkler Vollmilch Zartbitter Kakao Creme Aufstrich Topping Streusel Proteinpulver Protein Whey Casein Kreatin Dressing Marinade
   vegan vegane vegetarisch laktosefrei zuckerfrei fettarm fettarme gegessen getrunken Frühstück Mittagessen Abendessen`);
 
+/** Muskelgruppen, so wie man sie im Plan sagt. Sie gehen auch an die Erkennung selbst. */
+export const MUSKELN = liste(`Brust Schulter Schultern Bizeps Trizeps Rücken Beine Beinbeuger Quadrizeps Waden Gesäß Bauch Core Nacken Unterarme Latissimus`);
+
 export const TRAINING = liste(`Wiederholung Wiederholungen Sätze Aufwärmsatz Aufwärmsätze Arbeitssatz Arbeitssätze Dropsatz Dropset Supersatz Supersätze Satzpause
   Krafttraining Ausdauertraining Cardio Dehnen Mobility Regeneration Muskelkater Deload Steigerung Progression Trainingsplan Oberkörper Unterkörper Ganzkörper
   Kilogramm Kurzhantel Kurzhanteln Langhantel Kettlebell Hantelbank Schrägbank Flachbank Kabelzug Kabelturm Multipresse Widerstandsband Klimmzugstange Laufband Crosstrainer Rudergerät Beinbeuger Beinstrecker

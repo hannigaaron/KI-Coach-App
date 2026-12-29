@@ -1,4 +1,5 @@
 import { eigeneWoerter } from "./autokorrektur.js";
+import { erkennungWoerter, gelerntSetzen, hoerfehlerLernen } from "./diktat.js";
 import "./nativ.js";
 import { chatHtml, chatSprechbar, essenskarteHtml, ohneTagesliste, optionenAus, textOhneKarte } from "./chat-format.js";
 import { briefingZeigen } from "./briefing-show.js";
@@ -68,6 +69,7 @@ import {
   phaseFuerSignale,
   laufendesTrainingAnmelden,
   vorschlagBestaetigen,
+  anderesGymAn, anderesGymSetzen, diktatEigene, diktatVerbessern, hoerfehlerMerken,
 } from "./assistant.js";
 import { anHealthHaengen, dauerLesen, dauerMerken, dauerSchaetzen, dauerSetzen, healthTraining, istNachtrag } from "./nachtrag.js";
 import { ART_WORT, entwurfAendern, entwurfArt, entwurfKarteHtml, entwurfNach, entwurfSammler, entwurfTrotzdem, entwurfVerwerfen, offeneEntwuerfe } from "./entwurf.js";
@@ -98,10 +100,11 @@ import { katerFrageDran, katerTage, katerUmschalten, regenAngaben, regenTraining
 import { healthEinfangen, healthkitAbgleichen } from "./healthkit.js";
 import { wasserAusAktion } from "./schnellaktion.js";
 import { antwortAufFrage, antwortSatz, trainingErkannt } from "./training-erkannt.js";
+import { uebungenSchonDa } from "./training-stand.js";
 import { abosAbgleichen, kaufenNativ, produktId, startAnlass, TESTTAGE } from "./kauf.js";
 import { anmeldeWege, anmeldenApple, anmeldenGoogleNativ, anmeldungSenden, anmeldungText } from "./anmeldung.js";
 import { aboEntfernen, aboHinzufuegen, APPLE_QUELLE, appleKalenderTrennen, appleKalenderVerbinden, kalenderAbgleichen, kalenderAbos } from "./kalender-sync.js";
-import { MITTEILUNG_ZIEL, erledigtHeute, mitteilungenPlanen } from "./mitteilungen.js";
+import { MITTEILUNG_ZIEL, erledigtHeute, mitteilungenPlanen, trainingKommtNoch, trainingStandSenden } from "./mitteilungen.js";
 import { MAX_BEREICHE, bereicheWaehlen, wirksameBereiche } from "./mitteilungs-bereiche.js";
 import { ALLERGENE_EU, BEREICHE as FOKUS_BEREICHE } from "./anamnese.js";
 import { berechtigungenFragen, berechtigungenOffen, berechtigungenText, kontenText } from "./berechtigungen.js";
@@ -806,6 +809,8 @@ async function chatDiktatAnhalten({ fokus = false } = {}) {
   const text = mitVorher(await listener.beenden());
   const feld = $("chatInput");
   feld.value = text;
+  clearTimeout(pruefTimer);
+  diktatPruefen("chatInput");
   if (!fokus) return;
   feld.focus();
   try { feld.setSelectionRange(text.length, text.length); } catch { /* nicht jedes Feld kann das */ }
@@ -824,12 +829,20 @@ function setupAssistant() {
       const vorschau = $("diktatText");
       vorschau.textContent = text;
       vorschau.scrollTop = vorschau.scrollHeight;
+      diktatVorpruefen(text);
     },
-    onFinal: (teil, grund) => {
+    onFinal: async (teil, grund) => {
       const text = mitVorher(teil);
       // Ein Fehler oder die Obergrenze ist kein Senden. Der halbe Satz bleibt stehen.
-      if ((grund === "fehler" || grund === "zeit") && !listener.handsFree) { $("chatInput").value = text; return; }
-      send(text);
+      if ((grund === "fehler" || grund === "zeit") && !listener.handsFree) { $("chatInput").value = text; diktatPruefen("chatInput"); return; }
+      clearTimeout(pruefTimer);
+      // Der Satz steht im Feld, bis er geprüft ist. Länger als zwei Sekunden wartet niemand.
+      $("chatInput").value = text;
+      setStatus("prüft, was du gesagt hast");
+      const besser = await diktatVerbessern(text, { maxMs: 2000 });
+      // Wer in den zwei Sekunden selbst weitertippt, will noch nicht senden.
+      if ($("chatInput").value !== text) { setStatus("bereit"); return; }
+      send(besser);
     },
     onLevel: (level) => { orb.setLevel(level); welle.pegel = level; },
     onState: (state, detail) => {
@@ -3868,6 +3881,7 @@ $("composer").addEventListener("submit", (event) => {
     return;
   }
   if ($("chatInput").value.trim()) spueren("leicht");
+  ausDiktatLernen("chatInput", $("chatInput").value);
   send($("chatInput").value);
 });
 /**
@@ -4034,14 +4048,29 @@ function plaeneAbschluss(datum, einheit) {
   const minuten = store.getSettings().trainingDauer?.[`${datum}|${einheit}`] ?? null;
   abschlussOeffnen(abschlussDaten(eintraege, { titel: einheit || "Training", datum, minuten }));
 }
+/** Der Schalter "Anderes Gym", eine Quelle für Plan, Training und Uhr. */
+const gymSchalter = {
+  lesen: (tag = todayIso()) => store.getSettings().anderesGym === tag || (tag === todayIso() && anderesGymAn(tag)),
+  schreiben: (an, tag = todayIso()) => { anderesGymSetzen(an, tag); refreshAll(); },
+};
 const training = trainingStarten({
+  gym: gymSchalter,
   plan: planSpeicher,
   log: { lesen: trainingslog, schreiben: (trainingslog) => store.setSettings({ ...store.getSettings(), trainingslog }) },
   entwurfSpeicher: {
     lesen: () => store.getSettings().trainingEntwurf ?? null,
     // Jede Änderung geht auch an die Uhr. Vorher kam ein am iPhone
     // dazugenommene Übung dort nie an.
-    schreiben: (trainingEntwurf) => { store.setSettings({ ...store.getSettings(), trainingEntwurf }); uhrSpaeter(); },
+    // Beginnt oder endet eins, erfährt es auch der native Teil, und zwar
+    // sofort: das Training der Uhr kommt oft Sekunden danach an.
+    schreiben: (trainingEntwurf) => {
+      const lief = Boolean(store.getSettings().trainingEntwurf);
+      store.setSettings({ ...store.getSettings(), trainingEntwurf });
+      uhrSpaeter();
+      if (lief === Boolean(trainingEntwurf)) return;
+      if (istNativ()) trainingStandSenden({ aufruf: nativAufruf, store, tag: todayIso() });
+      planSpaeter();
+    },
   },
   // Ein Training am iPhone öffnet daevo auf der Uhr mit einer Sitzung für
   // Apple Fitness, und die Uhr bekommt sofort das Paket mit den Übungen.
@@ -4112,6 +4141,7 @@ const training = trainingStarten({
 });
 laufendesTrainingAnmelden((fuehren) => training.vonAussen(fuehren));
 const plaene = plaeneStarten({
+  gym: gymSchalter,
   speicher: planSpeicher,
   // Krafttage und Dauer aus dem Profil. Wer den Fragebogen vor dem Plan
   // beendet hat, hat Trainingstage, aber keinen gespeicherten Plan.
@@ -4820,6 +4850,47 @@ function korrekturWoerter() {
   const eigen = eigeneLebensmittel(store.getSettings()).map((l) => l.name);
   const termine = (store.getKalender().termine || []).slice(-400).map((t) => t.titel);
   eigeneWoerter([...eigen, ...new Set(termine)], store.getAufgaben().map((a) => a.titel ?? a.text));
+  gelerntSetzen(store.getSettings().hoerfehler);
+  erkennungWoerter(diktatEigene());
+}
+
+/**
+ * Was zuletzt in ein Feld diktiert wurde: `gehoert` von der Erkennung,
+ * `gezeigt` nach der Prüfung durch die KI. Weicht das Abgeschickte vom
+ * Gezeigten ab, hat der Nutzer verbessert, und daraus wird gelernt.
+ */
+const diktiert = new Map();
+function ausDiktatLernen(feldId, text) {
+  const d = diktiert.get(feldId);
+  diktiert.delete(feldId);
+  if (!d || d.gezeigt.trim() === text.trim()) return;
+  const paare = hoerfehlerLernen(d.gehoert, text);
+  // Was die KI schon ersetzt hatte und der Nutzer stehen liess, ist nicht von ihm.
+  const vonKi = hoerfehlerLernen(d.gehoert, d.gezeigt);
+  for (const [falsch, richtig] of Object.entries(paare)) if (vonKi[falsch] === richtig) delete paare[falsch];
+  hoerfehlerMerken(paare);
+}
+
+/** Prüft den diktierten Text im Feld und setzt ihn ein, solange der Nutzer nicht selbst tippt. */
+async function diktatPruefen(feldId) {
+  const feld = $(feldId);
+  const gehoert = feld.value;
+  if (!gehoert.trim()) return;
+  diktiert.set(feldId, { gehoert, gezeigt: gehoert });
+  const besser = await diktatVerbessern(gehoert);
+  if (feld.value !== gehoert || besser === gehoert.trim()) return;
+  const amEnde = feld.selectionStart === gehoert.length;
+  feld.value = besser;
+  if (document.activeElement === feld && amEnde) feld.setSelectionRange(besser.length, besser.length);
+  diktiert.set(feldId, { gehoert, gezeigt: besser });
+}
+
+/** In einer Sprechpause schon prüfen, dann ist das Ergebnis beim Senden da. */
+let pruefTimer = 0;
+function diktatVorpruefen(text) {
+  clearTimeout(pruefTimer);
+  if (text.trim().split(/\s+/).length < 3) return;
+  pruefTimer = setTimeout(() => { diktatVerbessern(text).catch(() => {}); }, 900);
 }
 
 function diktatErstesMal() {
@@ -4864,7 +4935,11 @@ function diktatInFeld(feldId, { trenner = " ", onStand = () => {}, onPegel = () 
         onPartial: zeigen,
         // Erst hier und nicht beim Wechsel auf "idle": die native Erkennung
         // liefert das letzte Wort nach dem Anhalten.
-        onFinal: (t) => { zeigen(t); if (laufend === dieser && gewollt) nachFertig(); },
+        onFinal: (t) => {
+          zeigen(t);
+          if (laufend === dieser) diktatPruefen(feldId);
+          if (laufend === dieser && gewollt) nachFertig();
+        },
         onLevel: onPegel,
         onState: (state, detail) => {
           if (laufend !== dieser) return;
@@ -4996,6 +5071,7 @@ $("spDiktat").addEventListener("click", () => { if (spDiktat.hoert) spDiktat.fer
 $("spSenden").addEventListener("click", async () => {
   const text = $("spText").value.trim();
   if (!text || spSendet) return;
+  ausDiktatLernen("spText", text);
   spSendet = true;
   $("spStand").classList.remove("fehler");
   $("spStand").textContent = "Ich rechne das gerade durch.";
@@ -8634,6 +8710,7 @@ $("suHeute").addEventListener("click", (ev) => {
   store.setSettings({ ...store.getSettings(), supplementsGenommen: behalten });
   spueren("leicht");
   renderSupplements();
+  planSpaeter();
 });
 $("suAnalyse").addEventListener("click", () => {
   const n = naechteAusSpeicher(store, todayIso());
@@ -8734,7 +8811,7 @@ async function trainingVonDerUhr(neue) {
   const gemeldet = s.trainingGemeldet || [];
   const erkannt = trainingErkannt({
     neue, heute: todayIso(), profil: store.getProfile() || {}, termine: store.getKalender().termine || [], gemeldet,
-    uebungenSchonDa: trainingslog().some((e) => e.datum === todayIso()),
+    uebungenSchonDa: uebungenSchonDa(store, todayIso()),
     jetzt: new Date().getHours() * 60 + new Date().getMinutes(),
   });
   if (!erkannt) return;
@@ -9636,7 +9713,8 @@ async function lueckePruefen() {
   // weiter.
   const schieflage = null;
   // Krank geantwortet oder Training gestrichen: auch über den Worker keine Frage nach der Lücke.
-  if (!luecke || ruhephase(store, todayIso())) return;
+  // Steht heute Abend noch ein Training an, auch nicht.
+  if (!luecke || ruhephase(store, todayIso()) || trainingKommtNoch(store, todayIso(), "18:00")) return;
 
   const worker = store.getSettings().pushWorker || KONFIG.pushUrl || "";
   if (!worker || !navigator.serviceWorker) return;

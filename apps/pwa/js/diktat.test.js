@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { selbstkorrektur, diktatKorrektur, diktatWoerter } from "./diktat.js";
+import { besteFassung, erkennungWoerter, gelerntSetzen, hoerfehlerLernen, selbstkorrektur, diktatKorrektur, diktatWoerter } from "./diktat.js";
 
 test("Korrekturen aus echten Ausgaben der Erkennung", () => {
   assert.equal(diktatKorrektur("zwei Sitze breite Umzüge"), "zwei Sätze breite Klimmzüge");
@@ -77,4 +77,38 @@ test("die Verbesserung trifft das genannte Lebensmittel", () => {
 test("Alltagssätze bleiben, wie sie sind", () => {
   for (const t of ["Seit eben habe ich Bauchschmerzen", "Im Auto sind fünf Sitze", "zwei Sitze im Kino", "2 Skier gekauft", "am 3. Januar 2 Stunden Training", "Dr. Müller sagt 2 Wochen Pause", "Ich hatte heute ein Gespräch mit meinem Chef. Es war ziemlich schwer für mich."]) assert.equal(diktatKorrektur(t), t);
   assert.equal(diktatKorrektur("Ein Apfel. Ein Kaffee."), "Ein Apfel, Ein Kaffee");
+});
+
+test("der Satz vom 28. Dezember 2026: Fokus Brust, Schulter, Bizeps", () => {
+  const t = diktatKorrektur("Erstell mir bitte kurz ein Trainingsplan für heute Fokusrust, Schulter, Beatarch, Für 45 bis 50 Minuten");
+  assert.match(t, /heute Fokus Brust, Schulter, Bizeps, Für 45 bis 50 Minuten$/);
+  assert.equal(diktatKorrektur("Training mit Fokusrücken"), "Training mit Fokus Rücken");
+  // Fokus als eigenes Wort und in anderen Wörtern bleibt.
+  assert.equal(diktatKorrektur("Training, dann Fokuszeit und Frust"), "Training, dann Fokuszeit und Frust");
+});
+
+test("Muskeln stehen in der Wortliste der Erkennung, eigene Wörter auch", () => {
+  assert.ok(["Bizeps", "Trizeps", "Fokus Brust"].every((w) => diktatWoerter().includes(w)));
+  erkennungWoerter(["Skyr Bowl nach Aarons Art mit viel", "Zirkel YAN", "Zirkel YAN", ""]);
+  assert.ok(diktatWoerter().includes("Zirkel YAN") && !diktatWoerter().some((w) => w.startsWith("Skyr Bowl")));
+  assert.ok(diktatWoerter().length <= 100);
+  erkennungWoerter([]);
+});
+
+test("was der Nutzer verbessert, gilt beim nächsten Mal", () => {
+  const paare = hoerfehlerLernen("heute Brust und Trizoma, 3 Sätze", "heute Brust und Trizeps, 3 Sätze");
+  assert.deepEqual(paare, { trizoma: "Trizeps" });
+  gelerntSetzen(paare);
+  assert.equal(diktatKorrektur("Morgen Trizoma und Schulter"), "Morgen Trizeps und Schulter");
+  gelerntSetzen({});
+  // Umformuliert, andere Menge, echtes Wort: nichts davon ist ein Hörfehler.
+  assert.deepEqual(hoerfehlerLernen("100 g Reis gegessen", "150 g Nudeln gegessen"), {});
+  assert.deepEqual(hoerfehlerLernen("mach mir einen Plan", "mach mir bitte einen kurzen Plan für morgen"), {});
+  assert.deepEqual(hoerfehlerLernen("Training mit Blorf", "Training mit Schulter"), {});
+});
+
+test("von mehreren Fassungen gewinnt die mit echten Wörtern", () => {
+  assert.equal(besteFassung(["Schulter Beatarch", "Schulter Bizeps"]), "Schulter Bizeps");
+  assert.equal(besteFassung(["Schulter Bizeps", "Schulter Trizeps"]), "Schulter Bizeps");
+  assert.equal(besteFassung([]), "");
 });

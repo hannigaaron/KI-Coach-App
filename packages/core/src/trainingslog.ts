@@ -42,6 +42,12 @@ export interface LogEintrag {
   masse?: { last: string; menge: string };
   /** Eigene Notiz zur Übung, etwa Sitzhöhe oder Griff. */
   notiz?: string;
+  /**
+   * In einem anderen Gym gemacht. Jede Maschine hat eigene Übersetzung und
+   * Gewichte, 30 kg am einen Kabelzug sind am anderen 15. Die Sätze zählen für
+   * Muskeln und Erholung, aber nie für Verlauf, Bestwert und Steigerung.
+   */
+  anderesGym?: boolean;
 }
 
 /** Ein Plan bleibt acht Wochen, dann wird er überprüft. */
@@ -75,7 +81,7 @@ export function einheitWert(e: LogEintrag): number {
 /** Die Einheiten einer Übung, nach Datum, nur mit mindestens einem gültigen Satz. */
 export function verlaufFuer(log: LogEintrag[], uebung: string, ab?: string): LogEintrag[] {
   return log
-    .filter((e) => e.uebung === uebung && (!ab || e.datum >= ab) && e.saetze.some(gueltig))
+    .filter((e) => e.uebung === uebung && !e.anderesGym && (!ab || e.datum >= ab) && e.saetze.some(gueltig))
     .sort((a, b) => a.datum.localeCompare(b.datum));
 }
 
@@ -100,7 +106,7 @@ export interface BestesGewicht {
 export function bestesGewicht(log: LogEintrag[], uebung: string, vor?: string): BestesGewicht | null {
   let best: BestesGewicht | null = null;
   for (const e of Array.isArray(log) ? log : []) {
-    if (e.uebung !== uebung || (vor && !(e.datum < vor))) continue;
+    if (e.uebung !== uebung || e.anderesGym || (vor && !(e.datum < vor))) continue;
     if (e.masse && e.masse.last !== "kg") continue;
     for (const s of e.saetze ?? []) {
       if (!gueltig(s) || !(s.kg > 0) || (s.menge !== undefined && s.menge > 0)) continue;

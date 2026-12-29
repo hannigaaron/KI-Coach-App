@@ -105,6 +105,12 @@ export function fortschrittHtml(log, uebung, heute) {
     + `<ul class="uf-liste">${liste}</ul></div>`;
 }
 
+/** Die Färbung einer Zeile im Plan: "steigt" grün, "faellt" rot, sonst "". */
+export function trendTon(log, uebung, heute) {
+  const { art } = uebungsTrend(log, uebung, heute);
+  return art === "steigt" || art === "faellt" ? art : "";
+}
+
 /** Kurz für eine Zeile im Plan: Pfeil und Prozent, "" ohne Urteil. */
 export function trendKurz(log, uebung, heute) {
   const t = uebungsTrend(log, uebung, heute);

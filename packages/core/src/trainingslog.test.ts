@@ -174,3 +174,13 @@ test("bestes Gewicht: schwerster Satz, bei Gleichstand mehr Wiederholungen, ohne
   // Vor einem Datum: der Rekord, der damals galt.
   assert.deepEqual(bestesGewicht(log, "bank", "2026-11-10"), { kg: 80, wdh: 6, datum: "2026-11-01" });
 });
+
+test("ein anderes Gym zählt nicht für Verlauf, Bestwert, letztes Mal und Trend", () => {
+  const e = (datum: string, kg: number, anderesGym = false) => ({ datum, uebung: "seitheben-kabel", saetze: [{ kg, wdh: 10, rir: 1 }], ...(anderesGym ? { anderesGym } : {}) });
+  const log = [e("2026-12-01", 14), e("2026-12-08", 14), e("2026-12-15", 14), e("2026-12-22", 30, true)];
+  assert.equal(letzteEinheit(log, "seitheben-kabel")?.datum, "2026-12-15");
+  assert.equal(bestesGewicht(log, "seitheben-kabel")?.kg, 14);
+  assert.equal(uebungsTrend(log, "seitheben-kabel", "2026-12-28").art, "haelt");
+  // Ohne die Markierung stand im Betrieb "+111,7 %" an der Übung.
+  assert.equal(uebungsTrend([...log.slice(0, 3), e("2026-12-22", 30)], "seitheben-kabel", "2026-12-28").art, "steigt");
+});

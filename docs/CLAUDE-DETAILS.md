@@ -615,6 +615,26 @@ Kniebeuge, Rumänisches Kreuzheben und eine Rumpfübung. Gestartet läuft sie
 wie ein freies Training unter "Training für heute", Tauschen ändert den
 Plan nicht.
 
+### Die Übungen kommen aus dem Protokoll
+
+Der Nutzer am 28. Dezember 2026: daevo sagt, es orientiere sich an den letzten
+Trainings, "und gibt dann trotzdem Übungen vor die ich überhaupt noch nicht
+gemacht hab". Der Planer las das Protokoll bei der Auswahl nie. Er wiederholte
+frühere Vorschläge aus `heuteVerlauf`, auch wenn sie niemand trainiert hatte.
+
+- `bekannteUebungen` im Kern: alles aus `trainingslog` der letzten sechs Wochen
+  (`BEKANNT_TAGE`), oft und zuletzt gemacht wiegt mehr. Eigene Übungen zählen
+  über `MUSTER_AUS_NAME` mit. Was nicht mehr geht (Beschwerden, meiden), fällt weg.
+- Hat eine gewählte Partie bekannte Übungen, kommt für sie nichts Neues. Neues
+  gibt es nur für Partien ohne Protokoll, oder wenn sonst keine 60 Prozent der
+  Zeit zusammenkommen.
+- Ein früherer Vorschlag gilt nur, wenn er gemacht wurde, `einheitGemacht`.
+- **Das Ergebnis sagt, woher die Übungen stammen**, und markiert Neues mit
+  "(neu)". Der Coach darf nur das behaupten.
+- "Neue Übungen" und "Andere Übungen" lassen das Protokoll bewusst weg.
+
+Der Wochenplan (`uebungsplanBauen`) liest das Protokoll noch nicht.
+
 ### Training für heute aus dem Gespräch
 
 Werkzeug `training_heute`, Regelpfad `trainingHeuteAus` in `agent.ts`,
@@ -859,6 +879,34 @@ bleibt dabei erhalten, `laufend`, und der Rückblick geht nie in
 Samstag als laufendes da. Ohne Pause und ohne Uhr, das Training ist vorbei.
 Muskelkarte und Teilen stehen im Menü der drei Punkte und als Link unter
 der Zeile.
+
+### Der Trend färbt die ganze Zeile
+
+Wunsch des Nutzers vom 28. Dezember 2026: statt nur eines kleinen Pfeils ist die
+ganze Übung im Plan grün schattiert, wenn sie steigt, und leicht rot, wenn sie
+nachlässt. Gleich bleibt ohne Farbe. `trendTon` in `uebungskurve.js`, Klassen
+`pl-steigt` und `pl-faellt`, ein Verlauf, der rechts beginnt und nach links ausläuft, Wunsch des Nutzers. Die
+Prozente bleiben stehen: Farbe allein sieht nicht jeder, und sie sagen, wie viel.
+Gerechnet wird wie bisher mit der geschätzten Kraft der letzten acht Wochen.
+
+### Anderes Gym
+
+Jedes Gym hat andere Maschinen und Gewichte. Im Betrieb stand deshalb "+111,7 %"
+beim Seitheben am Kabel. Der Schalter "Heute in einem anderen Gym" steht oben bei
+Mein Plan und im Training unter der Notiz, `gymSchalter` in `app.js`, Tag in
+`settings.anderesGym`. Er gilt nur für den einen Tag: vergessen, würde er sonst
+wochenlang jeden Fortschritt verschlucken.
+
+- Einträge tragen `anderesGym: true`. `verlaufFuer`, `bestesGewicht`,
+  `letztesMal`, `letzteNotiz`, `bestesSatz` und `rekorde` überspringen sie. Wer
+  eine neue Auswertung über Gewichte baut, muss das auch tun.
+- Die Sätze zählen weiter für Muskeln, Erholung, Woche und Übungsauswahl.
+- Vorbelegt ist weiter das letzte Mal zu Hause, zur Orientierung, aber ohne
+  Vorschlag zur Steigerung.
+- Rückwirkend geht es in "Deine letzten Trainings": Training öffnen, umstellen,
+  speichern. Oder im Chat: "Das Training gestern war in einem anderen Gym".
+- Chat und Uhr schreiben mit demselben Schalter, Werkzeug `anderes_gym`, ohne KI
+  `anderesGymAus`.
 
 ### Was heute dran ist
 
@@ -3065,7 +3113,7 @@ jeder Aufnahme dasteht, wird zur Tapete und liest niemand mehr.
 
 Wer sich verbessert, meint die letzte Fassung: "30 Gramm, ah nee, 40 Gramm Magerquark" ist 40 Gramm Magerquark. Die Marke (nee, nein, ah nee, ich meine, warte, doch) zählt nur mit einer Menge davor und einer Zahl dahinter, sonst wäre "ich habe doch Eier gegessen" eine Korrektur. Nennt die Verbesserung nur die Menge, bleibt das Lebensmittel, nennt sie eines, gilt das neue.
 
-Tempo: das Plugin wird alle 70 statt 120 Millisekunden abgefragt, die Erkennung läuft auf dem Gerät, wenn iOS es kann, und `SpeechTranscriber` meldet mit `.fastResults` früher, auf Kosten der Genauigkeit. Ungeprüft auf dem Gerät: `.fastResults` ist nicht kompiliert, hier gibt es kein Swift. Der Text steht beim Diktieren schon live im Feld, `onPartial`.
+Tempo: das Plugin wird alle 70 statt 120 Millisekunden abgefragt, die Erkennung läuft auf dem Gerät, wenn iOS es kann, `.fastResults` ist seit dem 28. Dezember 2026 wieder aus, es kostete Genauigkeit. Der Text steht beim Diktieren schon live im Feld, `onPartial`.
 
 ### Regeln, die eine Prüfung mit nachgebauter Erkennung gebracht hat
 
@@ -3089,8 +3137,7 @@ Tempo: das Plugin wird alle 70 statt 120 Millisekunden abgefragt, die Erkennung 
 - Freihand geht nach drei leeren Runden aus, das Weckwort nach zehn Minuten.
 
 Offen, nur auf dem Gerät prüfbar: Anruf und Siri während der Aufnahme, das
-Mikrofon von AirPods, und die Fachwörter ab iOS 26, die `DiktatPlugin.swift`
-dort noch nicht nutzt.
+Mikrofon von AirPods und die Fachwörter ab iOS 26.
 
 ## Das Mikrofon, das nur einmal ging
 
@@ -3116,8 +3163,10 @@ Wörter und Korrekturen in `apps/pwa/js/diktat.js`.
 Die Web Ansicht kennt nur `webkitSpeechRecognition`. Sie kennt keine
 Fachwörter und schrieb im Betrieb "zwei Sitze breite Umzüge" für "zwei
 Sätze breite Klimmzüge". In der iPhone App erkennt deshalb Apple selbst: ab
-iOS 26 `SpeechAnalyzer` mit `SpeechTranscriber`, dieselbe Erkennung, auf der
-Apps wie Yap aufbauen, für lange Aufnahmen gebaut und auf dem Gerät. Davor
+iOS 26 `SpeechAnalyzer` mit `DictationTranscriber`, dem einzigen Modul, das
+laut Apple Fachwörter annimmt (`AnalysisContext.contextualStrings`, höchstens
+100). Bis zum 28. Dezember 2026 lief dort `SpeechTranscriber`, die Wortliste
+kam nie an. Er bleibt der Ersatz, wenn es Deutsch nur dort gibt. Davor
 oder ohne deutsches Sprachpaket `SFSpeechRecognizer` mit der Wortliste als
 `contextualStrings`. Scheitert der native Start, bleibt die Erkennung der
 Web Ansicht.
@@ -3140,10 +3189,34 @@ Grenze. Getrennte Wörter wie "Steuer Erklärung" werden zusammengesetzt. Dazu k
 eigene Lebensmittel und Kalendertitel, `korrekturWoerter` in `app.js`.
 
 Namen sind die Gefahr. Nach Frau, Herr, Doktor und Familie wird nie korrigiert, und
-`autokorrektur-nachbarn.js` hält 2500 übliche Wörter und Namen fest, die ähnlich klingen.
+`autokorrektur-nachbarn.js` hält 2700 übliche Wörter und Namen fest, die ähnlich klingen.
 Fehlt ein Wort, gehört es in `autokorrektur-woerter.js`, danach
 `scripts/autokorrektur-nachbarn.mjs` laufen lassen. Ein echtes, aber falsches Wort
 ("Umzüge" für Klimmzüge) erkennt der Vergleich nicht, das bleibt bei `KORREKTUREN`.
+
+### Drei Ebenen gegen Hörfehler
+
+Auftrag vom 28. Dezember 2026: "Fokus Brust, Schulter, Bizeps" kam als
+"Fokusrust, Schulter, Beatarch" an, und die Autokorrektur liess es stehen. Ein
+Vergleich einzelner Wörter löst das nicht: "Beatarch" klingt weit weg von
+Bizeps, und nur der Satz verrät, dass dort ein Muskel steht.
+
+1. **Die Erkennung kennt die Wörter.** `diktatWoerter`: feste Wörter,
+   `MUSKELN`, dann `erkennungWoerter` mit dem, was dieser Nutzer sagt
+   (Verbesserungen, Übungen aus dem Protokoll, eigene Lebensmittel). Liefert die
+   Erkennung mehrere Fassungen, gewinnt die mit den wenigsten Wörtern, die es
+   nicht gibt, `besteFassung`, im Swift Teil die mit den meisten Fachwörtern.
+2. **Die KI liest mit**, `hoerfehler.ts`, auf Haiku. Sie schreibt den Satz nie
+   neu, sie nennt Ersetzungen, und `hoerfehlerAnwenden` lässt keine Zahl, keine
+   Verneinung und keinen halben Satz durch. Unsicheres bleibt stehen, dafür
+   sagt der Systemprompt dem Coach, dass Sätze diktiert sind. Geprüft wird
+   schon in der Sprechpause (`diktatVorpruefen`), das Senden wartet höchstens
+   zwei Sekunden. Ohne KI oder Netz bleibt der Satz, wie er war. Zählt nicht
+   als Nachricht.
+3. **Was der Nutzer verbessert, wird gelernt.** `hoerfehlerLernen` vergleicht
+   Gehörtes und Abgeschicktes, `settings.hoerfehler` hält bis zu 200 Paare.
+   Nur Wörter, die es nicht gibt, werden zur Regel: aus "Reis" zu "Nudeln"
+   wird keine.
 
 Ungeprüft: der Swift Teil ist hier nicht kompiliert, es gibt kein Xcode. Der
 Weg über iOS 26 steht hinter `#if compiler(>=6.2)` und braucht Xcode 26. Ob
@@ -4708,8 +4781,27 @@ einer Mahlzeit ab 11 Uhr, Energie nach dem Mittags Check-in, Stress und
 Pause, wenn die Frage heute beantwortet ist, `settings.impulsBeantwortet`.
 Geprüft wird nur der laufende Tag, die Tage danach prüft das nächste
 Planen. Deshalb plant die iPhone App nach jedem Eintrag neu, gebündelt
-nach drei Sekunden, `planSpaeter` in `refreshAll`. Offen: Web Push über
-den Worker schickt die Impulse weiter blind, er kennt die Einträge nicht.
+nach drei Sekunden, `planSpaeter` in `refreshAll`. Der Worker bekommt nur,
+welche Impulse heute erledigt sind, `erledigtHeute`, sonst nichts.
+
+Eine Mitteilung fragt nie nach etwas, das schon in daevo steht oder gleich
+ansteht (Dezember 2026, jede einzeln geprüft, `mitteilungen-sinn.test.js`):
+
+- Training von der Uhr: keine, wenn daevo das Training kennt. Siehe unten "Ein
+  Training von der Uhr".
+- Supplements: Abgehaktes fehlt, ist alles abgehakt, kommt keine.
+- Shake: auch nicht, wenn 60 Prozent des Proteinziels stehen.
+- Essen eintragen: auch nicht ab 90 Prozent des Kalorienziels.
+- Stress: mittwochs nicht, da fragt der Zwischencheck zur selben Uhrzeit danach.
+- Lücke und Ziel: nicht, wenn an dem Abend noch ein Training im Kalender oder
+  Profil steht, `trainingKommtNoch`. Sie gelten dann auch nicht als gefragt.
+- Nachfrage am Mittag: nicht nach einem Training. Ist keins geplant, spricht
+  der Text nicht davon.
+- Läuft gerade ein Training in daevo, warten Fragen bis danach, `laufenderBlock`.
+- Abend: nicht, wenn in der Abendroutine schon "ins Bett" steht.
+- Schlaf: "Deine Nacht ist da" nicht, wenn daevo die Nacht schon gelesen hat. Der
+  Hinweis auf zwei schlechte Nächte höchstens einmal in sieben Tagen.
+- Überschneidung: nicht, wenn das Training oder beide Termine schon laufen.
 
 Die Erinnerungen aus `reminders.ts` bleiben davon unberührt. Sie hängen an den
 Zahlen des Tages und laufen weiter über `apps/api/src/scheduler.ts`.
@@ -6353,6 +6445,21 @@ eintragen?", sonst "Tipp hier, dann siehst du es in daevo". Im Chat steht diesel
 Frage mit dem Knopf "Übungen eintragen", `uebungenFrage` an der Nachricht, der
 ein freies Training öffnet. Sie entfällt, wenn heute schon ein Satz im Protokoll
 steht und bei Trainings ohne Übungen wie Volleyball.
+
+Kennt daevo das Training, kommt keine Mitteilung. Im Betrieb lief ein
+Krafttraining in daevo und auf der Uhr, beides wurde gespeichert, und danach kam
+die Frage nach den Gewichten: Swift kannte nur Apple Health. `training-stand.js`
+gibt jetzt über `Mitteilungen.stand` weiter, was läuft, was heute gespeichert
+ist und ob Sätze dastehen, sofort bei Beginn und Ende und bei jedem Planen.
+`AppStand` in `MitteilungenPlugin.swift` vergleicht nur Zeiten: dasselbe
+Training, wenn sich mindestens die Hälfte des kürzeren deckt. Kraft und direkt
+danach Volleyball bleiben damit zwei. Wer die Sätze gerade nachträgt, wird auch
+nicht gefragt, weder als Mitteilung noch im Chat.
+
+Offen: endet das Training in daevo, bevor das der Uhr in Apple Health liegt, und
+hat daevo die Sitzung auf der Uhr nicht selbst gestartet, schreibt
+`trainingSpeichern` ein zweites Training nach Apple Health. In daevo zählt es
+nur einmal, in Apple Fitness steht es zweimal.
 
 Ungeprüft: der Swift Teil ist nur auf Syntax geprüft, nicht auf einem Gerät.
 

@@ -33,7 +33,7 @@ import { chatSprechbar } from "./chat-format.js";
 
 import { istNativ } from "./konfig.js";
 import { nativAufruf } from "./nativ.js";
-import { diktatKorrektur, diktatWoerter } from "./diktat.js";
+import { besteFassung, diktatKorrektur, diktatWoerter } from "./diktat.js";
 
 const Recognition = globalThis.SpeechRecognition || globalThis.webkitSpeechRecognition;
 
@@ -275,7 +275,8 @@ export class Listener {
     // continuous hält die Erkennung über kurze Pausen hinweg offen. Safari
     // ignoriert das teilweise, der Neustart unten fängt das auf.
     recognition.continuous = true;
-    recognition.maxAlternatives = 1;
+    // Oft steht das richtige Wort in der zweiten Fassung, `besteFassung` wählt.
+    recognition.maxAlternatives = 4;
 
     const gestartet = Date.now();
     let hatEtwasGehoert = false;
@@ -286,7 +287,7 @@ export class Listener {
       for (let i = event.resultIndex; i < event.results.length; i++) {
         const result = event.results[i];
         if (result.isFinal) {
-          const neu = result[0].transcript.trim();
+          const neu = besteFassung(Array.from({ length: result.length || 1 }, (_, k) => result[k]?.transcript?.trim()));
           // Android schickt dasselbe Stück mehrmals fertig, jedes Mal etwas
           // länger: "ich", "ich hatte", "ich hatte zwei Eier". Das längere
           // ersetzt das kürzere, sonst steht alles dreimal da.

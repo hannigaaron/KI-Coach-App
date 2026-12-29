@@ -10,11 +10,11 @@
  * fasst `document` an.
  */
 import {
-  BESCHWERDE_NAME, FOKUS_NAME, FOKUS_PARTIEN, PARTIEN, einzeltrainingBauen, fehlendePartien, wocheTrainiert, alternativen, planAktualisieren, planNachrechnen, positionFuer, uebungErlaubt, uebungsplanBauen, uebungsplanText,
+  BESCHWERDE_NAME, FOKUS_NAME, FOKUS_PARTIEN, PARTIEN, bekannteUebungen, einzeltrainingBauen, fehlendePartien, wocheTrainiert, alternativen, planAktualisieren, planNachrechnen, positionFuer, uebungErlaubt, uebungsplanBauen, uebungsplanText,
 } from "@daevo/core";
 import { UEBUNGEN } from "./uebungen-daten.js";
 import { GRUPPEN, vorschauPfad } from "./uebungen.js";
-import { trendKurz } from "./uebungskurve.js";
+import { trendKurz, trendTon } from "./uebungskurve.js";
 import { masseAus, satzText } from "./masse.js";
 import { einheitAmTag, hatWochentage, naechsteAusfuehrung, naechsteEinheit } from "./vorhaben.js";
 import { spueren } from "./haptik.js";
@@ -143,7 +143,10 @@ export function zeileHtml(p, { bearbeiten = false, ei = 0, pi = 0, tausch = null
   // Ziehbar heisst: lange drücken hebt die Zeile an, danach lässt sie sich
   // nach oben oder unten ziehen, `zeilenZiehen`.
   const zieh = ziehbar ? ` data-zieh data-ei="${ei}" data-pi="${pi}"` : "";
-  if (!bearbeiten) return `<li${offen ? ' class="pl-offen"' : ""}${zieh}>${zeile}${auswahl}</li>`;
+  // Die ganze Zeile trägt den Trend, Wunsch des Nutzers: grün beim Steigern,
+  // rot beim Nachlassen. Die Prozente bleiben, Farbe allein sieht nicht jeder.
+  const klassen = [offen ? "pl-offen" : "", trend?.ton?.(p.id) ? `pl-${trend.ton(p.id)}` : ""].filter(Boolean).join(" ");
+  if (!bearbeiten) return `<li${klassen ? ` class="${klassen}"` : ""}${zieh}>${zeile}${auswahl}</li>`;
   const werkzeug = `<div class="pl-werkzeug">
       <span class="pl-saetze-wahl"><button type="button" data-aktion="weniger" ${ort} aria-label="Ein Satz weniger">−</button>
       <b>${p.saetze} Sätze</b><button type="button" data-aktion="mehr" ${ort} aria-label="Ein Satz mehr">+</button></span>
@@ -611,7 +614,7 @@ export function heuteVorschlag(log, heute) {
   };
 }
 
-export function heuteHtml(stand, einheit) {
+export function heuteHtml(stand, einheit, trend = null) {
   const minuten = HEUTE_MINUTEN.map((m) => `<button type="button" class="ue-tab${stand.minuten === m ? " on" : ""}" data-heute-min="${m}" aria-pressed="${stand.minuten === m}">${m}</button>`).join("");
   const gruppen = PARTIEN.map((g) => {
     const an = stand.gruppen.includes(g);
@@ -620,7 +623,7 @@ export function heuteHtml(stand, einheit) {
   const ergebnis = einheit
     ? `<section class="pl-einheit pl-heute-einheit"><header><div><h3>${esc(einheit.fokus)}</h3><p>${einheit.positionen.length} Übungen · etwa ${einheit.dauerMin} Min.</p></div>
         <div class="pl-knoepfe"><button type="button" class="pl-mini pl-start" data-heute-start>Starten</button>${stand.fest ? "" : '<button type="button" class="pl-mini" data-heute-andere>Andere Übungen</button>'}</div></header>
-        <ol class="pl-liste">${einheit.positionen.map((p, pi) => zeileHtml(p, { pi, tausch: stand.tausch ?? null, tauschAttr: `data-heute-tausch="${pi}"` })).join("")}</ol>
+        <ol class="pl-liste">${einheit.positionen.map((p, pi) => zeileHtml(p, { pi, trend, tausch: stand.tausch ?? null, tauschAttr: `data-heute-tausch="${pi}"` })).join("")}</ol>
         ${(einheit.cardio ?? []).map((c) => `<p class="pl-legende">Danach ${esc([c.art, c.minuten ? `${c.minuten} Minuten` : "", c.km ? `${String(c.km).replace(".", ",")} km` : ""].filter(Boolean).join(", "))}</p>`).join("")}</section>`
     : stand.gruppen.length ? "" : '<p class="pl-legende">Wähl mindestens eine Partie.</p>';
   return `<h3 class="ue-abschnitt">Training für heute</h3>
@@ -633,10 +636,15 @@ export function heuteHtml(stand, einheit) {
 
 /** Die Einheit für heute, mit Erfahrung, Ziel, Ort, Beschwerden und Fokus aus dem Plan. */
 function heuteRoh(stand, wunsch) {
+  // Was im Chat gerechnet wurde, steht genauso hier, bis jemand etwas umstellt.
+  const r = stand.roh;
+  if (r && !stand.variante && r.minuten === stand.minuten && r.gruppen === stand.gruppen.join()) return r.einheit;
   const w = wunschPruefen(wunsch);
   return einzeltrainingBauen({
     minuten: stand.minuten, gruppen: stand.gruppen, niveau: w.niveau, ziel: w.ziel, ort: w.ort,
     beschwerden: w.beschwerden, meiden: w.meiden, fokus: w.fokus, variante: stand.variante ?? 0,
+    // "Andere Übungen" heisst, dass die gewohnten gerade nicht gewollt sind.
+    bekannt: stand.variante ? {} : stand.bekannt,
   }, UEBUNGEN);
 }
 
@@ -689,7 +697,7 @@ export function verlaufHtml(log, grenze = 10) {
     // Ein Tipp öffnet das Training so, wie es im Training aussah, mit allen
     // Sätzen. Vorher klappte nur eine Liste auf, und wer sehen wollte, was er
     // am Samstag am Kabel gemacht hat, las eine Zeile mit Punkten.
-    return `<div class="pl-verlauf-tag"><button type="button" class="pl-verlauf-knopf" data-pl-ansehen="${esc(k)}" aria-label="${esc(`${tag}, ${einheit || "Training"} öffnen`)}"><b>${esc(tag)}</b><span>${esc(einheit || "Training")} · ${liste.length} ${liste.length === 1 ? "Übung" : "Übungen"}, ${saetze} ${saetze === 1 ? "Satz" : "Sätze"}</span><i aria-hidden="true">›</i></button><ul hidden>${details}</ul><button type="button" class="link-knopf pl-abschluss" data-pl-abschluss="${esc(k)}">Muskelkarte und Teilen</button></div>`;
+    return `<div class="pl-verlauf-tag"><button type="button" class="pl-verlauf-knopf" data-pl-ansehen="${esc(k)}" aria-label="${esc(`${tag}, ${einheit || "Training"} öffnen`)}"><b>${esc(tag)}</b><span>${esc(einheit || "Training")}${liste.some((e) => e.anderesGym) ? " · Anderes Gym" : ""} · ${liste.length} ${liste.length === 1 ? "Übung" : "Übungen"}, ${saetze} ${saetze === 1 ? "Satz" : "Sätze"}</span><i aria-hidden="true">›</i></button><ul hidden>${details}</ul><button type="button" class="link-knopf pl-abschluss" data-pl-abschluss="${esc(k)}">Muskelkarte und Teilen</button></div>`;
   });
   if (!zeilen.length) return "";
   return `<h3 class="ue-abschnitt">Deine letzten Trainings</h3>${zeilen.join("")}`;
@@ -794,7 +802,7 @@ export function zeilenZiehen(behaelter, anwenden, spuer = () => {}) {
 export function plaeneStarten({
   speicher, kurz: kurzSpeicher = { lesen: () => null, schreiben: () => {} }, woche: wocheSpeicher = { lesen: () => null, schreiben: () => {} },
   oeffne, melde, starte = () => {}, frei = () => {}, starteEinheit = () => {}, log = () => [], heute = () => new Date().toISOString().slice(0, 10),
-  profilWunsch = () => null, einheitFuer = () => null, heuteBestellt = () => null, abschluss = () => {}, ansehen = () => {}, mitwachsen = () => true, proOeffnen = () => {}, zuModus = () => {},
+  profilWunsch = () => null, einheitFuer = () => null, heuteBestellt = () => null, gym = { lesen: () => false, schreiben: () => {} }, abschluss = () => {}, ansehen = () => {}, mitwachsen = () => true, proOeffnen = () => {}, zuModus = () => {},
 }) {
   // Acht Wochen um: Fortschritt prüfen, bevor irgendetwas gezeigt wird. Den
   // Plan, der mitwächst, gibt es mit Pro. Ohne Pro bleibt der Plan, wie er
@@ -820,7 +828,7 @@ export function plaeneStarten({
   let entwurf = gespeichert ?? planFuer(wunsch);
   let kurzplan = gespeicherterPlan(kurzSpeicher.lesen());
   let kurzWahl = { minuten: kurzplan?.wunsch?.minuten ?? 30, tage: kurzplan?.einheiten?.length ?? 2, gruppen: kurzplan?.kurzGruppen ?? [], offen: false };
-  const trendFuer = (id) => trendKurz(log(), id, heute());
+  const trendFuer = Object.assign((id) => trendKurz(log(), id, heute()), { ton: (id) => trendTon(log(), id, heute()) });
   const kurzAktiv = () => {
     const w = wocheSpeicher.lesen();
     return Boolean(kurzplan && w?.art === "kurz" && w.bis && heute() <= w.bis);
@@ -829,7 +837,8 @@ export function plaeneStarten({
   // Das Training für heute. Vorgewählt wird beim Öffnen der Ansicht neu,
   // denn was diese Woche fehlt, ändert sich mit jedem Training.
   const vorschlag = heuteVorschlag(log(), heute());
-  let heuteStand = { minuten: 30, gruppen: vorschlag.gruppen, text: vorschlag.text, variante: 0 };
+  const bekannt = () => bekannteUebungen(log(), heute());
+  let heuteStand = { minuten: 30, gruppen: vorschlag.gruppen, text: vorschlag.text, variante: 0, bekannt: bekannt() };
   // Hat der Coach heute schon eine Einheit gerechnet, steht genau die hier,
   // aufgeklappt, denn dann ist sie das Training des Tages.
   const bestellt = heuteBestellt();
@@ -839,12 +848,14 @@ export function plaeneStarten({
     heuteStand = { minuten: bestellt.minuten, gruppen: [], text: "So wie du sie daevo gesagt hast.", variante: 0, fest: bestellt.einheit };
     $("plEinzeln").open = true;
   } else if (bestellt?.tag === heute() && Array.isArray(bestellt.gruppen) && bestellt.gruppen.length) {
-    heuteStand = { minuten: bestellt.minuten, gruppen: bestellt.gruppen.flatMap((g) => (g === "arme" ? ["bizeps", "trizeps"] : [g])), text: "Im Gespräch mit daevo zusammengestellt.", variante: 0 };
+    const gruppen = bestellt.gruppen.flatMap((g) => (g === "arme" ? ["bizeps", "trizeps"] : [g]));
+    heuteStand = { minuten: bestellt.minuten, gruppen, text: "Im Gespräch mit daevo zusammengestellt.", variante: 0, bekannt: bekannt(),
+      ...(bestellt.einheit?.positionen?.length ? { roh: { minuten: bestellt.minuten, gruppen: gruppen.join(), einheit: bestellt.einheit } } : {}) };
     $("plEinzeln").open = true;
   }
   const heuteAktuell = () => heuteStand.fest ?? (heuteStand.gruppen.length ? heuteEinheit(heuteStand, wunsch) : null);
   const heuteZeichnen = () => {
-    $("plHeute").innerHTML = heuteHtml(heuteStand, heuteAktuell());
+    $("plHeute").innerHTML = heuteHtml(heuteStand, heuteAktuell(), trendFuer);
   };
 
   // Welche Einheit gerade bearbeitet wird und welche Tauschliste offen ist.
@@ -859,6 +870,13 @@ export function plaeneStarten({
   let entwurfBearbeitet = -1;
   let entwurfTausch = null;
   let entwurfVomPlan = false;
+
+  const gymZeichnen = () => {
+    const an = gym.lesen();
+    $("plGym").setAttribute("aria-checked", String(an));
+    $("plGymText").textContent = an ? "Heute zählen deine Gewichte nicht für Verlauf und Steigerung." : "Andere Maschinen, andere Gewichte.";
+  };
+  $("plGym").addEventListener("click", () => { gym.schreiben(!gym.lesen()); spueren("leicht"); gymZeichnen(); });
 
   const ansichtZeichnen = () => {
     const aktiv = kurzAktiv();
@@ -886,6 +904,7 @@ export function plaeneStarten({
     }
     $("plVerlauf").innerHTML = verlaufHtml(log());
     $("plTeilen").hidden = !plan;
+    gymZeichnen();
     heuteZeichnen();
   };
 
@@ -1268,7 +1287,7 @@ export function plaeneStarten({
     /** Nach einem beendeten Training, damit Verlauf und nächste Einheit stimmen. */
     verlaufNeu() {
       const v = heuteVorschlag(log(), heute());
-      heuteStand = { ...heuteStand, gruppen: v.gruppen, text: v.text, variante: 0 };
+      heuteStand = { ...heuteStand, gruppen: v.gruppen, text: v.text, variante: 0, bekannt: bekannt(), roh: null };
       ansichtZeichnen();
     },
     /**

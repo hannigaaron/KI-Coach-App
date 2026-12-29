@@ -59,7 +59,7 @@ export function masseSetzen(entwurf, ui, art, wert) {
 export function letztesMal(log, id, vor) {
   let roh = null;
   for (const e of Array.isArray(log) ? log : []) {
-    if (e?.uebung !== id || !e.saetze?.length || (vor && !(e.datum < vor))) continue;
+    if (e?.uebung !== id || e.anderesGym || !e.saetze?.length || (vor && !(e.datum < vor))) continue;
     if (!roh || e.datum >= roh.datum) roh = e;
   }
   if (roh?.masse && !standardIst(masseVon(roh))) return roh;
@@ -74,7 +74,8 @@ export function letztesMal(log, id, vor) {
 export function letzteNotiz(log, id, vor) {
   let treffer = null;
   for (const e of Array.isArray(log) ? log : []) {
-    if (e?.uebung !== id || !e.notiz || (vor && !(e.datum < vor))) continue;
+    // "Sitz auf 4" gilt nur an der eigenen Maschine.
+    if (e?.uebung !== id || e.anderesGym || !e.notiz || (vor && !(e.datum < vor))) continue;
     if (!treffer || e.datum >= treffer.datum) treffer = e;
   }
   return treffer?.notiz ?? "";
@@ -461,7 +462,7 @@ export function entwurfAbschliessen(entwurf, log, jetzt = Date.now()) {
     .filter((e) => e.saetze.length)
     .map((e) => {
       const notiz = String(entwurf.uebungen.find((u) => u.id === e.uebung)?.notiz ?? "").trim();
-      return notiz ? { ...e, notiz } : e;
+      return { ...e, ...(notiz ? { notiz } : {}), ...(entwurf.anderesGym ? { anderesGym: true } : {}) };
     });
   // Dieselbe Übung am selben Tag in derselben Einheit ersetzt den alten Eintrag.
   // Wer die Einheit zweimal beendet, hat sie nicht zweimal gemacht.
@@ -499,7 +500,7 @@ export function entwurfAusLog(log, datum, einheit, wunsch = STANDARD_WUNSCH) {
       }),
     };
   });
-  return { ei: -1, frei: true, rueckblick: true, titel: einheit ?? "", datum, start: null, aktiv: 0, uebungen };
+  return { ei: -1, frei: true, rueckblick: true, ...(eintraege.some((e) => e.anderesGym) ? { anderesGym: true } : {}), titel: einheit ?? "", datum, start: null, aktiv: 0, uebungen };
 }
 
 /**
@@ -586,7 +587,7 @@ export function trainingHtml(entwurf, log, { menue = false, vorschlaege = [], pa
   // die offenen Sätze, die Felder sind ohnehin mit dem letzten Mal vorbelegt.
   // Die Steigerung kennt nur Kilo und Wiederholungen. Für Sekunden oder
   // Minuten rät sie nichts.
-  const st = standardIst(masse) ? steigerung(letzt, u.ziel.wdh, u.ziel.reserve) : null;
+  const st = standardIst(masse) && !entwurf.anderesGym ? steigerung(letzt, u.ziel.wdh, u.ziel.reserve) : null;
   const steigernHtml = st
     ? `<div class="tr-steigern"><p>${esc(st.text)}</p>${st.kg !== null || st.wdh !== null ? '<button type="button" class="pl-mini" data-tr-steigern>Übernehmen</button>' : ""}</div>`
     : "";
@@ -656,6 +657,7 @@ export function trainingHtml(entwurf, log, { menue = false, vorschlaege = [], pa
         : '<button type="button" class="ghost tr-super-knopf" data-tr-verbinden>Als Supersatz verbinden</button>'}
     </div>
     <label class="tr-notiz"><span>Notiz</span><textarea rows="1" maxlength="500" data-tr-notiz placeholder="Etwa Sitz auf 4, Griff eng, Schulter zieht">${esc(u.notiz ?? "")}</textarea></label>
+    <div class="pl-gym tr-gym"><div><b id="trGymName">Anderes Gym</b><p>${entwurf.anderesGym ? "Diese Gewichte zählen nicht für Verlauf und Steigerung." : "Andere Maschinen, andere Gewichte."}</p></div><button type="button" class="schalter" role="switch" data-tr-gym aria-checked="${Boolean(entwurf.anderesGym)}" aria-labelledby="trGymName"></button></div>
     ${menueHtml}
     ${vorher}
     ${letzt ? `<details class="tr-entwicklung" data-tr-entwicklung${entwicklung ? " open" : ""}><summary>Fortschritt ansehen</summary>${entwicklung ? fortschrittHtml(log, u.id, entwurf.datum) : ""}</details>` : ""}
@@ -713,7 +715,7 @@ export function gewichtWeitergeben(entwurf, ui, si, feld = "kg") {
  * `entwurfSpeicher` die laufende Einheit. `fertig` bekommt Titel und Minuten,
  * damit die App das Training in den Tag schreibt.
  */
-export function trainingStarten({ plan: planSpeicher, log: logSpeicher, entwurfSpeicher, heute, oeffne, melde, fertig, geaendert, getauscht, verschoben, korrigiert, abschluss, pauseGeaendert, begonnen, nachtrag, dauer }) {
+export function trainingStarten({ plan: planSpeicher, log: logSpeicher, entwurfSpeicher, heute, oeffne, melde, fertig, geaendert, getauscht, verschoben, korrigiert, abschluss, pauseGeaendert, begonnen, nachtrag, dauer, gym = { lesen: () => false, schreiben: () => {} } }) {
   const blatt = document.getElementById("trainingBlatt");
   const inhalt = document.getElementById("trainingInhalt");
   const fuss = document.getElementById("trainingFuss");
@@ -742,6 +744,10 @@ export function trainingStarten({ plan: planSpeicher, log: logSpeicher, entwurfS
   // Rückblick liegt nur im Speicher der Seite und nie im Entwurf: sonst
   // stünde nach einem Anruf das Training von Samstag als laufendes da.
   let laufend = null;
+  // Fürs laufende Training gilt der Schalter des Tages, im Rückblick der
+  // gespeicherte Stand. Eine einzige Quelle, sonst sagten Plan, Uhr und
+  // Training Verschiedenes.
+  const mitGym = (e) => (!e || e.rueckblick ? e : { ...e, anderesGym: Boolean(gym.lesen(e.datum)) });
   const wunsch = () => planSpeicher.lesen()?.wunsch ?? STANDARD_WUNSCH;
   const auswahl = () => (entwurf ? auswahlListe(suche, entwurf, logSpeicher.lesen(), wunsch()) : []);
 
@@ -763,7 +769,7 @@ export function trainingStarten({ plan: planSpeicher, log: logSpeicher, entwurfS
     const plan = planSpeicher.lesen();
     const u = entwurf.uebungen[entwurf.aktiv];
     const offenWahl = waehlen || !u;
-    inhalt.innerHTML = trainingHtml(entwurf, logSpeicher.lesen(), {
+    inhalt.innerHTML = trainingHtml(mitGym(entwurf), logSpeicher.lesen(), {
       menue, pause, entwicklung, einheitWahl, waehlen: offenWahl, suche, ersetzen: ersetzen && Boolean(u), verbinden: verbinden && Boolean(u), auswahl: offenWahl ? auswahl() : [],
       vorschlaege: menue && u && (plan || entwurf.frei) ? ersatzVorschlaege(plan, entwurf.ei, u.id, entwurf) : [],
     });
@@ -838,7 +844,7 @@ export function trainingStarten({ plan: planSpeicher, log: logSpeicher, entwurfS
       schliessen();
       return;
     }
-    const r = entwurfAbschliessen(entwurf, logSpeicher.lesen());
+    const r = entwurfAbschliessen(mitGym(entwurf), logSpeicher.lesen());
     logSpeicher.schreiben(r.log);
     let ausHealth = null;
     if (gesagt) r.minuten = gesagt;
@@ -908,7 +914,12 @@ export function trainingStarten({ plan: planSpeicher, log: logSpeicher, entwurfS
     if (z("[data-tr-dauer-ok]")) { beenden(); return; }
     if ((k = z("[data-tr-dauer]"))) { dauerFrage = Number(k.dataset.trDauer); zeichnen(); return; }
     if (z("[data-tr-dauer-aendern]")) { dauerFrage = dauer?.lesen(entwurf.datum, entwurf.titel) ?? 60; zeichnen(); inhalt.scrollTop = 0; return; }
-    if ((k = z("[data-tr-einheit]"))) { einheitWahl = einheitWahl === k.dataset.trEinheit ? null : k.dataset.trEinheit; menue = false; }
+    if (z("[data-tr-gym]")) {
+      if (entwurf.rueckblick) entwurf = { ...entwurf, anderesGym: !entwurf.anderesGym };
+      else gym.schreiben(!gym.lesen(entwurf.datum), entwurf.datum);
+      spueren("leicht");
+    }
+    else if ((k = z("[data-tr-einheit]"))) { einheitWahl = einheitWahl === k.dataset.trEinheit ? null : k.dataset.trEinheit; menue = false; }
     else if ((k = z("[data-tr-masse]"))) {
       const [art, wert] = k.dataset.trMasse.split(":");
       entwurf = masseSetzen(entwurf, entwurf.aktiv, art, wert);

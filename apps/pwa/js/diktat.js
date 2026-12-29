@@ -14,23 +14,32 @@
  * die einen richtigen Satz verdirbt, ist schlimmer als keine.
  */
 import { UEBUNGEN } from "./uebungen-daten.js";
-import { autokorrektur } from "./autokorrektur.js";
+import { autokorrektur, klangAbstand, unbekannteWoerter } from "./autokorrektur.js";
+import { MUSKELN } from "./autokorrektur-woerter.js";
 
 const FEST = [
   "Sätze", "Satz", "Wiederholungen", "RIR", "Reps in Reserve", "Klimmzüge", "enge Klimmzüge", "breite Klimmzüge",
   "Seal Row", "Kabelrudern", "Seitheben", "Latzug", "Bankdrücken", "Kreuzheben", "Rumänisches Kreuzheben",
   "Hip Thrust", "Beinpresse", "Face Pull", "Magerquark", "Skyr", "Whey", "Proteinpulver", "Haferflocken",
+  "Fokus Brust", "Fokus Rücken", "Trainingsplan", ...MUSKELN,
   "Erdnussbutter", "Hafermilch", "Flexpresso", "daevo", "Lindt", "Lotus Biscoff", "Rippchen", "Barebells",
 ];
 
 const MAX_WOERTER = 100;
 
+let eigeneFuerErkennung = [];
+/** Was dieser Nutzer sagt: gelernte Wörter, eigene Lebensmittel, seine Übungen. Höchstens 30, kurz, sonst hört iOS sie nicht. */
+export function erkennungWoerter(liste) {
+  eigeneFuerErkennung = [...new Set(liste.map((w) => String(w ?? "").replace(/\s*\(.*?\)\s*/g, " ").trim()))]
+    .filter((w) => w.length >= 3 && w.split(/\s+/).length <= 3).slice(0, 30);
+}
+
 /** Die Wortliste für die Erkennung, feste Wörter zuerst, dann die Übungen ohne Klammerzusatz. */
-export function diktatWoerter(uebungen = UEBUNGEN) {
+export function diktatWoerter(uebungen = UEBUNGEN, eigene = eigeneFuerErkennung) {
   const namen = uebungen.map((u) => String(u.name ?? "").replace(/\s*\(.*?\)\s*/g, " ").trim()).filter(Boolean);
   const gesehen = new Set();
   const aus = [];
-  for (const w of [...FEST, ...namen]) {
+  for (const w of [...FEST, ...eigene, ...namen]) {
     const k = w.toLowerCase();
     if (gesehen.has(k)) continue;
     gesehen.add(k);
@@ -66,6 +75,8 @@ const KORREKTUREN = [
   [/\b(?:dürüm|duerum|durum|dürum)\b/gi, "Dürüm"],
 ];
 
+// Vom 28. Dezember 2026: "Fokus Brust, Schulter, Bizeps" kam so an.
+KORREKTUREN.push([/(?<!\p{L})beat ?arch(?!\p{L})/giu, "Bizeps"]);
 // Aus echten Diktaten: "Skyr" wird "Skier", "Whey" wird "Wei".
 KORREKTUREN.push(
   [/(\d\s*(?:g|gramm|ml|becher)\s*)(?:skier|skyer|skür|skir)\b/gi, "$1Skyr"],
@@ -160,6 +171,60 @@ function istAufzaehlung(text) {
 /** Korrigiert, was die Erkennung regelmässig falsch schreibt, nimmt Selbstkorrekturen und glättet Punkte. Unbekannte Wörter beim Essen: autokorrektur.js. */
 export function diktatKorrektur(text) {
   let t = selbstkorrektur(satzzeichenGlaetten(String(text ?? "")));
+  for (const [muster, ersatz] of gelernt) t = t.replace(muster, () => ersatz);
   for (const [muster, ersatz] of KORREKTUREN) t = t.replace(muster, ersatz);
   return autokorrektur(t);
+}
+
+/**
+ * Von mehreren Fassungen derselben Aufnahme die mit den wenigsten Wörtern,
+ * die es nicht gibt. Bei Gleichstand die erste, das ist die wahrscheinlichste.
+ */
+export function besteFassung(fassungen) {
+  const da = fassungen.filter(Boolean);
+  if (da.length < 2) return da[0] ?? "";
+  let beste = da[0], wert = unbekannteWoerter(da[0]).length;
+  for (const f of da.slice(1)) { const n = unbekannteWoerter(f).length; if (n < wert) { beste = f; wert = n; } }
+  return beste;
+}
+
+/* ---------- Was der Nutzer verbessert, wird gelernt ---------- */
+
+let gelernt = [];
+/** Gelernte Paare setzen, `{ "beatarch": "Bizeps" }`, aus `settings.hoerfehler`. */
+export function gelerntSetzen(paare) {
+  gelernt = Object.entries(paare ?? {}).map(([falsch, richtig]) =>
+    [new RegExp(`(?<![\\p{L}\\p{N}])${falsch.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![\\p{L}\\p{N}])`, "giu"), String(richtig)]);
+}
+
+const nurWort = (w) => w.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, "");
+
+/**
+ * Vergleicht, was die Erkennung geschrieben hat, mit dem, was der Nutzer
+ * daraus gemacht hat. Gelernt wird nur ein Wort, das es nicht gibt, sonst
+ * würde aus einer umformulierten Bitte eine Regel, die jeden Satz verdirbt.
+ */
+export function hoerfehlerLernen(gehoert, geschrieben) {
+  const a = String(gehoert ?? "").split(/\s+/).map(nurWort).filter(Boolean), b = String(geschrieben ?? "").split(/\s+/).map(nurWort).filter(Boolean);
+  if (!a.length || !b.length || a.length > 400 || b.length > 400) return {};
+  const eins = (x, y) => x.toLowerCase() === y.toLowerCase();
+  const l = Array.from({ length: a.length + 1 }, () => new Uint16Array(b.length + 1));
+  for (let i = a.length - 1; i >= 0; i--) for (let j = b.length - 1; j >= 0; j--) l[i][j] = eins(a[i], b[j]) ? l[i + 1][j + 1] + 1 : Math.max(l[i + 1][j], l[i][j + 1]);
+  const paare = {};
+  const pruefen = (alt, neu) => {
+    if (alt.length !== 1 || !neu.length || neu.length > 2 || /\d/.test(alt[0] + neu.join(""))) return;
+    const x = alt[0].toLowerCase(), y = neu.join(" ").toLowerCase();
+    if (x.length < 4 || y.length < 3 || !unbekannteWoerter(alt[0]).length) return;
+    // Ein bisschen muss es klingen wie das Verbesserte, "Banane" zu "Reis" ist eine Änderung.
+    if (klangAbstand(x[0], y[0]) > 0.5 || klangAbstand(x, y.replace(/ /g, "")) > Math.max(x.length, y.length) * 0.8) return;
+    paare[x] = neu.join(" ");
+  };
+  let i = 0, j = 0, alt = [], neu = [];
+  while (i < a.length || j < b.length) {
+    if (i < a.length && j < b.length && eins(a[i], b[j])) { pruefen(alt, neu); alt = []; neu = []; i++; j++; }
+    else if (j >= b.length || (i < a.length && l[i + 1][j] >= l[i][j + 1])) alt.push(a[i++]);
+    else neu.push(b[j++]);
+  }
+  pruefen(alt, neu);
+  return paare;
 }

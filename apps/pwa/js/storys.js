@@ -311,10 +311,12 @@ export function blockFolien(d, { titel = "Dein Plan", getauscht = [] } = {}) {
 export function rekorde(heuteEintraege, log, datum) {
   const out = [];
   for (const e of heuteEintraege ?? []) {
+    // Ein anderes Gym ist kein Bestwert: andere Maschine, anderes Gewicht.
+    if (e.anderesGym) continue;
     if (e.masse && e.masse.menge && e.masse.menge !== "wdh") continue;
     const heute = Math.max(0, ...(e.saetze ?? []).map((s) => epley(s.kg, s.wdh)));
     if (!heute) continue;
-    const frueher = (log ?? []).filter((x) => x.uebung === e.uebung && x.datum < datum);
+    const frueher = (log ?? []).filter((x) => x.uebung === e.uebung && !x.anderesGym && x.datum < datum);
     if (!frueher.length) continue;
     const vorher = Math.max(0, ...frueher.flatMap((x) => x.saetze ?? []).map((s) => epley(s.kg, s.wdh)));
     if (vorher > 0 && heute > vorher * 1.005) {

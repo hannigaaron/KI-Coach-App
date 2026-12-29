@@ -115,6 +115,7 @@ export interface AgentActions {
   trainingsplanAbrufen(input: { inTagen?: number }): Promise<string>;
   /** Essen, das daevo jeden Tag selbst einträgt: einmal hinterlegen, danach nie wieder erfassen. */
   taeglichVerwalten?(input: TaeglichEingabe): Promise<string>;
+  anderesGym?(input: { an: boolean; tag?: string }): Promise<string>;
   /** Zeigt oder ändert die Supplements: anzeigen, hinzufuegen, aendern, entfernen. */
   supplementsVerwalten?(input: { aktion: "anzeigen" | "hinzufuegen" | "aendern" | "entfernen"; name?: string; dosis?: string; uhrzeit?: string; erinnern?: boolean }): Promise<string>;
   /** Sucht Ursachen schlechter Nächte und liefert Änderungen und Vorschläge. */
@@ -1184,6 +1185,11 @@ async function execute(
         const ok = !text.startsWith(NICHT_GESPEICHERT);
         return ok ? { text, notiz: "Training für heute bereit" } : { text, fehler: true };
       }
+      case "anderes_gym": {
+        if (!actions.anderesGym) return { text: "Das gibt es in dieser Fassung nicht.", fehler: true };
+        const text = await actions.anderesGym({ an: input.an !== false, ...(typeof input.tag === "string" && input.tag ? { tag: input.tag } : {}) });
+        return text.startsWith(NICHT_GESPEICHERT) ? { text, fehler: true } : { text, notiz: "Gym gemerkt" };
+      }
       case "taeglich_eintragen": {
         if (!actions.taeglichVerwalten) return { text: "Das gibt es in dieser Fassung nicht.", fehler: true };
         const erlaubt = ["anlegen", "anzeigen", "aendern", "pausieren", "fortsetzen", "loeschen"] as const;
@@ -1523,6 +1529,20 @@ function korrekturAus(text: string, nachricht: string): { posten?: string; neueM
 }
 
 /** Welche Partien ein Wort meint. Push und Pull wie im Studio gemeint. */
+/**
+ * "Ich trainiere heute in einem anderen Gym", "das Training gestern war in
+ * einem anderen Studio", "bin wieder im normalen Gym". Wer sein Studio
+ * wechselt, eines sucht oder fragt, meint etwas anderes.
+ */
+export function anderesGymAus(text: string): { an: boolean; vergangen: boolean } | null {
+  if (/\?|\b(such\w*|wechs\w*|kuendig\w*|anmeld\w*|empfiehl\w*|empfehl\w*|kostet|soll|sollte|waere|wenn|falls)\b/.test(text)) return null;
+  const ort = "(?:gym|studio|fitnessstudio|fitness studio)";
+  const vergangen = /\b(war|gestern|vorgestern|letzte\w*)\b/.test(text);
+  if (new RegExp(`\\b(?:wieder|doch)\\b.{0,20}\\b(?:normal\\w*|eigen\\w*|gewohnt\\w*|alt\\w*|mein\\w*)\\s+${ort}\\b`).test(text)) return { an: false, vergangen };
+  if (new RegExp(`\\b(?:ander\\w*|fremd\\w*)\\s+${ort}\\b`).test(text) && /\b(bin|trainier\w*|training|heute|war|gerade|gestern|gehe?|mach\w*)\b/.test(text)) return { an: true, vergangen };
+  return null;
+}
+
 const PARTIE_WOERTER: Array<[RegExp, string[]]> = [
   [/\bpush\b/, ["brust", "schultern", "trizeps"]],
   [/\bpull\b/, ["ruecken", "bizeps"]],
@@ -2593,6 +2613,17 @@ async function regelweg(
   const text = foldUmlauts(nachricht.toLowerCase());
 
   const ausgeführt: string[] = [];
+  // "Bin heute in einem anderen Gym": die Gewichte zählen dann nicht. Will er
+  // im selben Satz ein Training, geht es danach mit der Einheit weiter.
+  const gym = actions.anderesGym ? anderesGymAus(text) : null;
+  if (gym && actions.anderesGym) {
+    const tag = gym.vergangen ? tagAusText(nachricht, heuteIsoLokal(), istNacht())?.tag : undefined;
+    const antwort = await actions.anderesGym({ an: gym.an, ...(tag ? { tag } : {}) });
+    if (antwort.startsWith(NICHT_GESPEICHERT)) return { text: antwort, ausgeführt, source: "offline" };
+    ausgeführt.push("Gym gemerkt");
+    if (!trainingHeuteAus(text)) return { text: antwort, ausgeführt, source: "offline" };
+  }
+
 
   // Ein Bild ohne Modell auszuwerten geht nicht. Das ehrlich sagen, statt so
   // zu tun, als hätte man es gesehen.
@@ -2607,7 +2638,9 @@ async function regelweg(
   }
 
   // Aufträge, die der Regelweg nicht selbst ausführt, aber deren Ort er kennt.
-  if (/\b(mach|erstell|schreib|bau|gib|brauch|will|moechte|haette)\w*\b.*\btrainingsplan\b/.test(text) && !/\b(aend|tausch|statt|pause)\w*/.test(text)) {
+  if (/\b(mach|erstell|schreib|bau|gib|brauch|will|moechte|haette)\w*\b.*\btrainingsplan\b/.test(text) && !/\b(aend|tausch|statt|pause)\w*/.test(text)
+    // "Trainingsplan für heute, Brust und Bizeps" ist eine Einheit und kein Wochenplan.
+    && !(/\b(heute|morgen|gleich|jetzt)\b/.test(text) && trainingHeuteAus(text))) {
     return { text: "Deinen Plan stellst du im Menü unter Trainingsplan zusammen: wie oft, wie lange, wo und was dir wichtig ist. Daraus rechnet daevo zwölf Wochen.", ausgeführt, source: "offline" };
   }
   if (/\bwecker\b/.test(text) && !/\b(erinner|schlaf|nach dem wecker)\w*/.test(text)) {
@@ -2863,7 +2896,10 @@ async function regelweg(
 
   // "Was hab ich diese Woche trainiert": die eingetragenen Trainings und nicht
   // der Kalender, der bei diesem Nutzer fast nur Kundentermine trägt.
-  if (actions.trainingsverlaufAbrufen && /\b(was|welche\w*|wie oft|wie viel\w*|wann)\b.{0,30}\b(trainiert|trainings?|einheiten|sport gemacht)\b/.test(text)
+  // "Erstell mir ein Training für heute, guck, was ich zuletzt gemacht habe"
+  // bestellt eine Einheit und fragt nicht nach dem Verlauf.
+  const bestellt = /\b(erstell|bau|stell|mach|plan)\w*\b/.test(text) && Boolean(trainingHeuteAus(text));
+  if (!bestellt && actions.trainingsverlaufAbrufen && /\b(was|welche\w*|wie oft|wie viel\w*|wann)\b.{0,30}\b(trainiert|trainings?|einheiten|sport gemacht)\b/.test(text)
     && /\b(woche|letzten|letzte|tagen|monat)\b/.test(text) && !/\b(morgen|naechste\w*|plan)\b/.test(text)) {
     const tage = /\bmonat\b/.test(text) ? 30 : Number(/\b(\d{1,2}) tage/.exec(text)?.[1]) || 7;
     return { text: await actions.trainingsverlaufAbrufen({ tage }), ausgeführt: [], source: "offline" };
@@ -2872,7 +2908,7 @@ async function regelweg(
   if (actions.trainingZeit && /^wann (ist|habe? ich|trainiere ich)\b.*\btrain\w*/.test(text) && !/\b(zuletzt|letzte\w*)\b/.test(text)) {
     return { text: await actions.trainingZeit({ tag: tagAusText(nachricht, heuteIsoLokal(), istNacht())?.tag }), ausgeführt: [], source: "offline" };
   }
-  if (actions.trainingsverlaufAbrufen && (/\b(wann|was|wie lange)\b.*\b(zuletzt|letzte\w*)\b.*\btrain\w*/.test(text) || /^(hab|habe) ich\b.*\btrainiert\b/.test(text))) {
+  if (!bestellt && actions.trainingsverlaufAbrufen && (/\b(wann|was|wie lange)\b.*\b(zuletzt|letzte\w*)\b.*\btrain\w*/.test(text) || /^(hab|habe) ich\b.*\btrainiert\b/.test(text))) {
     return { text: await actions.trainingsverlaufAbrufen({ tage: /\bheute\b/.test(text) ? 1 : 14 }), ausgeführt: [], source: "offline" };
   }
 
