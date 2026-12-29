@@ -64,6 +64,8 @@ const ASSETS = [
   "./js/uebungen-daten.js",
   "./js/plaene.js",
   "./js/plan-gegessen.js",
+  "./js/eigene-checkins.js",
+  "./js/checkin-editor.js",
   "./js/training.js",
   "./js/abschluss.js",
   "./js/muskelkarte.js",

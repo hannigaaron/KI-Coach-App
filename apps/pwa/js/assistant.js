@@ -4136,7 +4136,7 @@ export function buildActions({ onChange, anhaenge = [], anbieter = provider(), e
       if (!jetzt) return null;
       const vorher = alle[alle.length - 2];
       const karte = await checkinKarte(provider({ ohneZaehlung: true }), {
-        anlass: bogen === "mitte" ? "mitte" : "woche",
+        anlass: bogen === "mitte" || bogen === "woche" ? bogen : "eigen",
         werte: checkinText(jetzt).split("\n").map((z) => z.replace(/^[-\s]+/, "").trim()).filter(Boolean),
         vergleich: checkinVergleich(jetzt, vorher),
       });

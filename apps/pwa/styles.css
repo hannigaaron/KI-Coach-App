@@ -1515,8 +1515,31 @@ img.only-light { display: none; }
 
 /* Wochen Check-in. Die Fragen stehen einzeln, mit Luft dazwischen: ein Bogen
    aus achtzehn eng gesetzten Fragen wird durchgeklickt, nicht beantwortet. */
-.wc-wahl { display: flex; gap: 8px; margin-bottom: 14px; }
-.wc-wahl button { flex: 1; }
+.wc-wahl { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: var(--s-2); }
+.wc-wahl button { flex: 1 1 calc(50% - 4px); min-width: 0; overflow-wrap: anywhere; }
+.wc-eigen { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: var(--s-4); }
+#wcEinleitung { margin-bottom: var(--s-3); }
+.wc-eigen .breit { flex: 1 1 220px; min-width: 0; margin: 0; }
+.wc-eigen .ghost:not(.breit) { flex: none; }
+/* Eigener Check-in, siehe checkin-editor.js. */
+.ce-wahl { display: grid; gap: var(--s-3); padding-bottom: env(safe-area-inset-bottom, 0px); }
+.ce-wahl button { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; width: 100%; padding: var(--s-4); text-align: left; border: 0; border-radius: 20px; background: var(--flaeche); box-shadow: var(--haarlinie); color: var(--text); }
+.ce-wahl b { font-size: var(--t-md); font-weight: 600; }
+.ce-wahl span { font-size: var(--t-sm); font-weight: 400; color: var(--muted); }
+/* Steht im Blatt und nicht als Meldung unten: dort lag sie über Speichern. */
+.ce-meldung { margin: 0; padding: var(--s-2) var(--s-4); font-size: var(--t-sm); font-weight: 600; color: var(--accent-text); border-top: 1px solid var(--linie); }
+.ce-meldung + .blatt-fuss { border-top: 0; }
+.ce-text { width: 100%; min-height: 240px; line-height: 1.5; }
+.ce-fragen { list-style: none; margin: var(--s-4) 0; padding: 0; display: grid; gap: var(--s-3); }
+.ce-frage { padding: var(--s-4); border-radius: 20px; background: var(--flaeche); box-shadow: var(--haarlinie); min-width: 0; }
+.ce-frage .field { margin-bottom: var(--s-3); }
+.ce-frage textarea, .ce-frage select, .ce-frage input:not([type="checkbox"]) { width: 100%; }
+.ce-kopf { display: flex; align-items: center; justify-content: space-between; margin-bottom: var(--s-2); }
+.ce-kopf > span { display: flex; gap: 4px; }
+.ce-klein { display: grid; place-items: center; width: 44px; height: 44px; min-height: 0; padding: 0; border: 0; border-radius: 50%; background: transparent; color: var(--muted); }
+.ce-klein:disabled { opacity: 0.3; }
+.ce-pflicht { display: flex; align-items: center; gap: var(--s-2); min-height: 44px; font-size: var(--t-sm); }
+.ce-pflicht input { flex: none; margin: 0; }
 .wc-frage {
   padding: 15px 14px; margin-bottom: 11px;
   background: var(--panel); border: 1px solid var(--border); border-radius: var(--r-lg);
@@ -5997,7 +6020,9 @@ button.kr-zelle.heute { background: var(--flaeche); }
    leeren Streifen davor, das Kästchen "Erinnere mich" ist sichtbar, der Absatz
    unter dem Vorschlag klebt nicht am Knopf. */
 .su-form .abschnitt { margin-top: 0; padding-top: 0; border-top: 0; }
-.su-erinnern input[type="checkbox"] { accent-color: var(--accent); width: 22px; height: 22px; }
+/* Oben verlieren alle Felder ihr eigenes Aussehen, und ein Kästchen damit
+   seinen Haken: gesetzt und nicht gesetzt sahen gleich aus. */
+.su-erinnern input[type="checkbox"], .ce-pflicht input[type="checkbox"] { -webkit-appearance: auto; appearance: auto; accent-color: var(--accent); width: 22px; height: 22px; padding: 0; box-shadow: none; }
 .su-vorschlag .sub { margin-bottom: var(--s-4); }
 
 /* Anamnese: der Inhalt endet über der festen Knopfleiste, nicht hinter ihr. */

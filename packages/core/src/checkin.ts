@@ -35,7 +35,8 @@ export interface Frage {
 }
 
 export interface CheckinBogen {
-  id: "mitte" | "woche";
+  /** "mitte", "woche" oder "eigen-..." für selbst angelegte. */
+  id: string;
   titel: string;
   einleitung: string;
   /** Wochentag wie bei `Date.getDay()`. */
@@ -152,8 +153,21 @@ export function bogenAmTag(wochentag: number): CheckinBogen | null {
   return CHECKIN_BOEGEN.find((b) => b.wochentag === wochentag) ?? null;
 }
 
+/**
+ * Der Bogen zu einem Eintrag. Eigene Bögen tragen ihre Fragen am Eintrag: wer
+ * eine Frage später ändert oder den Bogen löscht, liest im Tagebuch weiter, was
+ * er damals gefragt wurde.
+ */
+export function bogenVon(antwort: Pick<CheckinAntwort, "bogen" | "titel" | "fragen">): Pick<CheckinBogen, "id" | "titel" | "fragen"> | null {
+  if (Array.isArray(antwort.fragen)) return { id: antwort.bogen, titel: antwort.titel || "Mein Check-in", fragen: antwort.fragen };
+  return bogenFuer(antwort.bogen);
+}
+
 export interface CheckinAntwort {
-  bogen: "mitte" | "woche";
+  bogen: string;
+  /** Nur bei eigenen Bögen: Titel und Fragen, wie sie beim Ausfüllen waren. */
+  titel?: string;
+  fragen?: Frage[];
   /** Datum JJJJ-MM-TT. */
   tag: string;
   /** Antworten je Frage. Fehlende Schlüssel heissen "nicht beantwortet". */
@@ -167,7 +181,7 @@ export interface CheckinAntwort {
  * Fragen sagt dem Modell nichts und kostet Token.
  */
 export function checkinText(antwort: CheckinAntwort): string {
-  const bogen = bogenFuer(antwort.bogen);
+  const bogen = bogenVon(antwort);
   if (!bogen) return "";
   const zeilen: string[] = [`${bogen.titel}, ${antwort.tag}:`];
 
@@ -202,7 +216,7 @@ function formatWert(frage: Frage, wert: string | number | boolean | string[]): s
  */
 export function checkinVergleich(jetzt: CheckinAntwort, vorher?: CheckinAntwort): string[] {
   if (!vorher || vorher.bogen !== jetzt.bogen) return [];
-  const bogen = bogenFuer(jetzt.bogen);
+  const bogen = bogenVon(jetzt);
   if (!bogen) return [];
 
   const out: string[] = [];

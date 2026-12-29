@@ -19,6 +19,7 @@ export * from "./portion.js";
 export * from "./produkt.js";
 export * from "./tagesrand.js";
 export * from "./checkin.js";
+export * from "./checkin-eigen.js";
 export * from "./gespraeche.js";
 export * from "./verteilung.js";
 export * from "./angebot.js";

@@ -5,8 +5,8 @@ import { chatHtml, chatSprechbar, essenskarteHtml, ohneTagesliste, optionenAus, 
 import { briefingZeigen } from "./briefing-show.js";
 import { vorschlagAnsicht } from "./essens-vorschlag.js";
 import { INTENSITAETEN, verbrauchSchaetzen,
-  BEREICHE, BEREICH_NAME, CHECKIN_BOEGEN, CHECKIN_MITTE, STANDARD_ZIELE, WOCHENTAGE,
-  MAHLZEITEN, bogenAmTag, bogenFuer, eintragAus100g, energyBreakdown, hatAngebot, mengeLesen,
+  BEREICHE, BEREICH_NAME, STANDARD_ZIELE, WOCHENTAGE,
+  MAHLZEITEN, bogenVon, eintragAus100g, energyBreakdown, hatAngebot, mengeLesen,
   ORDNER, eigeneEinheitAnlegen, eigeneEinheitEntfernen, einheitGrammSetzen, einheitenFuer, packungGramm, mengeInEinheitLesen, mengeInEinheitSetzen, mengeSetzen, nachOrdnern, naehrwerteFuer, offeneMahlzeiten, portionsVorschlag, skalierbar,
   impulseFuerTag, naechsterPunkt, planFuer, saubereUrl, uhrzeit, undListe, weightTrend,
   belastung,
@@ -101,6 +101,8 @@ import { healthEinfangen, healthkitAbgleichen } from "./healthkit.js";
 import { wasserAusAktion } from "./schnellaktion.js";
 import { antwortAufFrage, antwortSatz, trainingErkannt } from "./training-erkannt.js";
 import { uebungenSchonDa } from "./training-stand.js";
+import { alleBoegen, bogenEintrag, bogenNach, faelligerBogen, istEigener } from "./eigene-checkins.js";
+import { checkinEditorStarten } from "./checkin-editor.js";
 import { abosAbgleichen, kaufenNativ, produktId, startAnlass, TESTTAGE } from "./kauf.js";
 import { anmeldeWege, anmeldenApple, anmeldenGoogleNativ, anmeldungSenden, anmeldungText } from "./anmeldung.js";
 import { aboEntfernen, aboHinzufuegen, APPLE_QUELLE, appleKalenderTrennen, appleKalenderVerbinden, kalenderAbgleichen, kalenderAbos } from "./kalender-sync.js";
@@ -2945,7 +2947,8 @@ let wcBogen = null;
 let wcWerte = {};
 
 function wcStart(id) {
-  const bogen = bogenFuer(id) || bogenAmTag(new Date().getDay()) || CHECKIN_MITTE;
+  const d = new Date();
+  const bogen = bogenNach(store, id) || faelligerBogen(store, todayIso(), `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`);
   wcBogen = bogen;
   // Ein heute schon abgeschickter Bogen wird zum Bearbeiten geladen, statt den
   // Nutzer alles neu tippen zu lassen.
@@ -2962,9 +2965,11 @@ function renderWochencheck() {
   // Auswahl darunter, und eine Überschrift, die mit dem Reiter wechselt, sieht
   // aus wie eine andere Seite.
   $("wcEinleitung").textContent = bogen.einleitung;
+  $("wcEinleitung").hidden = !bogen.einleitung;
+  $("btnWcBearbeiten").hidden = !istEigener(bogen.id);
 
   const heute = new Date().getDay();
-  $("wcWahl").innerHTML = CHECKIN_BOEGEN.map((b) => {
+  $("wcWahl").innerHTML = alleBoegen(store).map((b) => {
     const dran = b.wochentag === heute;
     return `<button class="${b.id === bogen.id ? "primary" : "ghost"}" data-bogen="${b.id}">`
       + `${escapeHtml(b.titel)}${dran ? " heute" : ""}</button>`;
@@ -3055,7 +3060,7 @@ function renderWcVerlauf() {
   const liste = store.getCheckinBoegen().slice(-40).reverse();
   $("wcVerlaufTitel").hidden = liste.length === 0;
   $("wcVerlauf").innerHTML = liste.map((b) => {
-    const bogen = bogenFuer(b.bogen);
+    const bogen = bogenVon(b);
     if (!bogen) return "";
     const wann = new Date(`${b.tag}T12:00:00`).toLocaleDateString("de-DE", { weekday: "short", day: "numeric", month: "long" });
     const fragen = bogen.fragen.filter((f) => { const v = b.werte[f.id]; return v !== undefined && v !== "" && !(Array.isArray(v) && !v.length); });
@@ -6858,6 +6863,14 @@ $("btnSaveProfile").addEventListener("click", () => {
   toast("Gespeichert");
 });
 
+const checkinEditor = checkinEditorStarten({
+  store, melde: (t) => toast(t),
+  // Gespeichert steht der Bogen gleich da, gelöscht der, der heute dran ist.
+  fertig: (id) => { wcStart(id); refreshAll(); },
+});
+$("btnWcNeu").addEventListener("click", () => checkinEditor.oeffnen());
+$("btnWcBearbeiten").addEventListener("click", () => checkinEditor.oeffnen(wcBogen?.id));
+
 /* Eingaben im Wochenbogen. Ein Listener auf dem Behaelter statt einem je Feld,
    weil die Fragen bei jedem Rendern neu gebaut werden. */
 $("wochencheck").addEventListener("click", (event) => {
@@ -6923,7 +6936,7 @@ $("btnWcSpeichern").addEventListener("click", async () => {
     return;
   }
 
-  const eintrag = { bogen: wcBogen.id, tag: todayIso(), werte: { ...wcWerte } };
+  const eintrag = bogenEintrag(wcBogen, todayIso(), wcWerte);
   store.addCheckinBogen(eintrag);
   refreshAll();
 

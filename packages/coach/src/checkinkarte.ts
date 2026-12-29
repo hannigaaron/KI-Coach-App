@@ -26,7 +26,7 @@ export interface CheckinKarte {
   schritt: string;
 }
 
-export type CheckinAnlass = "tag" | "mitte" | "woche";
+export type CheckinAnlass = "tag" | "mitte" | "woche" | "eigen";
 
 export const KARTE_SCHEMA = {
   type: "object",
@@ -62,6 +62,7 @@ const ZEIT: Record<CheckinAnlass, string> = {
   tag: "Es ist sein Check-in von heute. Der Schritt gilt für den Rest des Tages.",
   mitte: "Es ist sein Check-in aus der Wochenmitte. Der Schritt gilt für den Rest der Woche.",
   woche: "Es ist sein Wochenrückblick. Der Schritt gilt für die nächste Woche.",
+  eigen: "Es ist sein eigener wöchentlicher Check-in, mit eigenen Fragen. Der Schritt gilt bis zum nächsten.",
 };
 
 function kuerzen(text: unknown, grenze: number): string {

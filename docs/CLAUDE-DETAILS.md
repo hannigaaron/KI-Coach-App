@@ -2823,6 +2823,24 @@ Zahlen gegen den letzten gleichen Bogen, mit einer Schwelle: ein Punkt auf einer
 Skala bis 10 ist Rauschen, zehn Prozentpunkte auch. Ein einzelner Bogen ist eine
 Momentaufnahme, erst "Stress von 40 auf 75" ist eine Aussage.
 
+### Eigene Check-ins
+
+Gewünscht: im Wochenbogen "Eigenen Check-in hinzufügen", danach zwei Wege,
+"Check-in erstellen" oder "Vorhandenen Fragebogen einfügen". Beide enden im selben
+Editor, `checkin-editor.js`. Name, Wochentag, Uhrzeit, Erinnerung und je Frage die
+Art der Antwort. Höchstens zehn Bögen, `settings.eigeneBoegen`.
+
+- `fragebogenLesen` in `checkin-eigen.ts` macht aus eingefügtem Text Fragen, nach
+  festen Regeln und ohne KI: Nummern, Fragezeichen, "(1-10)", "(gut / schlecht)",
+  Kästchen und Striche unter der Frage, "*" für Pflicht. Im Zweifel Text. Der
+  Nutzer sieht die Fragen vor dem Speichern.
+- Ein ausgefüllter eigener Bogen trägt Titel und Fragen am Eintrag, `bogenVon`.
+  Wird der Bogen geändert oder gelöscht, bleibt das Tagebuch lesbar.
+- Beim Öffnen steht der Bogen da, der heute zuletzt fällig und noch offen ist,
+  `faelligerBogen`. Die Erinnerung ist die Art `eigencheck` und gilt wie eine
+  eigene Erinnerung: immer erlaubt, zur gewählten Zeit. Nur in der iPhone App.
+- Eine Meldung steht im Blatt und nicht unten: dort lag sie über "Speichern".
+
 ### Das Tagebuch der Bögen
 
 Unter dem Wochenbogen steht "Dein Tagebuch": alle Bögen, Mitte und Woche,

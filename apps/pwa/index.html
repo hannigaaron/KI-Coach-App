@@ -754,6 +754,19 @@ try {
     </div>
   </div>
 
+  <!-- Eigener Wochen Check-in: erstellen oder Fragebogen einfügen, siehe checkin-editor.js. -->
+  <div id="ceBlatt" class="blatt ce-blatt" hidden>
+    <div class="blatt-innen" role="dialog" aria-modal="true" aria-labelledby="ceTitel">
+      <header class="blatt-kopf">
+        <h2 id="ceTitel">Eigener Check-in</h2>
+        <button id="ceZu" class="icon-btn" aria-label="Schließen"><span class="kreuz"></span></button>
+      </header>
+      <div class="blatt-scroll" id="ceInhalt"></div>
+      <p class="ce-meldung" id="ceMeldung" role="status" hidden></p>
+      <footer class="blatt-fuss" id="ceFuss" hidden></footer>
+    </div>
+  </div>
+
   <!-- Die Abendroutine. Kommt 90 Minuten vor der Schlafenszeit als
        Mitteilung, ein Tipp öffnet dieses Blatt, siehe abend.js. -->
   <div id="abendBlatt" class="blatt mg-blatt ab-blatt" hidden>
@@ -1580,6 +1593,10 @@ try {
       </div>
       <p class="sub" id="wcEinleitung"></p>
       <div id="wcWahl" class="wc-wahl"></div>
+      <div class="wc-eigen">
+        <button type="button" id="btnWcNeu" class="ghost breit">Eigenen Check‑in hinzufügen</button>
+        <button type="button" id="btnWcBearbeiten" class="ghost" hidden>Bearbeiten</button>
+      </div>
       <div id="wcFragen"></div>
       <div id="wcAktionen" class="wc-aktionen" hidden>
         <button id="btnWcSpeichern" class="primary">Abschicken</button>
