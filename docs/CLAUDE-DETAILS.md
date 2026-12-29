@@ -3492,9 +3492,19 @@ Ohne das schlägt die App einem Personal Trainer seine Kundenstunden als
 eigenen Trainingsplan vor. Zeit, die nirgends passt, wird als nicht zugeordnet
 ausgewiesen und zählt nirgends mit.
 
+Ein Training zählt einmal. daevo trägt jedes Training selbst in den Kalender
+ein, und bis Dezember 2026 zählten Eintrag und Termin beide: 7 h 06 Fitness an
+einem Tag. `schonAlsTraining` lässt den Termin weg, es gilt die gemessene Dauer.
+Gezählt wird nur, was vorbei ist, ein laufender Termin bis jetzt. Nur der Rat, was
+fehlt, zählt Geplantes von heute mit, `mitGeplantem`.
+
+Der Bereich "Wohin die Zeit ging" mit Ring, Tagesnutzung und "ohne Zuordnung" ist
+weg. Der Nutzer: "Das macht irgendwie keinen Sinn, das ist unnötig." Das Netz und
+die Balken sagen dasselbe schon. Die Tagesnutzung steht weiter auf Heute.
+
 Es gibt zwei Prozentzahlen, und sie beantworten verschiedene Fragen. Der Anteil
 am Tag misst gegen die Wachzeit aus dem Profil: alle fünf Bereiche plus die
-nicht verplante Zeit ergeben zusammen genau eins. Das ist die Zahl auf dem Ring.
+nicht verplante Zeit ergeben zusammen genau eins. Sie steht im Text des Coaches.
 Der Anteil am Ziel misst gegen das Wochenziel, wird nicht gedeckelt und steht
 als Text unter der Kachel. 349 Prozent eines Fitnessziels sagen nichts darüber,
 wie ein Tag aufgeteilt war, 16 Prozent des Tages schon.
@@ -7189,9 +7199,7 @@ an denen eine Farbe nicht mitgezogen wird.
 
 Der Balken misst gegen das Ziel. Vorher füllte ihn der Anteil am Tag, während
 die Zahl daneben das Ziel nannte: "8 h 12 von 5 h 43" über einem Balken bei
-fünfzig Prozent. Zwei Fragen in einer Zeile, und keine davon war ablesbar. Den
-Anteil am Tag beantwortet der Ring auf der Balance Seite, und damit hat jede
-Form genau eine Aufgabe.
+fünfzig Prozent. Zwei Fragen in einer Zeile, und keine davon war ablesbar.
 
 Über dem Ziel bekommt der Balken eine Schraffur statt einer Warnfarbe. Über
 einem Fitnessziel zu liegen ist kein Fehler, und eine volle Spur allein sähe

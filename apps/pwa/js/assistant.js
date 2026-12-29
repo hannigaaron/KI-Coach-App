@@ -3393,7 +3393,37 @@ export function gespraecheSuchen(frage) {
  * Zusatzminuten für Fitness. Ein Training, das der Nutzer erfasst hat, hat
  * stattgefunden, auch wenn kein Termin dafür im Kalender steht.
  */
-export function balanceFuer(tage = 1, bisIso = todayIso()) {
+/**
+ * Termine eines Tages, die dasselbe sind wie ein eingetragenes Training.
+ *
+ * daevo trägt jedes Training selbst in den Kalender ein, und ein geplantes
+ * steht dort ohnehin. Beides zu zählen ergab an einem Tag 7 Stunden Fitness.
+ * Es gilt die gemessene Dauer des Trainings, der Termin fällt weg. Ein Training
+ * ohne Uhrzeit ersetzt einen Termin, zu dem kein anderes gehört.
+ */
+function schonAlsTraining(termine, trainings, tagIso) {
+  const beginn = new Date(`${tagIso}T00:00:00`).getTime();
+  const offen = termine.filter((t) => !t.ganztags && bereichVon(t.titel) === "fitness");
+  const doppelt = new Set();
+  let ohneZeit = 0;
+  for (const training of trainings) {
+    const m = /^(\d{1,2}):(\d{2})/.exec(String(training.at || ""));
+    if (!m) { ohneZeit++; continue; }
+    const von = beginn + (Number(m[1]) * 60 + Number(m[2])) * 60000;
+    const bis = von + (Number(training.minutes) || 0) * 60000;
+    for (const t of offen) if (t.von < bis && t.bis > von) doppelt.add(t);
+  }
+  for (const t of offen) if (ohneZeit > 0 && !doppelt.has(t)) { doppelt.add(t); ohneZeit--; }
+  return doppelt;
+}
+
+/**
+ * Die Zeit je Bereich. Gezählt wird, was war: ein Termin von heute Abend ist
+ * mittags noch keine Minute Fitness. `mitGeplantem` zählt ihn mit, für den Rat,
+ * was fehlt: wer abends verabredet ist, braucht dazu keinen Vorschlag.
+ */
+export function balanceFuer(tage = 1, bisIso = todayIso(), { mitGeplantem = false } = {}) {
+  const jetzt = mitGeplantem ? Infinity : Date.now();
   const termine = [];
   let trainingMinuten = 0;
   const profil = store.getProfile();
@@ -3406,8 +3436,11 @@ export function balanceFuer(tage = 1, bisIso = todayIso()) {
     const d = new Date(`${bisIso}T12:00:00`);
     d.setDate(d.getDate() - i);
     const iso = d.toISOString().slice(0, 10);
-    for (const t of termineFuer(iso)) termine.push(t);
-    for (const training of store.getDay(iso).trainings || []) {
+    const trainings = store.getDay(iso).trainings || [];
+    const vorbei = termineFuer(iso).filter((t) => t.von < jetzt);
+    const doppelt = schonAlsTraining(vorbei, trainings, iso);
+    for (const t of vorbei) if (!doppelt.has(t)) termine.push(t.bis > jetzt ? { ...t, bis: jetzt } : t);
+    for (const training of trainings) {
       trainingMinuten += Number(training.minutes) || 0;
     }
     wachSumme += profil ? wachMinutenAm(profil, iso) : 16 * 60;
@@ -3472,7 +3505,7 @@ export function bereichsLuecken() {
       const zeiten = store.getZeiten().some((z) => z.tag === iso);
       if (zeiten || termineFuer(iso).length || (store.getDay(iso).trainings || []).length) tageMitZeit++;
     }
-    return vernachlaessigteBereiche(balanceFuer(7).bereiche, tageMitZeit);
+    return vernachlaessigteBereiche(balanceFuer(7, todayIso(), { mitGeplantem: true }).bereiche, tageMitZeit);
   } catch { return []; }
 }
 
@@ -3491,7 +3524,7 @@ export function bereichNamen() {
  * das steht dann auch drin.
  */
 export function balanceRat(tage = 7) {
-  const b = balanceFuer(tage);
+  const b = balanceFuer(tage, todayIso(), { mitGeplantem: true });
   return balanceEmpfehlung({ balance: b, vorschlag: freierBlock() });
 }
 

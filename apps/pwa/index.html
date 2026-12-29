@@ -1338,19 +1338,10 @@ try {
       </div>
 
       <!--
-        Ein Ring, nicht zwei. Vorher stand neben dem Anteilsring noch die
-        Tagesnutzung als zweiter Ring in anderer Grösse. Zwei Ringe
-        nebeneinander, die verschiedene Fragen beantworten, lesen sich als ein
-        Vergleich, der keiner ist.
-      -->
-      <!--
         Das Netz zeigt Soll gegen Ist, die Balken darunter die Stunden.
         Zusammenfassung vor Detail: die Schieflage sieht man in einer Sekunde
-        an der Form, die genaue Zahl liest man eine Zeile tiefer.
-
-        Der Ring mit der Zusammensetzung des Tages steht darunter, denn er
-        beantwortet eine dritte Frage: wohin die Zeit ging, nicht ob sie zum
-        Ziel passt.
+        an der Form, die genaue Zahl liest man eine Zeile tiefer. Ein Ring
+        "Wohin die Zeit ging" darunter ist weg: er sagte dasselbe ein drittes Mal.
       -->
       <div class="netz-buehne buehne gluht">
         <div id="balanceNetz"></div>
@@ -1364,16 +1355,12 @@ try {
 
       <h2 class="abschnitt">Stunden gegen Ziel</h2>
       <div class="messwerte" id="balanceKacheln"></div>
+      <p class="fineprint" id="balanceHinweis" hidden>Noch keine Zeit gemessen. Verbinde deinen Kalender oder trag ein Training ein.</p>
 
       <details class="klapp"><summary>Wochenziele ändern</summary>
         <p class="sub" id="netzHinweis"></p>
         <div id="balanceZiele"></div>
         <button id="btnBalanceZiele" class="ghost">Ziele speichern</button>
-      </details>
-      <details class="klapp"><summary>Wohin die Zeit ging</summary>
-        <div class="ring-buehne"><div id="balanceStapel" class="ring-stapel"></div></div>
-        <p class="fineprint" id="balanceNutzung"></p>
-        <p class="fineprint" id="balanceHinweis"></p>
       </details>
     </div>
   </section>

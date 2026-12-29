@@ -80,7 +80,7 @@ import { Orb } from "./orb.js";
 import { anhangAusDatei, grossInKb } from "./media.js";
 import { EXIF_LESEN_BYTES, aufnahmezeit, tagVor, tageZurueck, zeitVorschlag } from "./exif.js";
 import { gewichtsKurve, gewichtsSpanne } from "./gewichtkurve.js";
-import { bereichFarbe, anteilsRing, kurzDauer, netzDiagramm, ringMitZahl, schlafIndexHtml, wertungsRing } from "./rings.js";
+import { bereichFarbe, kurzDauer, netzDiagramm, ringMitZahl, schlafIndexHtml, wertungsRing } from "./rings.js";
 import {
   Listener, alleStimmen, istDeutsch, istMaennlich, speak, stimmQualitaet, stimmSchluessel, stimmenBereit, stopSpeaking, mikrofonOffen, aufnahmenAnhalten,
   voiceSupport, waehlbareStimmen,
@@ -2100,8 +2100,7 @@ function renderHeuteBalance() {
       zusatz: stand.zielMinuten ? `von ${kurzDauer(stand.zielMinuten)}` : "",
       // Der Balken misst gegen das Ziel, nicht gegen den Tag. Vorher füllte
       // ihn der Anteil am Tag, während die Zahl daneben das Ziel nannte: zwei
-      // Fragen in einer Zeile, und keine davon war ablesbar. Den Anteil am Tag
-      // beantwortet der Ring auf der Balance Seite.
+      // Fragen in einer Zeile, und keine davon war ablesbar.
       anteil: stand.zielMinuten > 0 ? stand.minuten / stand.zielMinuten : 0,
       ton: bereichFarbe(stand.bereich),
       ziel: "balance",
@@ -5194,10 +5193,6 @@ function renderBalance() {
 
   const b = balanceFuer(balanceTage);
 
-  const stapel = $("balanceStapel");
-  stapel.innerHTML = "";
-  stapel.appendChild(anteilsRing(b.bereiche, { groesse: 200, restAnteil: b.restAnteil }));
-
   // Das Netz. Die Breite folgt dem Fenster, weil die Beschriftung aussen
   // sitzt: auf einem schmalen Gerät läuft sie sonst über den Rand.
   const netz = $("balanceNetz");
@@ -5229,10 +5224,6 @@ function renderBalance() {
     ? `Für ${ohneZiel} von ${b.bereiche.length} Bereichen steht noch kein Wochenziel. Trag sie hier ein.`
     : "Stunden je Woche. Im Netz ist das die gestrichelte Form.";
 
-  $("balanceNutzung").textContent = balanceTage === 1
-    ? tagesnutzungFuer().satz
-    : `Zeitraum ${b.tage} Tage. Die Tagesnutzung gibt es nur für heute, über Wochen sagt ein einzelner Wert nichts.`;
-
   const kacheln = $("balanceKacheln");
   kacheln.innerHTML = "";
   for (const stand of b.bereiche) {
@@ -5247,21 +5238,7 @@ function renderBalance() {
     }));
   }
 
-  const teile = [];
-  if (b.gesamtMinuten === 0) {
-    teile.push(
-      "Noch keine Minute gemessen. Verbinde deinen Kalender, trag eine Zeit ein " +
-      "oder hak eine Aufgabe ab, dann füllen sich die Ringe.",
-    );
-  }
-  if (b.nichtZugeordnet > 0) {
-    teile.push(
-      `${kurzDauer(b.nichtZugeordnet)} ohne Zuordnung.`,
-    );
-  }
-  const leer = b.bereiche.filter((x) => x.minuten === 0).map((x) => x.name);
-  if (leer.length) teile.push(`Ohne eine einzige Minute: ${leer.join(", ")}.`);
-  $("balanceHinweis").textContent = teile.join(" ");
+  $("balanceHinweis").hidden = b.gesamtMinuten > 0;
 
   const rat = balanceRat(balanceTage === 1 ? 7 : balanceTage);
   $("balanceRat").innerHTML =

@@ -810,14 +810,6 @@ button.messwert:active { opacity: 0.65; }
 }
 .seg-btn.is-on { background: var(--panel-2); color: var(--text); }
 
-.ring-buehne {
-  display: flex; align-items: center; justify-content: center; gap: 18px;
-  flex-wrap: wrap; margin-bottom: 6px;
-}
-/* Ein leerer Platzhalter darf den Ring nicht aus der Mitte schieben. */
-.ring-buehne > div:empty { display: none; }
-.ring-stapel svg, .ring-tag svg { display: block; color: var(--text); }
-
 /* Flex statt Grid, damit die zweite Reihe mittig steht statt links zu kleben.
    Fünf Kacheln auf drei Spalten sehen sonst aus wie ein Fehler. */
 .ring-kacheln {

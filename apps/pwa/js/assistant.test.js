@@ -1404,3 +1404,29 @@ test("Anderes Gym: gilt nur heute, markiert auch früher Gemachtes und lässt si
   assert.equal(anderesGymAn(), false);
   store.setSettings(s0);
 });
+
+test("ein Training zählt im Balance Board einmal, auch wenn es im Kalender steht", async () => {
+  frischerTag();
+  const { balanceFuer } = await import("./assistant.js");
+  const tag = "2026-10-13";
+  const t = (uid, von, bis, titel) => ({ uid, titel, von: new Date(`${tag}T${von}:00`).getTime(), bis: new Date(`${tag}T${bis}:00`).getTime(), ganztags: false });
+  const fitness = () => balanceFuer(1, tag).bereiche.find((b) => b.bereich === "fitness").minuten;
+  store.setKalender({ ...store.getKalender(), termine: [t("a", "16:00", "17:30", "Training: Krafttraining"), t("b", "20:00", "22:00", "Volleyball")] });
+  store.setDay(tag, { ...store.getDay(tag), trainings: [{ id: "x", type: "strength", at: "16:05", minutes: 70 }] });
+  assert.equal(fitness(), 70 + 120);
+  // Ohne Uhrzeit ersetzt es den Termin, zu dem kein anderes Training gehört.
+  store.setDay(tag, { ...store.getDay(tag), trainings: [{ id: "x", type: "strength", at: "16:05", minutes: 70 }, { id: "y", type: "team_sport", minutes: 100 }] });
+  assert.equal(fitness(), 70 + 100);
+});
+
+test("ein Termin von später zählt im Balance Board noch nicht, für den Rat schon", async () => {
+  frischerTag();
+  const { balanceFuer } = await import("./assistant.js");
+  const heute = todayIso();
+  const jetzt = Date.now();
+  const ende = jetzt + 3600000;
+  store.setKalender({ ...store.getKalender(), termine: [{ uid: "s", titel: "Volleyball", von: jetzt + 60000, bis: ende, ganztags: false }] });
+  const fitness = (o) => balanceFuer(1, heute, o).bereiche.find((b) => b.bereich === "fitness").minuten;
+  assert.equal(fitness(), 0);
+  assert.ok(fitness({ mitGeplantem: true }) > 0);
+});
