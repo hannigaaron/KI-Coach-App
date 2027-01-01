@@ -103,6 +103,17 @@ function punkt(roh: string, ganz: string, heute: string): AufgabenPunkt | null {
   };
 }
 
+/** Ein Gang ist auch ein Vorhaben: "mit Mia zum Zahnarzt". Training hat eigene Wege. */
+export const GANG_MUSTER = /^(?:mit\s+\S+(?:\s+\S+)?\s+)?(?:zum|zur|in die|ins)\s+(?!Training|Gym|Sport|Essen)[A-ZÄÖÜ]\S+$/;
+
+/** "Mit Mia zum Zahnarzt" heisst im Kalender "Zahnarzt mit Mia". */
+export function gangTitel(titel: string): string {
+  const m = /^mit\s+(.+?)\s+(?:zum|zur|in die|ins)\s+(.+)$/i.exec(titel.trim());
+  if (m) return `${m[2]} mit ${m[1]}`;
+  return titel.trim().replace(/^(?:zum|zur)\s+(?=[A-ZÄÖÜ])/, "");
+}
+
+const istGang = (s: string): boolean => GANG_MUSTER.test(s.trim().replace(/^(?:(?:noch|heute|morgen|dann|auch)\s+)+/i, ""));
 const infinitiv = (s: string): boolean => /[a-zäöüß]{3,}(?:en|ern|eln)(?:\s*\([^)]*\))?$/i.test(s) || /(?:^|\s)tun$/i.test(s);
 
 /**
@@ -183,12 +194,13 @@ export function aufgabeAusSatz(satz: string, heute: string, opt: { essen?: boole
     .map((s) => s.replace(/^(?:ich\s+)?muss\s+(?:ich\s+)?(?:noch\s+)?/i, "").replace(/\s+muss$/i, ""));
   // Nur wenn jeder Teil für sich ein Vorhaben ist, sind es mehrere: "Milch
   // und Eier kaufen" bleibt eins. "Einkaufen und zum Training" auch.
-  const jeder = teile.length > 1 && teile.every((s) => infinitiv(aufgabenTitel(s)));
+  const jeder = teile.length > 1 && teile.every((s) => infinitiv(aufgabenTitel(s)) || istGang(s));
   const stuecke = jeder ? teile : [ohneZu(inhalt)];
   const punkte: AufgabenPunkt[] = [];
   for (const s of stuecke) {
     const p = punkt(s, roh, heute);
     if (!p) continue;
+    if (jeder && istGang(s)) { punkte.push({ ...p, text: gangTitel(p.text) }); continue; }
     const pt = klein(p.text.replace(/\s*\([^)]*\)$/, ""));
     if (muss && (!infinitiv(p.text) || (KEINE_AUFGABE.test(pt) && !/\beinkaufen gehen$/.test(pt)))) return null;
     if (klar && !/\baufgabe\b|\bto-?\s?do/.test(t) && !infinitiv(p.text)) return null;

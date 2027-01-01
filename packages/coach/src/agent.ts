@@ -1,4 +1,4 @@
-import { essplanAenderungAus, istMahlzeitArt, willEigenenPlan, essenszeitAus, taeglichAus, tagVerschieben, tagZurueckAus } from "@daevo/core";
+import { alltagAusSatz, type AlltagSatz, essplanAenderungAus, istMahlzeitArt, willEigenenPlan, essenszeitAus, taeglichAus, tagVerschieben, tagZurueckAus } from "@daevo/core";
 import { eintragArtAus, glaetten, grundAus, letztesPaar, satzteile, tatsachen, zahlAusWort, type Grund } from "./verstehen.js";
 import { erinnerungAus, planAenderungAus, kalenderAuftragAus, tagesfrageAus, tagAusText, tagLang, istNacht, ARTEN } from "@daevo/core";
 import { hatWissen, wissenAntwort, wissenQuelle, type WissenKontext } from "./wissen.js";
@@ -2308,6 +2308,10 @@ export async function runOffline(
     }
   }
 
+  // Termine und Aufgaben durcheinander: jedes Stück an seinen Platz.
+  const alltag = einzeln || !actions.terminSprache ? null : alltagAusSatz(satz, heuteIsoLokal(), { nacht: istNacht() });
+  if (alltag) return alltagEintragen(alltag, actions);
+
   // "Gestern und heute je eine Stunde trainiert": zwei Tage, zwei Einheiten.
   const beideTage = einzeln ? null : /^(.*?)\b(?:gestern und heute|heute und gestern)\b(.*)$/i.exec(satz);
   if (beideTage && trainingAus(foldUmlauts(satz.toLowerCase()))) {
@@ -2615,8 +2619,27 @@ async function aufgabenAnlegen(punkte: { text: string; faellig?: string; minuten
   for (const p of punkte) zeilen.push(await actions.aufgabeAnlegen(p));
   if (zeilen.length === 1) return { text: zeilen[0]!, ausgeführt: ["Aufgabe angelegt"], source: "offline" };
   // Mehrere kurz untereinander: dreimal "Steht auf der Liste" liest niemand.
-  const kurz = zeilen.map((z) => `- ${z.replace(/^Steht (?:auf der Liste|in Todoist): /, "").replace(/ Minuten\b/, " Min.").replace(/, normal\b/, "").replace(/(?<!\b(?:Jan|Feb|Apr|Aug|Sep|Okt|Nov|Dez))\.$/, "").replace(/ Min$/, " Min.")}`);
-  return { text: ["Auf deiner Liste:", ...kurz].join("\n"), ausgeführt: [`${zeilen.length} Aufgaben notiert`], source: "offline" };
+  return { text: ["Auf deiner Liste:", ...zeilen.map(aufgabeKurz)].join("\n"), ausgeführt: [`${zeilen.length} Aufgaben notiert`], source: "offline" };
+}
+
+const aufgabeKurz = (z: string): string => `- ${z.replace(/^Steht (?:auf der Liste|in Todoist): /, "").replace(/ Minuten\b/, " Min.").replace(/, normal\b/, "").replace(/(?<!\b(?:Jan|Feb|Apr|Aug|Sep|Okt|Nov|Dez))\.$/, "").replace(/ Min$/, " Min.")}`;
+
+/** Trägt ein, was `alltagAusSatz` gelesen hat, und zeigt es sortiert: erst der Kalender nach Uhrzeit, dann die Liste. */
+async function alltagEintragen(a: AlltagSatz, actions: AgentActions): Promise<AgentReply> {
+  const steht: string[] = [];
+  const dazu = new Set<string>();
+  for (const t of [...a.termine].sort((x, y) => `${x.tag}${x.uhrzeit}`.localeCompare(`${y.tag}${y.uhrzeit}`))) {
+    const text = (await actions.terminSprache!(t)) ?? "";
+    const m = /^Termin steht: (.+?)\.(?:\s+(.*))?$/s.exec(text);
+    if (m) { steht.push(`- ${m[1]}`); if (m[2]) dazu.add(m[2].trim()); } else if (text) dazu.add(text);
+  }
+  const liste = a.aufgaben.length ? await aufgabenAnlegen(a.aufgaben, actions) : null;
+  const aufgaben = liste && a.aufgaben.length === 1 ? `Auf deiner Liste:\n${aufgabeKurz(liste.text)}` : liste?.text;
+  return {
+    text: [steht.length ? `In deinem Kalender:\n${steht.join("\n")}` : "", aufgaben, (steht.length > 1 ? [...dazu].join(" ").replace(/\bEr steht nur in daevo/, "Sie stehen nur in daevo") : [...dazu].join(" "))].filter(Boolean).join("\n\n"),
+    ausgeführt: [...(steht.length ? [steht.length === 1 ? "1 Termin eingetragen" : `${steht.length} Termine eingetragen`] : []), ...(a.aufgaben.length ? [a.aufgaben.length === 1 ? "1 Aufgabe notiert" : `${a.aufgaben.length} Aufgaben notiert`] : [])],
+    source: "offline",
+  };
 }
 
 /**

@@ -87,7 +87,7 @@ const SZENARIEN = {
     ["Bin ich morgen um 15 Uhr frei", /^Ja, morgen um 15:00 ist frei/],
   ],
   Aufgaben: [
-    ["Ich muss morgen das Paket abholen", /^Steht auf der Liste: Paket abholen, .*fällig Do 15\. Okt\./],
+    ["Ich muss morgen das Paket abholen", /^Steht auf der Liste: Paket abholen, .*fällig morgen/],
     ["Ich muss bis Freitag das Angebot rausschicken", /Angebot rausschicken, .*fällig Fr 16\. Okt\./],
     ["Ich muss bis morgen 15 Uhr das Angebot rausschicken", /Angebot rausschicken \(bis 15:00\)/],
     ["Schreib auf dass ich Mama anrufen muss", /Liste: Mama anrufen/],
@@ -96,6 +96,7 @@ const SZENARIEN = {
     ["Notier mal Reifen wechseln", /Liste: Reifen wechseln/],
     ["Schreib auf Hund impfen lassen", /Liste: Hund impfen lassen/],
     ["Ich muss heute noch einkaufen, die Wäsche machen und Mama anrufen", /Einkaufen[\s\S]*Wäsche machen[\s\S]*Mama anrufen/],
+    ["Ich muss heute noch einkaufen, dem Steuerberater antworten und mit Mia zum Zahnarzt", /^Auf deiner Liste:\n- Einkaufen, 45 Min\., fällig heute\n- Steuerberater antworten, .*fällig heute\n- Zahnarzt mit Mia, .*fällig heute$/],
     ["Ich muss bis Freitag das Angebot rausschicken, einkaufen und Mama anrufen", /^Auf deiner Liste:\n- Angebot rausschicken, 45 Min\., wichtig, fällig Fr 16\. Okt\.\n- Einkaufen, 45 Min\.\n- Mama anrufen, 15 Min\.$/],
     ["muss noch dringend die Versicherung kündigen bis Ende des Monats", /Versicherung kündigen, .*wichtig, fällig Sa 31\. Okt\./],
     ["Ich darf nicht vergessen den Müll rauszubringen", /Liste: Müll rausbringen/],
@@ -138,7 +139,7 @@ const SZENARIEN = {
   ],
   Gemischt: [
     ["Hab 3 Eier gegessen und morgen um 15 Uhr Zahnarzt", /Termin steht: Zahnarzt, morgen[\s\S]*Soll ich das Essen so eintragen/],
-    ["Morgen um 10 Kunde Müller und ich muss noch das Angebot schreiben", /Kunde Müller, morgen, 10:00[\s\S]*Liste: Angebot schreiben/],
+    ["Morgen um 10 Kunde Müller und ich muss noch das Angebot schreiben", /^In deinem Kalender:\n- Kunde Müller, morgen, 10:00 bis 11:00\n\nAuf deiner Liste:\n- Angebot schreiben/],
     ["500 ml Wasser getrunken und 45 Minuten Gym und ich muss noch einkaufen", /500 ml[\s\S]*Kraft, 45[\s\S]*Einkaufen/],
     ["Morgen 14 Uhr Push und um 18 Uhr Essen mit Max", /Donnerstag, 15\. Oktober um 14:00 steht: Brust[\s\S]*Essen mit Max, morgen, 18:00/],
     ["Ich hab 84 kg heute morgen", /^84 kg eingetragen/],

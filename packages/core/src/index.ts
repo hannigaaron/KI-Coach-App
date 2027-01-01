@@ -64,6 +64,7 @@ export * from "./gedenktage.js";
 export * from "./feierabend.js";
 export * from "./terminsprache.js";
 export * from "./aufgabensprache.js";
+export * from "./alltagsprache.js";
 export * from "./feiertage.js";
 export * from "./sortierung.js";
 export * from "./tagwahl.js";

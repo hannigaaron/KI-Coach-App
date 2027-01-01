@@ -66,6 +66,17 @@ demselben Weg.
   Auf dem iPhone mit `isAllDay`, das Ende liegt eine Sekunde vor Mitternacht,
   weil EventKit den Tag des Endes mitzählt.
 
+### Der stressige Alltag in einem Satz
+
+`packages/core/src/alltagsprache.ts`, `alltagAusSatz`, aufgerufen in `runOffline`.
+"Um 14 Uhr Teams Call, um 16 Uhr mit Mia zum Zahnarzt, dem Steuerberater antworten
+und einkaufen" wurde ohne KI ein einziger Termin mit dem ganzen Satz als Titel oder eine
+Einkaufsliste. Jetzt kommt jedes Stück mit Uhrzeit in den Kalender, der Rest auf die
+Liste, und die Antwort zeigt beides sortiert. Zerlegt wird nur, wenn jedes Stück sicher
+ein Termin mit Namen oder ein Vorhaben ist, sonst lesen die anderen Wege den Satz wie
+vorher. "Mit Mia zum Zahnarzt" gilt auch ohne Uhrzeit als Aufgabe, `GANG_MUSTER`. Fristen
+heute und morgen stehen als Wort da, nicht als Datum.
+
 ## Der Kalender bestimmt den Abend
 
 Regel des Nutzers: keine Standardfloskel, die dem Kalender widerspricht. Bei
@@ -7944,6 +7955,10 @@ Verlauf von Git.
   `geraet.py` nach `aus/web`, als WebP in `landing/img`.
 - Ohne Skript und bei reduzierter Bewegung stehen die Lagen gefüllt untereinander.
 - Die Bewegung ist an neuewache.de angelehnt, der Code ist eigener und ohne Bibliothek.
+- "Kopf frei" zeigt seit Januar 2027 einen stressigen Alltag, `img/alltag.webp`, auf Wunsch des
+  Nutzers statt Wäsche und Mama anrufen. Neu aufnehmen: `npm run build:demo`, dann
+  `node tools/spot/aufnehmen.cjs chat alltag`, `web4.cjs`, `geraet.py ... web-kopf`. Neue Bilder
+  bekommen einen neuen Namen, `/img` liegt sieben Tage im Browser.
 - Was nur die iPhone App kann, steht in den Fragen als "in Vorbereitung".
 - **Kein Verweis auf die Web App oder eine Demo**, Entscheidung des Betreibers. Alle Knöpfe
   (`data-store`) führen zur Vormerkliste. Zum Start kommt der Link in `APP_STORE` oben im

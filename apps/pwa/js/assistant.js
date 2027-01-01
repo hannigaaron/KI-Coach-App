@@ -4910,7 +4910,7 @@ export function buildActions({ onChange, anhaenge = [], anbieter = provider(), e
       changed();
       return `${t.fehler ? `${t.fehler} ` : ""}Steht ${t.todoist ? "in Todoist" : "auf der Liste"}: ${a.text}, ${a.minuten} Minuten, ` +
         `${["nebensächlich", "normal", "wichtig"][a.wichtigkeit - 1]}` +
-        `${a.faellig ? `, fällig ${datumKurz(a.faellig)}` : ""}.`;
+        `${a.faellig ? `, fällig ${a.faellig === todayIso() ? "heute" : a.faellig === tagPlusIso(todayIso(), 1) ? "morgen" : datumKurz(a.faellig)}` : ""}.`;
     },
 
     async aufgabeAbhaken({ text } = {}) {
