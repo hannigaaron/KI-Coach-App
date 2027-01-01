@@ -212,6 +212,28 @@ test("Steht schon ein Training im Kalender, legt der Plan keins daneben", async 
   assert.ok(!aufrufe.some((a) => a.methode === "anlegen" && a.daten.von === morgen("18:00")));
 });
 
+test("Unter Mein Plan auf übermorgen gelegt: der Termin von daevo zieht um", async () => {
+  const { planEinheitLegen } = await import("./tag-aenderung.js");
+  lage([]);
+  await planInDenKalender({ zwang: true });
+  const alt = aufrufe.find((a) => a.methode === "anlegen" && a.daten.von === morgen("18:00"));
+  assert.ok(alt, "erst steht es morgen");
+  const keys = store.getSettings().planKalender.keys;
+  const key = Object.keys(keys).find((k) => keys[k].von === morgen("18:00"));
+  const iso = key.slice(0, 10);
+  const d = new Date(`${iso}T12:00:00`); d.setDate(d.getDate() + 1);
+  const nach = tagText(d);
+  store.setSettings({ ...store.getSettings(), planKalender: { ...store.getSettings().planKalender, keys: { ...keys, [key]: { eid: "p1", von: morgen("18:00") } } } });
+  store.setKalender({ ...store.getKalender(), termine: [{ uid: "p1", eid: "p1", titel: "Training: Krafttraining", von: morgen("18:00"), bis: morgen("19:00"), daevo: true }] });
+  const zurueck = planEinheitLegen({ titel: "A", von: iso, nach, heute: iso });
+  const r = await planInDenKalender();
+  assert.equal(r.entfernt, 1);
+  assert.ok(aufrufe.some((a) => a.methode === "loeschen" && a.daten.eid === "p1"));
+  assert.ok(aufrufe.some((a) => a.methode === "anlegen" && a.daten.von === new Date(`${nach}T18:00:00`).getTime()));
+  zurueck();
+});
+const tagText = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+
 test("Ohne die iPhone App schreibt der Plan nichts", async () => {
   lage([], { nativ: false });
   assert.deepEqual(await planInDenKalender({ zwang: true }), { angelegt: 0, entfernt: 0 });

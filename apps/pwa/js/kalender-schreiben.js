@@ -22,6 +22,7 @@ import { istNativ } from "./konfig.js";
 import { store } from "./storage.js";
 import { nativAufruf } from "./nativ.js";
 import { kalenderAbgleichen } from "./kalender-sync.js";
+import { sessionsAm, tagAenderung } from "./tag-aenderung.js";
 
 /** Muss zu NICHT_GESPEICHERT in `packages/coach/src/agent.ts` passen. */
 const NICHT_GESPEICHERT = "Noch nicht gespeichert.";
@@ -91,8 +92,7 @@ export function terminFinden(termine, { suche, tag } = {}, jetzt = Date.now()) {
 
 /** Die Einheit aus dem Profil an diesem Tag, wenn sie nicht im Kalender steht. */
 function einheitAmTag(profile, tag) {
-  const wochentag = new Date(`${tag}T12:00:00`).getDay();
-  return (profile.sessions || []).find((s) => s.weekday === wochentag) ?? null;
+  return sessionsAm(profile.sessions, tag)[0] ?? null;
 }
 
 function dauerAusProfil(profile) {
@@ -479,13 +479,23 @@ const PLAN_TAGE = 14;
 const PLAN_ABSTAND_MS = 3 * 3600000;
 
 export function planUnterschrift(profile) {
-  return JSON.stringify((profile?.sessions || []).map((s) => [s.type, s.weekday, s.startsAt, s.minutes]));
+  // Mit dem, was unter Mein Plan auf einen anderen Tag gelegt wurde.
+  const verlegt = Object.entries(store.getSettings().tagAenderung ?? {})
+    .filter(([, ae]) => ae.planEinheit || ae.planWeg).map(([t, ae]) => [t, ae.planEinheit ? ae.planUm : 0, ae.planMin]).sort();
+  return JSON.stringify([(profile?.sessions || []).map((s) => [s.type, s.weekday, s.startsAt, s.minutes]), verlegt]);
 }
 
 export async function planInDenKalender({ jetzt = Date.now(), zwang = false } = {}) {
   if (!kannSchreiben()) return { angelegt: 0, entfernt: 0 };
   const profile = store.getProfile();
   const sessions = (profile?.sessions || []).filter((x) => /^\d{1,2}:\d{2}$/.test(String(x.startsAt || "")) && Number(x.minutes) > 0);
+  // Nur an Tagen, an denen eine Einheit verlegt wurde, zählt die Änderung des
+  // Tages. Eine nur verschobene Uhrzeit gilt in der Zeitleiste von daevo.
+  const amTag = (tag) => {
+    const ae = tagAenderung(tag);
+    const w = new Date(`${tag}T12:00:00`).getDay();
+    return ae.planEinheit || ae.planWeg ? sessionsAm(sessions, tag) : sessions.filter((e) => e.weekday === w);
+  };
   const stand = store.getSettings().planKalender || {};
   const sig = planUnterschrift(profile);
   if (!zwang && stand.sig === sig && jetzt - (stand.at || 0) < PLAN_ABSTAND_MS) return { angelegt: 0, entfernt: 0, uebersprungen: true };
@@ -497,11 +507,11 @@ export async function planInDenKalender({ jetzt = Date.now(), zwang = false } = 
   // Einheiten, die es im Profil nicht mehr gibt: ihre Termine, die daevo
   // angelegt hat und die noch dort stehen, wo daevo sie hingelegt hat, gehen
   // wieder raus. Ein verschobener Termin gehört dem Nutzer.
-  const gibtEs = (w, u, art) => sessions.some((x) => x.weekday === w && x.startsAt === u && x.type === art);
+  const gibtEs = (tag, w, u, art) => amTag(tag).some((x) => x.weekday === w && x.startsAt === u && x.type === art);
   for (const [key, eintrag] of Object.entries(keys)) {
     const [tag, w, u, art] = key.split("|");
     if (tagBeginn(tag) + 86400000 < jetzt) { delete keys[key]; continue; }
-    if (gibtEs(Number(w), u, art) || !eintrag?.eid) continue;
+    if (gibtEs(tag, Number(w), u, art) || !eintrag?.eid) continue;
     const t = termine.find((x) => x.eid === eintrag.eid);
     delete keys[key];
     // Nur ein Training von daevo geht von selbst wieder raus, nie ein anderer Termin.
@@ -512,7 +522,7 @@ export async function planInDenKalender({ jetzt = Date.now(), zwang = false } = 
   for (let i = 0; i < PLAN_TAGE; i++) {
     const d = new Date(jetzt); d.setHours(12, 0, 0, 0); d.setDate(d.getDate() + i);
     const tag = tagIso(d.getTime());
-    for (const x of sessions.filter((e) => e.weekday === d.getDay())) {
+    for (const x of amTag(tag)) {
       let von = tagBeginn(tag) + (Number(x.startsAt.slice(0, 2)) * 60 + Number(x.startsAt.slice(3, 5))) * 60000;
       let bis = von + Number(x.minutes) * 60000;
       const key = `${tag}|${x.weekday}|${x.startsAt}|${x.type}`;

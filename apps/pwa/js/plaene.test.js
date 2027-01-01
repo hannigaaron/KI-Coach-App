@@ -320,7 +320,8 @@ test("Tagesansicht: Woche Montag bis Sonntag, gewählter Tag, Punkte nur für Tr
     geplant: (tag) => (tag === "2026-12-16" || tag === "2026-12-18" ? einheiten[0] : null),
   });
   assert.equal((html.match(/data-pl-tag=/g) || []).length, 7);
-  assert.equal((html.match(/pl-tag [^"]*gemacht/g) || []).length, 1);
+  // Auch ein freies Training zählt als trainiert.
+  assert.equal((html.match(/pl-tag [^"]*gemacht/g) || []).length, 2);
   assert.equal((html.match(/pl-tag [^"]*geplant/g) || []).length, 2);
   // Heute geplant und gewählt: Titel, Starten.
   assert.match(html, /Heute geplant/);
@@ -339,6 +340,32 @@ test("Tagesansicht: ein Tag ohne Einheit zeigt die Einladung, ein vergangener ge
   assert.doesNotMatch(verpasst, /data-tr-start/);
 });
 
+test("Tagesansicht: freie Workouts und Volleyball stehen am Tag, die geplante Einheit bleibt verschiebbar", () => {
+  const einheiten = [{ titel: "A", fokus: "Beine", dauerMin: 45 }];
+  const satz = { kg: 50, wdh: 10 };
+  const basis = { heute: "2026-12-16", einheiten, geplant: (t) => (t === "2026-12-14" || t === "2026-12-18" ? einheiten[0] : null),
+    log: [{ datum: "2026-12-14", einheit: "Freies Training", uebung: "x", saetze: [satz, satz] }, { datum: "2026-12-14", einheit: "Freies Training", uebung: "y", saetze: [satz] }],
+    sport: (t) => (t === "2026-12-14" ? [{ type: "strength", minutes: 70, note: "aus Apple Health" }] : t === "2026-12-15" ? [{ type: "team_sport", name: "Volleyball", minutes: 120, at: "20:00" }] : []) };
+  const montag = tagesansichtHtml({ ...basis, gewaehlt: "2026-12-14" });
+  assert.match(montag, /data-pl-ansehen="2026-12-14\|Freies Training"/);
+  assert.match(montag, /2 Übungen, 3 Sätze/);
+  // Dasselbe Krafttraining aus Apple Health steht nicht noch einmal da.
+  assert.doesNotMatch(montag, /70 Min/);
+  assert.match(montag, /Geplant, nicht gemacht/);
+  assert.match(montag, /data-pl-legen="verschieben"/);
+  assert.match(tagesansichtHtml({ ...basis, gewaehlt: "2026-12-15" }), /Volleyball<\/b><span>120 Min\. · um 20:00/);
+  // Die Auswahl der Tage: vergangene und der eigene sind gesperrt, belegte tragen den Ring.
+  const wahl = tagesansichtHtml({ ...basis, gewaehlt: "2026-12-14", legen: { von: "2026-12-14", art: "verschieben" } });
+  assert.equal((wahl.match(/data-pl-ziel=/g) || []).length, 14);
+  assert.match(wahl, /data-pl-ziel="2026-12-15"[^>]* disabled/);
+  assert.match(wahl, /data-pl-ziel="2026-12-16" aria-label="[^"]*"><b>/);
+  assert.match(wahl, /pl-ziel geplant" data-pl-ziel="2026-12-18"/);
+  // Letzte Woche: nur was geschehen ist.
+  const davor = tagesansichtHtml({ ...basis, blatt: -1, geplant: () => einheiten[0] });
+  assert.match(davor, /data-pl-tag="2026-12-07"/);
+  assert.doesNotMatch(davor, /geplant"/);
+});
+
 test("zuletzt: Tage seit der letzten Einheit", () => {
   const log = [{ datum: "2026-12-05", einheit: "A" }];
   assert.equal(zuletztText("A", log, "2026-12-14"), "Zuletzt vor 9 Tagen");
@@ -347,7 +374,7 @@ test("zuletzt: Tage seit der letzten Einheit", () => {
 });
 
 import { tageSetzen, einheitAmTag, hatWochentage } from "./plaene.js";
-import { naechsteAusfuehrung, planEinheitFuer } from "./vorhaben.js";
+import { planEinheitFuer } from "./vorhaben.js";
 
 test("Wochentage: an und aus, Montag zuerst, Sonntag zuletzt", () => {
   const plan = planFuer(wunschPruefen({}));
@@ -369,10 +396,6 @@ test("Wochentage: Einheit am Tag, nächste Ausführung, Briefing folgt dem Nutze
   // 15. Dezember 2026 ist ein Dienstag.
   assert.equal(einheitAmTag(plan, "2026-12-15"), plan.einheiten[0]);
   assert.equal(einheitAmTag(plan, "2026-12-16"), null);
-  assert.deepEqual(naechsteAusfuehrung([2], "2026-12-15"), { tage: 0, wochentag: 2 });
-  assert.deepEqual(naechsteAusfuehrung([2], "2026-12-15", true), { tage: 7, wochentag: 2 });
-  assert.deepEqual(naechsteAusfuehrung([4], "2026-12-15"), { tage: 2, wochentag: 4 });
-  assert.equal(naechsteAusfuehrung([], "2026-12-15"), null);
   const settings = { plan };
   assert.equal(planEinheitFuer(settings, { sessions: [] }, "2026-12-15", "2026-12-15"), plan.einheiten[0]);
   assert.equal(planEinheitFuer(settings, { sessions: [] }, "2026-12-16", "2026-12-15"), null);

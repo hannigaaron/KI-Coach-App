@@ -49,13 +49,13 @@ export function spaeterTerminFuer(profil, tag, termine = []) {
   const { sleepTime } = randMitKalender(profil, tag, termine);
   const bett = basis + (minuten(sleepTime) + (minuten(sleepTime) < 720 ? 1440 : 0)) * 60000;
   const amTag = termine.filter((t) => t.von >= basis + 12 * 3600000 && t.von < bett);
-  const wochentag = new Date(`${tag}T12:00:00`).getDay();
   const trainingDa = termine.some((t) => !t.ganztags && t.von >= basis && t.von < basis + 86400000 && TRAINING_TITEL.test(t.titel || ""));
-  const ausProfil = trainingDa ? [] : (profil.sessions || []).filter((s) => Number(s.weekday) === wochentag && /^\d{1,2}:\d{2}$/.test(String(s.startsAt || "")))
+  const ausProfil = trainingDa ? [] : sessionsAm(profil.sessions, tag).filter((s) => /^\d{1,2}:\d{2}$/.test(String(s.startsAt || "")))
     .map((s) => { const von = basis + minuten(s.startsAt) * 60000; return { von, bis: von + (Number(s.minutes) || 60) * 60000, titel: "Training" }; });
   const t = letzterAbendtermin([...amTag, ...ausProfil], basis + 17 * 3600000, bett);
   return t ? { titel: String(t.titel).trim(), ende: Math.round((t.bis - basis) / 60000), training: TRAINING_TITEL.test(t.titel) } : null;
 }
+import { sessionsAm } from "./tag-aenderung.js";
 import { mitteilungErlaubt } from "./mitteilungs-bereiche.js";
 import { lueckeAusSpeicher, lueckeFuerTag, lueckeGefragtMerken, ruhephase, trainingsTageAusQuellen } from "./luecke.js";
 
@@ -203,12 +203,11 @@ const FEST = new Set(["eigene", "eigencheck", "supplements", "morgen", "nachfrag
 export function ausTerminHeraus(m, termine, profil, spaetestens) {
   if (FEST.has(m.art)) return m;
   const basis = new Date(`${m.tag}T00:00:00`).getTime();
-  const wochentag = new Date(`${m.tag}T12:00:00`).getDay();
   const imKalender = termine.filter((t) => !t.ganztags && !t.frei && t.bis - t.von <= 3 * 3600000)
     .map((t) => ({ von: Math.round((t.von - basis) / 60000), bis: Math.round((t.bis - basis) / 60000), training: TRAINING_TITEL.test(t.titel || "") }));
   const amTag = imKalender.filter((t) => t.von >= 0 && t.von < 1440);
-  const ausPlan = amTag.some((t) => t.training) ? [] : (profil.sessions || [])
-    .filter((s) => Number(s.weekday) === wochentag && /^\d{1,2}:\d{2}$/.test(String(s.startsAt || "")))
+  const ausPlan = amTag.some((t) => t.training) ? [] : sessionsAm(profil.sessions, m.tag)
+    .filter((s) => /^\d{1,2}:\d{2}$/.test(String(s.startsAt || "")))
     .map((s) => ({ von: minuten(s.startsAt), bis: minuten(s.startsAt) + (Number(s.minutes) || 60) }));
   const belegt = [...amTag, ...ausPlan].sort((a, b) => a.von - b.von);
   let t = minuten(m.uhrzeit);

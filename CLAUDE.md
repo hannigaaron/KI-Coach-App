@@ -197,7 +197,7 @@ für den Nutzer einsehbar und löschbar.
 
 ```bash
 npm install
-npm test           # 2149 Tests
+npm test           # 2159 Tests
 npm run serve:pwa  # Web App auf http://localhost:8080
 npm run dev        # API auf http://localhost:8787
 npm run build:pwa  # statische Ausgabe nach dist-pages
@@ -372,6 +372,7 @@ Abschnitte dort:
 - Der Chat
 - Muster und Widersprüche
 - Aktueller Stand
+- Freie Workouts im Streifen, Einheiten verschieben und duplizieren
 - Übungen im Gespräch suchen
 - Einheiten im Mahlzeit Editor
 - Alltagsgerichte in der Tabelle

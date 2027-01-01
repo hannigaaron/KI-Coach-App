@@ -49,27 +49,85 @@ const tagPlus = (iso, n) => new Date(Date.parse(`${iso}T12:00:00Z`) + n * 86_400
 const wochentagVon = (iso) => new Date(`${iso}T12:00:00Z`).getUTCDay();
 
 /**
+ * Was unter Mein Plan an einem einzelnen Tag verlegt wurde, `tagAenderung` in
+ * den Einstellungen, geschrieben von `tag-aenderung.js`: `planEinheit` liegt
+ * auf diesem Tag, `planWeg` heisst, seine eigene Einheit ist woanders.
+ */
+const verlegtAm = (settings, tag) => settings?.tagAenderung?.[tag] ?? {};
+/** Erst im gültigen Plan, dann in beiden: eine kurze Einheit darf auch in der Woche nach der stressigen liegen. */
+const festeEinheit = (settings, plan, tag) => {
+  const titel = verlegtAm(settings, tag).planEinheit;
+  if (!titel) return null;
+  return [plan, settings?.plan, settings?.planKurz].flatMap((p) => p?.einheiten ?? []).find((e) => e.titel === titel) ?? null;
+};
+
+/** Ist das Krafttraining dieses Tages verschoben, entfernt oder gestrichen? */
+function planLeerAm(settings, profile, tag) {
+  const ae = verlegtAm(settings, tag);
+  if (ae.trainingWeg) {
+    // Gestrichen wird die Haupteinheit. Steht dort nur Volleyball, war das gemeint.
+    const amTag = (profile?.sessions || []).filter((s) => s.weekday === wochentagVon(tag));
+    if (ae.planEinheit || !amTag.length || amTag.some((s) => s.type === "strength")) return true;
+  }
+  return Boolean(ae.planWeg) && !ae.planEinheit;
+}
+
+/**
  * Die Einheit des gültigen Plans für einen Tag, für Morgen Check-in,
  * Briefing und Coach. Dieselbe Reihenfolge wie "Als Nächstes" unter Mein
  * Plan: vorher zählten diese Stellen die Krafttage der Woche ab Montag,
  * und nach einer verschobenen Einheit nannte das Briefing eine andere als
  * der Plan. Heute ist die Einheit nach dem letzten Training vor heute. Für
- * spätere Tage rückt sie je Krafttag im Profil dazwischen eins weiter. Wer
- * heute schon trainiert hat, dessen Training steht bereits im Protokoll.
+ * spätere Tage rückt sie je Krafttag dazwischen eins weiter. Wer heute schon
+ * trainiert hat, dessen Training steht bereits im Protokoll.
+ *
+ * Eine verschobene Einheit liegt fest auf ihrem neuen Tag, und die Reihe
+ * überspringt sie einmal. Sonst stünde Ganzkörper A am Freitag und am
+ * Samstag, wenn jemand sie von Mittwoch auf Samstag legt.
  */
 export function planEinheitFuer(settings, profile, tag, heute) {
   const plan = aktiverPlan(settings, tag);
   if (!plan?.einheiten?.length) return null;
+  if (planLeerAm(settings, profile, tag)) return null;
+  const fest = festeEinheit(settings, plan, tag);
+  if (fest) return fest;
   // Hat der Nutzer Wochentage für die Einheiten gewählt, gilt genau das.
   if (hatWochentage(plan)) return einheitAmTag(plan, tag);
   const log = Array.isArray(settings?.trainingslog) ? settings.trainingslog : [];
-  if (tag <= heute) return plan.einheiten[naechsteEinheit(plan, log.filter((e) => e.datum < tag))] ?? null;
-  const kraftTage = new Set((profile?.sessions || []).filter((s) => s.type === "strength").map((s) => s.weekday));
+  const n = plan.einheiten.length;
+  if (tag < heute) return plan.einheiten[naechsteEinheit(plan, log.filter((e) => e.datum < tag))] ?? null;
   const titel = plan.einheiten.map((e) => e.titel);
-  const heuteGemacht = log.some((e) => e.datum === heute && titel.includes(e.einheit));
-  let schritte = 0;
-  for (let d = heuteGemacht ? tagPlus(heute, 1) : heute; d < tag; d = tagPlus(d, 1)) if (kraftTage.has(wochentagVon(d))) schritte++;
-  return plan.einheiten[(naechsteEinheit(plan, log.filter((e) => e.datum <= heute)) + schritte) % plan.einheiten.length] ?? null;
+  const heuteGemacht = tag > heute && log.some((e) => e.datum === heute && titel.includes(e.einheit));
+  const start = heuteGemacht ? tagPlus(heute, 1) : heute;
+  const verschoben = new Set(Object.entries(settings?.tagAenderung ?? {})
+    .filter(([t, ae]) => t >= start && ae.planEinheit && ae.planVon && !planLeerAm(settings, profile, t)).map(([, ae]) => ae.planEinheit));
+  let pos = naechsteEinheit(plan, log.filter((e) => (tag > heute ? e.datum <= heute : e.datum < tag)));
+  const naechsteFreie = () => {
+    for (let i = 0; i < n && verschoben.delete(titel[pos]); i++) pos = (pos + 1) % n;
+    return pos;
+  };
+  for (let d = start; d < tag; d = tagPlus(d, 1)) {
+    if (!kraftAmPlantag(settings, profile, plan, d) || festeEinheit(settings, plan, d)) continue;
+    pos = (naechsteFreie() + 1) % n;
+  }
+  return plan.einheiten[naechsteFreie()] ?? null;
+}
+
+function kraftAmPlantag(settings, profile, plan, tag) {
+  if (planLeerAm(settings, profile, tag)) return false;
+  return Boolean(festeEinheit(settings, plan, tag))
+    || (profile?.sessions || []).some((s) => s.type === "strength" && s.weekday === wochentagVon(tag));
+}
+
+/**
+ * Was unter Mein Plan an einem Tag als geplant steht, sonst null. Anders als
+ * `planEinheitFuer` nur an Tagen, die wirklich Trainingstage sind: über die
+ * Wochentage der Einheiten, über eine Verschiebung oder einen Krafttag im Profil.
+ */
+export function geplantAm(settings, profile, tag, heute) {
+  const plan = aktiverPlan(settings, tag);
+  if (!plan?.einheiten?.length) return null;
+  return hatWochentage(plan) || kraftAmPlantag(settings, profile, plan, tag) ? planEinheitFuer(settings, profile, tag, heute) : null;
 }
 
 /** Wochentag eines ISO Datums, 0 = Sonntag wie im Profil. */
@@ -84,18 +142,4 @@ export function hatWochentage(plan) {
 export function einheitAmTag(plan, tag) {
   const wt = wochentagIso(tag);
   return plan?.einheiten?.find((e) => Array.isArray(e.tage) && e.tage.includes(wt)) ?? null;
-}
-
-/**
- * Wann eine Einheit das nächste Mal dran ist: `tage` Tage ab heute und der
- * Wochentag. Heute zählt, solange sie heute noch nicht gemacht ist. Ohne
- * gewählte Wochentage gibt es keine Antwort, sie wäre geraten.
- */
-export function naechsteAusfuehrung(tage, heute, heuteGemacht = false) {
-  if (!Array.isArray(tage) || !tage.length) return null;
-  for (let n = heuteGemacht ? 1 : 0; n <= 7; n++) {
-    const d = tagPlus(heute, n);
-    if (tage.includes(wochentagIso(d))) return { tage: n, wochentag: wochentagIso(d) };
-  }
-  return null;
 }
