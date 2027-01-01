@@ -552,3 +552,13 @@ test("Anderes Gym: die Sätze stehen im Protokoll, aber nicht als letztes Mal un
   const wieder = rueckblickSpeichern({ ...blick, anderesGym: false }, r.log);
   assert.equal(letztesMal(wieder, "bankdruecken", "2026-12-15").datum, "2026-12-08");
 });
+
+test("Suche im Training: was so heisst, steht vor dem, was den Muskel nur mittrainiert", async () => {
+  const { auswahlListe } = await import("./training.js");
+  const namen = (t) => auswahlListe(t, { uebungen: [], aktiv: 0 }, []).map((u) => u.name);
+  const bein = namen("bein");
+  assert.ok(bein.indexOf("Beinbeuger sitzend") >= 0 && bein.indexOf("Beinbeuger sitzend") < 5, bein.slice(0, 6).join(", "));
+  assert.ok(!bein.slice(0, 5).includes("Bird Dog"));
+  // Der alte Name und der Name aus dem Studio finden dieselbe Übung.
+  for (const t of ["Beinbeuger sitzend", "sitzendes Beinbeugen", "Beincurl sitzend"]) assert.equal(namen(t)[0], "Beinbeuger sitzend", t);
+});

@@ -134,7 +134,7 @@ import { kalenderTrainingArt, kalenderTrainingMerken, titelSchluessel, ART_NAME 
 import { eigeneLebensmittel, eigenerPosten, eigenesIn, lebensmittelSpeichern, rezeptGrenze, rezeptIn, rezeptPosten, rezeptSpeichern } from "./bibliothek.js";
 import { essensTag, newId, nowTime, store, todayIso } from "./storage.js";
 import { aktiverPlan, bestellteEinheit, planEinheitFuer } from "./vorhaben.js";
-import { sessionsMitAenderung, tagAenderung } from "./tag-aenderung.js";
+import { planEinheitHin, sessionsAm, sessionsMitAenderung, tagAenderung } from "./tag-aenderung.js";
 import { ausDemPlan } from "./plan-gegessen.js";
 import { ART_WORT, antwortLesen, entwurfArt, entwurfTrotzdem, entwuerfeFuersModell, entwuerfeImGespraech, entwurfAendern, entwurfEintragen, entwurfNach, entwurfSammler, entwurfSatz, entwurfVerwerfen } from "./entwurf.js";
 import { gespeicherterPlan, uebungParameterSetzen } from "./plaene.js";
@@ -674,8 +674,7 @@ export function profilFuerTag(day = todayIso()) {
 export function dayNumbers(day = todayIso()) {
   const profile = profilFuerTag(day);
   const weekday = new Date(`${day}T12:00:00`).getDay();
-  const trainingMinutes = (profile.sessions || [])
-    .filter((s) => s.weekday === weekday)
+  const trainingMinutes = sessionsAm(profile.sessions, day)
     .reduce((sum, s) => sum + s.minutes, 0);
   const targets = { ...macroTargets(profile), waterMl: waterTargetMl(profile, trainingMinutes) };
 
@@ -748,7 +747,7 @@ function gesundheitZeilen(n) {
 }
 
 function daySummaryText(n) {
-  const sessions = (n.profile.sessions || []).filter((s) => s.weekday === n.weekday);
+  const sessions = sessionsAm(n.profile.sessions, n.day);
   const training = sessions.length
     ? sessions.map((s) => `${s.startsAt} Uhr, ${s.minutes} Minuten`).join(" und ")
     : "kein Training geplant";
@@ -1237,7 +1236,6 @@ export function standardTage(anzahl = 28) {
     d.setDate(d.getDate() - i);
     const iso = d.toISOString().slice(0, 10);
     const data = store.getDay(iso);
-    const weekday = d.getDay();
     let proteinG = 0;
     for (const meal of data.meals) for (const e of meal.entries) proteinG += e.proteinG;
     const profile = store.getProfile();
@@ -1250,7 +1248,7 @@ export function standardTage(anzahl = 28) {
       // fälschlich als gerissen gilt.
       steps: data.steps || profile?.dailySteps || 0,
       meals: data.meals.length,
-      trainings: (profile?.sessions || []).filter((s) => s.weekday === weekday).length > 0 && tagErfasst(data.meals) ? 1 : 0,
+      trainings: sessionsAm(profile?.sessions, iso).length > 0 && tagErfasst(data.meals) ? 1 : 0,
       bestaetigt: data.standards || {},
     });
   }
@@ -1602,7 +1600,7 @@ export function vorausblickFuer(tagIso) {
   if (!termine.length) return null;
   const profile = profilFuerTag(tagIso) || store.getProfile();
   if (!profile) return null;
-  return vorausblick({ morgen: ablaufFuer(tagIso), termine, profile });
+  return vorausblick({ morgen: ablaufFuer(tagIso), termine, profile: { ...profile, sessions: sessionsMitAenderung(profile.sessions, tagIso) ?? [] } });
 }
 
 /**
@@ -1810,10 +1808,9 @@ export function aufgabenPlan(jetzt = Date.now()) {
  */
 function belegtAusserKalender(tagIso, ablauf) {
   const profile = store.getProfile() || PROFIL_NOTFALL;
-  const wochentag = new Date(`${tagIso}T12:00:00`).getDay();
   const belegt = [];
-  for (const s of profile.sessions || []) {
-    if (Number(s.weekday) !== wochentag || !/^\d{1,2}:\d{2}$/.test(String(s.startsAt || ""))) continue;
+  for (const s of sessionsAm(profile.sessions, tagIso)) {
+    if (!/^\d{1,2}:\d{2}$/.test(String(s.startsAt || ""))) continue;
     const [h, m] = String(s.startsAt).split(":").map(Number);
     const von = new Date(`${tagIso}T00:00:00`);
     von.setHours(h, m, 0, 0);
@@ -1947,9 +1944,7 @@ export function bereitschaftsEingabe(day = todayIso()) {
 export function trainingsanpassungText(angaben = {}, jetzt = Date.now()) {
   const day = todayIso();
   const profile = store.getProfile() || PROFIL_NOTFALL;
-  const wochentag = new Date(`${day}T12:00:00`).getDay();
-  const session = (profile.sessions || [])
-    .filter((s) => Number(s.weekday) === wochentag)
+  const session = sessionsAm(profile.sessions, day)
     .sort((a, b) => String(a.startsAt).localeCompare(String(b.startsAt)))[0];
   const geplant = session
     ? { art: session.type, minuten: Number(session.minutes) || 60, quelle: `deinem Trainingsplan, ${session.startsAt} Uhr` }
@@ -2764,8 +2759,7 @@ export function widgetInhalt(jetzt = Date.now()) {
 
 function trainingFuerBriefing(tagIso) {
   const profile = store.getProfile();
-  const wochentag = new Date(`${tagIso}T12:00:00`).getDay();
-  const sessions = (profile?.sessions || []).filter((s) => s.weekday === wochentag)
+  const sessions = sessionsAm(profile?.sessions, tagIso)
     .sort((a, b) => String(a.startsAt).localeCompare(String(b.startsAt)));
   const kalender = ablaufFuer(tagIso).training[0];
   const ae = tagAenderung(tagIso);
@@ -3107,7 +3101,7 @@ export function essensplanRechnen({ neu = false, andere = false, monat, heute = 
     personen: darf("haushalt") ? haushaltLesen() : [],
     ...(darf("plan_einstellen") ? planWunschFuerKern() : {}),
     // Zucker nur ums Training: an Tagen mit Krafttraining oder Sport im Profil.
-    trainingstag: (tag) => (profil.sessions || []).some((x) => x.weekday === new Date(`${tag}T12:00:00`).getDay()),
+    trainingstag: (tag) => sessionsAm(profil.sessions, tag).length > 0,
   };
   const plan = istMonat ? essensplanMonat(eingabe) : essensplanBauen(eingabe);
   const alle = stand.aenderungen || {};
@@ -5011,7 +5005,7 @@ export function buildActions({ onChange, anhaenge = [], anbieter = provider(), e
       const t = (store.getKalender().termine || []).filter((x) => !x.ganztags && new Date(x.von).toDateString() === new Date().toDateString())
         .sort((x, y) => x.von - y.von).find((x) => /training|gym|volleyball|workout|push|pull|beine/i.test(x.titel || "") && !/kund|probe|athletik/i.test(x.titel || ""));
       const uhr = (ms) => new Date(ms).toTimeString().slice(0, 5);
-      const s = t ? null : (profil.sessions || []).find((x) => Number(x.weekday) === new Date().getDay() && /^\d{2}:\d{2}$/.test(x.startsAt || ""));
+      const s = t ? null : sessionsAm(profil.sessions, heute).find((x) => /^\d{2}:\d{2}$/.test(x.startsAt || ""));
       const plus = (u, m) => { const g = Number(u.slice(0, 2)) * 60 + Number(u.slice(3)) + m; return `${String(Math.floor(g / 60) % 24).padStart(2, "0")}:${String(g % 60).padStart(2, "0")}`; };
       return {
         gewichtKg: profil.weightKg, ziel: profil.goal, kcal: n.targets.kcal, proteinG: n.targets.proteinG, fettG: n.targets.fatG,
@@ -5863,11 +5857,13 @@ export function buildActions({ onChange, anhaenge = [], anbieter = provider(), e
       const wann = inTagen === 0 ? "Heute" : inTagen === 1 ? "Morgen" : `Am ${WEEKDAYS[wochentag]}`;
       const wannWochentag = inTagen <= 1 ? `${wann}, ${WEEKDAYS[wochentag]}` : wann;
       const sessions = store.getProfile()?.sessions || [];
-      const heute = sessions.filter((s) => s.weekday === wochentag).sort((a, b) => a.startsAt.localeCompare(b.startsAt));
+      const heute = sessionsAm(sessions, tag).sort((a, b) => a.startsAt.localeCompare(b.startsAt));
+      if (tagAenderung(tag).trainingWeg) return `${wannWochentag} hast du dein Training selbst gestrichen. Im Kalender unter diesem Tag holst du es zurück.`;
       if (heute.length === 0) {
+        const hin = planEinheitHin(tag);
+        if (hin) return `${wannWochentag} ist kein Training. Du hast es auf ${new Date(`${hin}T12:00:00`).toLocaleDateString("de-DE", { weekday: "long", day: "numeric", month: "long" })} verschoben.`;
         return `${wannWochentag} steht kein Training in deinem Wochenplan. Ein Ruhetag gehört zum Plan.`;
       }
-      if (tagAenderung(tag).trainingWeg) return `${wannWochentag} hast du dein Training selbst gestrichen. Im Kalender unter diesem Tag holst du es zurück.`;
       const zeilen = [`${wannWochentag}: ` + heute.map((s) => `${TYP_LABEL[s.type] || s.type} um ${s.startsAt}, ${s.minutes} Minuten`).join(", ") + "."];
       // Nach der Nachfrage am Mittag mit Fitheit 1 oder 2 ist das Training gestrichen.
       const morgens = inTagen === 0 ? (store.getDay(todayIso()).checkins || []).filter((c) => c.kind === "morning" && c.morgen).pop() : null;
@@ -6637,7 +6633,7 @@ export function wochenrueckblickFuer(heute = todayIso()) {
       zielKcal: n.targets.kcal, zielProteinG: n.targets.proteinG,
       wasserMl: n.totals.waterMl, zielWasserMl: n.targets.waterMl,
       trainings: Math.max((d.trainings || []).length, weitere.has(t) ? 1 : 0),
-      geplant: (n.profile?.sessions || []).filter((x) => x.weekday === n.weekday).length,
+      geplant: sessionsAm(n.profile?.sessions, t).length,
       gewichtKg: d.weightKg ?? null,
       schlafMin: d.gesundheit?.schlafMinuten ?? null,
       schlafwert: nachtWert(store, t, n.profile),

@@ -94,7 +94,7 @@ import { NATIV_PUSH, gesundheitHolen, postfachHolen, pushAbmelden, pushAbo, push
 import { taeglichAnlegen, taeglichEintragen, taeglichListe } from "./taeglich.js";
 import { taeglichName, taeglichWann } from "@daevo/core";
 import { essensTag, kodierungReparieren, newId, nowTime, store, todayIso } from "./storage.js";
-import { aktiverPlan, bestellteEinheit, einheitAmTag, hatWochentage, planEinheitFuer } from "./vorhaben.js";
+import { bestellteEinheit, geplantAm } from "./vorhaben.js";
 import { REGIONEN, KARTE_DUNKEL, regenerationSvg, muskelkarteSvg } from "./muskelkarte.js";
 import { katerFrageDran, katerTage, katerUmschalten, regenAngaben, regenTrainings, regenGefuehlHeute } from "./regeneration-daten.js";
 import { healthEinfangen, healthkitAbgleichen } from "./healthkit.js";
@@ -132,7 +132,7 @@ import { gruppieren, profilUnter, profilZeilen, uebersichtHtml } from "./profil-
 import { tageLeisteHtml, tagZeile, zeitleisteHtml } from "./kalender-zeitleiste.js";
 import { kalenderUiStarten } from "./kalender-ui.js";
 import { todoistOeffnen } from "./kalender-bearbeiten.js";
-import { essenVerschieben, essenWeglassen, tagAenderung, trainingVerschieben, trainingWeglassen, wegZurueckholen } from "./tag-aenderung.js";
+import { essenVerschieben, essenWeglassen, planEinheitHin, planEinheitLegen, planEinheitWeg, planEinheitZurueck, tagAenderung, trainingVerschieben, trainingWeglassen, wegZurueckholen } from "./tag-aenderung.js";
 import { bewegungStarten, menueWischen, zurueckWischen, wischenAktionen, wischenZumLoeschen, zahlenZaehlen, zeileRaus } from "./bewegung.js";
 import { einwilligungOffen, einwilligungSetzen, einwilligungText, kiErlaubt } from "./einwilligung.js";
 import { ABO_STUFEN, ABO_TAKTE, aboPreis, ersparnisProzent, aboAnlass, aboAnlassLeer, aboLeiste, aboLink, kontoLoeschen, kontoSicherstellen, kontoStand, kontoText, sperreFuer } from "./konto.js";
@@ -4162,12 +4162,28 @@ const plaene = plaeneStarten({
   // beendet hat, hat Trainingstage, aber keinen gespeicherten Plan.
   // Hat der Nutzer Wochentage für die Einheiten gewählt, gilt das. Sonst ist
   // ein Tag nur geplant, wenn das Profil dort einen Krafttag hat.
-  einheitFuer: (tag) => {
-    const gewaehlt = aktiverPlan(store.getSettings(), tag);
-    if (hatWochentage(gewaehlt)) return einheitAmTag(gewaehlt, tag);
-    const kraftTage = new Set((store.getProfile()?.sessions || []).filter((x) => x.type === "strength").map((x) => x.weekday));
-    if (!kraftTage.has(new Date(`${tag}T12:00:00Z`).getUTCDay())) return null;
-    return planEinheitFuer(store.getSettings(), store.getProfile(), tag, todayIso());
+  einheitFuer: (tag) => geplantAm(store.getSettings(), store.getProfile(), tag, todayIso()),
+  // Volleyball und anderer Sport ohne Sätze steht im Tag, nicht im Protokoll.
+  sport: (tag) => store.getDay(tag).trainings || [],
+  // Eine geplante Einheit auf einen anderen Tag legen. Briefing, Erinnerungen
+  // und Kalender lesen dieselbe Änderung, der Plan selbst bleibt.
+  verlegen: {
+    legen: ({ einheit, dort, von, nach, kopie }) => {
+      if (!einheit) return;
+      const zurueck = planEinheitLegen({ titel: einheit.titel, von, nach, kopie, dort: dort?.titel ?? null, heute: todayIso(), minuten: einheit.dauerMin, dortMinuten: dort?.dauerMin });
+      if (!zurueck) return;
+      const tausch = dort && !kopie && von >= todayIso();
+      planVerlegt(tausch ? `Getauscht: ${einheit.titel} ${tagGesagt(nach)}, ${dort.titel} ${tagGesagt(von)}`
+        : `${einheit.titel} ${kopie ? "zusätzlich" : "verschoben auf"} ${tagGesagt(nach)}${dort ? `, statt ${dort.titel}` : ""}`, zurueck);
+    },
+    entfernen: (tag, einheit) => planVerlegt(`${einheit?.titel ?? "Training"} an diesem Tag entfernt. Dein Plan bleibt.`, planEinheitWeg(tag)),
+    zurueck: (tag) => planVerlegt("Training zurückgeholt.", planEinheitZurueck(tag)),
+    leer: (tag) => {
+      const hin = planEinheitHin(tag);
+      if (hin) return { text: `Verschoben auf ${tagGesagt(hin)}` };
+      const ae = tagAenderung(tag);
+      return ae.planWeg || ae.trainingWeg ? { text: "Das Training dieses Tages hast du entfernt." } : null;
+    },
   },
   profilWunsch: () => {
     const kraft = (store.getProfile()?.sessions || []).filter((x) => x.type === "strength");
@@ -5487,6 +5503,7 @@ function tagIn(tage) {
 }
 
 function tagGesagt(iso) {
+  if (iso === todayIso()) return "heute";
   if (iso === tagIn(1)) return "morgen";
   if (iso === tagIn(2)) return "übermorgen";
   return new Date(`${iso}T12:00:00`).toLocaleDateString("de-DE", { weekday: "short", day: "numeric", month: "short" });
@@ -6308,6 +6325,19 @@ function kzWegHtml(tag) {
 function tagGeaendert(text, zurueck) {
   briefingNeu();
   toastAktion(text, "Rückgängig", () => { zurueck(); briefingNeu(); });
+}
+
+/** Nach dem Verlegen einer Einheit: Briefing, Mitteilungen, Uhr und Kalender ziehen nach. */
+function planVerlegt(text, zurueck) {
+  spueren("leicht");
+  const nachziehen = () => {
+    briefingNeu();
+    mitteilungenNativ();
+    uhrSpaeter();
+    kalenderStill();
+  };
+  nachziehen();
+  toastAktion(text, "Rückgängig", () => { zurueck(); nachziehen(); plaene.verlaufNeu(); });
 }
 
 /** Aufgaben ändern und die Liste von vorher zurücklegen können. */

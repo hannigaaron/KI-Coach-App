@@ -22,6 +22,7 @@ import {
 } from "@daevo/core";
 import { newId, nowTime } from "./storage.js";
 import { bestellteEinheit, planEinheitFuer } from "./vorhaben.js";
+import { sessionsAm } from "./tag-aenderung.js";
 import { spueren } from "./haptik.js";
 import { heuteTrainiert } from "./training-stand.js";
 
@@ -87,21 +88,19 @@ function mitKalender(geplant, store, tag) {
 }
 
 function trainingAusPlan(store, tag) {
-  const wochentag = new Date(`${tag}T12:00:00`).getDay();
-  const sessions = store.getProfile()?.sessions || [];
+  const sessions = sessionsAm(store.getProfile()?.sessions, tag);
   // Eine Einheit, die er für diesen Tag bestellt hat, ersetzt das Krafttraining
   // aus dem Wochenplan. Sonst sagt der Morgen "kein Training", obwohl er am
   // Abend vorher "morgen um 14 Uhr Pull" gesagt hat.
   const bestellt = bestellteEinheit(store.getSettings(), tag);
   if (bestellt) {
-    const kraftHeute = sessions.find((s) => s.weekday === wochentag && s.type === "strength");
-    const andere = sessions.filter((s) => s.weekday === wochentag && s.type !== "strength")
+    const kraftHeute = sessions.find((s) => s.type === "strength");
+    const andere = sessions.filter((s) => s.type !== "strength")
       .map((s) => ({ art: s.type, minuten: s.minutes, uhrzeit: s.startsAt, titel: undefined }));
     return [{ art: "strength", minuten: bestellt.einheit.dauerMin ?? bestellt.minuten, uhrzeit: bestellt.uhrzeit ?? kraftHeute?.startsAt, titel: bestellt.einheit.fokus }, ...andere]
       .sort((a, b) => String(a.uhrzeit ?? "99").localeCompare(String(b.uhrzeit ?? "99")));
   }
   return sessions
-    .filter((s) => s.weekday === wochentag)
     .sort((a, b) => String(a.startsAt).localeCompare(String(b.startsAt)))
     .map((s) => {
       // Dieselbe Einheit wie "Als Nächstes" unter Mein Plan, in einer

@@ -16,7 +16,7 @@ import { UEBUNGEN } from "./uebungen-daten.js";
 import { GRUPPEN, vorschauPfad } from "./uebungen.js";
 import { trendKurz, trendTon } from "./uebungskurve.js";
 import { masseAus, satzText } from "./masse.js";
-import { einheitAmTag, hatWochentage, naechsteAusfuehrung, naechsteEinheit } from "./vorhaben.js";
+import { einheitAmTag, hatWochentage, naechsteEinheit } from "./vorhaben.js";
 import { spueren } from "./haptik.js";
 import { uebungWahlOeffnen } from "./uebung-wahl.js";
 
@@ -408,19 +408,31 @@ export function planWoche(plan, heute) {
 export { naechsteEinheit, einheitAmTag, hatWochentage };
 
 /**
- * Bei festen Wochentagen ist die nächste Einheit die, deren nächster Termin am
- * frühesten liegt, nicht die nächste der Reihe. Null ohne Wochentage.
+ * Bei festen Wochentagen oder nach einer Verschiebung ist die nächste Einheit
+ * die, deren Tag am frühesten kommt, nicht die nächste der Reihe. Null, wenn
+ * in den nächsten zwei Wochen nichts geplant ist.
  */
-export function naechsteNachWochentagen(plan, heute, log) {
-  if (!hatWochentage(plan)) return null;
-  let best = null;
-  plan.einheiten.forEach((e, i) => {
-    const n = naechsteAusfuehrung(e.tage, heute, (log ?? []).some((x) => x.einheit === e.titel && x.datum === heute));
-    if (n && (!best || n.tage < best.tage)) best = { tage: n.tage, i };
-  });
-  return best ? best.i : null;
+export function naechsteNachWochentagen(plan, heute, log, geplant = (tag) => einheitAmTag(plan, tag)) {
+  const nr = (e) => (e ? plan.einheiten.findIndex((x) => x.titel === e.titel) : -1);
+  const gemacht = (e) => (log ?? []).some((x) => x.einheit === e.titel && x.datum === heute);
+  for (let n = 0; n < VORAUS_TAGE; n++) {
+    const e = geplant(addTage(heute, n));
+    if (nr(e) >= 0 && !(n === 0 && gemacht(e))) return nr(e);
+  }
+  return null;
 }
 
+/** Wann genau diese Einheit das nächste Mal dran ist, mit allem, was verschoben wurde. */
+function naechsterTermin(titel, heute, log, geplant) {
+  for (let n = 0; n < VORAUS_TAGE; n++) {
+    const d = addTage(heute, n);
+    if (geplant(d)?.titel === titel && !(n === 0 && log.some((x) => x.einheit === titel && x.datum === heute))) return { tage: n, wochentag: new Date(`${d}T12:00:00Z`).getUTCDay() };
+  }
+  return null;
+}
+
+/** So weit voraus lässt sich eine Einheit legen: diese und die nächste Woche. */
+const VORAUS_TAGE = 14;
 const TAG_MS = 86_400_000;
 const addTage = (iso, n) => new Date(Date.parse(`${iso}T12:00:00Z`) + n * TAG_MS).toISOString().slice(0, 10);
 
@@ -436,50 +448,107 @@ const MONAT_KURZ = ["Jan.", "Feb.", "März", "Apr.", "Mai", "Juni", "Juli", "Aug
 
 const KALENDER_ZEICHEN = `<svg class="pl-leer-zeichen" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="7" y="11" width="34" height="30" rx="5"/><path d="M16 6v9M32 6v9M7 21h34"/></svg>`;
 
+/** Die Wochen, durch die man blättern kann: ein Vierteljahr zurück, vier voraus. */
+export const WOCHEN_ZURUECK = 12;
+export const WOCHEN_VORAUS = 4;
+
+const KNOPF_PFEIL = (richtung, text, aus) => `<button type="button" class="pl-blatt" data-pl-blatt="${richtung}" aria-label="${text}"${aus ? " disabled" : ""}><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${richtung < 0 ? "M15 5l-7 7 7 7" : "M9 5l7 7-7 7"}"/></svg></button>`;
+
+const ART_TITEL = { strength: "Krafttraining", cardio: "Ausdauer", team_sport: "Mannschaftssport", mobility: "Mobilität" };
+
+/**
+ * Alles, was an einem Tag trainiert wurde: je Einheit im Protokoll eine Zeile,
+ * ob aus dem Plan oder frei, dazu Sport ohne Sätze wie Volleyball. Ein
+ * Krafttraining aus Apple Health an einem Tag mit Protokoll ist dasselbe.
+ */
+export function gemachtAm(tag, { log = [], sport = [], einheiten = [] } = {}) {
+  const amTag = (Array.isArray(log) ? log : []).filter((e) => e.datum === tag);
+  const namen = [...new Set(amTag.map((e) => e.einheit || "Training"))];
+  const liste = namen.map((titel) => {
+    const zeilen = amTag.filter((e) => (e.einheit || "Training") === titel);
+    const saetze = zeilen.reduce((s, e) => s + (e.saetze?.length ?? 0), 0);
+    const fokus = einheiten.find((e) => e.titel === titel)?.fokus;
+    return {
+      titel, ansehen: `${tag}|${zeilen[0].einheit ?? ""}`, ausPlan: Boolean(fokus),
+      text: fokus ?? `${zeilen.length} ${zeilen.length === 1 ? "Übung" : "Übungen"}, ${saetze} ${saetze === 1 ? "Satz" : "Sätze"}`,
+    };
+  });
+  for (const t of sport) {
+    if (!(t.minutes > 0) || (t.type === "strength" && namen.length)) continue;
+    liste.push({ titel: t.name || ART_TITEL[t.type] || "Training", ansehen: null, ausPlan: false, kraft: t.type === "strength", text: [`${Math.round(t.minutes)} Min.`, t.at ? `um ${t.at}` : ""].filter(Boolean).join(" · ") });
+  }
+  return liste;
+}
+
+/** Die Tage, auf die sich eine Einheit legen lässt: ab heute, diese und die nächste Woche. */
+function zielTageHtml({ heute, von, geplant, gemacht }) {
+  const woche = wochenTage(heute);
+  const knopf = (d, i) => {
+    const e = d >= heute ? geplant(d) : null;
+    const zu = d < heute || d === von || gemacht(d).some((x) => x.ausPlan);
+    const text = `${WOCHENTAG_KURZ[i]} ${Number(d.slice(8))}. ${MONAT_KURZ[Number(d.slice(5, 7)) - 1]}${e ? `, ${e.titel} geplant` : ""}`;
+    return `<button type="button" class="pl-ziel${e ? " geplant" : ""}${gemacht(d).length ? " gemacht" : ""}${d === von ? " von" : ""}" data-pl-ziel="${d}" aria-label="${esc(text)}"${zu ? " disabled" : ""}><b>${Number(d.slice(8))}</b><i aria-hidden="true"></i></button>`;
+  };
+  const kopf = WOCHENTAG_KURZ.map((w) => `<small>${w.slice(0, 2)}</small>`).join("");
+  return `<div class="pl-ziele">${kopf}${woche.map(knopf).join("")}${woche.map((d, i) => knopf(addTage(d, 7), i)).join("")}</div>`;
+}
+
 /**
  * Die Woche als Streifen mit dem Tag darunter. Montag bis Sonntag, der
  * gewählte Tag als hohe Pille in Logoblau. Ein gefüllter Punkt heißt
- * trainiert, ein Ring heißt geplant. Geplant ist nur, was die Krafttage im
- * Profil hergeben: der Plan kennt Einheiten und keine Wochentage, ein Termin
- * ohne diese Angabe wäre geraten. `geplant(tag)` liefert die Einheit oder null.
+ * trainiert, auch frei oder ohne Plan, ein Ring heißt geplant.
+ * `geplant(tag)` liefert die Einheit oder null, `sport(tag)` die Einträge des
+ * Tages aus Bewegung, `leer(tag)` sagt, was mit der Einheit eines Tages ist,
+ * von dem sie weggelegt wurde. In vergangenen Wochen steht nur, was
+ * geschehen ist: welche Tage damals geplant waren, weiss der Plan nicht mehr.
  */
-export function tagesansichtHtml({ heute, gewaehlt, log = [], einheiten = [], geplant = () => null, kurz = false }) {
-  const titel = new Set(einheiten.map((e) => e.titel));
-  const eintraege = (Array.isArray(log) ? log : []).filter((e) => titel.has(e.einheit));
-  const gemachtAm = (tag) => eintraege.filter((e) => e.datum === tag);
-  const wahl = gewaehlt || heute;
-  const tage = wochenTage(heute);
+export function tagesansichtHtml({
+  heute, gewaehlt, log = [], einheiten = [], geplant: geplantRoh = () => null, kurz = false,
+  sport = () => [], leer = () => null, legen = null, blatt = 0,
+}) {
+  const tage = wochenTage(addTage(heute, blatt * 7));
+  const wahl = gewaehlt && tage.includes(gewaehlt) ? gewaehlt : tage.includes(heute) ? heute : tage[0];
+  const geplant = (d) => (blatt < 0 ? null : geplantRoh(d));
+  const gemacht = (d) => gemachtAm(d, { log, sport: sport(d), einheiten });
   const streifen = tage.map((d, i) => {
-    const gemacht = gemachtAm(d).length > 0;
-    const plan = !gemacht && geplant(d);
-    const klasse = `${d === wahl ? " an" : ""}${gemacht ? " gemacht" : ""}${plan ? " geplant" : ""}${d === heute ? " heute" : ""}`;
-    const text = `${WOCHENTAG_KURZ[i]} ${Number(d.slice(8))}${gemacht ? ", trainiert" : plan ? ", geplant" : ""}`;
+    const fertig = gemacht(d).length > 0;
+    const plan = !fertig && geplant(d);
+    const klasse = `${d === wahl ? " an" : ""}${fertig ? " gemacht" : ""}${plan ? " geplant" : ""}${d === heute ? " heute" : ""}`;
+    const text = `${WOCHENTAG_KURZ[i]} ${Number(d.slice(8))}${fertig ? ", trainiert" : plan ? ", geplant" : ""}`;
     return `<button type="button" class="pl-tag${klasse}" role="tab" aria-selected="${d === wahl}" aria-label="${text}" data-pl-tag="${d}"><small>${WOCHENTAG_KURZ[i]}</small><b>${Number(d.slice(8))}</b><i aria-hidden="true"></i></button>`;
   }).join("");
 
-  const idx = (t) => einheiten.findIndex((e) => e.titel === t);
-  const gemacht = gemachtAm(wahl);
-  const geplantEine = geplant(wahl);
-  let inhalt;
-  if (gemacht.length) {
-    // Das Protokoll hat eine Zeile je Übung, die Karte steht je Einheit.
-    inhalt = gemacht.filter((e, i) => gemacht.findIndex((x) => x.einheit === e.einheit) === i).map((e) => {
-      const ei = einheiten[idx(e.einheit)];
-      return `<div class="pl-tag-karte"><div><small>Trainiert</small><b>${esc(e.einheit)}</b>${ei ? `<span>${esc(ei.fokus)}</span>` : ""}</div><span class="pl-haken" aria-hidden="true">✓</span></div>`;
-    }).join("");
-  } else if (geplantEine) {
-    const ei = idx(geplantEine.titel);
-    const start = wahl === heute && ei >= 0
-      ? `<button type="button" class="primary" ${kurz ? `data-kurz-start="${ei}"` : `data-tr-start="${ei}"`}>Starten</button>` : "";
-    const stand = wahl < heute ? "Geplant, nicht gemacht" : wahl === heute ? "Heute geplant" : "Geplant";
-    inhalt = `<div class="pl-tag-karte"><div><small>${stand}</small><b>${esc(geplantEine.titel)}</b><span>${esc(geplantEine.fokus)} · etwa ${geplantEine.dauerMin} Min.</span></div>${start}</div>`;
-  } else {
-    const satz = wahl === heute ? "Für heute ist nichts geplant." : "An diesem Tag ist nichts geplant.";
-    inhalt = `<div class="pl-leer">${KALENDER_ZEICHEN}<p>${satz}</p><button type="button" class="pl-leer-link" data-pl-anpassen>Plane etwas</button></div>`;
+  const fertig = gemacht(wahl);
+  const karten = fertig.map((g) => {
+    const innen = `<div><small>Trainiert</small><b>${esc(g.titel)}</b><span>${esc(g.text)}</span></div>`;
+    return g.ansehen === null ? `<div class="pl-tag-karte">${innen}<span class="pl-haken" aria-hidden="true">✓</span></div>`
+      : `<button type="button" class="pl-tag-karte" data-pl-ansehen="${esc(g.ansehen)}">${innen}<span class="pl-haken" aria-hidden="true">✓</span></button>`;
+  });
+  // Ein freies Workout ersetzt die geplante Einheit nicht: wer am Mittwoch
+  // frei trainiert, will Ganzkörper A trotzdem noch verschieben können.
+  const e = fertig.some((g) => g.ausPlan) ? null : geplant(wahl);
+  if (e) {
+    const ei = einheiten.findIndex((x) => x.titel === e.titel);
+    const start = wahl === heute
+      ? `<button type="button" class="primary" ${ei < 0 ? "data-pl-start" : kurz ? `data-kurz-start="${ei}"` : `data-tr-start="${ei}"`}>Starten</button>` : "";
+    // Ein Krafttraining ohne Sätze kann genau diese Einheit gewesen sein.
+    const stand = wahl < heute ? (fertig.some((g) => g.kraft) ? "Geplant, nicht eingetragen" : "Geplant, nicht gemacht") : wahl === heute ? "Heute geplant" : "Geplant";
+    const an = legen?.von === wahl ? legen.art : null;
+    const knopf = (art, text) => `<button type="button" class="pl-legen${an === art ? " an" : ""}" data-pl-legen="${art}" aria-expanded="${an === art}">${text}</button>`;
+    karten.push(`<div class="pl-tag-karte pl-geplant"><div class="pl-tag-oben"><div><small>${stand}</small><b>${esc(e.titel)}</b><span>${esc(e.fokus)} · etwa ${e.dauerMin} Min.</span></div>${start}</div>
+      <div class="pl-legen-reihe">${knopf("verschieben", "Verschieben")}${knopf("kopie", "Duplizieren")}${wahl >= heute ? `<button type="button" class="pl-legen" data-pl-entfernen>Entfernen</button>` : ""}</div>
+      ${an ? `<p class="pl-ziel-frage">${an === "kopie" ? "An welchem Tag zusätzlich?" : "Auf welchen Tag?"}</p>${zielTageHtml({ heute, von: wahl, geplant: geplantRoh, gemacht })}` : ""}</div>`);
+  }
+  if (!karten.length) {
+    const weg = blatt < 0 ? null : leer(wahl);
+    const satz = weg?.text ?? (wahl < heute ? "An diesem Tag steht kein Training." : wahl === heute ? "Für heute ist nichts geplant." : "An diesem Tag ist nichts geplant.");
+    const link = weg ? `<button type="button" class="pl-leer-link" data-pl-zurueck>Zurückholen</button>`
+      : blatt < 0 ? "" : `<button type="button" class="pl-leer-link" data-pl-anpassen>Plane etwas</button>`;
+    karten.push(`<div class="pl-leer">${KALENDER_ZEICHEN}<p>${satz}</p>${link}</div>`);
   }
   const d = new Date(`${wahl}T12:00:00Z`);
   const kopf = wahl === heute ? "Heute" : `${WOCHENTAG_KURZ[(d.getUTCDay() + 6) % 7]}, ${d.getUTCDate()}. ${MONAT_KURZ[d.getUTCMonth()]}`;
-  return `<section class="pl-woche-bereich"><h3 class="pl-woche-titel">${kopf}</h3><div class="pl-woche" role="tablist" aria-label="Diese Woche">${streifen}</div><div class="pl-tag-inhalt">${inhalt}</div></section>`;
+  return `<section class="pl-woche-bereich"><div class="pl-woche-kopf"><h3 class="pl-woche-titel">${kopf}</h3>${KNOPF_PFEIL(-1, "Woche davor", blatt <= -WOCHEN_ZURUECK)}${KNOPF_PFEIL(1, "Woche danach", blatt >= WOCHEN_VORAUS)}</div><div class="pl-woche" role="tablist" aria-label="Woche">${streifen}</div><div class="pl-tag-inhalt">${karten.join("")}</div></section>`;
 }
 
 /** "Zuletzt vor 9 Tagen" für eine Einheit, oder "Noch nicht gemacht". */
@@ -802,7 +871,7 @@ export function zeilenZiehen(behaelter, anwenden, spuer = () => {}) {
 export function plaeneStarten({
   speicher, kurz: kurzSpeicher = { lesen: () => null, schreiben: () => {} }, woche: wocheSpeicher = { lesen: () => null, schreiben: () => {} },
   oeffne, melde, starte = () => {}, frei = () => {}, starteEinheit = () => {}, log = () => [], heute = () => new Date().toISOString().slice(0, 10),
-  profilWunsch = () => null, einheitFuer = () => null, heuteBestellt = () => null, gym = { lesen: () => false, schreiben: () => {} }, abschluss = () => {}, ansehen = () => {}, mitwachsen = () => true, proOeffnen = () => {}, zuModus = () => {},
+  profilWunsch = () => null, einheitFuer = () => null, sport = () => [], verlegen = null, heuteBestellt = () => null, gym = { lesen: () => false, schreiben: () => {} }, abschluss = () => {}, ansehen = () => {}, mitwachsen = () => true, proOeffnen = () => {}, zuModus = () => {},
 }) {
   // Acht Wochen um: Fortschritt prüfen, bevor irgendetwas gezeigt wird. Den
   // Plan, der mitwächst, gibt es mit Pro. Ohne Pro bleibt der Plan, wie er
@@ -863,6 +932,10 @@ export function plaeneStarten({
   let tausch = null;
   // Der Tag, dessen Einheit unter der Woche steht. Beim Öffnen heute.
   let gewaehlterTag = null;
+  // Welche Woche der Streifen zeigt, 0 ist diese. `legen` heisst: unter der
+  // geplanten Einheit ist die Auswahl der Tage offen.
+  let blatt = 0;
+  let legen = null;
   // Dasselbe für den Entwurf unter Anpassen. `entwurfVomPlan` heisst: der
   // Entwurf ist der gespeicherte Plan mit Änderungen. Übernehmen behält dann
   // Beginn und Woche, sonst finge der Plan wegen eines getauschten Curls
@@ -886,20 +959,21 @@ export function plaeneStarten({
         + `<p>Mindestens eine Übung kam acht Wochen lang nicht voran. Mit Abo tauscht daevo sie gegen eine für dieselbe Bewegung, Sätze und Pausen bleiben. Wie es je Übung läuft, siehst du unter Fortschritt, wenn du auf die Übung tippst.</p>`
         + `<div class="pl-update-knoepfe"><button type="button" class="pl-mini" data-pro-anpassung>Abo ansehen</button></div></div>`
       : aktualisierungHtml(gespeichert, heute());
+    // Auch ohne Plan: wer nur frei trainiert, sieht hier seine Tage.
+    const woche = (einheiten) => tagesansichtHtml({ heute: heute(), gewaehlt: gewaehlterTag, log: log(), einheiten, geplant: einheitFuer, kurz: aktiv, sport, leer: verlegen?.leer, legen, blatt });
     if (!plan) {
-      $("plWoche").innerHTML = "";
+      $("plWoche").innerHTML = log().length ? woche([]) : "";
       $("plStart").innerHTML = planEinstiegHtml({ profilText: profilWunsch()?.text ?? "" });
       $("plEinheiten").innerHTML = "";
       $("plStress").innerHTML = "";
     } else {
-      if (gewaehlterTag && !wochenTage(heute()).includes(gewaehlterTag)) gewaehlterTag = null;
-      $("plStart").innerHTML = planKopfHtml(plan, { woche: planWoche(gespeichert, heute()), naechste: naechsteNachWochentagen(plan, heute(), log()) ?? naechsteEinheit(plan, log()), kurz: aktiv });
-      $("plWoche").innerHTML = tagesansichtHtml({ heute: heute(), gewaehlt: gewaehlterTag, log: log(), einheiten: plan.einheiten, geplant: einheitFuer, kurz: aktiv });
+      $("plStart").innerHTML = planKopfHtml(plan, { woche: planWoche(gespeichert, heute()), naechste: naechsteNachWochentagen(plan, heute(), log(), einheitFuer) ?? naechsteEinheit(plan, log()), kurz: aktiv });
+      $("plWoche").innerHTML = woche(plan.einheiten);
       // Der Kurzplan lässt sich nicht bearbeiten, nur starten. Er ist ein
       // Notfallplan, und wer ihn anders will, legt ihn unten neu an.
       $("plEinheiten").innerHTML = aktiv
         ? plan.einheiten.map((e, ei) => einheitHtml(e, ei, { nurStart: true, trend: trendFuer, zuletzt: zuletztText(e.titel, log(), heute()), startAttr: `data-kurz-start="${ei}"` })).join("")
-        : plan.einheiten.map((e, ei) => einheitHtml(e, ei, { bearbeitet, tausch, trend: trendFuer, zuletzt: zuletztText(e.titel, log(), heute()), wochentage: { tage: e.tage ?? [], naechste: naechsteAusfuehrung(e.tage, heute(), log().some((x) => x.einheit === e.titel && x.datum === heute())) }, zusatz: bearbeitet === ei ? zusatzListe(plan, ei) : [] })).join("");
+        : plan.einheiten.map((e, ei) => einheitHtml(e, ei, { bearbeitet, tausch, trend: trendFuer, zuletzt: zuletztText(e.titel, log(), heute()), wochentage: { tage: e.tage ?? [], naechste: e.tage?.length ? naechsterTermin(e.titel, heute(), log(), einheitFuer) : null }, zusatz: bearbeitet === ei ? zusatzListe(plan, ei) : [] })).join("");
       $("plStress").innerHTML = stressHtml({ kurz: kurzplan, aktiv, wahl: kurzWahl });
     }
     $("plVerlauf").innerHTML = verlaufHtml(log());
@@ -1207,7 +1281,38 @@ export function plaeneStarten({
   };
   $("plWoche").addEventListener("click", (event) => {
     const tag = event.target.closest("[data-pl-tag]");
-    if (tag) { gewaehlterTag = tag.dataset.plTag; ansichtZeichnen(); return; }
+    if (tag) { gewaehlterTag = tag.dataset.plTag; legen = null; ansichtZeichnen(); return; }
+    const pfeil = event.target.closest("[data-pl-blatt]");
+    if (pfeil) {
+      blatt = Math.max(-WOCHEN_ZURUECK, Math.min(WOCHEN_VORAUS, blatt + Number(pfeil.dataset.plBlatt)));
+      gewaehlterTag = null;
+      legen = null;
+      ansichtZeichnen();
+      return;
+    }
+    const ansehenKnopf = event.target.closest("[data-pl-ansehen]");
+    if (ansehenKnopf) { const [d, e] = ansehenKnopf.dataset.plAnsehen.split("|"); ansehen(d, e); return; }
+    const vonTag = $("plWoche").querySelector(".pl-tag.an")?.dataset.plTag ?? heute();
+    const art = event.target.closest("[data-pl-legen]");
+    if (art) {
+      legen = legen?.art === art.dataset.plLegen && legen.von === vonTag ? null : { von: vonTag, art: art.dataset.plLegen };
+      ansichtZeichnen();
+      return;
+    }
+    const ziel = event.target.closest("[data-pl-ziel]");
+    if (ziel && legen) {
+      const nach = ziel.dataset.plZiel;
+      verlegen?.legen({ einheit: einheitFuer(legen.von), dort: einheitFuer(nach), von: legen.von, nach, kopie: legen.art === "kopie" });
+      // Der Blick geht mit: man sieht das Training dort, wo es jetzt liegt.
+      blatt = wochenTage(heute()).includes(nach) ? 0 : 1;
+      gewaehlterTag = nach;
+      legen = null;
+      ansichtZeichnen();
+      return;
+    }
+    if (event.target.closest("[data-pl-start]")) { const e = einheitFuer(heute()); if (e) starteEinheit(e); return; }
+    if (event.target.closest("[data-pl-entfernen]")) { verlegen?.entfernen(vonTag, einheitFuer(vonTag)); legen = null; ansichtZeichnen(); return; }
+    if (event.target.closest("[data-pl-zurueck]")) { verlegen?.zurueck(vonTag); ansichtZeichnen(); return; }
     planKlick(event);
   });
   $("plStart").addEventListener("click", planKlick);

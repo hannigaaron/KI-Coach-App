@@ -4150,7 +4150,7 @@ button small, button .erfassen-sub, button .me-werte, button .me-werte *,
    Serife, zwei Schriften für dieselbe Sorte Element. Daten bleiben Satoshi:
    Zeilen mit Namen und Werten, Raster, Wasserknöpfe, Symbole. Reiter und
    Pillen eine Stufe größer, sonst wirkt die schmale Serife dort blass. */
-button:not(.bib-knopf):not(.icon-btn):not(.bib-herz):not(.bib-plus):not(.balken-zeile):not(.tr-masse):not(.kr-zelle):not(.kr-kopf-tag):not(.pl-verlauf-knopf):not(.tr-ersatz):not(.pl-tag):not(.pl-wt):not(.su-zeile):not(.schlaf-tag):not(.fb button) {
+button:not(.bib-knopf):not(.icon-btn):not(.bib-herz):not(.bib-plus):not(.balken-zeile):not(.tr-masse):not(.kr-zelle):not(.kr-kopf-tag):not(.pl-verlauf-knopf):not(.tr-ersatz):not(.pl-tag):not(.pl-tag-karte):not(.pl-ziel):not(.pl-blatt):not(.pl-wt):not(.su-zeile):not(.schlaf-tag):not(.fb button) {
   font-family: var(--schrift-akzent); font-weight: 400;
 }
 button.seg-btn, button[role="tab"]:not(.schlaf-tag), button.pill, .me-reiter button, button.regen-chip {
@@ -5809,6 +5809,13 @@ button.ghost.breit:active { background: color-mix(in srgb, var(--accent) 12%, tr
 
 /* Die Woche unter Mein Plan: Streifen, darunter der gewählte Tag. */
 .pl-woche-bereich { margin: 0 0 var(--s-4); }
+.pl-woche-kopf { display: flex; align-items: center; gap: var(--s-1); margin: 0 0 var(--s-2); }
+.pl-woche-kopf .pl-woche-titel { flex: 1; min-width: 0; margin: 0; }
+button.pl-blatt {
+  display: grid; place-items: center; width: 44px; height: 44px; min-height: 0; padding: 0; border: 0; border-radius: 50%;
+  background: transparent; box-shadow: none; color: var(--accent-text); cursor: pointer;
+}
+button.pl-blatt:disabled { opacity: 0.3; }
 .pl-woche-titel { margin: 0 0 var(--s-3); font-size: var(--t-xl); font-weight: 700; }
 .pl-woche { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; margin: 0 0 var(--s-3); }
 button.pl-tag {
@@ -5826,12 +5833,41 @@ button.pl-tag.an small { color: inherit; opacity: 0.75; }
 button.pl-tag.an.gemacht i { background: var(--auf-stark); }
 button.pl-tag.an.geplant i { border-color: var(--auf-stark); }
 .pl-tag-karte { display: flex; align-items: center; gap: var(--s-3); padding: var(--s-3) var(--s-4); border-radius: 20px; background: var(--flaeche); }
-.pl-tag-karte > div { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.pl-tag-karte:not(.pl-geplant) > div { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 .pl-tag-karte small { color: var(--accent-text); font-weight: 700; font-size: var(--t-xs); letter-spacing: 0.06em; text-transform: uppercase; }
 .pl-tag-karte b { font-size: var(--t-lg); line-height: 1.25; }
 .pl-tag-karte span { color: var(--muted); font-size: var(--t-sm); }
 .pl-tag-karte .primary { flex: 0 0 auto; padding: 12px 22px; }
 .pl-tag-karte + .pl-tag-karte { margin-top: var(--s-2); }
+button.pl-tag-karte {
+  width: 100%; min-height: 0; border: 0; box-shadow: none; color: var(--text); text-align: left;
+  font-family: var(--schrift-text); font-weight: 400; cursor: pointer;
+}
+button.pl-tag-karte b { font-weight: 700; }
+/* Geplant: darunter verschieben, duplizieren, entfernen, aufgeklappt die Tage. */
+.pl-tag-karte.pl-geplant { display: block; }
+.pl-tag-oben { display: flex; align-items: center; gap: var(--s-3); }
+.pl-tag-oben > div { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.pl-legen-reihe { display: flex; flex-wrap: wrap; gap: var(--s-2); margin-top: var(--s-3); }
+button.pl-legen {
+  flex: 1 1 auto; min-height: 44px; padding: 8px 10px; border: 1px solid color-mix(in srgb, var(--text) 24%, transparent); border-radius: var(--r-pill);
+  background: transparent; box-shadow: none; color: var(--text); white-space: nowrap; cursor: pointer;
+}
+button.pl-legen.an { background: var(--stark); border-color: transparent; color: var(--auf-stark); }
+.pl-ziel-frage { margin: var(--s-3) 0 var(--s-2); font-size: var(--t-sm); font-weight: 600; }
+.pl-ziele { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
+.pl-tag-karte .pl-ziele small { color: var(--muted); font-size: 13px; font-weight: 500; letter-spacing: 0; text-transform: none; text-align: center; }
+button.pl-ziel {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; min-height: 46px; padding: 6px 0;
+  border: 0; border-radius: 14px; background: color-mix(in srgb, var(--stark) 14%, transparent); box-shadow: none; color: var(--text);
+  font-family: var(--schrift-text); cursor: pointer;
+}
+.pl-tag-karte button.pl-ziel b { font-size: 16px; font-weight: 600; font-variant-numeric: tabular-nums; }
+button.pl-ziel i { width: 6px; height: 6px; border-radius: 50%; box-sizing: border-box; }
+button.pl-ziel.geplant i { border: 1.5px solid var(--accent-text); }
+button.pl-ziel.gemacht i { background: var(--accent-text); border: 0; }
+button.pl-ziel:disabled { background: transparent; opacity: 0.4; cursor: default; }
+button.pl-ziel.von { opacity: 1; box-shadow: inset 0 0 0 1.5px var(--accent-text); }
 .pl-haken { color: var(--accent-text); font-size: 22px; font-weight: 700; }
 .pl-leer { display: flex; flex-direction: column; align-items: center; gap: var(--s-2); padding: var(--s-5) 0 var(--s-4); text-align: center; }
 .pl-leer-zeichen { width: 64px; height: 64px; color: var(--accent-text); }

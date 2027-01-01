@@ -240,6 +240,12 @@ Strichfiguren, keine Clip Art, keine Karten mit Rahmen um Text.
   auch ohne Leerzeichen im Namen ("überkopf" findet "über Kopf") und ohne
   Plural-s ("Pushdowns"), `trifft` in `uebungen.js`. Vorher fand "Multipresse"
   nichts und "Trizeps Extensions überkopf" nicht das Trizepsstrecken über Kopf.
+- Reihenfolge der Treffer, `rang` in `uebungenFiltern`: erst Namen, die mit dem
+  Gesuchten beginnen, dann Treffer im Namen, dann im `alias`, zuletzt nur im
+  Muskel. `auswahlListe` im Training sortierte danach wieder alphabetisch, und
+  bei "bein" stand "Sitzendes Beinbeugen" ganz unten: der Nutzer hielt die
+  Übung für nicht vorhanden. Sie heisst jetzt "Beinbeuger sitzend", die andere
+  "Beinbeuger liegend", die alten Namen stehen als `alias`.
 - Am Kabel gibt es Pushdown beidarmig, einarmig und liegend auf der Schrägbank
   (rücklings, Kopf zum Turm, die Lehne im Winkel des Kabels, gerade Stange
   wie beim Curl am Oberkörper entlang bis zur Streckung und zurück bis Kinnhöhe),
@@ -7777,7 +7783,19 @@ Dezember 2026, auf Wunsch des Nutzers, nach einem Vergleich in Screenshots. Die 
 
 ## Die Woche unter Mein Plan als Tagesansicht
 
-Dezember 2026, nach dem Entwurf einer anderen App, mit dem Logoblau der App. `tagesansichtHtml` in `plaene.js`, Container `#plWoche` über `#plStart`. Oben "Heute" oder der gewählte Tag, darunter der Streifen Montag bis Sonntag: der gewählte Tag als hohe Pille in `--stark`, ein gefüllter Punkt heißt trainiert (Protokoll), ein Ring heißt geplant. Darunter der Tag: die trainierte Einheit, die geplante mit "Starten" (nur heute), oder ein Kalenderzeichen mit "Für heute ist nichts geplant." und dem Link "Plane etwas", der zu Anpassen führt. Geplant ist ein Tag nur, wenn das Profil dort einen Krafttag hat, `einheitFuer` in `app.js` über `planEinheitFuer`: der Plan kennt Einheiten und keine Wochentage, und `planEinheitFuer` selbst gibt für vergangene Tage immer eine Einheit zurück. Wer den Plan von Hand baut und keine Krafttage im Profil hat, sieht deshalb nur trainierte Tage. Die Tagesknöpfe stehen in Satoshi, nicht in Serife. Die kleine Wochenleiste im Plankopf ist weg.
+Dezember 2026, nach dem Entwurf einer anderen App, mit dem Logoblau der App. `tagesansichtHtml` in `plaene.js`, Container `#plWoche` über `#plStart`. Oben "Heute" oder der gewählte Tag, darunter der Streifen Montag bis Sonntag: der gewählte Tag als hohe Pille in `--stark`, ein gefüllter Punkt heißt trainiert (Protokoll), ein Ring heißt geplant. Darunter der Tag: die trainierte Einheit, die geplante mit "Starten" (nur heute), oder ein Kalenderzeichen mit "Für heute ist nichts geplant." und dem Link "Plane etwas", der zu Anpassen führt. Geplant ist ein Tag nur, wenn das Profil dort einen Krafttag hat, `geplantAm` in `vorhaben.js`: der Plan kennt Einheiten und keine Wochentage, und `planEinheitFuer` selbst gibt für vergangene Tage immer eine Einheit zurück. Wer den Plan von Hand baut und keine Krafttage im Profil hat, sieht deshalb nur trainierte Tage. Die Tagesknöpfe stehen in Satoshi, nicht in Serife. Die kleine Wochenleiste im Plankopf ist weg.
+
+## Freie Workouts im Streifen, Einheiten verschieben und duplizieren
+
+Januar 2027, Wunsch des Nutzers. Der Streifen zeigte nur Einheiten, deren Titel im Plan steht. `gemachtAm` in `plaene.js` nimmt jetzt jede Einheit aus dem Protokoll, ob aus dem Plan oder frei, dazu Sport ohne Sätze aus `store.getDay(tag).trainings` wie Volleyball. Ein Krafttraining aus Health an einem Tag mit Protokoll ist dasselbe und steht nicht doppelt. Ein Tipp auf ein Training mit Sätzen öffnet es. Pfeile blättern zwölf Wochen zurück und vier voraus. In vergangenen Wochen steht nur, was geschehen ist: welche Tage damals geplant waren, weiss der Plan nicht.
+
+Ein freies Workout ersetzt die geplante Einheit nicht, sie bleibt darunter und lässt sich verschieben. Unter jeder geplanten Einheit stehen Verschieben, Duplizieren und ab heute Entfernen. Die Auswahl zeigt diese und die nächste Woche, vergangene Tage sind gesperrt.
+
+Gespeichert wird je Tag in `settings.tagAenderung`, geschrieben von `planEinheitLegen`, `planEinheitWeg` und `planEinheitZurueck` in `tag-aenderung.js`: `planEinheit` (Titel), `planVon` (Herkunft, null bei einer Kopie), `planUm`, `planMin`, `planWeg`. Der Plan und seine Wochentage bleiben. Ein Tag trägt höchstens eine Einheit des Plans: beim Verschieben auf einen belegten Tag tauschen die zwei, ist der alte Tag vorbei oder ist es eine Kopie, tritt die neue an die Stelle. Die Uhrzeit ist die des Krafttags am neuen Tag, sonst die vom alten, und ohne beides bleibt sie leer.
+
+Gelesen wird es an zwei Stellen, und wer einen Trainingstag braucht, nimmt eine davon: `geplantAm` und `planEinheitFuer` in `vorhaben.js` für die Einheit, `sessionsAm` in `tag-aenderung.js` für Art, Uhrzeit und Dauer. Nie `profile.sessions` selbst nach Wochentag filtern, sonst erinnert die App am alten Tag. Ohne feste Wochentage überspringt die Reihe eine verschobene Einheit einmal. `planInDenKalender` zieht den Termin um, den daevo selbst angelegt hat, ein eigener Termin des Nutzers bleibt stehen. Der Wochenbedarf an Kalorien rechnet weiter mit dem Plan im Profil, denn die Woche hat gleich viele Einheiten.
+
+Im Chat verschiebt noch kein Werkzeug die Einheit des Plans, nur den Termin im Kalender. Geprüft im Browser bei 320 und 390 Pixeln, auf dem iPhone nicht.
 
 ## Aktivität erfassen und feste Wochentage je Einheit
 
@@ -7785,7 +7803,7 @@ Dezember 2026, nach Screenshots einer anderen Tracker App.
 
 Aktivität von Hand: Knopf "Aktivität erfassen" auf Heute unter Bewegung und Erholung, Blatt `#aktivitaetBlatt` in `index.html`, Logik in `apps/pwa/js/aktivitaet.js` (`aktivitaetBauen`, `artZuName`, `aktivitaetVorschlaege`, mit Test). Felder: Name oder Art, Dauer (Pflicht), verbrannte Kalorien, Schritte, Distanz, Uhrzeit, Notiz. Ein bekannter Name wie Volleyball setzt die Art. Die Kalorien schlägt daevo vor, ein Wunsch des Nutzers ("das kann ja nicht ich eintragen"): `verbrauchSchaetzen` in `packages/core/src/verbrauch.ts` rechnet (MET minus 1) mal Gewicht mal Stunden, also aktive Kalorien wie die Uhr. Die MET Werte stammen aus dem Compendium 2024, mit Code je Eintrag, die Zuordnung zu Locker, Normal und Intensiv ist eine Regel von daevo. Mit Distanz zählt bei Laufen, Gehen und Rad das Tempo. Ein unbekannter Name bekommt einen groben Wert je Art, und der Satz darunter sagt das. Wer selbst eine Zahl tippt, behält sie. Geschätztes trägt `kcalGeschaetzt` und steht mit "ca." da, ein Training aus dem Chat ebenso, und ein Wert aus Health ersetzt es. Der Eintrag geht über `store.addTraining` mit `source: "hand"`, Schritte und Distanz stehen in `steps` und `distanceKm`, und die Bewegungsliste zeigt sie. Er zählt nicht ins Tagesziel, das rechnet mit gemessener Bewegung (`aktivZumZiel`).
 
-Wochentage: jede Einheit unter Mein Plan hat sieben Knöpfe (`data-wt`), gespeichert als `einheiten[i].tage` (0 = Sonntag wie im Profil), `tageSetzen` in `plaene.js`. `hatWochentage`, `einheitAmTag` und `naechsteAusfuehrung` stehen in `vorhaben.js`. Hat der Plan irgendwo Wochentage, gelten genau diese: `planEinheitFuer` (Briefing, Check-in, Coach) und die Tagesansicht fragen sie ab, ein Tag ohne gewählte Einheit ist dann ein freier Tag. Ohne Wochentage bleibt alles wie vorher, aus den Krafttagen im Profil. Unter jeder Einheit steht "Nächste Ausführung: in 2 Tagen (Do.)", nur wenn Tage gewählt sind. Ein neu berechneter Plan unter Anpassen verliert die Wochentage, ein bearbeiteter Plan (`entwurfVomPlan`) behält sie.
+Wochentage: jede Einheit unter Mein Plan hat sieben Knöpfe (`data-wt`), gespeichert als `einheiten[i].tage` (0 = Sonntag wie im Profil), `tageSetzen` in `plaene.js`. `hatWochentage` und `einheitAmTag` stehen in `vorhaben.js`. Hat der Plan irgendwo Wochentage, gelten genau diese: `planEinheitFuer` (Briefing, Check-in, Coach) und die Tagesansicht fragen sie ab, ein Tag ohne gewählte Einheit ist dann ein freier Tag. Ohne Wochentage bleibt alles wie vorher, aus den Krafttagen im Profil. Unter jeder Einheit steht "Nächste Ausführung: in 2 Tagen (Do.)", nur wenn Tage gewählt sind. Ein neu berechneter Plan unter Anpassen verliert die Wochentage, ein bearbeiteter Plan (`entwurfVomPlan`) behält sie.
 
 Außerdem in diesem Zug: die Wasser-Chips auf Heute stehen in Serife, und das Zeichen auf "Essen erfassen" ist nicht mehr dunkles Teal, sondern fast schwarz mit Logoblau (`--stark-marke`).
 
