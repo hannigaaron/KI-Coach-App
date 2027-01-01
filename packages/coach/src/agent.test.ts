@@ -1618,3 +1618,12 @@ test("anderes Gym: nur wer dort trainiert, nicht wer wechselt, sucht oder fragt"
   assert.deepEqual(anderesGymAus("bin wieder in meinem gym"), { an: false, vergangen: false });
   for (const t of ["ich suche ein anderes gym", "soll ich in ein anderes gym gehen", "ich wechsle heute in ein anderes studio", "ich gehe ins gym", "was kostet ein anderes gym?"]) assert.equal(anderesGymAus(t), null, t);
 });
+
+test("gegessen laut Briefing ist ein Eintrag, die Frage nach dem Mittagessen im Plan liest ihn", async () => {
+  const log: string[] = [];
+  const a: AgentActions = { ...stubActions(log), async essensplanAbrufen(i) { log.push(`essen:${i.inTagen}`); return "Mittagessen: Pute, 821 kcal, 88 g Protein. 400 g Pute."; }, async mahlzeitErfassen(t) { log.push("erfasst"); return `Vorschlag: ${t}`; } };
+  const r = await runOffline("Was steht heute zum Mittagessen im Plan?", a);
+  assert.match(r.text, /400 g Pute/);
+  await runOffline("Hab das Mittagessen aus dem Briefing gegessen", a);
+  assert.deepEqual(log, ["essen:0", "erfasst"]);
+});

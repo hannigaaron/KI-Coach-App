@@ -29,7 +29,7 @@ export const BEREICH_ARTEN: Record<string, string[]> = {
  * warum daevo sich überhaupt von selbst meldet: drei Abende und ein Anstoß je
  * Woche höchstens, und mit "Impulse aus" kommen sie nicht.
  */
-export const IMMER_ERLAUBT = new Set(["eigene", "nachfrage", "kalender", "antwort", "ueberschneidung", "supplements", "erfassen", "ziel", "muskelkater"]);
+export const IMMER_ERLAUBT = new Set(["eigene", "eigencheck", "nachfrage", "kalender", "antwort", "ueberschneidung", "supplements", "erfassen", "ziel", "muskelkater"]);
 
 /** Nur bekannte Bereiche, ohne Doppelte, höchstens fünf. */
 export function bereicheBereinigen(ids: unknown): string[] {

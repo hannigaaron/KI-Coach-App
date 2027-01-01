@@ -394,7 +394,7 @@ export function mengenSchritt(p: Posten): number {
 }
 
 /** Zutat ist nach den Angaben erlaubt, gleiche Regeln wie für ganze Rezepte. */
-function zutatPasst(k: ZutatKey, e?: Ernaehrung): boolean {
+export function zutatPasst(k: ZutatKey, e?: Ernaehrung): boolean {
   return !rezeptGesperrt({ id: "x", name: "", art: "snack", minuten: 0, zutaten: [{ z: k, g: 100 }], schritte: [], geraete: [] }, { ...e, geraete: [] });
 }
 

@@ -1247,10 +1247,13 @@ test("Einzelner Posten gekauft: die kurze Antwort bleibt", async () => {
   assert.equal(antwort, "Reis: gekauft. Noch 1 Posten offen.");
 });
 
+/** Der Plan ohne Fettdruck und Striche, für die Prüfung Zeile für Zeile. */
+const ohneForm = (t) => t.replace(/\*\*/g, "").replace(/^- /gm, "");
+
 test("Plan aus dem Vorrat: nur Vorrat, Frühstück ohne Kartoffeln, nie dieselbe Eiweißquelle zweimal am Tag", async () => {
   frischerTag();
   store.setFridge(["Eier", "Reis", "Kartoffeln", "Süßkartoffeln", "Paprika", "Tomaten", "TK Gemüse", "Putenhackfleisch", "Tofu", "Fisch"]);
-  const text = await buildActions({}).vorratsplanErstellen({ tage: 3 });
+  const text = ohneForm(await buildActions({}).vorratsplanErstellen({ tage: 3 }));
   assert.doesNotMatch(text.split("Das Frühstück bleibt klein")[0], /Linsen|Kichererbsen|Kidneybohnen|Vollkorn|Spinat|Haferflocken/);
   const tage = text.split(/\n(?=\w+, \d+\. )/).filter((t) => /^\w+, \d+\. /.test(t));
   assert.equal(tage.length, 3);
@@ -1273,10 +1276,50 @@ test("Plan aus dem Vorrat: leerer Vorrat, nicht Erkanntes und fehlende Frühstü
   frischerTag();
   assert.match(await buildActions({}).vorratsplanErstellen({}), /Vorrat ist leer/);
   store.setFridge(["Reis", "Hähnchenbrust", "Brokkoli", "Zaubermehl"]);
-  const text = await buildActions({}).vorratsplanErstellen({ tage: 1 });
+  const text = ohneForm(await buildActions({}).vorratsplanErstellen({ tage: 1 }));
   assert.match(text, /Fürs Frühstück ist nichts im Vorrat/);
   assert.match(text, /Nicht erkannt und nicht verplant: Zaubermehl/);
   assert.match(text, /Mittag: Hähnchenbrust/);
+});
+
+test("Foto vom Kühlschrank: der alte Vorrat kommt nicht in den Plan, der Nachtrag baut auf dem Plan auf", async () => {
+  frischerTag();
+  store.setFridge(["Vollkornbrot", "Hähnchenbrust", "Putenhackfleisch", "Nudeln"]);
+  const nachricht = "Das hab ich noch in meinem Kühlschrank, mach mir daraus einen Plan für zwei Tage, ich hab zusätzlich noch Haferflocken Reis und Kartoffeln";
+  const anbieter = { available: true, generateJson: async () => ({ beschreibung: "Kühlschrank", zutaten: ["Skyr", "Eier", "Zucchini"], unsicher: ["Maultaschen"] }) };
+  const anhaenge = [{ mediaType: "image/jpeg", data: "x" }];
+  const aktionen = buildActions({ anbieter, anhaenge, nachricht });
+  // Das Modell nennt Brot, das niemand gesagt hat. Es kommt nicht hinein.
+  const text = await aktionen.vorratsplanErstellen({ tage: 2, zutaten: ["Vollkornbrot"] });
+  const plan = text.split("Gut passen würde noch")[0];
+  assert.match(plan, /^Nur aus dem, was du hast: Skyr, Eier, Zucchini, Haferflocken, Reis, Kartoffeln\./);
+  assert.doesNotMatch(plan, /brot|Hähnchen|Pute|Nudeln/i);
+  assert.match(text, /unsicher und deshalb nicht verplant: Maultaschen/);
+  assert.match(text, /Gut passen würde noch: Hähnchenbrust/);
+  assert.equal(aktionen.vorratsplanPruefen(`${text.replace("Zucchini", "Zucchini und Vollkornbrot")}`), text);
+  assert.equal(aktionen.vorratsplanPruefen(text), null);
+
+  const neu = await buildActions({ nachricht: "Hab ich da" }).vorratsplanErstellen({ dazu: ["Hähnchenbrust", "Beeren"] });
+  assert.match(neu, /Hähnchenbrust mit/);
+  assert.doesNotMatch(neu, /brot|Pute|Nudeln/i);
+  assert.equal(neu.split("\n").filter((z) => /^- Am Tag:/.test(z)).length, 2);
+});
+
+test("Foto nicht lesbar: kein geratener Plan aus altem Vorrat", async () => {
+  frischerTag();
+  store.setFridge(["Vollkornbrot", "Eier"]);
+  const anbieter = { available: true, generateJson: async () => { throw new Error("Failed to fetch"); } };
+  const text = await buildActions({ anbieter, anhaenge: [{ mediaType: "image/jpeg", data: "x" }], nachricht: "Mach mir daraus einen Plan" }).vorratsplanErstellen({});
+  assert.match(text, /^Das Foto konnte ich nicht lesen/);
+  assert.doesNotMatch(text, /Vollkornbrot/);
+});
+
+test("Plan ohne Foto und ohne Liste sagt, womit er rechnet, und wirft Verneintes raus", async () => {
+  frischerTag();
+  store.setFridge(["Vollkornbrot", "Eier", "Reis", "Hähnchenbrust"]);
+  const text = await buildActions({ nachricht: "Mach mir einen Plan aus meinem Kühlschrank, kein Brot mehr da" }).vorratsplanErstellen({ tage: 1 });
+  assert.match(text, /^Aus deinem gespeicherten Vorrat: Eier, Reis, Hähnchenbrust\. Ist davon etwas weg, sag es mir/);
+  assert.ok(!store.getFridge().includes("Vollkornbrot"));
 });
 
 test("Gewohnte Zutaten: nur was in den letzten Wochen eingetragen wurde", async () => {
@@ -1403,4 +1446,30 @@ test("Anderes Gym: gilt nur heute, markiert auch früher Gemachtes und lässt si
   assert.deepEqual([...new Set(markiert)], [vorTagen(1)]);
   assert.equal(anderesGymAn(), false);
   store.setSettings(s0);
+});
+
+test("ein Training zählt im Balance Board einmal, auch wenn es im Kalender steht", async () => {
+  frischerTag();
+  const { balanceFuer } = await import("./assistant.js");
+  const tag = "2026-10-13";
+  const t = (uid, von, bis, titel) => ({ uid, titel, von: new Date(`${tag}T${von}:00`).getTime(), bis: new Date(`${tag}T${bis}:00`).getTime(), ganztags: false });
+  const fitness = () => balanceFuer(1, tag).bereiche.find((b) => b.bereich === "fitness").minuten;
+  store.setKalender({ ...store.getKalender(), termine: [t("a", "16:00", "17:30", "Training: Krafttraining"), t("b", "20:00", "22:00", "Volleyball")] });
+  store.setDay(tag, { ...store.getDay(tag), trainings: [{ id: "x", type: "strength", at: "16:05", minutes: 70 }] });
+  assert.equal(fitness(), 70 + 120);
+  // Ohne Uhrzeit ersetzt es den Termin, zu dem kein anderes Training gehört.
+  store.setDay(tag, { ...store.getDay(tag), trainings: [{ id: "x", type: "strength", at: "16:05", minutes: 70 }, { id: "y", type: "team_sport", minutes: 100 }] });
+  assert.equal(fitness(), 70 + 100);
+});
+
+test("ein Termin von später zählt im Balance Board noch nicht, für den Rat schon", async () => {
+  frischerTag();
+  const { balanceFuer } = await import("./assistant.js");
+  const heute = todayIso();
+  const jetzt = Date.now();
+  const ende = jetzt + 3600000;
+  store.setKalender({ ...store.getKalender(), termine: [{ uid: "s", titel: "Volleyball", von: jetzt + 60000, bis: ende, ganztags: false }] });
+  const fitness = (o) => balanceFuer(1, heute, o).bereiche.find((b) => b.bereich === "fitness").minuten;
+  assert.equal(fitness(), 0);
+  assert.ok(fitness({ mitGeplantem: true }) > 0);
 });

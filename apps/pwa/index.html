@@ -754,6 +754,42 @@ try {
     </div>
   </div>
 
+  <!-- Eigener Wochen Check-in: erstellen oder Fragebogen einfügen, siehe checkin-editor.js. -->
+  <div id="ceBlatt" class="blatt ce-blatt" hidden>
+    <div class="blatt-innen" role="dialog" aria-modal="true" aria-labelledby="ceTitel">
+      <header class="blatt-kopf">
+        <h2 id="ceTitel">Eigener Check-in</h2>
+        <button id="ceZu" class="icon-btn" aria-label="Schließen"><span class="kreuz"></span></button>
+      </header>
+      <div class="blatt-scroll" id="ceInhalt"></div>
+      <p class="ce-meldung" id="ceMeldung" role="status" hidden></p>
+      <footer class="blatt-fuss" id="ceFuss" hidden></footer>
+    </div>
+  </div>
+
+  <!-- Das Interview zum eigenen Wochenplan, siehe wochenplan-interview.js. Ein
+       Textfeld für alle Fragen, damit das Diktat seinen Platz behält. -->
+  <div id="wiBlatt" class="blatt wi-blatt" hidden>
+    <div class="blatt-innen" role="dialog" aria-modal="true" aria-labelledby="wiTitel">
+      <header class="blatt-kopf">
+        <h2 id="wiTitel">Dein Wochenplan</h2>
+        <button id="wiZu" class="icon-btn" aria-label="Schließen"><span class="kreuz"></span></button>
+      </header>
+      <div class="blatt-scroll">
+        <div class="wi-weg" id="wiWeg" role="img"></div>
+        <div id="wiInhalt"></div>
+        <div class="sp-feld" id="wiFeld">
+          <textarea id="wiText" rows="4" aria-label="Deine Antwort"></textarea>
+          <div class="sp-welle" id="wiWelle" aria-hidden="true"></div>
+        </div>
+        <p class="sp-stand" id="wiStand" role="status"></p>
+        <div id="wiUnten"></div>
+      </div>
+      <p class="ce-meldung" id="wiMeldung" role="status" hidden></p>
+      <footer class="blatt-fuss" id="wiFuss"></footer>
+    </div>
+  </div>
+
   <!-- Die Abendroutine. Kommt 90 Minuten vor der Schlafenszeit als
        Mitteilung, ein Tipp öffnet dieses Blatt, siehe abend.js. -->
   <div id="abendBlatt" class="blatt mg-blatt ab-blatt" hidden>
@@ -1259,6 +1295,10 @@ try {
       </div>
       <!-- Der Essensplan über sieben Tage, gerechnet in packages/core/src/essensplan.ts. -->
       <div id="rzWoche" hidden>
+        <!-- Der eigene Plan aus dem Interview. Ohne einen steht hier nur die Einladung. -->
+        <div id="epQuelle"></div>
+        <div id="epEigen" hidden></div>
+        <div id="epVorschlag">
         <p class="sub" id="epZiel"></p>
         <details class="ep-haushalt" id="epAngaben">
           <summary>Plan einstellen</summary>
@@ -1286,6 +1326,7 @@ try {
           <button type="button" id="epDrucken" class="ghost breit">Drucken oder als PDF sichern</button>
         </div>
         <p class="fineprint" id="epHinweis"></p>
+        </div>
       </div>
       <div id="rzEinzeln">
       <div class="rz-rest" id="rzRest"></div>
@@ -1338,19 +1379,10 @@ try {
       </div>
 
       <!--
-        Ein Ring, nicht zwei. Vorher stand neben dem Anteilsring noch die
-        Tagesnutzung als zweiter Ring in anderer Grösse. Zwei Ringe
-        nebeneinander, die verschiedene Fragen beantworten, lesen sich als ein
-        Vergleich, der keiner ist.
-      -->
-      <!--
         Das Netz zeigt Soll gegen Ist, die Balken darunter die Stunden.
         Zusammenfassung vor Detail: die Schieflage sieht man in einer Sekunde
-        an der Form, die genaue Zahl liest man eine Zeile tiefer.
-
-        Der Ring mit der Zusammensetzung des Tages steht darunter, denn er
-        beantwortet eine dritte Frage: wohin die Zeit ging, nicht ob sie zum
-        Ziel passt.
+        an der Form, die genaue Zahl liest man eine Zeile tiefer. Ein Ring
+        "Wohin die Zeit ging" darunter ist weg: er sagte dasselbe ein drittes Mal.
       -->
       <div class="netz-buehne buehne gluht">
         <div id="balanceNetz"></div>
@@ -1364,16 +1396,12 @@ try {
 
       <h2 class="abschnitt">Stunden gegen Ziel</h2>
       <div class="messwerte" id="balanceKacheln"></div>
+      <p class="fineprint" id="balanceHinweis" hidden>Noch keine Zeit gemessen. Verbinde deinen Kalender oder trag ein Training ein.</p>
 
       <details class="klapp"><summary>Wochenziele ändern</summary>
         <p class="sub" id="netzHinweis"></p>
         <div id="balanceZiele"></div>
         <button id="btnBalanceZiele" class="ghost">Ziele speichern</button>
-      </details>
-      <details class="klapp"><summary>Wohin die Zeit ging</summary>
-        <div class="ring-buehne"><div id="balanceStapel" class="ring-stapel"></div></div>
-        <p class="fineprint" id="balanceNutzung"></p>
-        <p class="fineprint" id="balanceHinweis"></p>
       </details>
     </div>
   </section>
@@ -1593,6 +1621,10 @@ try {
       </div>
       <p class="sub" id="wcEinleitung"></p>
       <div id="wcWahl" class="wc-wahl"></div>
+      <div class="wc-eigen">
+        <button type="button" id="btnWcNeu" class="ghost breit">Eigenen Check‑in hinzufügen</button>
+        <button type="button" id="btnWcBearbeiten" class="ghost" hidden>Bearbeiten</button>
+      </div>
       <div id="wcFragen"></div>
       <div id="wcAktionen" class="wc-aktionen" hidden>
         <button id="btnWcSpeichern" class="primary">Abschicken</button>

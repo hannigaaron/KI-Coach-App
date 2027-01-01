@@ -1,15 +1,16 @@
-import { essenszeitAus, taeglichAus, tagVerschieben, tagZurueckAus } from "@daevo/core";
+import { alltagAusSatz, type AlltagSatz, essplanAenderungAus, istMahlzeitArt, willEigenenPlan, essenszeitAus, taeglichAus, tagVerschieben, tagZurueckAus } from "@daevo/core";
 import { eintragArtAus, glaetten, grundAus, letztesPaar, satzteile, tatsachen, zahlAusWort, type Grund } from "./verstehen.js";
 import { erinnerungAus, planAenderungAus, kalenderAuftragAus, tagesfrageAus, tagAusText, tagLang, istNacht, ARTEN } from "@daevo/core";
 import { hatWissen, wissenAntwort, wissenQuelle, type WissenKontext } from "./wissen.js";
 import { aufgabeAusSatz, terminAusSatz, zeitAusSatz, terminTag, nachtragAusSatz, planUebungAusSatz, protokollAusSatz, type AufgabenSatz, type TrainingsAuftrag } from "@daevo/core";
 import type { KalenderAuftrag, TerminSatz } from "@daevo/core";
-import type { PlanAenderung, TrainingType } from "@daevo/core";
+import type { MahlzeitArt, PlanAenderung, TrainingType } from "@daevo/core";
 import { fehlerErklaerung } from "./fehler.js";
 import { linkHinweis, linksAus } from "./links.js";
 import { AGENT_TOOLS } from "./tools.js";
 import { modellFuer, SONNET } from "./modelle.js";
 import { parseMealOffline } from "./parse-offline.js";
+import { vorratAntwort, vorratsplanAuftrag } from "./vorratsplan.js";
 import { findFood } from "./foods.js";
 import { systemBloecke, type Modus } from "./persona.js";
 import { anhangBlock, ohneKaputteDenkbloecke, type Anhang, type ChatMessage, type CoachProvider, type ContentBlock } from "./provider.js";
@@ -132,10 +133,14 @@ export interface AgentActions {
     uebungen?: DiktatUebung[]; hinzufuegen?: DiktatUebung[]; cardio?: Array<{ art: string; minuten?: number; km?: number }>;
   }): Promise<string>;
   essensplanAbrufen?(input: { inTagen?: number }): Promise<string>;
+  /** Der eigene Wochenplan fürs Essen: Interview anbieten, lesen, eine Mahlzeit ändern. */
+  meinEssensplan?(input: { aktion: "interview" | "lesen" | "aendern"; art?: MahlzeitArt; tage?: number[] | null; text?: string; weg?: boolean }): Promise<string>;
   /** Merkt, was ein Termin wie "Training" im Kalender wirklich ist, etwa Volleyball. */
   kalenderTrainingMerken?(input: { titel: string; antwort: string }): Promise<string>;
   /** Ein Plan nur aus dem Vorrat, nach festen Regeln. */
-  vorratsplanErstellen?(input: { tage?: number }): Promise<string>;
+  vorratsplanErstellen?(input: { tage?: number; arten?: MahlzeitArt[]; heute?: boolean; zutaten?: string[]; dazu?: string[] }): Promise<string>;
+  /** Prüft eine Modellantwort gegen den zuletzt gebauten Vorratsplan. Der richtige Text, oder null, wenn alles stimmt. */
+  vorratsplanPruefen?(antwort: string): string | null;
   wochenrueckblick?(): Promise<string>;
   trainingsverlaufAbrufen?(input: { tage?: number }): Promise<string>;
   /** Was an einem früheren Tag gegessen wurde, oder der Schnitt einer Woche. */
@@ -357,6 +362,16 @@ export class Agent {
     const ideen = ideenAntwortAus(params.nachricht, params.verlauf);
     if (ideen === "nein") return { text: "Alles klar. Sag Bescheid, wenn du Ideen willst.", ausgeführt: [], source: "offline" };
     if (ideen === "ja") return { text: await params.aktionen.mahlzeitVorschlagen(undefined), ausgeführt: [], source: "offline" };
+    // Ein Plan aus dem Kühlschrank läuft ohne Modell, nur das Foto liest eines.
+    // Im Betrieb standen Vollkornbrot und Nudeln im Plan, die niemand hatte.
+    // Was hier gebaut wird, kann nichts enthalten, das nicht genannt ist.
+    if (params.aktionen.vorratsplanErstellen) {
+      const antwort = vorratAntwort(params.nachricht, letzteAssistentenAntwort(params.verlauf));
+      if (antwort === "lassen") return { text: "Alles klar, der Plan bleibt so.", ausgeführt: [], source: "offline" };
+      if (antwort) return { text: await params.aktionen.vorratsplanErstellen({ dazu: antwort.dazu }), ausgeführt: [], source: "offline" };
+      const auftrag = vorratsplanAuftrag(params.nachricht, Boolean(params.anhaenge?.length));
+      if (auftrag) return { text: await params.aktionen.vorratsplanErstellen(auftrag), ausgeführt: [], source: "offline" };
+    }
     // Eindeutige Kurzbefehle gehen gar nicht erst ans Modell. Für "500 ml
     // Wasser" rechnet die App ohnehin selbst, das Modell würde nur den Satz
     // drumherum schreiben, für zwei bis vier Sekunden und eine Anfrage aus
@@ -389,7 +404,11 @@ export class Agent {
       // Werkzeug nicht gerufen hat. Im Betrieb kam "trag ein, dass ich zum
       // Mittag ... esse" als Plan an, die Antwort klang nach erledigt, und in
       // Ernährung stand fünf Stunden später nichts.
-      const sicherEingetragen = async (r: AgentReply): Promise<AgentReply> => {
+      const sicherEingetragen = async (roh: AgentReply): Promise<AgentReply> => {
+        // Hat das Modell einen Vorratsplan umformuliert und dabei etwas
+        // dazuerfunden, steht der gerechnete Plan da.
+        const richtig = params.aktionen.vorratsplanPruefen?.(roh.text) ?? null;
+        const r = richtig === null ? roh : { ...roh, text: richtig };
         if (!mahlzeitAuftrag(params.nachricht)) return r;
         // Auch "Clear Whey erfasst" aus der Produktsuche ist eingetragen. Vorher
         // lief derselbe Satz hier ein zweites Mal, und das Whey stand doppelt da.
@@ -789,6 +808,9 @@ interface ToolOutcome {
   notiz?: string;
   fehler?: boolean;
 }
+
+/** Vermerk, unter dem die App den Knopf zum Interview für den eigenen Essensplan zeigt. */
+export const INTERVIEW_BEREIT = "Interview bereit";
 
 /** Werkzeuge ohne Schreibzugriff, die gleichzeitig laufen dürfen. */
 export const NUR_LESEN = new Set([
@@ -1271,6 +1293,16 @@ async function execute(
         if (!actions.essensplanAbrufen) return { text: "Den Essensplan gibt es in dieser Fassung nicht.", fehler: true };
         return { text: await actions.essensplanAbrufen({ inTagen }) };
       }
+      case "mein_essensplan": {
+        if (!actions.meinEssensplan) return { text: "Den eigenen Essensplan gibt es in dieser Fassung nicht.", fehler: true };
+        const aktion = input.aktion === "lesen" || input.aktion === "aendern" ? input.aktion : "interview";
+        if (aktion !== "aendern") return { text: await actions.meinEssensplan({ aktion }), ...(aktion === "interview" ? { notiz: INTERVIEW_BEREIT } : {}) };
+        const art = istMahlzeitArt(input.mahlzeit) ? input.mahlzeit : undefined;
+        const essen = String(input.essen ?? "").trim();
+        if (!art || (!essen && input.streichen !== true)) return { text: "Es fehlt, welche Mahlzeit und was es stattdessen gibt.", fehler: true };
+        const tage = (Array.isArray(input.tage) ? input.tage : []).map(Number).filter((d) => Number.isInteger(d) && d >= 0 && d <= 6);
+        return { text: await actions.meinEssensplan({ aktion, art, tage: tage.length ? tage : null, text: essen, weg: input.streichen === true }) };
+      }
       case "kalender_training_merken": {
         if (!actions.kalenderTrainingMerken) return { text: "Das gibt es in dieser Fassung nicht.", fehler: true };
         const titel = String(input.titel ?? "").trim();
@@ -1281,7 +1313,9 @@ async function execute(
       case "vorratsplan_erstellen": {
         if (!actions.vorratsplanErstellen) return { text: "Einen Plan aus dem Vorrat gibt es in dieser Fassung nicht.", fehler: true };
         const tage = Number.isFinite(Number(input.tage)) && Number(input.tage) > 0 ? clamp(Number(input.tage), 1, 7) : undefined;
-        return { text: await actions.vorratsplanErstellen({ tage }) };
+        const arten = (Array.isArray(input.arten) ? input.arten : []).filter(istMahlzeitArt);
+        const liste = (x: unknown) => (Array.isArray(x) ? x.map(String).slice(0, 40) : []);
+        return { text: await actions.vorratsplanErstellen({ tage, ...(arten.length ? { arten } : {}), heute: input.heute === true, zutaten: liste(input.zutaten), dazu: liste(input.dazu) }) };
       }
       case "zyklus": {
         if (!actions.zyklus) return { text: "Die Zyklus Funktion gibt es in dieser Fassung nicht.", fehler: true };
@@ -2006,7 +2040,7 @@ function mahlzeitAusPlan(plan: string, nachricht: string): string {
 /** "Frühstück: Overnight Oats, 743 kcal, 30 g Protein. 90 g Haferflocken, …" ohne die Zutaten. */
 function planKurz(plan: string): string {
   const zeilen = plan.split("\n").map((z) => /^(Frühstück|Mittagessen|Snack|Abendessen): (.+? g Protein)\b/.exec(z)).filter((m) => m !== null);
-  return zeilen.length ? [...zeilen.map((m) => `- ${m[1]}: ${m[2]}`), "Zutaten stehen unter Rezepte, Wochenplan."].join("\n") : plan;
+  return zeilen.length ? [...zeilen.map((m) => `- ${m[1]}: ${m[2]}`), "Zutaten stehen im Kalender bei den Mahlzeiten."].join("\n") : plan;
 }
 
 /** Heute als JJJJ-MM-TT in Ortszeit, wie die App es zählt. */
@@ -2227,6 +2261,14 @@ export async function runOffline(
 ): Promise<AgentReply> {
   if (mitAnhang || linksAus(nachricht).length) return regelweg(nachricht, actions, mitAnhang, { nachModellfehler });
   let satz = einzeln ? nachricht : glaetten(nachricht);
+  // Der eigene Wochenplan: bauen aus dem, was er sowieso isst, oder eine
+  // Mahlzeit darin ändern. Ganz vorn, denn "streich im Essensplan das
+  // Mittagessen" löschte sonst einen Eintrag von heute.
+  if (actions.meinEssensplan && !einzeln) {
+    if (willEigenenPlan(satz)) return { text: await actions.meinEssensplan({ aktion: "interview" }), ausgeführt: [INTERVIEW_BEREIT], source: "offline" };
+    const neu = essplanAenderungAus(satz);
+    if (neu) return { text: await actions.meinEssensplan({ aktion: "aendern", ...neu }), ausgeführt: [], source: "offline" };
+  }
   // "Das Mittagessen von gestern nochmal": vor der Folge geprüft, sonst rückte
   // das Essen von heute auf gestern.
   const wdh = foldUmlauts(satz.toLowerCase());
@@ -2265,6 +2307,10 @@ export async function runOffline(
       return { text: [erst?.text, r].filter(Boolean).join("\n"), ausgeführt: [...(erst?.ausgeführt ?? []), ...(r.startsWith("Erinnerung angelegt") ? ["Erinnerung angelegt"] : [])], source: "offline" };
     }
   }
+
+  // Termine und Aufgaben durcheinander: jedes Stück an seinen Platz.
+  const alltag = einzeln || !actions.terminSprache ? null : alltagAusSatz(satz, heuteIsoLokal(), { nacht: istNacht() });
+  if (alltag) return alltagEintragen(alltag, actions);
 
   // "Gestern und heute je eine Stunde trainiert": zwei Tage, zwei Einheiten.
   const beideTage = einzeln ? null : /^(.*?)\b(?:gestern und heute|heute und gestern)\b(.*)$/i.exec(satz);
@@ -2573,8 +2619,27 @@ async function aufgabenAnlegen(punkte: { text: string; faellig?: string; minuten
   for (const p of punkte) zeilen.push(await actions.aufgabeAnlegen(p));
   if (zeilen.length === 1) return { text: zeilen[0]!, ausgeführt: ["Aufgabe angelegt"], source: "offline" };
   // Mehrere kurz untereinander: dreimal "Steht auf der Liste" liest niemand.
-  const kurz = zeilen.map((z) => `- ${z.replace(/^Steht (?:auf der Liste|in Todoist): /, "").replace(/ Minuten\b/, " Min.").replace(/, normal\b/, "").replace(/(?<!\b(?:Jan|Feb|Apr|Aug|Sep|Okt|Nov|Dez))\.$/, "").replace(/ Min$/, " Min.")}`);
-  return { text: ["Auf deiner Liste:", ...kurz].join("\n"), ausgeführt: [`${zeilen.length} Aufgaben notiert`], source: "offline" };
+  return { text: ["Auf deiner Liste:", ...zeilen.map(aufgabeKurz)].join("\n"), ausgeführt: [`${zeilen.length} Aufgaben notiert`], source: "offline" };
+}
+
+const aufgabeKurz = (z: string): string => `- ${z.replace(/^Steht (?:auf der Liste|in Todoist): /, "").replace(/ Minuten\b/, " Min.").replace(/, normal\b/, "").replace(/(?<!\b(?:Jan|Feb|Apr|Aug|Sep|Okt|Nov|Dez))\.$/, "").replace(/ Min$/, " Min.")}`;
+
+/** Trägt ein, was `alltagAusSatz` gelesen hat, und zeigt es sortiert: erst der Kalender nach Uhrzeit, dann die Liste. */
+async function alltagEintragen(a: AlltagSatz, actions: AgentActions): Promise<AgentReply> {
+  const steht: string[] = [];
+  const dazu = new Set<string>();
+  for (const t of [...a.termine].sort((x, y) => `${x.tag}${x.uhrzeit}`.localeCompare(`${y.tag}${y.uhrzeit}`))) {
+    const text = (await actions.terminSprache!(t)) ?? "";
+    const m = /^Termin steht: (.+?)\.(?:\s+(.*))?$/s.exec(text);
+    if (m) { steht.push(`- ${m[1]}`); if (m[2]) dazu.add(m[2].trim()); } else if (text) dazu.add(text);
+  }
+  const liste = a.aufgaben.length ? await aufgabenAnlegen(a.aufgaben, actions) : null;
+  const aufgaben = liste && a.aufgaben.length === 1 ? `Auf deiner Liste:\n${aufgabeKurz(liste.text)}` : liste?.text;
+  return {
+    text: [steht.length ? `In deinem Kalender:\n${steht.join("\n")}` : "", aufgaben, (steht.length > 1 ? [...dazu].join(" ").replace(/\bEr steht nur in daevo/, "Sie stehen nur in daevo") : [...dazu].join(" "))].filter(Boolean).join("\n\n"),
+    ausgeführt: [...(steht.length ? [steht.length === 1 ? "1 Termin eingetragen" : `${steht.length} Termine eingetragen`] : []), ...(a.aufgaben.length ? [a.aufgaben.length === 1 ? "1 Aufgabe notiert" : `${a.aufgaben.length} Aufgaben notiert`] : [])],
+    source: "offline",
+  };
 }
 
 /**
@@ -2812,7 +2877,8 @@ async function regelweg(
   }
 
   // Ein Briefing ohne Tag: bis zum späten Nachmittag das von heute, danach der Blick auf morgen.
-  if (/\b(briefing|uebersicht)\b/.test(text) && !tagAusText(nachricht, heuteIsoLokal())) {
+  // "Das aus dem Briefing gegessen" ist ein Eintrag und keine Frage danach.
+  if (/\b(briefing|uebersicht)\b/.test(text) && !/\b(gegessen|gefruehstueckt)\b/.test(text) && !tagAusText(nachricht, heuteIsoLokal())) {
     const spaet = new Date().getHours() >= 17;
     const d = new Date();
     if (spaet) d.setDate(d.getDate() + 1);
@@ -2928,18 +2994,15 @@ async function regelweg(
 
   // "Mach mir einen Plan aus meinem Kühlschrank": der Vorrat entscheidet, nicht
   // der Rezeptplan. Gebaut von `vorratsplanBauen`, nach festen Regeln.
-  if (actions.vorratsplanErstellen && /\b(plan|essensplan|mahlzeiten)\w*\b/.test(text) && /\b(kuehlschrank|vorrat|zu ?hause|daheim|was ich (da )?hab\w*|was ich im)\b/.test(text)
-    && /\b(erstell\w*|mach\w*|bau\w*|zusammenstell\w*|plan\w*|gib|schreib\w*)\b/.test(text)) {
-    const n = /\b(\d+)\s*tage?\b/.exec(text);
-    const tage = n ? Math.min(7, Math.max(1, Number(n[1]))) : undefined;
-    return { text: await actions.vorratsplanErstellen({ tage }), ausgeführt: [], source: "offline" };
-  }
+  const vorratAuftrag = actions.vorratsplanErstellen ? vorratsplanAuftrag(nachricht) : null;
+  if (vorratAuftrag) return { text: await actions.vorratsplanErstellen!(vorratAuftrag), ausgeführt: [], source: "offline" };
 
   // "Was esse ich morgen laut Plan" und "was soll ich heute essen" lesen den
   // Essensplan. "Was hab ich heute gegessen" ist eine Frage nach dem Tag und
   // landet hier nicht: verlangt wird "soll", "laut Plan" oder das Wort selbst.
   const essenTag = (/\bessensplan\b/.test(text) || /\blaut plan\b/.test(text) && /\b(esse|essen|koche|kochen)\b/.test(text)
-    || /\b(was|welches)\b.*\b(soll|sollte)\b.*\b(essen|kochen)\b/.test(text))
+    || /\b(was|welches)\b.*\b(soll|sollte)\b.*\b(essen|kochen)\b/.test(text)
+    || /^was (steht|gibt es|ist)\b.*\b(essen|mittag\w*|abend\w*|fruehstueck|snack)\b.*\b(im|auf dem|laut) plan\b/.test(text))
     ? (/\buebermorgen\b/.test(text) ? 2 : /\bmorgen\b/.test(text) ? 1 : 0)
     : null;
   if (essenTag !== null && actions.essensplanAbrufen) {
@@ -3357,7 +3420,7 @@ async function regelweg(
     // "Eingetragen" steht nur dabei, wenn die Tabelle etwas erkannt hat.
     // Sonst stand unter "daraus konnte ich keine Mahlzeit lesen" der Vermerk
     // "Mahlzeit eingetragen", und beides zusammen ist ein Widerspruch.
-    if (parseMealOffline(nachricht).entries.length > 0 && !/Stand unverändert/.test(antwort) && !antwort.startsWith(NICHT_GESPEICHERT)) ausgeführt.push("Mahlzeit eingetragen");
+    if ((parseMealOffline(nachricht).entries.length > 0 || /^(Vorschlag|Eingetragen)/.test(antwort)) && !/Stand unverändert/.test(antwort) && !antwort.startsWith(NICHT_GESPEICHERT)) ausgeführt.push("Mahlzeit eingetragen");
     return { text: antwort, ausgeführt, source: "offline" };
   }
 

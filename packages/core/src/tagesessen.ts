@@ -40,7 +40,7 @@ export interface GeplanteMahlzeit {
    * Selbst gewählt statt des Vorschlags, aus dem Briefing über "Ändern".
    * Die Werte sind die der Wahl, der Rest des Tages ist um sie herum gerechnet.
    */
-  gewaehlt?: { name: string; posten: GewaehltPosten[] };
+  gewaehlt?: { name: string; posten: GewaehltPosten[]; ausPlan?: true };
   rezept: null | {
     id: string;
     name: string;
@@ -66,6 +66,8 @@ export interface GewaehlteMahlzeit {
   /** HH:MM, ohne Angabe die Zeit des Vorschlags. */
   um?: string;
   posten: GewaehltPosten[];
+  /** Kommt aus dem eigenen Wochenplan und nicht aus einer Wahl für genau diesen Tag. */
+  ausPlan?: boolean;
 }
 
 /** Die eigenen Essenszeiten aus dem Fragebogen. */
@@ -189,6 +191,12 @@ export function tagesessen(p: {
   ausgelassen?: MahlzeitArt[];
   /** Vom Nutzer verschoben, je Mahlzeit HH:MM. Gilt vor Kalender und Fenster: er weiss, wann er isst. */
   zeiten?: Partial<Record<MahlzeitArt, string>>;
+  /**
+   * Die Gerichte aus dem Wochenplan für diesen Tag. Sie gehen jedem anderen
+   * Vorschlag vor: sonst stehen für denselben Mittag zwei Gerichte in der App,
+   * eins unter Rezepte und eins im Briefing. Die Portion wird hier gerechnet.
+   */
+  ausWochenplan?: Partial<Record<MahlzeitArt, Rezept>>;
 }): Tagesessen {
   const { ablauf: a, ziele } = p;
   const hinweise: string[] = [];
@@ -326,8 +334,8 @@ export function tagesessen(p: {
     const rolle = rollen[w.art];
     return {
       art: w.art, name: mahlzeitInfo(w.art).name, um, kcal: Math.round(z.kcal), proteinG: Math.round(z.proteinG),
-      grund: "deine Wahl", mitnehmen: false, ...(rolle ? { training: rolle.training } : {}),
-      gewaehlt: { name: w.name, posten: w.posten }, rezept: null,
+      grund: w.ausPlan ? "dein Wochenplan" : "deine Wahl", mitnehmen: false, ...(rolle ? { training: rolle.training } : {}),
+      gewaehlt: { name: w.name, posten: w.posten, ...(w.ausPlan ? { ausPlan: true as const } : {}) }, rezept: null,
     };
   });
 
@@ -354,6 +362,8 @@ export function tagesessen(p: {
   if (rest.kcal < 150) {
     return { mahlzeiten: gewaehltePlanen(), gegessenKcal: Math.round(summe.kcal), hinweise: ["Dein Ziel für heute ist erreicht. Für heute ist nichts mehr zu planen."] };
   }
+  // Steht der ganze Tag schon fest, etwa im eigenen Wochenplan, gibt es nichts zu verteilen und nichts zu melden.
+  if (!mitSnack.length && gewaehlt.length) return { mahlzeiten: gewaehltePlanen(), gegessenKcal: Math.round(gegessen.reduce((x, m) => x + m.kcal, 0)), hinweise: [] };
   const verteilung = verteileRest(rest, mitSnack);
   hinweise.push(...verteilung.hinweise);
 
@@ -482,7 +492,12 @@ export function tagesessen(p: {
     };
     // Kein Rezept zweimal am Tag. Unterwegs lieber etwas Schnelles.
     const kandidaten = snackRegel(ergebnis).filter((e) => !genutzt.has(e.rezept.id));
-    const wahl = (mitnehmen ? kandidaten.find((e) => e.rezept.minuten <= 15 && e.passung >= kandidaten[0]!.passung - 10) : undefined)
+    const plan = p.ausWochenplan?.[art];
+    const ausPlan = plan && !genutzt.has(plan.id) ? rezeptEmpfehlungen({
+      ziel: { kcal: anteil.kcal, proteinG: anteil.proteinG, fatG: anteil.fatG, carbsG: anteil.carbsG },
+      art, ernaehrung: p.ernaehrung, vorrat: p.vorrat, gewohnt: p.gewohnt, rezepte: [plan],
+    }).empfehlungen[0] : undefined;
+    const wahl = ausPlan ?? (mitnehmen ? kandidaten.find((e) => e.rezept.minuten <= 15 && e.passung >= kandidaten[0]!.passung - 10) : undefined)
       ?? kandidaten[0] ?? null;
     if (wahl) genutzt.add(wahl.rezept.id);
 
@@ -525,7 +540,7 @@ export function tagesessenText(t: Tagesessen): string {
   if (!t.mahlzeiten.length) return t.hinweise[0] ?? "";
   return t.mahlzeiten.map((m) => {
     const was = m.rezept ? `${m.rezept.name}, ${m.rezept.kcal} kcal, ${m.rezept.proteinG} g Protein`
-      : m.gewaehlt ? `${m.gewaehlt.name}, ${m.kcal} kcal, ${m.proteinG} g Protein, deine Wahl`
+      : m.gewaehlt ? `${m.gewaehlt.name}, ${m.kcal} kcal, ${m.proteinG} g Protein, ${m.gewaehlt.ausPlan ? "dein Wochenplan" : "deine Wahl"}`
       : `etwa ${m.kcal} kcal, ${m.proteinG} g Protein`;
     return `${uhrzeit(m.um)} ${m.name}: ${was}${m.mitnehmen ? ", zum Mitnehmen" : ""}.`;
   }).join("\n");

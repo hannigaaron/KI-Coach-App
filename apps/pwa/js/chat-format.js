@@ -22,7 +22,8 @@ const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&
 // Das Modell schreibt Hervorhebungen manchmal als **so**. Roh dastehende
 // Sternchen sehen aus wie ein Fehler der App, also wird daraus Fettdruck,
 // und was übrig bleibt, fällt weg.
-const fett = (s) => esc(s).replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>").replace(/\*\*/g, "");
+// Zahl und Einheit bleiben in einer Zeile, "48" oben und "g Protein" unten liest niemand flüssig.
+const fett = (s) => esc(s).replace(/(\d) (g|kg|ml|l|kcal|Uhr|Min|Minuten|%)(?![\p{L}\d])/gu, "$1\u00a0$2").replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>").replace(/\*\*/g, "");
 
 const LISTE = /^\s*(?:[-•–*]|\d{1,2}[.)])\s+(.*)$/;
 const TABELLE = /^\s*\|.*\|\s*$/;

@@ -5,8 +5,8 @@ import { chatHtml, chatSprechbar, essenskarteHtml, ohneTagesliste, optionenAus, 
 import { briefingZeigen } from "./briefing-show.js";
 import { vorschlagAnsicht } from "./essens-vorschlag.js";
 import { INTENSITAETEN, verbrauchSchaetzen,
-  BEREICHE, BEREICH_NAME, CHECKIN_BOEGEN, CHECKIN_MITTE, STANDARD_ZIELE, WOCHENTAGE,
-  MAHLZEITEN, bogenAmTag, bogenFuer, eintragAus100g, energyBreakdown, hatAngebot, mengeLesen,
+  BEREICHE, BEREICH_NAME, STANDARD_ZIELE, WOCHENTAGE,
+  MAHLZEITEN, bogenVon, eintragAus100g, energyBreakdown, hatAngebot, mengeLesen,
   ORDNER, eigeneEinheitAnlegen, eigeneEinheitEntfernen, einheitGrammSetzen, einheitenFuer, packungGramm, mengeInEinheitLesen, mengeInEinheitSetzen, mengeSetzen, nachOrdnern, naehrwerteFuer, offeneMahlzeiten, portionsVorschlag, skalierbar,
   impulseFuerTag, naechsterPunkt, planFuer, saubereUrl, uhrzeit, undListe, weightTrend,
   belastung,
@@ -28,7 +28,7 @@ import { INTENSITAETEN, verbrauchSchaetzen,
   bereichVon,
 } from "@daevo/core";
 import { MODELL_JE_MODUS, MODELL_OPTIONEN, MODELLE, PREISE_STAND, aktuellesModell, produktPerBarcode, produkteSuchen } from "@daevo/coach";
-import { Coach, AnthropicProvider, FOODS } from "@daevo/coach";
+import { INTERVIEW_BEREIT, Coach, AnthropicProvider, FOODS } from "@daevo/coach";
 import { KONFIG, istDemo, istNativ } from "./konfig.js";
 import { BUILD_STAND } from "./stand.js";
 import { uebungenStarten } from "./uebungen.js";
@@ -80,7 +80,7 @@ import { Orb } from "./orb.js";
 import { anhangAusDatei, grossInKb } from "./media.js";
 import { EXIF_LESEN_BYTES, aufnahmezeit, tagVor, tageZurueck, zeitVorschlag } from "./exif.js";
 import { gewichtsKurve, gewichtsSpanne } from "./gewichtkurve.js";
-import { bereichFarbe, anteilsRing, kurzDauer, netzDiagramm, ringMitZahl, schlafIndexHtml, wertungsRing } from "./rings.js";
+import { bereichFarbe, kurzDauer, netzDiagramm, ringMitZahl, schlafIndexHtml, wertungsRing } from "./rings.js";
 import {
   Listener, alleStimmen, istDeutsch, istMaennlich, speak, stimmQualitaet, stimmSchluessel, stimmenBereit, stopSpeaking, mikrofonOffen, aufnahmenAnhalten,
   voiceSupport, waehlbareStimmen,
@@ -101,6 +101,9 @@ import { healthEinfangen, healthkitAbgleichen } from "./healthkit.js";
 import { wasserAusAktion } from "./schnellaktion.js";
 import { antwortAufFrage, antwortSatz, trainingErkannt } from "./training-erkannt.js";
 import { uebungenSchonDa } from "./training-stand.js";
+import { alleBoegen, bogenEintrag, bogenNach, faelligerBogen, istEigener } from "./eigene-checkins.js";
+import { checkinEditorStarten } from "./checkin-editor.js";
+import { wochenplanInterviewStarten } from "./wochenplan-interview.js";
 import { abosAbgleichen, kaufenNativ, produktId, startAnlass, TESTTAGE } from "./kauf.js";
 import { anmeldeWege, anmeldenApple, anmeldenGoogleNativ, anmeldungSenden, anmeldungText } from "./anmeldung.js";
 import { aboEntfernen, aboHinzufuegen, APPLE_QUELLE, appleKalenderTrennen, appleKalenderVerbinden, kalenderAbgleichen, kalenderAbos } from "./kalender-sync.js";
@@ -394,7 +397,7 @@ function renderTranscript() {
     .slice(-40)
     .map((m, idx) => {
       // Die Karte sagt schon, dass die Mahlzeit eingetragen ist.
-      const getan = (m.ausgeführt || []).filter((a) => !((m.essen || m.entwuerfe) && a === "Mahlzeit eingetragen") && !(sortierung && idx === letzteSortierung && a === "Tag sortiert"));
+      const getan = (m.ausgeführt || []).filter((a) => a !== INTERVIEW_BEREIT && !((m.essen || m.entwuerfe) && a === "Mahlzeit eingetragen") && !(sortierung && idx === letzteSortierung && a === "Tag sortiert"));
       const done = getan.length ? `<span class="msg-done">${escapeHtml(getan.join(" und "))}</span>` : "";
       const bilder = m.bilder?.length
         ? `<div class="msg-bilder">${m.bilder.map((b) => `<img src="${b}" alt="Mitgeschicktes Bild">`).join("")}</div>`
@@ -417,7 +420,9 @@ function renderTranscript() {
       // Rückblick und Kopf leeren bekommen denselben Weg, nur unter der
       // letzten Antwort dieser Art: eine ältere wäre mit altem Stand gerechnet.
       const story = idx === letzterRueckblick ? "rueckblick" : idx === letzterKopf ? "kopf" : null;
-      const knopf = m.uebungenFrage && idx === Math.min(chat.length, 40) - 1
+      const knopf = idx === Math.min(chat.length, 40) - 1 && m.ausgeführt?.includes(INTERVIEW_BEREIT)
+        ? `<div class="msg-aktionen"><button type="button" class="primary" data-interview-starten>Interview starten</button></div>`
+        : m.uebungenFrage && idx === Math.min(chat.length, 40) - 1
         ? `<div class="msg-aktionen"><button type="button" class="primary" data-uebungen-eintragen>Übungen eintragen</button></div>`
         : startbar
         ? `<div class="msg-aktionen"><button type="button" class="primary" data-heute-starten>Training starten</button>` +
@@ -2100,8 +2105,7 @@ function renderHeuteBalance() {
       zusatz: stand.zielMinuten ? `von ${kurzDauer(stand.zielMinuten)}` : "",
       // Der Balken misst gegen das Ziel, nicht gegen den Tag. Vorher füllte
       // ihn der Anteil am Tag, während die Zahl daneben das Ziel nannte: zwei
-      // Fragen in einer Zeile, und keine davon war ablesbar. Den Anteil am Tag
-      // beantwortet der Ring auf der Balance Seite.
+      // Fragen in einer Zeile, und keine davon war ablesbar.
       anteil: stand.zielMinuten > 0 ? stand.minuten / stand.zielMinuten : 0,
       ton: bereichFarbe(stand.bereich),
       ziel: "balance",
@@ -2946,7 +2950,8 @@ let wcBogen = null;
 let wcWerte = {};
 
 function wcStart(id) {
-  const bogen = bogenFuer(id) || bogenAmTag(new Date().getDay()) || CHECKIN_MITTE;
+  const d = new Date();
+  const bogen = bogenNach(store, id) || faelligerBogen(store, todayIso(), `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`);
   wcBogen = bogen;
   // Ein heute schon abgeschickter Bogen wird zum Bearbeiten geladen, statt den
   // Nutzer alles neu tippen zu lassen.
@@ -2963,9 +2968,11 @@ function renderWochencheck() {
   // Auswahl darunter, und eine Überschrift, die mit dem Reiter wechselt, sieht
   // aus wie eine andere Seite.
   $("wcEinleitung").textContent = bogen.einleitung;
+  $("wcEinleitung").hidden = !bogen.einleitung;
+  $("btnWcBearbeiten").hidden = !istEigener(bogen.id);
 
   const heute = new Date().getDay();
-  $("wcWahl").innerHTML = CHECKIN_BOEGEN.map((b) => {
+  $("wcWahl").innerHTML = alleBoegen(store).map((b) => {
     const dran = b.wochentag === heute;
     return `<button class="${b.id === bogen.id ? "primary" : "ghost"}" data-bogen="${b.id}">`
       + `${escapeHtml(b.titel)}${dran ? " heute" : ""}</button>`;
@@ -3056,7 +3063,7 @@ function renderWcVerlauf() {
   const liste = store.getCheckinBoegen().slice(-40).reverse();
   $("wcVerlaufTitel").hidden = liste.length === 0;
   $("wcVerlauf").innerHTML = liste.map((b) => {
-    const bogen = bogenFuer(b.bogen);
+    const bogen = bogenVon(b);
     if (!bogen) return "";
     const wann = new Date(`${b.tag}T12:00:00`).toLocaleDateString("de-DE", { weekday: "short", day: "numeric", month: "long" });
     const fragen = bogen.fragen.filter((f) => { const v = b.werte[f.id]; return v !== undefined && v !== "" && !(Array.isArray(v) && !v.length); });
@@ -3654,7 +3661,15 @@ const rezepte = rezepteAnsicht({
   proOeffnen: () => aboOeffnen({ marke: "daevo", titel: "Dein Essensplan für die Woche",
     text: "Sieben Tage aus den Rezepten, gerechnet auf deine Kalorien und Makros, mit Abendessen zum Vorkochen und fertiger Einkaufsliste." }),
   inKalender: (plan) => essensplanInKalender(plan),
+  interview: { oeffnen: () => interviewOeffnen(), verbessern: () => wpInterview.verbessern(), aendern: (art, tag) => wpInterview.aendern(art, tag) },
 });
+
+/** Das Interview gehört zum Wochenplan und damit zum Abo, auch wenn es aus dem Chat kommt. */
+function interviewOeffnen() {
+  if (essensplanFrei(store.getSettings(), KONFIG)) { wpInterview.oeffnen(); return; }
+  aboOeffnen({ marke: "daevo", titel: "Dein Wochenplan aus dem, was du sowieso isst",
+    text: "Erzähl in zwei Minuten, was du normalerweise isst. daevo rechnet es durch, macht es besser und plant deine Woche damit." });
+}
 
 /**
  * Das Familienbuch. Der Stand liegt in `settings.familienbuch` und ist damit
@@ -4370,6 +4385,7 @@ $("transcript").addEventListener("click", (ev) => {
   if (ev.target.closest("[data-heute-neu]")) { send("Neue Übungen für heute"); return; }
   const optionKnopf = ev.target.closest("[data-option]");
   if (optionKnopf) { send(optionKnopf.dataset.option); return; }
+  if (ev.target.closest("[data-interview-starten]")) { interviewOeffnen(); return; }
   if (ev.target.closest("[data-uebungen-eintragen]")) { training.frei({ nachtrag: true }); return; }
   const show = ev.target.closest("[data-briefing-zeigen]");
   if (show) { briefingShowOeffnen(show.dataset.briefingZeigen); return; }
@@ -5033,6 +5049,23 @@ function sprechKnoepfe() {
   $("spDiktat").disabled = $("spSenden").disabled = $("spText").disabled = spSendet;
 }
 
+/** Das Interview zum eigenen Wochenplan nutzt dasselbe Diktat mit derselben Welle. */
+const wiBand = wellenBand(40, 56);
+const wiDiktat = diktatInFeld("wiText", {
+  trenner: ", ",
+  onStand: (stand, detail) => {
+    if (stand === "hoert" && detail !== "startet") spueren("leicht");
+    if (stand !== "ruhe") { $("wiStand").textContent = stand === "fehler" ? detail : detail === "startet" ? "Mikrofon startet" : "Ich höre zu. Tipp auf Fertig, wenn du durch bist."; $("wiStand").classList.toggle("fehler", stand === "fehler"); }
+    else if (!$("wiStand").classList.contains("fehler")) $("wiStand").textContent = "";
+    if (stand !== "hoert") wiBand.aus();
+    else if (!$("wiWelle").children.length) wiBand.an($("wiWelle"));
+    wpInterview.knoepfe();
+  },
+  onPegel: (pegel) => { wiBand.pegel = pegel; },
+  nachFertig: () => wpInterview.knoepfe(),
+});
+const wpInterview = wochenplanInterviewStarten({ vorDerKi: () => kiFreigabe(), diktat: wiDiktat, melde: (t) => toast(t, 4000), fertig: () => { rezepte.zeichnen(); refreshAll(); } });
+
 /** Zeigt die Vorschläge im Blatt statt des Textfelds. Ohne offene Vorschläge steht wieder das Feld da. */
 let spIds = [];
 function sprechKarten(ids = spIds) {
@@ -5194,10 +5227,6 @@ function renderBalance() {
 
   const b = balanceFuer(balanceTage);
 
-  const stapel = $("balanceStapel");
-  stapel.innerHTML = "";
-  stapel.appendChild(anteilsRing(b.bereiche, { groesse: 200, restAnteil: b.restAnteil }));
-
   // Das Netz. Die Breite folgt dem Fenster, weil die Beschriftung aussen
   // sitzt: auf einem schmalen Gerät läuft sie sonst über den Rand.
   const netz = $("balanceNetz");
@@ -5229,10 +5258,6 @@ function renderBalance() {
     ? `Für ${ohneZiel} von ${b.bereiche.length} Bereichen steht noch kein Wochenziel. Trag sie hier ein.`
     : "Stunden je Woche. Im Netz ist das die gestrichelte Form.";
 
-  $("balanceNutzung").textContent = balanceTage === 1
-    ? tagesnutzungFuer().satz
-    : `Zeitraum ${b.tage} Tage. Die Tagesnutzung gibt es nur für heute, über Wochen sagt ein einzelner Wert nichts.`;
-
   const kacheln = $("balanceKacheln");
   kacheln.innerHTML = "";
   for (const stand of b.bereiche) {
@@ -5247,21 +5272,7 @@ function renderBalance() {
     }));
   }
 
-  const teile = [];
-  if (b.gesamtMinuten === 0) {
-    teile.push(
-      "Noch keine Minute gemessen. Verbinde deinen Kalender, trag eine Zeit ein " +
-      "oder hak eine Aufgabe ab, dann füllen sich die Ringe.",
-    );
-  }
-  if (b.nichtZugeordnet > 0) {
-    teile.push(
-      `${kurzDauer(b.nichtZugeordnet)} ohne Zuordnung.`,
-    );
-  }
-  const leer = b.bereiche.filter((x) => x.minuten === 0).map((x) => x.name);
-  if (leer.length) teile.push(`Ohne eine einzige Minute: ${leer.join(", ")}.`);
-  $("balanceHinweis").textContent = teile.join(" ");
+  $("balanceHinweis").hidden = b.gesamtMinuten > 0;
 
   const rat = balanceRat(balanceTage === 1 ? 7 : balanceTage);
   $("balanceRat").innerHTML =
@@ -6592,14 +6603,16 @@ function essenZeichnen(tag) {
       ? `<img class="ke-bild" src="img/rezepte/${encodeURIComponent(r.id)}.jpg" alt="" loading="lazy">`
       : `<span class="ke-bild ke-leer" aria-hidden="true"></span>`;
     const marke = m.mitnehmen ? "zum Mitnehmen" : m.training === "davor" ? "vor dem Training" : m.training === "danach" ? "nach dem Training" : "";
-    const zutaten = r?.zutaten?.length
+    const zutaten = m.gewaehlt?.posten?.length
+      ? `<details class="ke-zutaten"><summary>Zutaten</summary><ul>${m.gewaehlt.posten.map((p) => `<li>${escapeHtml(`${p.quantity} ${p.name}`)}</li>`).join("")}</ul></details>`
+      : r?.zutaten?.length
       ? `<details class="ke-zutaten"><summary>Zutaten, ${r.minuten} Minuten</summary><ul>${r.zutaten.map((z) => `<li>${escapeHtml(z)}</li>`).join("")}</ul></details>`
       : "";
     return `<li class="ke">
       <div class="ke-zeit"><b>${uhrzeit(m.um)}</b><span>${escapeHtml(m.name)}</span></div>
       <div class="ke-karte">
         <div class="ke-kopf"${r ? ` data-rezept="${escapeHtml(r.id)}" role="button" tabindex="0"` : ""}>${bild}<div class="ke-text">
-          <b>${escapeHtml(r ? r.name : "Freie Wahl")}</b>
+          <b>${escapeHtml(r ? r.name : m.gewaehlt?.name || "Freie Wahl")}</b>
           <span class="ke-werte">${m.kcal} kcal · ${m.proteinG} g Protein${marke ? ` · <em>${escapeHtml(marke)}</em>` : ""}</span>
           <span class="ke-grund">${escapeHtml(m.grund)}</span>
         </div></div>${zutaten}
@@ -6879,6 +6892,14 @@ $("btnSaveProfile").addEventListener("click", () => {
   toast("Gespeichert");
 });
 
+const checkinEditor = checkinEditorStarten({
+  store, melde: (t) => toast(t),
+  // Gespeichert steht der Bogen gleich da, gelöscht der, der heute dran ist.
+  fertig: (id) => { wcStart(id); refreshAll(); },
+});
+$("btnWcNeu").addEventListener("click", () => checkinEditor.oeffnen());
+$("btnWcBearbeiten").addEventListener("click", () => checkinEditor.oeffnen(wcBogen?.id));
+
 /* Eingaben im Wochenbogen. Ein Listener auf dem Behaelter statt einem je Feld,
    weil die Fragen bei jedem Rendern neu gebaut werden. */
 $("wochencheck").addEventListener("click", (event) => {
@@ -6944,7 +6965,7 @@ $("btnWcSpeichern").addEventListener("click", async () => {
     return;
   }
 
-  const eintrag = { bogen: wcBogen.id, tag: todayIso(), werte: { ...wcWerte } };
+  const eintrag = bogenEintrag(wcBogen, todayIso(), wcWerte);
   store.addCheckinBogen(eintrag);
   refreshAll();
 

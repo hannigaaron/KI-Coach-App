@@ -22,6 +22,8 @@ export const AGENT_TOOLS: ToolDefinition[] = [
       "Nennt er ein gespeichertes Rezept beim Namen (etwa Overnight Oats Classic), den Namen unverändert in die " +
       "Beschreibung schreiben. Keine Zutaten ergänzen, keine Mengen schätzen, nicht nach Zutaten fragen: die App " +
       "trägt die Mengen aus seinem Rezept selbst ein. " +
+      "Hat er sein geplantes Essen gegessen (wie geplant, laut Plan, das aus dem Briefing), schreib die Mahlzeit und " +
+      "\"wie geplant\" in die Beschreibung, dazu nur, was anders war. Die App kennt die Mengen, frag nicht danach. " +
       "Nie wiederholen, was heute schon eingetragen ist, auch nicht, wenn er nach dem Tagesstand fragt " +
       "oder seine Mahlzeit aufzählt. Doppelt Eingetragenes verfälscht seinen ganzen Tag.",
     input_schema: {
@@ -1087,8 +1089,8 @@ export const AGENT_TOOLS: ToolDefinition[] = [
   {
     name: "essensplan_abrufen",
     description:
-      "Liefert den Essensplan eines Tages aus dem Wochenplan unter Rezepte: Gerichte je Mahlzeit mit Kalorien " +
-      "und Protein, die Ergänzung des Tages und welches Abendessen doppelt gekocht oder vom Vortag ist. Nehmen bei " +
+      "Liefert, was an einem Tag gegessen werden soll, genau wie im Briefing und Kalender: selbst gewählte Mahlzeiten " +
+      "und Gerichte mit Zutaten, Mengen, Kalorien und Protein, und was doppelt gekocht wird oder vom Vortag ist. Nehmen bei " +
       "\"was esse ich heute laut Plan\" oder \"was koche ich morgen\". Gerichte und Mengen nie selbst erfinden, " +
       "sie stehen im Plan und sind auf das Tagesziel gerechnet. Nicht nehmen, wenn der Nutzer einen Plan aus seinem " +
       "Kühlschrank oder Vorrat will: dafür vorratsplan_erstellen.",
@@ -1097,6 +1099,26 @@ export const AGENT_TOOLS: ToolDefinition[] = [
       properties: {
         inTagen: { type: "number", description: "0 heute, 1 morgen, bis 6." },
       },
+    },
+  },
+  {
+    name: "mein_essensplan",
+    description:
+      "Der eigene Wochenplan fürs Essen, gebaut aus dem, was der Nutzer normalerweise isst. aktion interview: er will so " +
+      "einen Plan erstellen, einsprechen oder neu machen. Die App zeigt dann einen Knopf zum Interview, frag die Mahlzeiten nicht " +
+      "selbst im Chat ab. aktion lesen: der Plan mit Tagen, Mengen, Kalorien und Protein, nimm das auch, bevor du Verbesserungen " +
+      "nennst. aktion aendern: eine Mahlzeit im Plan dauerhaft ersetzen oder streichen, etwa \"im Wochenplan freitags abends " +
+      "Pizza\". Nicht für eine Mahlzeit nur heute und nicht für Trainingspläne.",
+    input_schema: {
+      type: "object",
+      properties: {
+        aktion: { type: "string", enum: ["interview", "lesen", "aendern"] },
+        mahlzeit: { type: "string", enum: ["fruehstueck", "mittagessen", "abendessen", "snack"] },
+        tage: { type: "array", items: { type: "number" }, description: "Wochentage, 0 Sonntag bis 6 Samstag. Leer heisst jeden Tag." },
+        essen: { type: "string", description: "Was es stattdessen gibt, mit Mengen, wie der Nutzer es gesagt hat." },
+        streichen: { type: "boolean", description: "Die Mahlzeit an diesen Tagen herausnehmen." },
+      },
+      required: ["aktion"],
     },
   },
   {
@@ -1117,16 +1139,21 @@ export const AGENT_TOOLS: ToolDefinition[] = [
   {
     name: "vorratsplan_erstellen",
     description:
-      "Baut einen Essensplan für die nächsten Tage NUR aus dem, was der Nutzer zu Hause hat (Vorrat), mit Mengen je " +
-      "Mahlzeit gegen sein Tagesziel. Nehmen bei \"mach mir einen Plan aus meinem Kühlschrank\", \"was kann ich die " +
+      "Baut einen Essensplan oder eine Mahlzeit NUR aus dem, was der Nutzer zu Hause hat, mit Mengen gegen sein " +
+      "Tagesziel. Ein Foto vom Kühlschrank in dieser Nachricht liest das Werkzeug selbst. Nennt er, was er hat, gilt " +
+      "genau das und nicht der alte Vorrat. Nehmen bei \"mach mir einen Plan aus meinem Kühlschrank\", \"was kann ich die " +
       "nächsten Tage aus dem machen, was ich habe\" oder \"Essensplan aus meinem Vorrat\". Die App wählt die Gerichte " +
       "nach festen Regeln: Frühstück ohne Reis und Kartoffeln, nie dieselbe Eiweißquelle zweimal am Tag. Den Plan " +
-      "unverändert wiedergeben, keine Gerichte, Zutaten oder Mengen ändern oder dazuerfinden, auch keine Linsen, " +
-      "Kichererbsen oder Vollkornprodukte, die nicht im Vorrat stehen. Fehlt etwas, steht es am Ende des Plans.",
+      "unverändert wiedergeben, samt der Frage und den [[Knöpfen]] am Ende. Nie Gerichte, Zutaten oder Mengen ändern " +
+      "oder dazuerfinden. Was fehlt, fragt der Plan selbst.",
     input_schema: {
       type: "object",
       properties: {
-        tage: { type: "number", description: "Wie viele Tage ab heute, 1 bis 7. Fehlt es, bis Sonntag, mindestens drei." },
+        tage: { type: "number", description: "Wie viele Tage, 1 bis 7. Fehlt es, bis Sonntag, mindestens drei." },
+        arten: { type: "array", items: { type: "string", enum: ["fruehstueck", "mittagessen", "abendessen"] }, description: "Nur wenn er bestimmte Mahlzeiten will, etwa nur das Abendessen." },
+        heute: { type: "boolean", description: "Der Plan soll heute beginnen, auch wenn es schon Nachmittag ist." },
+        zutaten: { type: "array", items: { type: "string" }, description: "Was er in seinen Nachrichten als vorhanden genannt hat, wörtlich. Nichts ergänzen." },
+        dazu: { type: "array", items: { type: "string" }, description: "Was er nach dem letzten Plan noch hat oder besorgt. Der Plan wird damit neu gebaut." },
       },
     },
   },

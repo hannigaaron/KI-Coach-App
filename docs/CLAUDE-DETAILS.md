@@ -66,6 +66,17 @@ demselben Weg.
   Auf dem iPhone mit `isAllDay`, das Ende liegt eine Sekunde vor Mitternacht,
   weil EventKit den Tag des Endes mitzählt.
 
+### Der stressige Alltag in einem Satz
+
+`packages/core/src/alltagsprache.ts`, `alltagAusSatz`, aufgerufen in `runOffline`.
+"Um 14 Uhr Teams Call, um 16 Uhr mit Mia zum Zahnarzt, dem Steuerberater antworten
+und einkaufen" wurde ohne KI ein einziger Termin mit dem ganzen Satz als Titel oder eine
+Einkaufsliste. Jetzt kommt jedes Stück mit Uhrzeit in den Kalender, der Rest auf die
+Liste, und die Antwort zeigt beides sortiert. Zerlegt wird nur, wenn jedes Stück sicher
+ein Termin mit Namen oder ein Vorhaben ist, sonst lesen die anderen Wege den Satz wie
+vorher. "Mit Mia zum Zahnarzt" gilt auch ohne Uhrzeit als Aufgabe, `GANG_MUSTER`. Fristen
+heute und morgen stehen als Wort da, nicht als Datum.
+
 ## Der Kalender bestimmt den Abend
 
 Regel des Nutzers: keine Standardfloskel, die dem Kalender widerspricht. Bei
@@ -2381,6 +2392,27 @@ abbricht, hinterlässt nichts. Der Editor kennt dafür seinen eigenen Tag,
 steht. Gelöscht wird beim Schliessen, was im Tag noch keine Posten hat, und
 nicht mehr, was im Editor leer ist.
 
+### Ein Plan je Tag, überall derselbe
+
+Im Betrieb stand im Briefing das selbst gewählte Mittagessen, 400 g
+Putenhackfleisch mit Süßkartoffel und Zucchini, und der Chat las nur den
+Wochenplan, nannte "Linsen Curry" und fragte nach den Mengen. Der Nutzer: "Sowas
+darf nicht passieren, sonst kann ich die App auch gleich in den Müll werfen."
+
+Die eine Quelle ist `tagesessenFuer`. Darin gilt: eingetragen vor eigener Wahl
+(`essenWahl`) vor Wochenplan (`wochenplanGerichte`) vor Vorschlag. Wer eine neue
+Stelle baut, die sagt, was es zu essen gibt, liest `geplantesEssen` oder
+`tagesessenFuer` und nie `essensplanRechnen`. Das ist nur die Ansicht unter
+Rezepte, und die nennt eine eigene Wahl mit.
+
+- `essensplan_abrufen` antwortet mit `tagesmahlzeitenText`, ohne Sperre für Pro:
+  dieselben Zeilen stehen offen im Briefing. Es beginnt keinen Wochenplan.
+- Der Coach bekommt das Geplante mit Mengen in jeden Kontext, `geplantText`.
+- "Mittagessen wie geplant", "laut Briefing" oder die Namen der Posten ohne Menge
+  nehmen die Mengen aus dem Plan, `ausDemPlan` in `plan-gegessen.js`. Eigene Mengen
+  und "ohne Zucchini" gehen vor. Ein einzelner Posten zählt nur bei derselben
+  Mahlzeit, sonst bekäme der Reis am Mittag die Menge vom Abend.
+
 ## Jeder Start ist ein leeres Gespräch
 
 Wie bei Claude. Wer die App öffnet, sieht das grosse d, darunter den Gruss
@@ -2801,6 +2833,24 @@ ohne dass jemand sie gewählt hat, sieht im Verlauf später aus wie eine Antwort
 Zahlen gegen den letzten gleichen Bogen, mit einer Schwelle: ein Punkt auf einer
 Skala bis 10 ist Rauschen, zehn Prozentpunkte auch. Ein einzelner Bogen ist eine
 Momentaufnahme, erst "Stress von 40 auf 75" ist eine Aussage.
+
+### Eigene Check-ins
+
+Gewünscht: im Wochenbogen "Eigenen Check-in hinzufügen", danach zwei Wege,
+"Check-in erstellen" oder "Vorhandenen Fragebogen einfügen". Beide enden im selben
+Editor, `checkin-editor.js`. Name, Wochentag, Uhrzeit, Erinnerung und je Frage die
+Art der Antwort. Höchstens zehn Bögen, `settings.eigeneBoegen`.
+
+- `fragebogenLesen` in `checkin-eigen.ts` macht aus eingefügtem Text Fragen, nach
+  festen Regeln und ohne KI: Nummern, Fragezeichen, "(1-10)", "(gut / schlecht)",
+  Kästchen und Striche unter der Frage, "*" für Pflicht. Im Zweifel Text. Der
+  Nutzer sieht die Fragen vor dem Speichern.
+- Ein ausgefüllter eigener Bogen trägt Titel und Fragen am Eintrag, `bogenVon`.
+  Wird der Bogen geändert oder gelöscht, bleibt das Tagebuch lesbar.
+- Beim Öffnen steht der Bogen da, der heute zuletzt fällig und noch offen ist,
+  `faelligerBogen`. Die Erinnerung ist die Art `eigencheck` und gilt wie eine
+  eigene Erinnerung: immer erlaubt, zur gewählten Zeit. Nur in der iPhone App.
+- Eine Meldung steht im Blatt und nicht unten: dort lag sie über "Speichern".
 
 ### Das Tagebuch der Bögen
 
@@ -3492,9 +3542,19 @@ Ohne das schlägt die App einem Personal Trainer seine Kundenstunden als
 eigenen Trainingsplan vor. Zeit, die nirgends passt, wird als nicht zugeordnet
 ausgewiesen und zählt nirgends mit.
 
+Ein Training zählt einmal. daevo trägt jedes Training selbst in den Kalender
+ein, und bis Dezember 2026 zählten Eintrag und Termin beide: 7 h 06 Fitness an
+einem Tag. `schonAlsTraining` lässt den Termin weg, es gilt die gemessene Dauer.
+Gezählt wird nur, was vorbei ist, ein laufender Termin bis jetzt. Nur der Rat, was
+fehlt, zählt Geplantes von heute mit, `mitGeplantem`.
+
+Der Bereich "Wohin die Zeit ging" mit Ring, Tagesnutzung und "ohne Zuordnung" ist
+weg. Der Nutzer: "Das macht irgendwie keinen Sinn, das ist unnötig." Das Netz und
+die Balken sagen dasselbe schon. Die Tagesnutzung steht weiter auf Heute.
+
 Es gibt zwei Prozentzahlen, und sie beantworten verschiedene Fragen. Der Anteil
 am Tag misst gegen die Wachzeit aus dem Profil: alle fünf Bereiche plus die
-nicht verplante Zeit ergeben zusammen genau eins. Das ist die Zahl auf dem Ring.
+nicht verplante Zeit ergeben zusammen genau eins. Sie steht im Text des Coaches.
 Der Anteil am Ziel misst gegen das Wochenziel, wird nicht gedeckelt und steht
 als Text unter der Kachel. 349 Prozent eines Fitnessziels sagen nichts darüber,
 wie ein Tag aufgeteilt war, 16 Prozent des Tages schon.
@@ -3751,8 +3811,7 @@ Rezeptplan kannte den Vorrat nur als Gleichstand beim Sortieren.
 Jetzt gilt nur der Vorrat, und die Regeln einer Mahlzeit stehen im Code:
 Frühstück aus Ei, Skyr, Quark, Joghurt oder Tofu mit Gemüse oder Obst und, wenn
 da, Brot oder Haferflocken, nie Reis, Kartoffeln, Fisch oder Hack. Mittag und
-Abend: eine Eiweißquelle, eine Beilage, Gemüse, Öl zum Braten gilt als
-vorhanden. Am selben Tag nie dieselbe Eiweißquelle oder dieselbe Beilage
+Abend: eine Eiweißquelle, eine Beilage, Gemüse. Am selben Tag nie dieselbe Eiweißquelle oder dieselbe Beilage
 zweimal, und was gestern in derselben Mahlzeit dran war, kommt nicht wieder.
 Mengen kommen aus dem Ziel der Mahlzeit in Schritten von 5 Gramm. Reicht der
 Vorrat nicht, sagt der Plan, was fehlt, und wie viel Kalorien am Tag offen
@@ -3760,6 +3819,33 @@ bleiben, statt Mengen zu erfinden. Geschätzte Werte (TK Gemüse als
 Pfannengemüse, Fisch als Kabeljau) stehen am Ende des Plans. Das Modell gibt
 den Plan unverändert wieder, so steht es in der Werkzeugbeschreibung. Gratis,
 anders als der Wochenplan unter Rezepte.
+
+**Was der Nutzer zeigt oder nennt, gilt allein.** Januar 2027: ein Foto vom
+Kühlschrank, dazu "ich hab zusätzlich noch Haferflocken, Reis ...", und im Plan
+standen Vollkornbrot, Hähnchen und Nudeln. Erfunden war nichts, der Plan nahm den
+ganzen gespeicherten Vorrat, und das Foto kam nur obendrauf. Der Nutzer: "Sowas
+darf nicht passieren." Seitdem in `vorratsplanErstellen`:
+
+- Foto und Genanntes (`genannterVorrat`) sind die Grundlage. Der gespeicherte
+  Vorrat zählt nur, wenn beides fehlt, und dann steht er über dem Plan mit
+  "Ist davon etwas weg, sag es mir."
+- Ist das Foto nicht lesbar, gibt es keinen Plan, sondern die Bitte zu schreiben.
+  Unsicheres vom Foto wird genannt und nicht verplant.
+- Was gut passen würde (`passt`, höchstens zwei, nach Allergien gefiltert), wird am
+  Ende gefragt, `PASST_FRAGE`, mit den Knöpfen "Hab ich da" und "So lassen".
+  `vorratAntwort` liest Ja, Nein und Teile davon. Ein Nachtrag baut auf dem letzten
+  Plan auf, `settings.vorratsplan`, nie auf dem alten Vorrat. Keine Antwort heisst:
+  der Plan bleibt.
+- Der Auftrag läuft ohne Modell (`vorratsplanAuftrag` in `respond`), nur das Foto
+  liest eines. Kommt er doch über das Werkzeug, zählen nur Zutaten, die in den
+  Nachrichten stehen (`belegteZutaten`), und `vorratsplanPruefen` ersetzt eine
+  Antwort, in der etwas Fremdes steht, durch den gerechneten Plan.
+- "Kein Brot mehr" nimmt Brot auch aus dem Vorrat.
+- Ab elf Uhr beginnt der Plan morgen, ausser er sagt "heute". Ohne Tage und ohne das
+  Wort Plan ist ein Gericht gemeint.
+- Proteinpulver, Hafermilch, Käse und Quark zu Kartoffeln werden verplant. Fehlt am
+  Tag etwas, kommt ein Snack aus dem, was da ist.
+- Öl zum Braten ist die eine Annahme, und der Plan sagt sie.
 
 `gewohnteZutaten` in `assistant.js` liest aus den Einträgen der letzten 60 Tage,
 welche Zutaten der Rezeptdatenbank der Nutzer wirklich isst. Ab sechs
@@ -4561,6 +4647,55 @@ Gericht". Die Gerichte kommen aus der Rezeptsammlung, `essensVorschlaege` in
 `assistant.js`, also auch ohne KI. Die Knöpfe "Vorschläge holen" sind weg. Der
 Coach bekommt über `genau: true` die Zutaten mit, der Nutzer liest nur die kurze
 Liste. Hintergrund: der Nutzer schickte ein Bild dieser Seite als Textwand.
+
+## Der eigene Wochenplan aus dem Interview
+
+Auf Wunsch des Nutzers: man sagt, was man normalerweise isst, daevo macht
+daraus sieben Tage und verbessert sie. Rezepte, Reiter Wochenplan, "Plan aus
+deinem Essen", oder im Chat "Mach mir einen Essensplan aus dem, was ich
+normalerweise esse" (Werkzeug `mein_essensplan`, Regelweg `willEigenenPlan`,
+`essplanAenderungAus`, Knopf "Interview starten" über `INTERVIEW_BEREIT`).
+
+Rechenkern `packages/core/src/gewohnheitsplan.ts`, Ablauf
+`apps/pwa/js/wochenplan-interview.js`, Speicher `apps/pwa/js/mein-wochenplan.js`
+(`settings.meinWochenplan`). Fünf Fragen, `PLAN_FRAGEN`, eine auf einmal.
+`antwortenZuTagen` liest "meistens", "manchmal", "oder", "sonst", Wochentage
+und Spannen, das Wochenende geht vor, eine Antwort über mehrere Mahlzeiten
+erspart die übrigen Fragen. Die Posten kommen aus `essenLesen`, also aus
+demselben Weg wie beim Eintragen, ohne Einwilligung aus der Tabelle.
+
+**Die Vorschläge folgen den Unterlagen von Coach Aaron**, nicht allgemeinen
+Ratgebern: "80/20 Ernährungssystem", "Ernährungsroutine entwickeln",
+"Lebensmittelübersicht" und "Einkaufsliste", alle in seinem Google Drive. Der
+Nutzer hat es ausdrücklich verlangt. `planVorschlaege` in dieser Reihenfolge:
+
+1. Protein zuerst, rund 30 g in jede der drei Mahlzeiten, gleichmässig verteilt
+   (`PROTEIN_JE_MAHLZEIT_G`), Quellen nach Tageszeit. Der Snack füllt nur, was
+   dem Tag fehlt, Shake und Riegel zuerst.
+2. Gemüse oder Obst in jede Mahlzeit, zum süßen Frühstück Beeren.
+3. Softdrinks und grosse Portionen Süßes, nur wenn die Kalorien es verlangen.
+4. Vollkorn statt Weißmehl, Käse light, Nudeln höchstens zweimal die Woche. Ab
+   dem dritten Tag Reis, `PlanVorschlag.tage` teilt dafür die Mahlzeit.
+5. Mittags weniger Kohlenhydrate, abends erwünscht. Beim Kürzen kommen Mittag und
+   Frühstück zuerst dran, beim Aufstocken das Abendessen.
+6. Gute Fette zum Frühstück.
+
+20 Prozent der Hauptmahlzeiten sind frei, `freieMahlzeiten`: die Pizza am
+Freitag bekommt keinen Rat. Sind es mehr, sagt `planHinweise` die Zahl. Fehlt
+eine der drei Mahlzeiten, steht das als Satz da, eingeplant wird sie nicht: der
+Nutzer hat gesagt, dass er sie nicht isst. Jeder Vorschlag hat ein Häkchen und
+lässt sich einzeln weglassen.
+
+Der Plan speist `tagesessenFuer`, die eine Quelle für den Tag, über
+`gewaehltFuer`: eingetragen, dann die Wahl für genau diesen Tag, dann der eigene
+Plan, dann der Wochenplan von daevo. Mahlzeiten, die er an einem Tag nicht hat,
+werden nicht vorgeschlagen. "Mein Plan" und "Von daevo" schalten um, ohne zu
+löschen. Gehört zum Abo wie der ganze Wochenplan. In den Gerätekalender
+übernehmen und drucken geht mit dem eigenen Plan noch nicht.
+
+`verteileRest` verschiebt seitdem auch bei den Vorschlägen von daevo
+Kohlenhydrate vom Mittag in den Abend, `KH_GEWICHT` in `verteilung.ts`, bei
+gleichen Kalorien. Das System steht ausserdem im Modus coaching in `persona.ts`.
 
 ## Der Tipp für den Rest steht auf dem ersten Bildschirm
 
@@ -7189,9 +7324,7 @@ an denen eine Farbe nicht mitgezogen wird.
 
 Der Balken misst gegen das Ziel. Vorher füllte ihn der Anteil am Tag, während
 die Zahl daneben das Ziel nannte: "8 h 12 von 5 h 43" über einem Balken bei
-fünfzig Prozent. Zwei Fragen in einer Zeile, und keine davon war ablesbar. Den
-Anteil am Tag beantwortet der Ring auf der Balance Seite, und damit hat jede
-Form genau eine Aufgabe.
+fünfzig Prozent. Zwei Fragen in einer Zeile, und keine davon war ablesbar.
 
 Über dem Ziel bekommt der Balken eine Schraffur statt einer Warnfarbe. Über
 einem Fitnessziel zu liegen ist kein Fehler, und eine volle Spur allein sähe
@@ -7822,6 +7955,10 @@ Verlauf von Git.
   `geraet.py` nach `aus/web`, als WebP in `landing/img`.
 - Ohne Skript und bei reduzierter Bewegung stehen die Lagen gefüllt untereinander.
 - Die Bewegung ist an neuewache.de angelehnt, der Code ist eigener und ohne Bibliothek.
+- "Kopf frei" zeigt seit Januar 2027 einen stressigen Alltag, `img/alltag.webp`, auf Wunsch des
+  Nutzers statt Wäsche und Mama anrufen. Neu aufnehmen: `npm run build:demo`, dann
+  `node tools/spot/aufnehmen.cjs chat alltag`, `web4.cjs`, `geraet.py ... web-kopf`. Neue Bilder
+  bekommen einen neuen Namen, `/img` liegt sieben Tage im Browser.
 - Was nur die iPhone App kann, steht in den Fragen als "in Vorbereitung".
 - **Kein Verweis auf die Web App oder eine Demo**, Entscheidung des Betreibers. Alle Knöpfe
   (`data-store`) führen zur Vormerkliste. Zum Start kommt der Link in `APP_STORE` oben im

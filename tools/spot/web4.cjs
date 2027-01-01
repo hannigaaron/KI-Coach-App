@@ -7,5 +7,5 @@ const dreh = Array.from({ length: n }, (_, i) => { const t = sanft(i / (n - 1));
 const eins = (name, bild, ton, d) => ({ ...basis, name, ton, geraete: [{ bild, ort: [0, 0, 0], dreh: d, gross: 1.62 }] });
 console.log(JSON.stringify([
   eins("web-essen", "neu-rezepte", [1, .75, .5], [-3, -18, -5]), eins("web-training", "bereitschaft", [.35, 1, .7], [-3, 18, 5]),
-  eins("web-kopf", "chat-aufgaben", [.35, .75, 1], [-3, -18, -5]), eins("web-schlaf", "neu-abend", [.6, .5, 1], [-3, 18, 5]),
+  eins("web-kopf", "chat-alltag", [.35, .75, 1], [-3, -18, -5]), eins("web-schlaf", "neu-abend", [.6, .5, 1], [-3, 18, 5]),
   ...dreh]));

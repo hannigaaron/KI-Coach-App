@@ -116,3 +116,15 @@ test("Alles erreicht wird als erreicht gemeldet", () => {
 test("Der Normalfall bleibt unverändert", () => {
   assert.equal(restText({ kcal: 800, proteinG: 60 }), "Offen sind noch 800 kcal und 60 g Protein.");
 });
+
+test("abends gibt es mehr Kohlenhydrate als mittags, bei gleichen Kalorien und gleicher Tagessumme", () => {
+  const rest = { kcal: 2400, proteinG: 150, fatG: 80, carbsG: 270 };
+  const v = verteileRest(rest, ["fruehstueck", "mittagessen", "abendessen", "snack"]);
+  const von = (a: string) => v.anteile.find((x) => x.art === a)!;
+  assert.ok(von("abendessen").carbsG > von("mittagessen").carbsG * 1.2);
+  assert.ok(von("mittagessen").fatG > von("abendessen").fatG);
+  assert.ok(Math.abs(v.anteile.reduce((s, x) => s + x.carbsG, 0) - rest.carbsG) <= 3);
+  assert.ok(Math.abs(v.anteile.reduce((s, x) => s + x.fatG, 0) - rest.fatG) <= 3);
+  // Eine einzelne Mahlzeit bekommt genau den Rest.
+  assert.equal(verteileRest(rest, ["abendessen"]).anteile[0]!.carbsG, 270);
+});

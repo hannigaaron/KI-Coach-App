@@ -6,7 +6,7 @@
  * ist der einzige Weg, den Nutzer zu erreichen, waehrend die App geschlossen
  * ist. Siehe workers/push.
  */
-const CACHE = "daevo-v230";
+const CACHE = "daevo-v234";
 const ASSETS = [
   "./",
   "./index.html",
@@ -63,6 +63,11 @@ const ASSETS = [
   "./js/uebungen.js",
   "./js/uebungen-daten.js",
   "./js/plaene.js",
+  "./js/plan-gegessen.js",
+  "./js/eigene-checkins.js",
+  "./js/checkin-editor.js",
+  "./js/mein-wochenplan.js",
+  "./js/wochenplan-interview.js",
   "./js/training.js",
   "./js/abschluss.js",
   "./js/muskelkarte.js",
