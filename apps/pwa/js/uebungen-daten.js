@@ -7295,8 +7295,7 @@ export const UEBUNGEN = [
   "Bodyweight Squat",
   "Körpergewicht Kniebeuge"
  ],
- "nurWahl": true,
- "ohneFoto": true
+ "nurWahl": true
 },
 {
  "id": "ausfallschritt-ohne-gewicht",
@@ -7331,7 +7330,6 @@ export const UEBUNGEN = [
   "Bodyweight Lunge",
   "Lunges ohne Gewicht"
  ],
- "nurWahl": true,
- "ohneFoto": true
+ "nurWahl": true
 }
 ];
