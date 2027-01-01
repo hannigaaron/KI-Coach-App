@@ -3800,8 +3800,7 @@ Rezeptplan kannte den Vorrat nur als Gleichstand beim Sortieren.
 Jetzt gilt nur der Vorrat, und die Regeln einer Mahlzeit stehen im Code:
 Frühstück aus Ei, Skyr, Quark, Joghurt oder Tofu mit Gemüse oder Obst und, wenn
 da, Brot oder Haferflocken, nie Reis, Kartoffeln, Fisch oder Hack. Mittag und
-Abend: eine Eiweißquelle, eine Beilage, Gemüse, Öl zum Braten gilt als
-vorhanden. Am selben Tag nie dieselbe Eiweißquelle oder dieselbe Beilage
+Abend: eine Eiweißquelle, eine Beilage, Gemüse. Am selben Tag nie dieselbe Eiweißquelle oder dieselbe Beilage
 zweimal, und was gestern in derselben Mahlzeit dran war, kommt nicht wieder.
 Mengen kommen aus dem Ziel der Mahlzeit in Schritten von 5 Gramm. Reicht der
 Vorrat nicht, sagt der Plan, was fehlt, und wie viel Kalorien am Tag offen
@@ -3809,6 +3808,33 @@ bleiben, statt Mengen zu erfinden. Geschätzte Werte (TK Gemüse als
 Pfannengemüse, Fisch als Kabeljau) stehen am Ende des Plans. Das Modell gibt
 den Plan unverändert wieder, so steht es in der Werkzeugbeschreibung. Gratis,
 anders als der Wochenplan unter Rezepte.
+
+**Was der Nutzer zeigt oder nennt, gilt allein.** Januar 2027: ein Foto vom
+Kühlschrank, dazu "ich hab zusätzlich noch Haferflocken, Reis ...", und im Plan
+standen Vollkornbrot, Hähnchen und Nudeln. Erfunden war nichts, der Plan nahm den
+ganzen gespeicherten Vorrat, und das Foto kam nur obendrauf. Der Nutzer: "Sowas
+darf nicht passieren." Seitdem in `vorratsplanErstellen`:
+
+- Foto und Genanntes (`genannterVorrat`) sind die Grundlage. Der gespeicherte
+  Vorrat zählt nur, wenn beides fehlt, und dann steht er über dem Plan mit
+  "Ist davon etwas weg, sag es mir."
+- Ist das Foto nicht lesbar, gibt es keinen Plan, sondern die Bitte zu schreiben.
+  Unsicheres vom Foto wird genannt und nicht verplant.
+- Was gut passen würde (`passt`, höchstens zwei, nach Allergien gefiltert), wird am
+  Ende gefragt, `PASST_FRAGE`, mit den Knöpfen "Hab ich da" und "So lassen".
+  `vorratAntwort` liest Ja, Nein und Teile davon. Ein Nachtrag baut auf dem letzten
+  Plan auf, `settings.vorratsplan`, nie auf dem alten Vorrat. Keine Antwort heisst:
+  der Plan bleibt.
+- Der Auftrag läuft ohne Modell (`vorratsplanAuftrag` in `respond`), nur das Foto
+  liest eines. Kommt er doch über das Werkzeug, zählen nur Zutaten, die in den
+  Nachrichten stehen (`belegteZutaten`), und `vorratsplanPruefen` ersetzt eine
+  Antwort, in der etwas Fremdes steht, durch den gerechneten Plan.
+- "Kein Brot mehr" nimmt Brot auch aus dem Vorrat.
+- Ab elf Uhr beginnt der Plan morgen, ausser er sagt "heute". Ohne Tage und ohne das
+  Wort Plan ist ein Gericht gemeint.
+- Proteinpulver, Hafermilch, Käse und Quark zu Kartoffeln werden verplant. Fehlt am
+  Tag etwas, kommt ein Snack aus dem, was da ist.
+- Öl zum Braten ist die eine Annahme, und der Plan sagt sie.
 
 `gewohnteZutaten` in `assistant.js` liest aus den Einträgen der letzten 60 Tage,
 welche Zutaten der Rezeptdatenbank der Nutzer wirklich isst. Ab sechs

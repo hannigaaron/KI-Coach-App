@@ -10,6 +10,7 @@ import { linkHinweis, linksAus } from "./links.js";
 import { AGENT_TOOLS } from "./tools.js";
 import { modellFuer, SONNET } from "./modelle.js";
 import { parseMealOffline } from "./parse-offline.js";
+import { vorratAntwort, vorratsplanAuftrag } from "./vorratsplan.js";
 import { findFood } from "./foods.js";
 import { systemBloecke, type Modus } from "./persona.js";
 import { anhangBlock, ohneKaputteDenkbloecke, type Anhang, type ChatMessage, type CoachProvider, type ContentBlock } from "./provider.js";
@@ -137,7 +138,9 @@ export interface AgentActions {
   /** Merkt, was ein Termin wie "Training" im Kalender wirklich ist, etwa Volleyball. */
   kalenderTrainingMerken?(input: { titel: string; antwort: string }): Promise<string>;
   /** Ein Plan nur aus dem Vorrat, nach festen Regeln. */
-  vorratsplanErstellen?(input: { tage?: number }): Promise<string>;
+  vorratsplanErstellen?(input: { tage?: number; arten?: MahlzeitArt[]; heute?: boolean; zutaten?: string[]; dazu?: string[] }): Promise<string>;
+  /** Prüft eine Modellantwort gegen den zuletzt gebauten Vorratsplan. Der richtige Text, oder null, wenn alles stimmt. */
+  vorratsplanPruefen?(antwort: string): string | null;
   wochenrueckblick?(): Promise<string>;
   trainingsverlaufAbrufen?(input: { tage?: number }): Promise<string>;
   /** Was an einem früheren Tag gegessen wurde, oder der Schnitt einer Woche. */
@@ -359,6 +362,16 @@ export class Agent {
     const ideen = ideenAntwortAus(params.nachricht, params.verlauf);
     if (ideen === "nein") return { text: "Alles klar. Sag Bescheid, wenn du Ideen willst.", ausgeführt: [], source: "offline" };
     if (ideen === "ja") return { text: await params.aktionen.mahlzeitVorschlagen(undefined), ausgeführt: [], source: "offline" };
+    // Ein Plan aus dem Kühlschrank läuft ohne Modell, nur das Foto liest eines.
+    // Im Betrieb standen Vollkornbrot und Nudeln im Plan, die niemand hatte.
+    // Was hier gebaut wird, kann nichts enthalten, das nicht genannt ist.
+    if (params.aktionen.vorratsplanErstellen) {
+      const antwort = vorratAntwort(params.nachricht, letzteAssistentenAntwort(params.verlauf));
+      if (antwort === "lassen") return { text: "Alles klar, der Plan bleibt so.", ausgeführt: [], source: "offline" };
+      if (antwort) return { text: await params.aktionen.vorratsplanErstellen({ dazu: antwort.dazu }), ausgeführt: [], source: "offline" };
+      const auftrag = vorratsplanAuftrag(params.nachricht, Boolean(params.anhaenge?.length));
+      if (auftrag) return { text: await params.aktionen.vorratsplanErstellen(auftrag), ausgeführt: [], source: "offline" };
+    }
     // Eindeutige Kurzbefehle gehen gar nicht erst ans Modell. Für "500 ml
     // Wasser" rechnet die App ohnehin selbst, das Modell würde nur den Satz
     // drumherum schreiben, für zwei bis vier Sekunden und eine Anfrage aus
@@ -391,7 +404,11 @@ export class Agent {
       // Werkzeug nicht gerufen hat. Im Betrieb kam "trag ein, dass ich zum
       // Mittag ... esse" als Plan an, die Antwort klang nach erledigt, und in
       // Ernährung stand fünf Stunden später nichts.
-      const sicherEingetragen = async (r: AgentReply): Promise<AgentReply> => {
+      const sicherEingetragen = async (roh: AgentReply): Promise<AgentReply> => {
+        // Hat das Modell einen Vorratsplan umformuliert und dabei etwas
+        // dazuerfunden, steht der gerechnete Plan da.
+        const richtig = params.aktionen.vorratsplanPruefen?.(roh.text) ?? null;
+        const r = richtig === null ? roh : { ...roh, text: richtig };
         if (!mahlzeitAuftrag(params.nachricht)) return r;
         // Auch "Clear Whey erfasst" aus der Produktsuche ist eingetragen. Vorher
         // lief derselbe Satz hier ein zweites Mal, und das Whey stand doppelt da.
@@ -1296,7 +1313,9 @@ async function execute(
       case "vorratsplan_erstellen": {
         if (!actions.vorratsplanErstellen) return { text: "Einen Plan aus dem Vorrat gibt es in dieser Fassung nicht.", fehler: true };
         const tage = Number.isFinite(Number(input.tage)) && Number(input.tage) > 0 ? clamp(Number(input.tage), 1, 7) : undefined;
-        return { text: await actions.vorratsplanErstellen({ tage }) };
+        const arten = (Array.isArray(input.arten) ? input.arten : []).filter(istMahlzeitArt);
+        const liste = (x: unknown) => (Array.isArray(x) ? x.map(String).slice(0, 40) : []);
+        return { text: await actions.vorratsplanErstellen({ tage, ...(arten.length ? { arten } : {}), heute: input.heute === true, zutaten: liste(input.zutaten), dazu: liste(input.dazu) }) };
       }
       case "zyklus": {
         if (!actions.zyklus) return { text: "Die Zyklus Funktion gibt es in dieser Fassung nicht.", fehler: true };
@@ -2952,12 +2971,8 @@ async function regelweg(
 
   // "Mach mir einen Plan aus meinem Kühlschrank": der Vorrat entscheidet, nicht
   // der Rezeptplan. Gebaut von `vorratsplanBauen`, nach festen Regeln.
-  if (actions.vorratsplanErstellen && /\b(plan|essensplan|mahlzeiten)\w*\b/.test(text) && /\b(kuehlschrank|vorrat|zu ?hause|daheim|was ich (da )?hab\w*|was ich im)\b/.test(text)
-    && /\b(erstell\w*|mach\w*|bau\w*|zusammenstell\w*|plan\w*|gib|schreib\w*)\b/.test(text)) {
-    const n = /\b(\d+)\s*tage?\b/.exec(text);
-    const tage = n ? Math.min(7, Math.max(1, Number(n[1]))) : undefined;
-    return { text: await actions.vorratsplanErstellen({ tage }), ausgeführt: [], source: "offline" };
-  }
+  const vorratAuftrag = actions.vorratsplanErstellen ? vorratsplanAuftrag(nachricht) : null;
+  if (vorratAuftrag) return { text: await actions.vorratsplanErstellen!(vorratAuftrag), ausgeführt: [], source: "offline" };
 
   // "Was esse ich morgen laut Plan" und "was soll ich heute essen" lesen den
   // Essensplan. "Was hab ich heute gegessen" ist eine Frage nach dem Tag und

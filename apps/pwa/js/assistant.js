@@ -1,11 +1,11 @@
 import { austauschAus, zutatTauschen } from "./essen-tausch.js";
 import { meinPlanFuerTag, meinPlanLesen, meinPlanSetzen } from "./mein-wochenplan.js";
-import { mahlzeitSumme, planEinkauf, planMahlzeitSetzen, planPostenText, planSchnitt, plantageText } from "@daevo/core";
+import { zutatPasst, mahlzeitSumme, planEinkauf, planMahlzeitSetzen, planPostenText, planSchnitt, plantageText } from "@daevo/core";
 import {
   Agent, AnthropicProvider, Coach, checkinKarte, karteText, addiere, buildShoppingList, cacheQuote, denktiefe, dollarText,
   einstufeAufgabe, einstufungText, ersparnis, extractGrams, parseMealOffline, HAIKU, NICHT_GESPEICHERT, fehlerErklaerung, hochrechnung, kopfLeeren, kopfText, leereSumme,
   hoerfehlerBeheben, mahlzeitAusFoto, modellFuerBilder, naehrwerteImNetz, produktPerBarcode, produkteSuchen, summiere, vorratAusFoto,
-  todoistAbhaken, todoistAnlegen, todoistAufgaben, todoistIdVon, todoistWiederOeffnen, PERSONA_TEILE, IDEEN_FRAGE, vorratsplanBauen, vorratsplanText,
+  todoistAbhaken, todoistAnlegen, todoistAufgaben, todoistIdVon, todoistWiederOeffnen, PERSONA_TEILE, IDEEN_FRAGE, belegteZutaten, fremdeZutaten, genannterVorrat, gleichesLebensmittel, vorratsplanBauen, vorratsplanText,
 } from "@daevo/coach";
 import { aktivitaetFinden, verbrauchSchaetzen, artAusSatz, mahlzeitInfo, artVon, mahlzeitenTeilen, ZUTATEN, vorratTrifft, zyklusStand, essenszeitAus, foldUmlauts, schlafZiel, wochenrueckblick, wochenbeginn, wochenschnitt, wochenschnittText, tagKurz, tagStand, rueckblickArt, periodeBeenden, periodeBeginnen, suchWoerter, symptomUmschalten, trefferWerten, zyklusText, SYMPTOME, uebungErlaubt, vorausblick, vorausblickText, vorausblickUhrzeit, tagesessen, tagesessenText, trainingAusProfil, tagesbriefing, freienPlatzFinden, platzText, tagLang, tagWort, tagAufloesen, istNacht, tagVerschieben, tagAusText, aufgabeStufe, vernachlaessigteBereiche, bereichDerAufgabe, familienNamenAus, anheben, bekannteUebungen, einzeltrainingBauen, abdeckungsLuecken, FOKUS_NAME, alternativen, planNachrechnen, positionFuer, regeneration, regenText, koerperlage, koerperlageText,
 } from "@daevo/core";
@@ -3979,7 +3979,9 @@ export function vorschlagEintragen(id) {
  * ihn trägt es ein wie früher, für die Stellen, an denen schon ein Tipp auf
  * Eintragen vorausging.
  */
-export function buildActions({ onChange, anhaenge = [], anbieter = provider(), entwurf = null } = {}) {
+export function buildActions({ onChange, anhaenge = [], anbieter = provider(), entwurf = null, nachricht = "" } = {}) {
+  // Der Vorratsplan dieser Nachricht, gegen den die Antwort des Modells geprüft wird.
+  let vorratsplanFertig = "";
   const changed = () => onChange?.();
   const coach = new Coach(anbieter);
   // Der Tag eines Eintrags: ohne Angabe heute, sonst ein vergangener. Null
@@ -5471,18 +5473,90 @@ export function buildActions({ onChange, anhaenge = [], anbieter = provider(), e
       return `Gemerkt: „${r.titel}“ im Kalender ist ${r.name}, also ${ART_NAME_KAL[r.art]}. Ich rechne ${zahl ? `die ${zahl} Termine mit diesem Titel` : "es"} künftig so und lege es nicht mehr neben dein Krafttraining.`;
     },
 
-    async vorratsplanErstellen({ tage } = {}) {
-      const vorrat = store.getFridge();
-      if (!vorrat.length) {
-        return "Dein Vorrat ist leer. Sag mir, was du zu Hause hast, oder öffne die Einkaufsliste und markiere, was da ist, dann baue ich dir den Plan daraus.";
-      }
+    /**
+     * Ein Plan nur aus dem, was da ist. Was der Nutzer in dieser Nachricht zeigt
+     * oder nennt, gilt allein. Der gespeicherte Vorrat zählt nur, wenn er nichts
+     * nennt: darin stand im Betrieb Vollkornbrot von vor Wochen, und es landete
+     * im Plan, obwohl ein Foto vom Kühlschrank dabei war.
+     */
+    async vorratsplanErstellen({ tage, arten, heute: abHeute = false, zutaten = [], dazu = [] } = {}) {
+      const s = store.getSettings();
       const heute = todayIso();
-      // Nach 20 Uhr beginnt der Plan morgen, heute isst niemand mehr nach Plan.
-      const start = new Date().getHours() >= 20 ? tagPlusIso(heute, 1) : heute;
+      const letzter = s.vorratsplan && Date.now() - s.vorratsplan.um < 24 * 3600000 ? s.vorratsplan : null;
+      const gesagt = genannterVorrat(nachricht);
+      const vorrat = store.getFridge();
+      const ohneNein = (liste) => liste.filter((x) => !gesagt.nicht.some((n) => gleichesLebensmittel(n, x)));
+      let basis = [];
+      let unsicher = [];
+      let gespeichert = false;
+      // Das Modell darf nur nennen, was wirklich gesagt wurde.
+      const verlauf = store.getChat().slice(-6);
+      const nutzerTexte = [nachricht, ...verlauf.filter((m) => m.role === "user").map((m) => m.text)];
+      const nachtrag = dazu.length && letzter ? belegteZutaten(dazu, [...nutzerTexte, (letzter.passt || []).join(", ")]) : [];
+      // Ein Nachtrag baut immer auf dem letzten Plan auf, nie auf dem alten Vorrat.
+      const weiter = Boolean(dazu.length && letzter);
+      if (weiter) {
+        basis = [...letzter.zutaten, ...nachtrag];
+        tage ??= letzter.tage;
+        arten ??= letzter.arten;
+      } else if (bilder.length) {
+        let foto;
+        try {
+          foto = await vorratAusFoto(anbieter, bilder.slice(0, 3), nachricht, modellFuerBilder(s.modellWahl || "auto").id);
+        } catch (e) {
+          // Ohne das Foto wäre der Plan geraten, und der alte Vorrat hat hier nichts verloren.
+          return `Das Foto konnte ich nicht lesen. ${fehlerErklaerung(e)?.text || ""} Schreib mir, was im Kühlschrank ist, dann baue ich den Plan genau daraus.`.replace(/\s+/g, " ");
+        }
+        unsicher = foto.unsicher;
+        basis = [...foto.zutaten, ...gesagt.da];
+        if (!basis.length) return `Auf dem Foto erkenne ich keine Lebensmittel. ${foto.beschreibung} Schreib mir, was du da hast, dann baue ich den Plan daraus.`;
+      } else if (gesagt.da.length) basis = gesagt.dazu ? [...vorrat, ...gesagt.da] : gesagt.da;
+      else basis = belegteZutaten(zutaten, nutzerTexte);
+      if (!basis.length) { basis = vorrat; gespeichert = true; }
+      basis = ohneNein([...new Map(basis.map((x) => [foldUmlauts(x.toLowerCase()), x])).values()]);
+      if (!basis.length) {
+        return "Dein Vorrat ist leer. Sag mir, was du zu Hause hast, oder schick mir ein Foto vom Kühlschrank, dann baue ich dir den Plan daraus.";
+      }
+      // Neues kommt in den Vorrat, was nicht mehr da ist, fliegt raus.
+      const neu = gespeichert ? [] : basis.filter((x) => !vorrat.some((v) => gleichesLebensmittel(v, x)));
+      if (neu.length || gesagt.nicht.length) { store.setFridge(ohneNein([...vorrat, ...neu]).slice(0, 60)); changed(); }
+
+      const stunde = new Date().getHours();
+      const n = dayNumbers(heute);
+      const offen = offeneMahlzeiten(stunde, gegesseneArten(n.data.meals)).filter((a) => a !== "snack");
+      const eine = Array.isArray(arten) && !tage;
+      let verteilAuf;
+      let start;
+      if (eine) {
+        if (!arten.length) arten = [offen[0] ?? "abendessen"];
+        start = arten.every((a) => offen.includes(a)) ? heute : tagPlusIso(heute, 1);
+        verteilAuf = start === heute ? offen : ["fruehstueck", "mittagessen", "abendessen"];
+      } else {
+        // Ab elf ist das Frühstück vorbei. Dann beginnt der Plan morgen, ausser er will heute.
+        start = weiter && letzter.start >= heute ? letzter.start : stunde < 11 || (abHeute && stunde < 20) ? heute : tagPlusIso(heute, 1);
+      }
       const bisSonntag = 7 - ((new Date(`${start}T12:00:00`).getDay() + 6) % 7);
-      const anzahl = Number.isFinite(Number(tage)) && Number(tage) > 0 ? Math.min(7, Math.round(Number(tage))) : Math.max(3, bisSonntag);
-      const plan = vorratsplanBauen({ vorrat, zielFuer: (d) => { const z = dayNumbers(d).targets; return { kcal: z.kcal, proteinG: z.proteinG, fatG: z.fatG, carbsG: z.carbsG }; }, start, tage: anzahl });
-      return vorratsplanText(plan);
+      const anzahl = eine ? 1 : Number.isFinite(Number(tage)) && Number(tage) > 0 ? Math.min(7, Math.round(Number(tage))) : Math.max(3, bisSonntag);
+      const ernaehrung = ernaehrungMitNotizen(store.getProfile() || {});
+      const plan = vorratsplanBauen({
+        vorrat: basis, start, tage: anzahl, arten, verteilAuf, darf: (k) => zutatPasst(k, ernaehrung),
+        artenFuer: (d) => (d === heute && !eine ? offen : arten ?? ["fruehstueck", "mittagessen", "abendessen"]),
+        zielFuer: (d) => {
+          const z = dayNumbers(d).targets;
+          const weg = { kcal: 0, proteinG: 0, fatG: 0, carbsG: 0 };
+          if (d === heute) for (const m of n.data.meals || []) for (const e of m.entries || []) for (const k of Object.keys(weg)) weg[k] += Number(e[k]) || 0;
+          return Object.fromEntries(Object.keys(weg).map((k) => [k, Math.max(0, z[k] - weg[k])]));
+        },
+      });
+      store.setSettings({ ...store.getSettings(), vorratsplan: { zutaten: basis, tage: eine ? undefined : anzahl, arten: eine ? arten : undefined, start, passt: plan.passt, um: Date.now() } });
+      vorratsplanFertig = vorratsplanText(plan, { gespeichert, unsicher });
+      return vorratsplanFertig;
+    },
+
+    vorratsplanPruefen(antwort) {
+      if (!vorratsplanFertig) return null;
+      const frage = /\[\[[^\]]*\]\]\s*$/.test(vorratsplanFertig);
+      return fremdeZutaten(antwort, vorratsplanFertig).length || (frage && !antwort.includes("[[")) ? vorratsplanFertig : null;
     },
 
     async trainingHeute({ gruppen = [], minuten, neu = false, tag: wunschTag, uhrzeit, weglassen = [], tauschen = [], uebungen = [], hinzufuegen = [], cardio = [] } = {}) {
@@ -6267,7 +6341,7 @@ export async function ask(nachricht, { onChange, anhaenge = [], onStrom } = {}) 
       zeit: `${WEEKDAYS[now.getDay()]}, ${now.getDate()}. ${now.toLocaleString("de-DE", { month: "long" })} ${now.getFullYear()}, ${nowTime()} Uhr.${nachtHinweis(now)}${feiertagHinweis()}`,
       eigeneAnweisungen: store.getSettings().anweisungen || "",
     },
-    aktionen: buildActions({ onChange, anhaenge, anbieter, entwurf }),
+    aktionen: buildActions({ onChange, anhaenge, anbieter, entwurf, nachricht }),
     modellWahl: store.getSettings().modellWahl || "auto",
     // Ob eine Seite aus einem Link gelesen werden darf, ist eine Frage des Abos.
     linkLesen: funktionFrei("links_lesen", store.getSettings(), KONFIG),

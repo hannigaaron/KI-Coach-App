@@ -338,6 +338,12 @@ export function normalize(text: string): string {
  * Der Abgleich läuft über ganze Wörter. Sonst würde das Alias "ei"
  * in Wörtern wie "ein" oder "Eis" treffen.
  */
+/** Das Lebensmittel, wenn genau dieser Ausdruck in der Tabelle steht, auch in der Mehrzahl. Ohne Raten. */
+export function foodGenau(text: string): FoodRef | null {
+  const t = normalize(text);
+  return INDEX.get(t) ?? (t.length >= 5 ? INDEX.get(t.replace(/(en|n|s)$/, "")) ?? INDEX.get(t.replace(/n$/, "")) : undefined) ?? null;
+}
+
 export function findFood(text: string): FoodRef | null {
   const words = normalize(text).split(" ").filter(Boolean);
   if (words.length === 0) return null;

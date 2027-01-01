@@ -1139,16 +1139,21 @@ export const AGENT_TOOLS: ToolDefinition[] = [
   {
     name: "vorratsplan_erstellen",
     description:
-      "Baut einen Essensplan für die nächsten Tage NUR aus dem, was der Nutzer zu Hause hat (Vorrat), mit Mengen je " +
-      "Mahlzeit gegen sein Tagesziel. Nehmen bei \"mach mir einen Plan aus meinem Kühlschrank\", \"was kann ich die " +
+      "Baut einen Essensplan oder eine Mahlzeit NUR aus dem, was der Nutzer zu Hause hat, mit Mengen gegen sein " +
+      "Tagesziel. Ein Foto vom Kühlschrank in dieser Nachricht liest das Werkzeug selbst. Nennt er, was er hat, gilt " +
+      "genau das und nicht der alte Vorrat. Nehmen bei \"mach mir einen Plan aus meinem Kühlschrank\", \"was kann ich die " +
       "nächsten Tage aus dem machen, was ich habe\" oder \"Essensplan aus meinem Vorrat\". Die App wählt die Gerichte " +
       "nach festen Regeln: Frühstück ohne Reis und Kartoffeln, nie dieselbe Eiweißquelle zweimal am Tag. Den Plan " +
-      "unverändert wiedergeben, keine Gerichte, Zutaten oder Mengen ändern oder dazuerfinden, auch keine Linsen, " +
-      "Kichererbsen oder Vollkornprodukte, die nicht im Vorrat stehen. Fehlt etwas, steht es am Ende des Plans.",
+      "unverändert wiedergeben, samt der Frage und den [[Knöpfen]] am Ende. Nie Gerichte, Zutaten oder Mengen ändern " +
+      "oder dazuerfinden. Was fehlt, fragt der Plan selbst.",
     input_schema: {
       type: "object",
       properties: {
-        tage: { type: "number", description: "Wie viele Tage ab heute, 1 bis 7. Fehlt es, bis Sonntag, mindestens drei." },
+        tage: { type: "number", description: "Wie viele Tage, 1 bis 7. Fehlt es, bis Sonntag, mindestens drei." },
+        arten: { type: "array", items: { type: "string", enum: ["fruehstueck", "mittagessen", "abendessen"] }, description: "Nur wenn er bestimmte Mahlzeiten will, etwa nur das Abendessen." },
+        heute: { type: "boolean", description: "Der Plan soll heute beginnen, auch wenn es schon Nachmittag ist." },
+        zutaten: { type: "array", items: { type: "string" }, description: "Was er in seinen Nachrichten als vorhanden genannt hat, wörtlich. Nichts ergänzen." },
+        dazu: { type: "array", items: { type: "string" }, description: "Was er nach dem letzten Plan noch hat oder besorgt. Der Plan wird damit neu gebaut." },
       },
     },
   },

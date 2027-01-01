@@ -1247,10 +1247,13 @@ test("Einzelner Posten gekauft: die kurze Antwort bleibt", async () => {
   assert.equal(antwort, "Reis: gekauft. Noch 1 Posten offen.");
 });
 
+/** Der Plan ohne Fettdruck und Striche, für die Prüfung Zeile für Zeile. */
+const ohneForm = (t) => t.replace(/\*\*/g, "").replace(/^- /gm, "");
+
 test("Plan aus dem Vorrat: nur Vorrat, Frühstück ohne Kartoffeln, nie dieselbe Eiweißquelle zweimal am Tag", async () => {
   frischerTag();
   store.setFridge(["Eier", "Reis", "Kartoffeln", "Süßkartoffeln", "Paprika", "Tomaten", "TK Gemüse", "Putenhackfleisch", "Tofu", "Fisch"]);
-  const text = await buildActions({}).vorratsplanErstellen({ tage: 3 });
+  const text = ohneForm(await buildActions({}).vorratsplanErstellen({ tage: 3 }));
   assert.doesNotMatch(text.split("Das Frühstück bleibt klein")[0], /Linsen|Kichererbsen|Kidneybohnen|Vollkorn|Spinat|Haferflocken/);
   const tage = text.split(/\n(?=\w+, \d+\. )/).filter((t) => /^\w+, \d+\. /.test(t));
   assert.equal(tage.length, 3);
@@ -1273,10 +1276,50 @@ test("Plan aus dem Vorrat: leerer Vorrat, nicht Erkanntes und fehlende Frühstü
   frischerTag();
   assert.match(await buildActions({}).vorratsplanErstellen({}), /Vorrat ist leer/);
   store.setFridge(["Reis", "Hähnchenbrust", "Brokkoli", "Zaubermehl"]);
-  const text = await buildActions({}).vorratsplanErstellen({ tage: 1 });
+  const text = ohneForm(await buildActions({}).vorratsplanErstellen({ tage: 1 }));
   assert.match(text, /Fürs Frühstück ist nichts im Vorrat/);
   assert.match(text, /Nicht erkannt und nicht verplant: Zaubermehl/);
   assert.match(text, /Mittag: Hähnchenbrust/);
+});
+
+test("Foto vom Kühlschrank: der alte Vorrat kommt nicht in den Plan, der Nachtrag baut auf dem Plan auf", async () => {
+  frischerTag();
+  store.setFridge(["Vollkornbrot", "Hähnchenbrust", "Putenhackfleisch", "Nudeln"]);
+  const nachricht = "Das hab ich noch in meinem Kühlschrank, mach mir daraus einen Plan für zwei Tage, ich hab zusätzlich noch Haferflocken Reis und Kartoffeln";
+  const anbieter = { available: true, generateJson: async () => ({ beschreibung: "Kühlschrank", zutaten: ["Skyr", "Eier", "Zucchini"], unsicher: ["Maultaschen"] }) };
+  const anhaenge = [{ mediaType: "image/jpeg", data: "x" }];
+  const aktionen = buildActions({ anbieter, anhaenge, nachricht });
+  // Das Modell nennt Brot, das niemand gesagt hat. Es kommt nicht hinein.
+  const text = await aktionen.vorratsplanErstellen({ tage: 2, zutaten: ["Vollkornbrot"] });
+  const plan = text.split("Gut passen würde noch")[0];
+  assert.match(plan, /^Nur aus dem, was du hast: Skyr, Eier, Zucchini, Haferflocken, Reis, Kartoffeln\./);
+  assert.doesNotMatch(plan, /brot|Hähnchen|Pute|Nudeln/i);
+  assert.match(text, /unsicher und deshalb nicht verplant: Maultaschen/);
+  assert.match(text, /Gut passen würde noch: Hähnchenbrust/);
+  assert.equal(aktionen.vorratsplanPruefen(`${text.replace("Zucchini", "Zucchini und Vollkornbrot")}`), text);
+  assert.equal(aktionen.vorratsplanPruefen(text), null);
+
+  const neu = await buildActions({ nachricht: "Hab ich da" }).vorratsplanErstellen({ dazu: ["Hähnchenbrust", "Beeren"] });
+  assert.match(neu, /Hähnchenbrust mit/);
+  assert.doesNotMatch(neu, /brot|Pute|Nudeln/i);
+  assert.equal(neu.split("\n").filter((z) => /^- Am Tag:/.test(z)).length, 2);
+});
+
+test("Foto nicht lesbar: kein geratener Plan aus altem Vorrat", async () => {
+  frischerTag();
+  store.setFridge(["Vollkornbrot", "Eier"]);
+  const anbieter = { available: true, generateJson: async () => { throw new Error("Failed to fetch"); } };
+  const text = await buildActions({ anbieter, anhaenge: [{ mediaType: "image/jpeg", data: "x" }], nachricht: "Mach mir daraus einen Plan" }).vorratsplanErstellen({});
+  assert.match(text, /^Das Foto konnte ich nicht lesen/);
+  assert.doesNotMatch(text, /Vollkornbrot/);
+});
+
+test("Plan ohne Foto und ohne Liste sagt, womit er rechnet, und wirft Verneintes raus", async () => {
+  frischerTag();
+  store.setFridge(["Vollkornbrot", "Eier", "Reis", "Hähnchenbrust"]);
+  const text = await buildActions({ nachricht: "Mach mir einen Plan aus meinem Kühlschrank, kein Brot mehr da" }).vorratsplanErstellen({ tage: 1 });
+  assert.match(text, /^Aus deinem gespeicherten Vorrat: Eier, Reis, Hähnchenbrust\. Ist davon etwas weg, sag es mir/);
+  assert.ok(!store.getFridge().includes("Vollkornbrot"));
 });
 
 test("Gewohnte Zutaten: nur was in den letzten Wochen eingetragen wurde", async () => {
