@@ -240,6 +240,12 @@ Strichfiguren, keine Clip Art, keine Karten mit Rahmen um Text.
   auch ohne Leerzeichen im Namen ("überkopf" findet "über Kopf") und ohne
   Plural-s ("Pushdowns"), `trifft` in `uebungen.js`. Vorher fand "Multipresse"
   nichts und "Trizeps Extensions überkopf" nicht das Trizepsstrecken über Kopf.
+- Reihenfolge der Treffer, `rang` in `uebungenFiltern`: erst Namen, die mit dem
+  Gesuchten beginnen, dann Treffer im Namen, dann im `alias`, zuletzt nur im
+  Muskel. `auswahlListe` im Training sortierte danach wieder alphabetisch, und
+  bei "bein" stand "Sitzendes Beinbeugen" ganz unten: der Nutzer hielt die
+  Übung für nicht vorhanden. Sie heisst jetzt "Beinbeuger sitzend", die andere
+  "Beinbeuger liegend", die alten Namen stehen als `alias`.
 - Am Kabel gibt es Pushdown beidarmig, einarmig und liegend auf der Schrägbank
   (rücklings, Kopf zum Turm, die Lehne im Winkel des Kabels, gerade Stange
   wie beim Curl am Oberkörper entlang bis zur Streckung und zurück bis Kinnhöhe),

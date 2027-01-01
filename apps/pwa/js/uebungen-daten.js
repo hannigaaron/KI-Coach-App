@@ -508,8 +508,9 @@ export const UEBUNGEN = [
  },
  {
   "id": "liegendes-beinbeugen",
-  "name": "Liegendes Beinbeugen",
+  "name": "Beinbeuger liegend",
   "nameEn": "Lying Leg Curl",
+  "alias": ["Liegendes Beinbeugen", "Beinbeugen liegend", "Beincurl liegend", "Leg Curl Maschine"],
   "pattern": "knee_flexion",
   "primaryMuscles": [
    "Beinbeuger"
@@ -535,8 +536,9 @@ export const UEBUNGEN = [
  },
  {
   "id": "sitzendes-beinbeugen",
-  "name": "Sitzendes Beinbeugen",
+  "name": "Beinbeuger sitzend",
   "nameEn": "Seated Leg Curl",
+  "alias": ["Sitzendes Beinbeugen", "Beinbeugen sitzend", "Beincurl sitzend", "Leg Curl Maschine"],
   "pattern": "knee_flexion",
   "primaryMuscles": [
    "Beinbeuger"

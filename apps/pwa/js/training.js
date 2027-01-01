@@ -200,7 +200,8 @@ export function auswahlListe(text, entwurf, log, wunsch = STANDARD_WUNSCH, grenz
   const rang = (u) => { const i = zuletzt.indexOf(u.id); return i < 0 ? Infinity : i; };
   return uebungenFiltern({ text })
     .filter((u) => !drin.has(u.id) && uebungErlaubt(u, wunsch))
-    .sort((a, b) => (text ? 0 : rang(a) - rang(b)) || a.name.localeCompare(b.name, "de"))
+    // Mit Suchtext gilt die Reihenfolge der Suche, der beste Treffer oben.
+    .sort((a, b) => (String(text ?? "").trim() ? 0 : rang(a) - rang(b) || a.name.localeCompare(b.name, "de")))
     .slice(0, grenze)
     .map((u) => ({ ...u, zuletzt: zuletzt.includes(u.id) }));
 }

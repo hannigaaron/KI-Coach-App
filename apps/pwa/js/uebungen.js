@@ -118,7 +118,18 @@ export function uebungenFiltern({ text = "", gruppe = "alle", geraet = "alle" } 
     const heu = norm([u.name, u.nameEn, ...(u.alias ?? []), ...muskeln, ...muskeln.map((m) => MUSKEL_ALIAS[m] ?? ""), GERAETE[u.equipment]].join(" "));
     return { u, zahl: woerter.filter((w) => trifft(heu, w)).length };
   });
-  const alle = treffer.filter((t) => t.zahl === woerter.length).map((t) => t.u);
+  // Erst, was so heisst, dann, was den Muskel nur mittrainiert. Alphabetisch
+  // stand bei "bein" der Bird Dog vor dem Beinbeuger sitzend.
+  const rang = (u) => {
+    const name = norm(u.name);
+    const teile = name.split(/[\s()-]+/);
+    if (name.startsWith(woerter.join(" "))) return 0;
+    if (woerter.every((w) => teile.some((t) => t.startsWith(w)))) return 1;
+    if (woerter.every((w) => trifft(name, w))) return 2;
+    return woerter.every((w) => trifft(norm([u.name, u.nameEn, ...(u.alias ?? [])].join(" ")), w)) ? 3 : 4;
+  };
+  const alle = treffer.filter((t) => t.zahl === woerter.length).map((t) => [rang(t.u), t.u])
+    .sort((a, b) => a[0] - b[0]).map(([, u]) => u);
   if (alle.length || woerter.length < 2) return alle;
   // Trifft kein Eintrag jedes Wort, kommen die mit den meisten Treffern. Im
   // Studio fiel "Isolation Curl" ins Leere, obwohl zehn Curls dastehen: ein
