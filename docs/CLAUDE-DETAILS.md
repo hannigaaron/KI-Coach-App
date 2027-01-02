@@ -8059,8 +8059,8 @@ KI Label von Instagram und TikTok setzen.
 node tools/spot/aufnehmen.cjs                    # App Bildschirme, danach runde2, runde3, runde4
 tools/spot/kino/hol.sh                           # Szenen, Musik, Stimmen nach material.txt
 tools/spot/kino/zerlegen.sh                      # Einzelbilder mit Farbe und Zwischenbildern
-tools/spot/kino/bauen.sh launch aaron            # fertig nach aus/daevo-kino-launch.mp4
-NURTON=1 tools/spot/kino/bauen.sh launch aaron   # nur die Stimme getauscht, Bild bleibt
+tools/spot/kino/bauen.sh launch                  # ohne Stimme, fertig nach aus/daevo-kino-launch.mp4
+NURTON=1 tools/spot/kino/bauen.sh launch aaron   # mit Stimme, Bild bleibt
 uv run --with faster-whisper --with numpy python tools/spot/kino/hoeren.py launch   # versteht man jeden Satz?
 ```
 
@@ -8076,6 +8076,19 @@ Seedance 2.6 kostet 16 je Sekunde und war nicht nötig. Zwei Videos gleichzeitig
 das Konto nicht zu. Gleiche Personen über mehrere Szenen: das erste Bild als
 `image_references` mitgeben. Kosten der fünf Filme zusammen: 348 Credits. Wie immer
 nur auf ausdrückliches Ja.
+
+Der erste Schnitt hakte, und der Betreiber sah es sofort: "dass da kurz die erste Sekunde
+gelaufen ist, das dann kurz gestockt hat und dann wieder von vorne angefangen hat". Vier
+Ursachen: die Szene sprang nach ihrer Überblendung auf den Anfang zurück, derselbe
+Ausschnitt lief zweimal (vor und hinter dem iPhone), krumme Zeitlupen wie 0,62 ergaben
+ungleiche Schritte, und das Wackeln beim Einschlag sprang von Bild zu Bild. Seitdem gilt:
+Tempo nur 1 oder .5, jede Stelle eines Clips höchstens einmal je Film, immer vorwärts.
+`kino/pruefen.cjs` prüft das und `bauen.sh` bricht sonst ab, der alte Schnitt hatte 51
+Fehler. `kino/nachsehen.py` misst am fertigen Film, findet aber nur grobe Hänger: die
+Übergänge zusätzlich als Bildfolge ansehen.
+
+Die Stimme spricht der Betreiber selbst ein. `bauen.sh <film>` ohne zweite Angabe baut nur
+Musik und Effekte bei -16 LUFS, die Texte mit Zeiten stehen in `kino/ton.json`.
 
 Zwei Regeln aus der Prüfung: Schrift liegt nie auf einem Gesicht oder auf dem iPhone, und
 was die App zeigt, passt zur Szene. Im ersten Schnitt stand "Mia" im Chat, zu sehen war

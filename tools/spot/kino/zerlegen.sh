@@ -10,4 +10,6 @@ farbe(){ case $1 in
 eine(){ n=$1; mkdir -p b/$n; ffmpeg -v error -i $n.mp4 -vf "fps=24,scale=1080:1920:flags=lanczos,$(farbe $n)" -q:v 2 b/$n/r%04d.jpg && uv run --no-project --with opencv-python-headless --with numpy python ../../kino/zwischen.py b/$n 2>/dev/null; }
 for f in ${@:-$(ls c-*.mp4 | grep -v -e c-lauf.mp4 -e c-hantel2)}; do n=${f%.mp4}; [ -d b/$n ] && continue
   while [ $(jobs -rp | wc -l) -ge 4 ]; do sleep .3; done; eine $n & done; wait
+# Der Familienfilm braucht die Kueche viermal so langsam: dieselben Bilder noch einmal verdoppelt
+[ -d b/c-kueche ] && [ ! -d b/c-kueche2 ] && { mkdir b/c-kueche2; for i in b/c-kueche/*.jpg; do cp $i b/c-kueche2/r$(basename $i); done; uv run --no-project --with opencv-python-headless --with numpy python ../../kino/zwischen.py b/c-kueche2 2>/dev/null; }
 { echo -n "window.KINO_LAENGE={"; for d in b/*/; do n=$(basename $d); echo -n "\"$n\":$(ls $d | wc -l),"; done; echo "};"; } > laenge.js; cat laenge.js

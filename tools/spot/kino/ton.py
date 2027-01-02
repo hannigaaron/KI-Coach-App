@@ -42,7 +42,7 @@ for t, g in P.get("schlaege", []): setz(rest, einschlag(g), t)
 for t, sek, g in P.get("anstiege", []): setz(rest, anstieg(sek), t - sek, g)
 for t, g in P.get("wische", []): setz(rest, wisch(), t - .24, g)
 zeiten = {}
-for i, w in enumerate(P["worte"]):
+for i, w in enumerate([] if stimme == "ohne" else P["worte"]): # ohne: nur Musik und Effekte, gesprochen wird spaeter
     f = f"v-{stimme}-{film}-{i}.mp3"
     if not os.path.exists(M + f): print("FEHLT", f); continue
     x = lade(f, "silenceremove=start_periods=1:start_threshold=-45dB,highpass=f=70,equalizer=f=140:t=q:w=1:g=3,equalizer=f=3600:t=q:w=1.2:g=2.5,acompressor=threshold=-22dB:ratio=3.5:attack=5:release=90:makeup=3dB")

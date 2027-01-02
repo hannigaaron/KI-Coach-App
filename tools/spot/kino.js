@@ -69,19 +69,24 @@ async function malen(t) {
   lctx.fillStyle = "#050608"; lctx.fillRect(0, 0, W, H);
   if (j < 0) return 0;
   const zeichne = async (s, alpha, scharf) => {
-    const u = t - s.ab, bild1 = await rahmen(s.clip, Math.round(((s.von ?? 0) + u * (s.tempo ?? 1)) * 48) + 1);
+    /* Die Szene laeuft ab ihrer Blende, nicht erst ab dem Schnitt: sonst springt sie nach
+       der Blende auf ihren Anfang zurueck. Gezaehlt wird in ganzen Bildern, damit jeder
+       Schritt gleich gross ist. `weich` mischt zwei Nachbarn, nur hinter dem iPhone, wo
+       alles unscharf ist. kino/pruefen.cjs haelt fest, dass nichts doppelt laeuft. */
+    const ab = s.ab - (s.blende ?? 0), u = t - ab, k = Math.round(t * 24) - Math.ceil(ab * 24 - 1e-6), pos = Math.round((s.von ?? 0) * 48) + 1 + Math.max(0, k) * (s.tempo ?? 1) * 2;
+    const bild1 = await rahmen(s.clip, Math.floor(pos + 1e-6)), rest = pos - Math.floor(pos + 1e-6), bild2 = s.weich && rest > .01 ? await rahmen(s.clip, Math.floor(pos) + 1) : null;
     const [z0, z1] = s.zoom ?? [1.02, 1.07], ruck = (PLAN.stoesse ?? []).reduce((a, [z, g]) => a + g * abkl(t, z, 8), 0);
-    const zo = mix(z0, z1, klemme(u / (s.bis - s.ab))) * (1 + ruck * .05), [hx, hy] = hand(t, s.ab), rx = ruck * 26 * Math.sin(t * 71), ry = ruck * 26 * Math.cos(t * 83);
+    const zo = mix(z0, z1, klemme(u / (s.bis - ab))) * (1 + ruck * .05), [hx, hy] = hand(t, s.ab), rx = ruck * 12 * Math.sin(t * 23), ry = ruck * 12 * Math.cos(t * 19) /* langsam genug fuer 24 Bilder je Sekunde, schneller springt es hin und her */;
     const wurf = s.wucht ? abkl(t, s.ab, 11) * s.wucht : 0;
-    const drauf = (m, a) => { lctx.globalAlpha = a; const b = W * m * zo, h = H * m * zo, fx = s.fx ?? .5, fy = s.fy ?? .5; lctx.drawImage(bild1, (W - b) * fx + (hx + rx) * E, (H - h) * fy + (hy + ry) * E, b, h); };
+    const drauf = (m, a, bild = bild1) => { lctx.globalAlpha = a; const b = W * m * zo, h = H * m * zo, fx = s.fx ?? .5, fy = s.fy ?? .5; lctx.drawImage(bild, (W - b) * fx + (hx + rx) * E, (H - h) * fy + (hy + ry) * E, b, h); };
     lctx.filter = scharf > 0 ? `blur(${scharf * 26 * E}px) brightness(${1 - scharf * .5}) saturate(${1 - scharf * .2})` : "none";
-    drauf(scharf > 0 ? 1.08 : 1, alpha);
+    drauf(scharf > 0 ? 1.08 : 1, alpha); if (bild2) drauf(scharf > 0 ? 1.08 : 1, alpha * rest, bild2);
     if (wurf > .04) for (let q = 1; q <= 6; q++) drauf(1 + wurf * .045 * q, alpha * .3 * (1 - q / 9));
     lctx.globalAlpha = 1; lctx.filter = "none";
   };
   const tiefe = window.TELDA ?? 0, s = S[j];
   await zeichne(s, 1, tiefe);
-  const n = S[j + 1]; if (n?.blende && t > n.ab - n.blende) { lctx.globalAlpha = 1; const a = sanft(1 - (n.ab - t) / n.blende); await zeichne({ ...n, ab: n.ab - n.blende }, a, tiefe); }
+  const n = S[j + 1]; if (n?.blende && t > n.ab - n.blende) { lctx.globalAlpha = 1; const a = sanft(1 - (n.ab - t) / n.blende); await zeichne(n, a, tiefe); }
   return 1;
 }
 
