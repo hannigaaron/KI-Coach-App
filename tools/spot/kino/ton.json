@@ -1,0 +1,568 @@
+{
+ "launch": {
+  "dauer": 41,
+  "ducken": 0.45,
+  "musik": [
+   {
+    "datei": "m-auftakt.mp3",
+    "ab": 0,
+    "bis": 10.3,
+    "aus": 0.12
+   },
+   {
+    "datei": "m-voll.mp3",
+    "ab": 12
+   }
+  ],
+  "anstiege": [
+   [
+    12,
+    2.6,
+    0.75
+   ],
+   [
+    32,
+    1.6,
+    0.5
+   ]
+  ],
+  "schlaege": [
+   [
+    8,
+    0.5
+   ],
+   [
+    12,
+    1
+   ],
+   [
+    28,
+    0.7
+   ],
+   [
+    32.6,
+    1
+   ],
+   [
+    34,
+    0.8
+   ],
+   [
+    36,
+    0.7
+   ]
+  ],
+  "wische": [
+   [
+    2.6,
+    0.2
+   ],
+   [
+    5.2,
+    0.2
+   ],
+   [
+    14,
+    0.5
+   ],
+   [
+    16,
+    0.5
+   ],
+   [
+    18,
+    0.5
+   ],
+   [
+    20,
+    0.5
+   ],
+   [
+    22,
+    0.5
+   ],
+   [
+    24,
+    0.4
+   ],
+   [
+    25,
+    0.4
+   ],
+   [
+    26,
+    0.5
+   ],
+   [
+    27,
+    0.4
+   ]
+  ],
+  "szenen": [],
+  "worte": [
+   {
+    "ab": 0.9,
+    "text": "Morgen."
+   },
+   {
+    "ab": 3.3,
+    "text": "Nächste Woche."
+   },
+   {
+    "ab": 5.9,
+    "text": "Wenn es ruhiger wird."
+   },
+   {
+    "ab": 8.25,
+    "text": "Und wieder ist ein Jahr vorbei."
+   },
+   {
+    "ab": 10.75,
+    "text": "Diesmal nicht."
+   },
+   {
+    "ab": 14.1,
+    "text": "Dein Training."
+   },
+   {
+    "ab": 16.1,
+    "text": "Dein Essen."
+   },
+   {
+    "ab": 18.1,
+    "text": "Dein Schlaf."
+   },
+   {
+    "ab": 20.1,
+    "text": "Dein ganzer Tag."
+   },
+   {
+    "ab": 22.05,
+    "text": "Eine App, die mitdenkt."
+   },
+   {
+    "ab": 24.1,
+    "text": "Die einen reden noch darüber."
+   },
+   {
+    "ab": 26.05,
+    "text": "Die anderen haben schon angefangen."
+   },
+   {
+    "ab": 29.3,
+    "text": "Und du?"
+   },
+   {
+    "ab": 32.9,
+    "text": "Dävo."
+   },
+   {
+    "ab": 34.1,
+    "text": "Ab jetzt im App Store."
+   },
+   {
+    "ab": 36.5,
+    "text": "Teste es drei Tage kostenlos."
+   }
+  ]
+ },
+ "ausreden": {
+  "dauer": 36.5,
+  "ducken": 0.4,
+  "raum": 0.9,
+  "hallmenge": 0.05,
+  "musik": [
+   {
+    "datei": "m-ausreden.mp3",
+    "ab": 0
+   }
+  ],
+  "anstiege": [
+   [
+    10.45,
+    1.4,
+    0.5
+   ]
+  ],
+  "schlaege": [
+   [
+    10.45,
+    0.7
+   ],
+   [
+    31.33,
+    0.9
+   ]
+  ],
+  "wische": [
+   [
+    2.62,
+    0.35
+   ],
+   [
+    5.25,
+    0.35
+   ],
+   [
+    7.85,
+    0.35
+   ],
+   [
+    13.06,
+    0.3
+   ],
+   [
+    15.68,
+    0.4
+   ],
+   [
+    20.9,
+    0.4
+   ],
+   [
+    26.1,
+    0.4
+   ],
+   [
+    28.73,
+    0.3
+   ]
+  ],
+  "szenen": [],
+  "worte": [
+   {
+    "ab": 0.9,
+    "text": "Keine Zeit."
+   },
+   {
+    "ab": 3.3,
+    "text": "Nichts da."
+   },
+   {
+    "ab": 5.9,
+    "text": "Zu müde."
+   },
+   {
+    "ab": 8.1,
+    "text": "Ab Montag."
+   },
+   {
+    "ab": 9.2,
+    "text": "Alles schon gehört."
+   },
+   {
+    "ab": 10.7,
+    "text": "Keine Zeit? Dävo findet die Lücke."
+   },
+   {
+    "ab": 15.9,
+    "text": "Nichts da? Ein Foto vom Kühlschrank, und dein Essen steht."
+   },
+   {
+    "ab": 21.1,
+    "text": "Zu müde? Dann wird dein Training heute leichter."
+   },
+   {
+    "ab": 26.2,
+    "text": "Ab Montag?"
+   },
+   {
+    "ab": 27.55,
+    "text": "Ab jetzt."
+   },
+   {
+    "ab": 31.9,
+    "text": "Dävo. Jetzt im App Store."
+   },
+   {
+    "ab": 34.2,
+    "text": "Drei Tage kostenlos."
+   }
+  ]
+ },
+ "tag": {
+  "dauer": 35.5,
+  "ducken": 0.42,
+  "raum": 1,
+  "hallmenge": 0.06,
+  "musik": [
+   {
+    "datei": "m-tag.mp3",
+    "von": 4.364,
+    "ab": 0,
+    "ein": 0.02
+   }
+  ],
+  "anstiege": [
+   [
+    13.09,
+    1.4,
+    0.35
+   ],
+   [
+    30.5,
+    1,
+    0.3
+   ]
+  ],
+  "schlaege": [
+   [
+    13.09,
+    0.5
+   ],
+   [
+    31.2,
+    0.6
+   ]
+  ],
+  "wische": [
+   [
+    4.36,
+    0.2
+   ],
+   [
+    8.73,
+    0.2
+   ],
+   [
+    17.45,
+    0.35
+   ],
+   [
+    21.82,
+    0.25
+   ],
+   [
+    26.18,
+    0.35
+   ]
+  ],
+  "szenen": [],
+  "worte": [
+   {
+    "ab": 0.6,
+    "text": "Ein Tag mit Dävo."
+   },
+   {
+    "ab": 2.5,
+    "text": "Er weiß, wie du geschlafen hast."
+   },
+   {
+    "ab": 6,
+    "text": "Und was heute zählt."
+   },
+   {
+    "ab": 9.2,
+    "text": "Du sagst einen Satz. Er sortiert deinen Tag."
+   },
+   {
+    "ab": 14,
+    "text": "Er sagt dir, was du kochst."
+   },
+   {
+    "ab": 18.4,
+    "text": "Er plant dein Training."
+   },
+   {
+    "ab": 22.7,
+    "text": "Und er weiß, wann Schluss ist."
+   },
+   {
+    "ab": 28.1,
+    "text": "Ein Coach. Den ganzen Tag."
+   },
+   {
+    "ab": 31.4,
+    "text": "Dävo. Jetzt im App Store."
+   },
+   {
+    "ab": 33.6,
+    "text": "Drei Tage kostenlos."
+   }
+  ]
+ },
+ "mama": {
+  "dauer": 38,
+  "ducken": 0.3,
+  "raum": 1.6,
+  "hallmenge": 0.08,
+  "m": 1.5,
+  "musik": [
+   {
+    "datei": "m-mama.mp3",
+    "ab": 0
+   }
+  ],
+  "anstiege": [],
+  "schlaege": [],
+  "wische": [],
+  "szenen": [],
+  "worte": [
+   {
+    "ab": 1,
+    "text": "Sie denkt an alles."
+   },
+   {
+    "ab": 3.4,
+    "text": "An den Zahnarzt. Den Steuerberater. Den Einkauf."
+   },
+   {
+    "ab": 6.9,
+    "text": "Nur an sich denkt sie zuletzt."
+   },
+   {
+    "ab": 10.4,
+    "text": "Bis sie es einfach ausspricht."
+   },
+   {
+    "ab": 15.4,
+    "text": "Ein Satz. Und ihr Kopf ist frei."
+   },
+   {
+    "ab": 20.8,
+    "text": "Frei für das hier."
+   },
+   {
+    "ab": 26,
+    "text": "Und für das."
+   },
+   {
+    "ab": 32.2,
+    "text": "Dävo. Damit du wieder Zeit hast."
+   },
+   {
+    "ab": 35.2,
+    "text": "Jetzt im App Store."
+   }
+  ]
+ },
+ "anfang": {
+  "dauer": 40,
+  "ducken": 0.5,
+  "raum": 1.6,
+  "hallmenge": 0.1,
+  "musik": [
+   {
+    "datei": "m-rede.mp3",
+    "ab": 0,
+    "kurve": [
+     [
+      0,
+      0.22
+     ],
+     [
+      12,
+      0.45
+     ],
+     [
+      15.9,
+      0.5
+     ],
+     [
+      16,
+      0.9
+     ],
+     [
+      24,
+      1.1
+     ],
+     [
+      32,
+      1.2
+     ]
+    ]
+   }
+  ],
+  "anstiege": [
+   [
+    16,
+    2,
+    0.5
+   ],
+   [
+    28,
+    1.5,
+    0.35
+   ]
+  ],
+  "schlaege": [
+   [
+    16,
+    0.8
+   ],
+   [
+    24,
+    0.7
+   ],
+   [
+    28,
+    0.8
+   ],
+   [
+    33,
+    0.9
+   ]
+  ],
+  "wische": [
+   [
+    20,
+    0.3
+   ],
+   [
+    24.5,
+    0.3
+   ],
+   [
+    25.5,
+    0.3
+   ],
+   [
+    26.5,
+    0.3
+   ]
+  ],
+  "szenen": [],
+  "worte": [
+   {
+    "ab": 0.8,
+    "text": "Fünf Uhr fünfzehn. Niemand schaut zu."
+   },
+   {
+    "ab": 4.2,
+    "text": "Kein Applaus."
+   },
+   {
+    "ab": 6.4,
+    "text": "Sie ist nicht schnell. Aber sie läuft."
+   },
+   {
+    "ab": 10.4,
+    "text": "Er hatte Nachtschicht. Und geht trotzdem."
+   },
+   {
+    "ab": 14.1,
+    "text": "Keiner von ihnen war bereit."
+   },
+   {
+    "ab": 16.4,
+    "text": "Sie haben einfach angefangen."
+   },
+   {
+    "ab": 20.1,
+    "text": "In einem Jahr wirst du dir wünschen, du hättest heute begonnen."
+   },
+   {
+    "ab": 28.5,
+    "text": "Also. Fang an."
+   },
+   {
+    "ab": 33.3,
+    "text": "Dävo. Dein Coach ist da."
+   },
+   {
+    "ab": 35.8,
+    "text": "Jetzt im App Store. Drei Tage kostenlos."
+   }
+  ]
+ }
+}
