@@ -97,7 +97,7 @@ const KINO = {
       { ab: 17.45, bis: 19.63, clip: "c-kettle", von: .2, wucht: 1 }, { ab: 19.63, bis: 21.82, clip: "c-kettle", von: 1.9 },
       { ab: 21.82, bis: 24, clip: "c-bett", von: .2, wucht: .5 }, { ab: 24, bis: 26.18, clip: "c-bett", von: 2 },
       { ab: 26.18, bis: 26.73, clip: "c-lauf2", von: 1, wucht: .8 }, { ab: 26.73, bis: 27.27, clip: "c-feldweg", von: 2.8, wucht: .6 }, { ab: 27.27, bis: 27.82, clip: "c-volley", von: .8, wucht: .6 }, { ab: 27.82, bis: 28.36, clip: "c-park", von: 2.4, wucht: .6 },
-      { ab: 28.36, bis: 30.2, clip: "c-gruppe", von: 2.6, wucht: .8 },
+      { ab: 28.36, bis: 30.2, clip: "c-gruppe", von: 1.7, wucht: .8 },
     ],
     worte: [
       { ab: 0.5, bis: 2.18, text: ["06:40"], px: 210, y: .79 }, { ab: 2.18, bis: 4.3, text: ["06:40"], px: 170, y: .165, hart: true },
@@ -150,7 +150,7 @@ const KINO = {
       { ab: 20, bis: 22, clip: "c-lauf2", von: 1.6, wucht: 1, zoom: [1.1, 1.2], fy: .1 }, { ab: 22, bis: 24, clip: "c-feldweg", von: 2.7, tempo: .6, zoom: [1.3, 1.4], fy: .1 },
       { ab: 24, bis: 24.5, clip: "c-hantel", von: 1.7, wucht: 1.3 }, { ab: 24.5, bis: 25, clip: "c-volley", von: .9, wucht: .7 }, { ab: 25, bis: 25.5, clip: "c-liege", von: 2.8, wucht: .7 }, { ab: 25.5, bis: 26, clip: "c-kettle", von: 2, wucht: .7 },
       { ab: 26, bis: 26.5, clip: "c-lauf2", von: 3, wucht: .7 }, { ab: 26.5, bis: 27, clip: "c-nachtschicht", von: 3, wucht: .7 }, { ab: 27, bis: 27.5, clip: "c-volley", von: 3, wucht: .7 }, { ab: 27.5, bis: 28, clip: "c-hantel", von: 3.2, wucht: 1, fy: .2, zoom: [1.1, 1.3] },
-      { ab: 28, bis: 31.8, clip: "c-gruppe", von: .8, wucht: 1.2 },
+      { ab: 28, bis: 31.8, clip: "c-gruppe", von: .5, tempo: .82, wucht: 1.2 },
     ],
     worte: [
       { ab: .6, bis: 3.9, text: ["05:15"], px: 190, y: .165 }, { ab: 4.1, bis: 5.95, text: ["Kein *Applaus.*"], art: "leise", px: 112, y: .8 },
@@ -158,8 +158,8 @@ const KINO = {
       { ab: 10.4, bis: 13.9, text: ["Nachtschicht.", "Er geht *trotzdem.*"], art: "leise", px: 104, y: .84 },
       { ab: 14.2, bis: 15.95, text: ["Keiner war *bereit.*"], art: "leise", px: 104, y: .2 },
       { ab: 16, bis: 19.95, text: ["SIE HABEN", "ANGEFANGEN."], px: 138, y: .5, hart: true },
-      { ab: 20.1, bis: 23.9, text: ["In einem Jahr", "wünschst du dir,", "du hättest *heute* begonnen."], art: "leise", px: 68, y: .8 },
-      { ab: 28.3, bis: 31.8, text: ["FANG AN."], px: 200, y: .17, frei: true },
+      { ab: 20.1, bis: 23.9, text: ["In einem Jahr", "wünschst du dir,", "du hättest *heute* begonnen."], art: "leise", px: 64, y: .8 },
+      { ab: 28.3, bis: 31.8, text: ["FANG AN."], px: 200, y: .155, frei: true },
     ],
     telefone: [], stoesse: [[16, 1.4], [20, 1], [24, 1.3], [28, 1.3], [32, 1.3]], blitze: [[16, .6], [20, .3], [24, .6], [28, .6], [32, .9]], schwarz: [[31.8, 31.9]],
     ende: { ab: 33, vor: 1.1, knopf: "3 Tage kostenlos testen", unter: "Jetzt im App Store" },

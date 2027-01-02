@@ -8074,7 +8074,7 @@ So entstehen neue Szenen: ein Standbild mit GPT Image 2.6 (1,25 Credits), prüfe
 Seedance 2.6 Flash in 1080p bewegen (3 Credits je Sekunde, `start_image`). Das teure
 Seedance 2.6 kostet 16 je Sekunde und war nicht nötig. Zwei Videos gleichzeitig, mehr lässt
 das Konto nicht zu. Gleiche Personen über mehrere Szenen: das erste Bild als
-`image_references` mitgeben. Kosten der fünf Filme zusammen: rund 350 Credits. Wie immer
+`image_references` mitgeben. Kosten der fünf Filme zusammen: 348 Credits. Wie immer
 nur auf ausdrückliches Ja.
 
 Zwei Regeln aus der Prüfung: Schrift liegt nie auf einem Gesicht oder auf dem iPhone, und
