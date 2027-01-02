@@ -169,14 +169,14 @@ const orte = { orbs: [], block: null };
 
   // Runde 4: der Chat versteht Termine, Aufgaben und Fragen, dazu der Feiertag. Jeder Name ist ein Gespräch.
   const GESPRAECHE = {
-    termin: ["-Trag Sonntag um 10 Uhr Friseur ein", "Morgen um 17 Uhr Zahnarzt"], aufgaben: ["Ich muss heute noch einkaufen, die Wäsche machen und Mama anrufen"], alltag: ["-Trag Sonntag um 10 Uhr Friseur ein", "Um 14 Uhr Teams Call, um 16 Uhr mit Mia zum Zahnarzt, dem Steuerberater antworten und einkaufen"],
+    termin: ["-Trag Sonntag um 10 Uhr Friseur ein", "Morgen um 17 Uhr Zahnarzt"], aufgaben: ["Ich muss heute noch einkaufen, die Wäsche machen und Mama anrufen"], alltag: ["-Trag Sonntag um 10 Uhr Friseur ein", "Um 14 Uhr Teams Call, um 16 Uhr mit Mia zum Zahnarzt, dem Steuerberater antworten und einkaufen"], ben: ["-Trag Sonntag um 10 Uhr Friseur ein", "Um 14 Uhr Teams Call, um 16 Uhr mit Ben zum Zahnarzt, dem Steuerberater antworten und einkaufen"],
     frei: ["Trag morgen um 15 Uhr Zahnarzt ein", "Bin ich morgen um 15:30 frei?"], kaffee: ["Bis wann darf ich heute noch Kaffee trinken?"], schlaf: ["-Trag Sonntag um 10 Uhr Friseur ein", "Trag heute 20 bis 22:30 Uhr Volleyball ein", "Wann soll ich heute ins Bett?"],
     schulter: ["Meine Schulter zwickt, was soll ich trainieren?"], kreatin: ["Ist Kreatin sinnvoll?", "Woher weißt du das?"], gemischt: ["3 Eier gegessen, 60 Minuten trainiert und ich muss noch einkaufen"],
     eiweiss: ["Wie viel Protein pro Mahlzeit?"], bauch: ["Wie nehme ich am Bauch ab?"],
   };
   const runde4 = () => Promise.all([...Object.entries(GESPRAECHE).map(async ([n, saetze]) => {
     // 792 hoch: mit der Statusleiste passt das Eingabefeld ganz auf das iPhone
-    const { p, klick, bild } = await neu("12:20", n === "alltag" ? 792 : 844);
+    const { p, klick, bild } = await neu("12:20", n === "alltag" || n === "ben" ? 792 : 844);
     // Ein Satz mit Minus davor ist nur Vorlauf und steht nicht im Bild
     for (const [k, roh] of saetze.entries()) { const f = roh.replace(/^-/, ""); if (k && saetze[k - 1][0] === "-") await p.evaluate(() => document.querySelectorAll("#transcript > *").forEach((e) => { e.dataset.vor = "1"; }));
       await p.fill("#chatInput", f); await p.press("#chatInput", "Enter"); await p.clock.runFor(500); await klick("Ohne KI weiter"); for (let i = 0; i < 4; i++) { await p.clock.runFor(1500); await p.waitForTimeout(80); } }

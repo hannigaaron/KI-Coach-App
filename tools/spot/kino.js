@@ -1,7 +1,7 @@
 /*
  * Filme aus echten Bildern. `kinoplan.js` beschreibt jeden Film: welche Szene wann
  * laeuft, welches Wort, welcher App Bildschirm, wo es kracht. Diese Datei macht
- * daraus das Bild. Die Szenen liegen als Einzelbilder mit 24 je Sekunde unter
+ * daraus das Bild. Die Szenen liegen als Einzelbilder mit 48 je Sekunde unter
  * aus/kino/b/<szene>/0001.jpg, geschrieben von kino/zerlegen.sh.
  */
 const PLAN = KINO[new URLSearchParams(location.search).get("film").replace(/^kino/, "")];
@@ -9,11 +9,11 @@ const leinwand = document.createElement("canvas"); leinwand.width = W; leinwand.
 $("buehne").insertBefore(leinwand, $("raum")); const lctx = leinwand.getContext("2d", { alpha: false });
 const schatten = document.createElement("div"); schatten.style.cssText = "inset:0;pointer-events:none"; $("buehne").insertBefore(schatten, $("raum"));
 const blitz = document.createElement("div"); blitz.style.cssText = "inset:0;visibility:hidden;pointer-events:none"; $("buehne").append(blitz);
-$("schein").style.display = "none"; $("vignette").style.background = "radial-gradient(80% 72% at 50% 48%,transparent 55%,rgba(0,0,0,.55))";
+$("schein").style.display = "none"; $("vignette").style.background = "radial-gradient(80% 72% at 50% 48%,transparent 58%,rgba(0,0,0,.42))";
 
 const speicher = new Map();
 async function rahmen(szene, n) {
-  const k = `${szene}/${String(Math.max(1, Math.min(LAENGE[szene] ?? 96, n))).padStart(4, "0")}`;
+  const k = `${szene}/${String(Math.max(1, Math.min(LAENGE[szene] ?? 190, n))).padStart(4, "0")}`;
   if (!speicher.has(k)) { const i = new Image(); i.src = `aus/kino/b/${k}.jpg`; speicher.set(k, i); if (speicher.size > 24) speicher.delete(speicher.keys().next().value); }
   const i = speicher.get(k); await i.decode(); return i;
 }
@@ -69,7 +69,7 @@ async function malen(t) {
   lctx.fillStyle = "#050608"; lctx.fillRect(0, 0, W, H);
   if (j < 0) return 0;
   const zeichne = async (s, alpha, scharf) => {
-    const u = t - s.ab, bild1 = await rahmen(s.clip, Math.round(((s.von ?? 0) + u * (s.tempo ?? 1)) * 24) + 1);
+    const u = t - s.ab, bild1 = await rahmen(s.clip, Math.round(((s.von ?? 0) + u * (s.tempo ?? 1)) * 48) + 1);
     const [z0, z1] = s.zoom ?? [1.02, 1.07], ruck = (PLAN.stoesse ?? []).reduce((a, [z, g]) => a + g * abkl(t, z, 8), 0);
     const zo = mix(z0, z1, klemme(u / (s.bis - s.ab))) * (1 + ruck * .05), [hx, hy] = hand(t, s.ab), rx = ruck * 26 * Math.sin(t * 71), ry = ruck * 26 * Math.cos(t * 83);
     const wurf = s.wucht ? abkl(t, s.ab, 11) * s.wucht : 0;
@@ -93,8 +93,9 @@ async function zeige(t) {
   const ab = PLAN.ende.ab, imEnde = t >= ab - (PLAN.ende.vor ?? 1.6);
   if (imEnde) schluss(t, ab, { vor: PLAN.ende.vor ?? 1.6 }); else { zeigen(marke, 0); claim.style.opacity = 0; [...reihe.children].forEach((e) => { e.style.opacity = 0; }); }
   if (PLAN.ende.ruf) { const u = t - PLAN.ende.rufAb; raus1.style.visibility = u >= 0 ? "visible" : "hidden"; const k = raus(klemme(u / .3)); raus1.style.opacity = klemme(u / .05); raus1.style.transform = `scale(${mix(1.7, 1, k) + Math.max(0, u) * .006})`; raus1.style.filter = k < .9 ? `blur(${(1 - k) * 18 * E}px)` : "none"; }
-  const dunkel = WORTE.some((w) => t >= w.ab && t < w.bis && !w.frei) && !imEnde;
-  schatten.style.background = dunkel ? "linear-gradient(180deg,rgba(0,0,0,.12),rgba(0,0,0,.34) 50%,rgba(0,0,0,.12))" : "none";
+  // Der Schatten unter der Schrift kommt und geht mit ihr, sonst springt die Helligkeit
+  const dunkel = imEnde ? 0 : Math.max(0, ...WORTE.filter((w) => !w.frei && t >= w.ab - .35 && t < w.bis + .2).map((w) => (w.hart ? .9 : .7) * sanft(klemme((t - w.ab + .35) / .6)) * (w.hart ? 1 : klemme((w.bis + .2 - t) / .4))));
+  schatten.style.background = "linear-gradient(180deg,rgba(0,0,0,.1),rgba(0,0,0,.34) 50%,rgba(0,0,0,.14))"; schatten.style.opacity = dunkel;
   let h = 0; for (const [z, g = 1] of PLAN.blitze ?? []) h = Math.max(h, g * abkl(t, z, 10)); blitz.style.visibility = h > .01 ? "visible" : "hidden"; blitz.style.opacity = h; blitz.style.background = "#eef8fd";
   const aus = Math.max(t < (PLAN.auf ?? .4) ? 1 - t / (PLAN.auf ?? .4) : 0, klemme((t - PLAN.dauer + .5) / .5), ...(PLAN.schwarz ?? []).map(([a, b]) => (t >= a && t < b ? 1 : 0)));
   $("blende").style.background = "#050608"; zeigen($("blende"), aus); $("buehne").style.transform = "none";

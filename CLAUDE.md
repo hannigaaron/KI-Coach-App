@@ -378,4 +378,4 @@ Abschnitte dort:
 - Alltagsgerichte in der Tabelle
 - Was im Chat eingetragen wird, steht sofort da
 - Die Website daevo.de
-- Der Werbefilm
+- Der Werbefilm (auch: Filme aus echten Bildern)

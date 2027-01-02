@@ -1,6 +1,6 @@
 {
  "launch": {
-  "dauer": 41,
+  "dauer": 40,
   "ducken": 0.45,
   "musik": [
    {
@@ -403,11 +403,11 @@
     "text": "Sie denkt an alles."
    },
    {
-    "ab": 3.4,
+    "ab": 2.95,
     "text": "An den Zahnarzt. Den Steuerberater. Den Einkauf."
    },
    {
-    "ab": 6.9,
+    "ab": 7.15,
     "text": "Nur an sich denkt sie zuletzt."
    },
    {

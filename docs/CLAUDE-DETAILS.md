@@ -8043,6 +8043,44 @@ Die Plakate liegen in `bilder3.html`, `node tools/spot/bilder3.cjs` schreibt sie
 meldet Zeilen, die zu breit sind. Gezeigt werden nur echte Aufnahmen aus
 `aufnehmen.cjs` (`runde4` für den Chat, `DATUM=2026-12-25 ... feiertag`).
 
+### Filme aus echten Bildern
+
+Januar 2027, für den Tag, an dem daevo im App Store steht: `launch` (Trailer, "Out now"),
+`ausreden`, `tag`, `mama`, `anfang`, je 35 bis 40 Sekunden, hochkant, 24 Bilder je Sekunde.
+Der Betreiber wollte Kino mit Menschen, aber ausdrücklich nichts, was nach Science Fiction
+oder nach KI aussieht: keine leuchtenden Teilchen, kein Zauberlicht, echte Gesichter mit
+Poren, Wohnungen mit Unordnung, 35 mm Korn. Die Wucht kommt aus Schnitt, Ton und Stimme.
+
+**Erst posten, wenn die App im Store steht.** Sie sagen "Jetzt im App Store" und "3 Tage
+kostenlos testen". Die Personen gibt es nicht, sie sind mit KI erzeugt: beim Posten das
+KI Label von Instagram und TikTok setzen.
+
+```bash
+node tools/spot/aufnehmen.cjs                    # App Bildschirme, danach runde2, runde3, runde4
+tools/spot/kino/hol.sh                           # Szenen, Musik, Stimmen nach material.txt
+tools/spot/kino/zerlegen.sh                      # Einzelbilder mit Farbe und Zwischenbildern
+tools/spot/kino/bauen.sh launch aaron            # fertig nach aus/daevo-kino-launch.mp4
+NURTON=1 tools/spot/kino/bauen.sh launch aaron   # nur die Stimme getauscht, Bild bleibt
+uv run --with faster-whisper --with numpy python tools/spot/kino/hoeren.py launch   # versteht man jeden Satz?
+```
+
+`kinoplan.js` sagt, was wann zu sehen ist, `kino.js` malt es, `kino/ton.json` nennt Musik,
+Schläge und die Sätze mit ihrer Zeit, `kino/ton.py` mischt. Die Sätze liegen als
+`v-<stimme>-<film>-<nummer>.mp3`, so lässt sich die Stimme tauschen. `leit` ist die
+Leitstimme zum Schneiden, `aaron` die geklonte Stimme des Betreibers aus seinem ElevenLabs
+Konto. Gesprochen wird "Dävo", geschrieben immer daevo.
+
+So entstehen neue Szenen: ein Standbild mit GPT Image 2.6 (1,25 Credits), prüfen, dann mit
+Seedance 2.6 Flash in 1080p bewegen (3 Credits je Sekunde, `start_image`). Das teure
+Seedance 2.6 kostet 16 je Sekunde und war nicht nötig. Zwei Videos gleichzeitig, mehr lässt
+das Konto nicht zu. Gleiche Personen über mehrere Szenen: das erste Bild als
+`image_references` mitgeben. Kosten der fünf Filme zusammen: rund 350 Credits. Wie immer
+nur auf ausdrückliches Ja.
+
+Zwei Regeln aus der Prüfung: Schrift liegt nie auf einem Gesicht oder auf dem iPhone, und
+was die App zeigt, passt zur Szene. Im ersten Schnitt stand "Mia" im Chat, zu sehen war
+ein Junge, dafür gibt es jetzt `aufnehmen.cjs chat ben`.
+
 **Plakate mit echten Geräten** (`plakate4.cjs`, `geraet.py`, `bilder4.html`,
 `bilder4.cjs`). Die flachen Plakate aus `bilder3` gefielen dem Betreiber nicht,
 seine Vorlage: plastische iPhones, Lichtbögen oder seidiges Hellblau, das d aus
